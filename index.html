@@ -14652,11 +14652,11 @@ wgAdd('home_boxfort', (() => {
 wgAdd('home_yarn', (() => {
   const COLS = ['#e0484e', '#3f78d0', '#f2a33a', '#5fb85a', '#b06ad8'];
   const VARS = [
-    { name: 'Loose Knot', d: 0, desc: 'Grab the loose end and trace it along the yarn to wind it into a ball. Stay ahead of the kitten!', n: 2, len: 150, turn: 1, cat: 88, cats: 1 },
-    { name: 'Long Strands', d: 0, desc: 'Three long, winding strands. Keep your finger on the yarn through every loop!', n: 3, len: 215, turn: 1.1, cat: 102, cats: 1 },
-    { name: 'Zoomies', d: 0, desc: 'The kitten has the zoomies and runs much faster after your yarn ball!', n: 3, len: 175, turn: 1.1, cat: 156, cats: 1 },
-    { name: 'Two Kittens', d: 0, desc: 'Two kittens chase your yarn ball, and the knot has extra crossings!', n: 3, len: 195, turn: 1.55, cat: 112, cats: 2 },
-    { name: 'Rolling Knot', d: 0, desc: 'The whole knot rolls around the rug while you trace it!', n: 3, len: 185, turn: 1.25, cat: 116, cats: 1, roll: 1 }
+    { name: 'Loose Knot', d: 0, desc: 'Grab the loose end and trace it along the yarn to wind it into a ball. Stay ahead of the kitten!', n: 2, len: 150, turn: 1, cat: 123, cats: 1 },
+    { name: 'Long Strands', d: 0, desc: 'Three long, winding strands. Keep your finger on the yarn through every loop!', n: 3, len: 215, turn: 1.1, cat: 143, cats: 1 },
+    { name: 'Zoomies', d: 0, desc: 'The kitten has the zoomies and runs much faster after your yarn ball!', n: 3, len: 175, turn: 1.1, cat: 218, cats: 1 },
+    { name: 'Two Kittens', d: 0, desc: 'Two kittens chase your yarn ball, and the knot has extra crossings!', n: 3, len: 195, turn: 1.55, cat: 157, cats: 2 },
+    { name: 'Rolling Knot', d: 0, desc: 'The whole knot rolls around the rug while you trace it!', n: 3, len: 185, turn: 1.25, cat: 162, cats: 1, roll: 1 }
   ];
   let s = null;
   function geo(W, H) { const G = wkGeo(W, H); const r = { x: G.port ? 26 : W * .1, y: G.top + 24 * G.k, w: G.port ? W - 52 : W * .8, h: H - G.top - 24 * G.k - (G.port ? 40 : 18) * G.k }; return Object.assign(G, { r }); }
