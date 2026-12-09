@@ -1517,10 +1517,13 @@ const DIFF_IDS = ['easy', 'normal', 'hard'];
 const D = () => { try { return DIFF[G.diff] || DIFF.normal; } catch (e) { return DIFF.normal; } }; // G may not exist yet at load
 function loadDiffPref() { try { const v = localStorage.getItem('ccb_variety_preview_diff'); return DIFF[v] ? v : 'normal'; } catch (e) { return 'normal'; } }
 function setDiffPref(v) { if (!DIFF[v]) return; G.diffPref = v; try { localStorage.setItem('ccb_variety_preview_diff', v); } catch (e) {} updDiffSel(); }
+// Guests per day by world (3 days per world, world = LOCS order). After day 30 the worlds loop with 15, 17, 20.
+const GUESTS_BY_WORLD = [[5, 7, 9], [5, 7, 9], [5, 7, 9], [7, 9, 11], [7, 9, 11], [7, 9, 11], [9, 11, 13], [9, 11, 13], [9, 11, 13], [15, 17, 20]];
+function guestCount(d) { d = Math.max(1, Math.floor(d)); const within = (d - 1) % 3; if (d > 30) return [15, 17, 20][within]; return GUESTS_BY_WORLD[Math.floor((d - 1) / 3) % 10][within]; }
 function dayCfg(d) {
   const X = D();
   return {
-    customers: 3 + d * 2,
+    customers: guestCount(d),
     interval: Math.max(10, 23 - d * 2.2) * X.interval,
     patience: Math.max(70, 150 - d * 12) * X.patience,
     seqLen: clamp(Math.min(6, 2 + Math.ceil(d / 2)) + X.wishes, 2, 7),
@@ -6453,7 +6456,7 @@ function drawCustPortrait(cx, x, y, r, look, mood) { // head-and-shoulders, cons
 // Theme wardrobe: cosmetic-only, per barista. Existing cat dress-up requests are unchanged.
 const DRESS_CATS=['Tops','Hats','Face','Neck','Extras'];
 const DRESS_ITEMS=[];
-const DRESS_THEMES={home:{day:1,name:'Home',color:'#a3bca4',tops:[['cardigan','Cozy cardigan'],['pawapron','Paw-print apron'],['cablevest','Cable-knit vest']],acc:[['beanie','Knit beanie','Hats'],['round','Round glasses','Face'],['softscarf','Soft scarf','Neck'],['coffeepin','Coffee pin','Extras']]},tokyo:{day:4,name:'Tokyo',color:'#bba4d0',tops:[['kimono','Kimono jacket'],['yukata','Sakura yukata'],['happi','Indigo happi coat']],acc:[['sakurapin','Sakura hairpin','Hats'],['catears','Cat-ear headband','Hats'],['fan','Folding fan','Extras'],['ribbon','Ribbon choker','Neck']]},beach:{day:7,name:'Beach',color:'#85bfb7',tops:[['hawaiian','Hawaiian shirt'],['linen','Linen overshirt'],['resort','Resort stripes']],acc:[['straw','Straw sun hat','Hats'],['shades','Sunglasses','Face'],['lei','Flower lei','Neck'],['sandals','Flip-flops','Extras']]},paris:{day:10,name:'Paris',color:'#8c9dbb',tops:[['mariniere','Striped mariniere'],['chic','Chic cardigan'],['bistro','Bistro apron']],acc:[['beret','Soft beret','Hats'],['redscarf','Red scarf','Neck'],['pearls','Pearl necklace','Neck'],['croissant','Pastry brooch','Extras']]},lodge:{day:13,name:'Lodge',color:'#a5b5a0',tops:[['chunky','Chunky sweater'],['puffer','Puffer vest'],['flannel','Flannel shirt']],acc:[['earmuffs','Fluffy earmuffs','Hats'],['mittens','Cozy mittens','Extras'],['plaid','Plaid scarf','Neck'],['snowhat','Snow beanie','Hats']]},forest:{day:16,name:'Forest',color:'#a3b788',tops:[['leafcloak','Leaf cloak'],['mossvest','Moss waistcoat'],['petaltunic','Petal tunic']],acc:[['flowercrown','Flower crown','Hats'],['wings','Fairy wings','Extras'],['mushroom','Mushroom cap','Hats'],['acorn','Acorn necklace','Neck']]}};
+const DRESS_THEMES={home:{day:1,name:'Home',color:'#a3bca4',tops:[['cardigan','Cozy cardigan'],['pawapron','Paw-print apron'],['cablevest','Cable-knit vest']],acc:[['beanie','Knit beanie','Hats'],['round','Round glasses','Face'],['softscarf','Soft scarf','Neck'],['coffeepin','Coffee pin','Extras']]},tokyo:{day:4,name:'Tokyo',color:'#bba4d0',tops:[['kimono','Kimono jacket'],['yukata','Sakura yukata'],['happi','Indigo happi coat']],acc:[['sakurapin','Sakura hairpin','Hats'],['catears','Cat-ear headband','Hats'],['fan','Folding fan','Extras'],['ribbon','Ribbon choker','Neck']]},beach:{day:7,name:'Beach',color:'#85bfb7',tops:[['hawaiian','Hawaiian shirt'],['linen','Linen overshirt'],['resort','Resort stripes']],acc:[['straw','Straw sun hat','Hats'],['shades','Sunglasses','Face'],['lei','Flower lei','Neck'],['sandals','Flip-flops','Extras']]},paris:{day:10,name:'Paris',color:'#8c9dbb',tops:[['mariniere','Striped mariniere'],['chic','Chic cardigan'],['bistro','Bistro apron']],acc:[['beret','Soft beret','Hats'],['redscarf','Red scarf','Neck'],['pearls','Pearl necklace','Neck'],['croissant','Pastry brooch','Extras']]},lodge:{day:13,name:'Lodge',color:'#a5b5a0',tops:[['chunky','Chunky sweater'],['puffer','Puffer vest'],['flannel','Flannel shirt']],acc:[['earmuffs','Fluffy earmuffs','Hats'],['mittens','Cozy mittens','Extras'],['plaid','Plaid scarf','Neck'],['snowhat','Snow beanie','Hats']]},forest:{day:25,name:'Forest',color:'#a3b788',tops:[['leafcloak','Leaf cloak'],['mossvest','Moss waistcoat'],['petaltunic','Petal tunic']],acc:[['flowercrown','Flower crown','Hats'],['wings','Fairy wings','Extras'],['mushroom','Mushroom cap','Hats'],['acorn','Acorn necklace','Neck']]}};
 for(const[theme,data]of Object.entries(DRESS_THEMES)){for(const[shape,name]of data.tops)DRESS_ITEMS.push({id:theme+'_'+shape,theme,shape,name,cat:'Tops',color:data.color});for(const[shape,name,cat]of data.acc)DRESS_ITEMS.push({id:theme+'_'+shape,theme,shape,name,cat,color:data.color});}
 const DRESS_BY=Object.fromEntries(DRESS_ITEMS.map(i=>[i.id,i]));
 const WD={active:false,theme:'home',category:'Tops',looks:{},wasPaused:false,icons:new Map()};
@@ -7268,7 +7271,7 @@ function loadSave() {
       actions: Array.isArray(d.actions) ? d.actions : [], music: Music.MODES.includes(d.music) ? d.music : 'auto', best: Math.max(0, Math.floor(Number(d.best)) || 0), ts: d.ts || 0, money: Math.max(0, Math.floor(Number(d.money)) || 0),
       checkpoint: d.checkpoint && typeof d.checkpoint === 'object' ? d.checkpoint : null, spillUntil: clamp(Math.floor(Number(d.spillUntil)) || 3, 1, 4),
       purrStreak: clamp(Math.floor(Number(d.purrStreak)) || 0, 0, 2), purrAura: clamp(Number(d.purrAura) || 0, 0, 60), purrMultiplier: clamp(Number(d.purrMultiplier) || 1, 1, 1.75),
-      ...(() => { let un = Array.isArray(d.unlocked) ? d.unlocked.filter(id => LOC_BY[id]) : unlockedByDay(day); if (!un.includes('home')) un.unshift('home'); const pick = !!d.pick && un.includes(d.loc); const loc = un.includes(d.loc) ? d.loc : (un.includes(locForDay(day).id) ? locForDay(day).id : 'home'); return { unlocked: un, loc, pick }; })() };
+      ...(() => { let un = unlockedByDay(day); /* saves follow the current world schedule (order + day fields) */ if (!un.includes('home')) un.unshift('home'); const pick = !!d.pick && un.includes(d.loc); const loc = un.includes(d.loc) ? d.loc : (un.includes(locForDay(day).id) ? locForDay(day).id : 'home'); return { unlocked: un, loc, pick }; })() };
   } catch (e) { try { localStorage.removeItem(SAVE_KEY); } catch (e2) {} G.saveDropped = String(e.message || e); return null; }
 }
 function writeSave() {
@@ -8160,6 +8163,9 @@ function ncOuter(c, id) {
   ];
   for (const d of defs) { LOCS.push(d); LOC_BY[d.id] = d; }
 })();
+// World order (3 days per world; unlock day = 1 + 3*index): Home, Tokyo, Beach, Paris, Lodge, Diner, Egypt, Neon, Forest, Space
+(function () { const ORDER = ['home', 'tokyo', 'beach', 'paris', 'lodge', 'diner', 'egypt', 'neon', 'forest', 'space'];
+  LOCS.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id)); LOCS.forEach((l, i) => { l.day = 1 + i * 3; }); })();
 
 
 // ===== v10 new cafes: ingredients, drinks, stations, outfits, theme cats, decor, map, music, hooks =====
