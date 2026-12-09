@@ -17233,11 +17233,11 @@ wgAdd('space_rescue', (() => {
   const WW = 1000, WH = 540, FOOT = 16, R = 12;
   const SKY = ['#1c2040', '#3a3a68', '#c8a07a'], ROCK = '#9a9aaa', CRUST = '#c8c8d0', DEEP = '#5a5a6a', STK = '#3a3a48', CAVE = '#2a2a38';
   const VARS = [
-    { name: 'Gentle Craters', d: 0, desc: 'A soft Crater Moon hop. Thrust and rotate to land gently, pick up all 5 cats and fly them home to base!', cap: 5, g: 110, T: 320, rot: 2.4, land: 120, drain: .045, fuel0: 1, dur: 95, layout: 0 },
-    { name: 'Twin Peaks', d: 0, desc: 'Taller peaks and longer hops across the moon. Watch your descent — land too fast and you crash!', cap: 5, g: 115, T: 345, rot: 2.5, land: 125, drain: .045, fuel0: 1, dur: 95, layout: 1 },
-    { name: 'Two-Seat Shuttle', d: 0, desc: 'Only two spare seats! Ferry cats home two at a time, and land softly on every ledge.', cap: 2, g: 112, T: 340, rot: 2.5, land: 125, drain: .045, fuel0: 1, dur: 95, layout: 2 },
-    { name: 'Fuel Hop', d: 0, desc: 'The tank starts half-full. Touch down on the green ⛽ pads to refuel before you run dry.', cap: 5, g: 112, T: 345, rot: 2.5, land: 125, drain: .04, fuel0: .88, dur: 95, layout: 3 },
-    { name: 'Heavy Gravity', d: 0, desc: 'This crater pulls hard! It takes more thrust to climb, and you must land extra gently.', cap: 5, g: 118, T: 380, rot: 2.5, land: 130, drain: .042, fuel0: 1, dur: 95, layout: 4 }
+    { name: 'Gentle Craters', d: 0, desc: 'A soft Crater Moon hop. Thrust and rotate to land gently, pick up cats just by landing near them and fly them home. Bring 3 of 5 to pass, all 5 for a bonus!', cap: 5, g: 50, T: 175, rot: 2.4, land: 120, drain: .022, fuel0: 1, dur: 140, layout: 0 },
+    { name: 'Twin Peaks', d: 0, desc: 'Taller peaks and longer hops across the moon. Watch your descent: a gentle landing is safe, a hard bump bounces you!', cap: 5, g: 52, T: 185, rot: 2.5, land: 125, drain: .022, fuel0: 1, dur: 140, layout: 1 },
+    { name: 'Two-Seat Shuttle', d: 0, desc: 'Only two spare seats! Ferry cats home two at a time, and land softly on every ledge.', cap: 2, g: 50, T: 180, rot: 2.5, land: 125, drain: .022, fuel0: 1, dur: 140, layout: 2 },
+    { name: 'Fuel Hop', d: 0, desc: 'Fuel is a little tighter here. Touch down on the green ⛽ pads to refuel on the way.', cap: 5, g: 50, T: 180, rot: 2.5, land: 125, drain: .02, fuel0: .85, dur: 140, layout: 3 },
+    { name: 'Heavy Gravity', d: 0, desc: 'This crater pulls hard! It takes a bit more thrust to climb, so plan your hops.', cap: 5, g: 54, T: 195, rot: 2.5, land: 130, drain: .021, fuel0: 1, dur: 140, layout: 4 }
   ];
   let s = null;
 
@@ -17255,8 +17255,8 @@ wgAdd('space_rescue', (() => {
       { /* 1 Twin Peaks: base on the left, long trip right */
         pts: [[0, 400], [40, 380], [80, 420], [98, 420], [240, 420], [248, 300], [260, 180], [337, 180], [340, 230], [380, 420], [413, 430], [487, 430], [530, 300], [556, 210], [635, 210], [660, 160], [681, 250], [777, 250], [780, 180], [820, 300], [860, 360], [886, 280], [965, 280], [1000, 340]],
         base: { x: 155, y: 420, w: 90 },
-        fuels: [{ x: 300, y: 180, w: 60 }, { x: 720, y: 250, w: 55 }],
-        cats: [{ x: 220, y: 420, w: 40 }, { x: 450, y: 430, w: 50 }, { x: 300, y: 180, w: 60 }, { x: 740, y: 250, w: 50 }, { x: 925, y: 280, w: 55 }],
+        fuels: [{ x: 300, y: 180, w: 70 }, { x: 720, y: 250, w: 70 }],
+        cats: [{ x: 220, y: 420, w: 70 }, { x: 450, y: 430, w: 80 }, { x: 300, y: 180, w: 80 }, { x: 740, y: 250, w: 75 }, { x: 925, y: 280, w: 75 }],
         caves: [{ x: 360, y: 300, rx: 26, ry: 18 }, { x: 800, y: 260, rx: 20, ry: 14 }],
         ohs: [{ x: 540, y: 210, w: 80, h: 56 }]
       },
@@ -17272,7 +17272,7 @@ wgAdd('space_rescue', (() => {
         pts: [[0, 420], [40, 400], [73, 320], [184, 320], [190, 240], [260, 240], [263, 320], [347, 320], [380, 400], [600, 400], [620, 320], [667, 320], [688, 230], [772, 230], [786, 300], [865, 300], [891, 220], [970, 220], [1000, 300]],
         base: { x: 500, y: 400, w: 100 },
         fuels: [{ x: 305, y: 320, w: 60 }, { x: 625, y: 320, w: 60 }, { x: 825, y: 300, w: 55 }],
-        cats: [{ x: 410, y: 400, w: 50 }, { x: 580, y: 400, w: 40 }, { x: 230, y: 240, w: 50 }, { x: 730, y: 230, w: 60 }, { x: 930, y: 220, w: 55 }],
+        cats: [{ x: 410, y: 400, w: 80 }, { x: 580, y: 400, w: 70 }, { x: 230, y: 240, w: 75 }, { x: 730, y: 230, w: 85 }, { x: 930, y: 220, w: 75 }],
         caves: [{ x: 270, y: 280, rx: 18, ry: 13 }, { x: 780, y: 270, rx: 20, ry: 14 }],
         ohs: [{ x: 680, y: 230, w: 64, h: 46 }]
       },
@@ -17280,7 +17280,7 @@ wgAdd('space_rescue', (() => {
         pts: [[0, 410], [30, 360], [61, 300], [140, 300], [153, 190], [227, 190], [250, 260], [290, 420], [340, 400], [600, 400], [620, 300], [640, 200], [695, 200], [720, 150], [741, 240], [817, 240], [840, 180], [880, 300], [913, 280], [987, 280], [1000, 340]],
         base: { x: 495, y: 400, w: 90 },
         fuels: [{ x: 190, y: 190, w: 50 }, { x: 780, y: 240, w: 55 }],
-        cats: [{ x: 410, y: 400, w: 50 }, { x: 580, y: 400, w: 40 }, { x: 190, y: 190, w: 50 }, { x: 655, y: 200, w: 55 }, { x: 950, y: 280, w: 50 }],
+        cats: [{ x: 410, y: 400, w: 80 }, { x: 580, y: 400, w: 70 }, { x: 190, y: 190, w: 75 }, { x: 655, y: 200, w: 70 }, { x: 950, y: 280, w: 75 }],
         caves: [{ x: 260, y: 320, rx: 24, ry: 16 }, { x: 850, y: 250, rx: 22, ry: 15 }],
         ohs: [{ x: 610, y: 200, w: 72, h: 54 }]
       }
@@ -17322,7 +17322,7 @@ wgAdd('space_rescue', (() => {
 
   function applyLand() {
     const v = NM.v;
-    for (const c of s.cats) if (!c.got && !c.carried && Math.abs(s.x - c.x) <= c.w / 2 && s.carry < v.cap) {
+    for (const c of s.cats) if (!c.got && !c.carried && Math.abs(s.x - c.x) <= c.w / 2 + 30 && s.carry < v.cap) {
       c.carried = 1; s.carry++; Sfx.tone(640, .08, 'triangle', .04); nmPop(s.sx, s.sy - 24, 'Got one!', '#ffffff');
     }
     if (Math.abs(s.x - s.base.x) <= s.base.w / 2) {
@@ -17339,7 +17339,8 @@ wgAdd('space_rescue', (() => {
     if (s.ph === 'crash' || s.air > 0) return;
     s.ph = 'crash'; s.pt = .75; s.crashes++; Sfx.bad();
     nmPop(s.sx, s.sy, 'Crash!', '#ffb0a0'); nmBurst(s.sx, s.sy, ['#c8c8d0', '#e0484e', '#f2d24a'], 10);
-    s.cats.forEach(c => { if (c.carried) c.carried = 0; }); s.carry = 0;
+    /* crash keeps carried cats on board; only costs a little time */
+    NM.clock = Math.max(1, NM.clock - 5);
   }
   function respawn() {
     s.x = s.base.x; s.y = s.base.y - FOOT; s.vx = 0; s.vy = 0; s.a = 0; s.ph = 'land'; s.air = .4;
@@ -17528,10 +17529,10 @@ wgAdd('space_rescue', (() => {
 
   const g = {
     cafe: 'space', short: 'Rescue', icon: '🚀', title: 'Rocket Rescue', wname: 'Rocket Rescue',
-    sub: 'Land softly, rescue 5 cats, return to base', dur: 95, action: '', go: 'Blast off!', vars: VARS,
+    sub: 'Land gently · 3 of 5 cats to pass', dur: 140, action: '', go: 'Blast off!', vars: VARS,
     ticket: 'Moon Rescue!', done: 'Every cat made it home!',
-    help: 'Steer the lander on Crater Moon! Tap or hold LEFT and RIGHT to rotate, and THRUST to push against gravity. Fuel runs down as you burn — land on a ⛽ pad to refill. Land gently on a ledge to pick up a stranded cat, then bring them all back to BASE. Land too fast (or at a tilt) and you crash!',
-    help2: 'A soft landing is slow and upright. The two-seat shuttle must drop cats at base after every two pickups. Don\'t run the tank dry mid-hop!',
+    help: 'Steer the lander on Crater Moon! Hold LEFT or RIGHT to lean (it gives a little lift too) and THRUST to climb. The rocket levels itself when you let go. Follow the yellow arrow to the next cat, land near it to pick it up, then fly back to BASE. Bring 3 of 5 cats home to pass, all 5 for a bonus! Hard crashes only cost a few seconds.',
+    help2: 'Slow and gentle is safe, a medium bump just bounces you. The two-seat shuttle must drop cats at base after every two pickups. Don\'t run the tank dry mid-hop!',
     init() {
       const v = NM.v, L = layouts()[v.layout];
       const cats = wgCats('space', 6);
@@ -17558,9 +17559,12 @@ wgAdd('space_rescue', (() => {
         }
         if (s.ph === 'fly') {
           if (spinning) s.a = wrap(s.a + spinning * v.rot * h);
-          if (thrusting) {
-            s.vx += Math.sin(s.a) * v.T * h; s.vy -= Math.cos(s.a) * v.T * h;
-            s.fuel = Math.max(0, s.fuel - v.drain * h);
+          else { const aa = wrap(s.a); s.a = wrap(aa * Math.exp(-(thrusting ? .5 : 1.8) * h)); }          // auto-level: ease upright when there's no rotate input
+          const thrT = thrusting ? 1 : (spinning && s.fuel > 0 ? .4 : 0);   /* steering gives a gentle lift too (one finger can't hold two buttons) */
+          s.thr = (s.thr || 0) + (thrT - (s.thr || 0)) * Math.min(1, 7 * h);   // softer thrust ramp
+          if (s.thr > .01 && s.fuel > 0) {
+            s.vx += Math.sin(s.a) * v.T * s.thr * h; s.vy -= Math.cos(s.a) * v.T * s.thr * h;
+            s.fuel = Math.max(0, s.fuel - v.drain * s.thr * h);
           }
           s.vy += v.g * h;
           s.vx *= (1 - .15 * h); s.x += s.vx * h; s.y += s.vy * h;
@@ -17571,9 +17575,12 @@ wgAdd('space_rescue', (() => {
           const gy = surfY(s.x), feet = s.y + FOOT;
           if (s.air <= 0 && feet >= gy) {
             const slope = (surfY(s.x + 6) - surfY(s.x - 6)) / 12, spd = Math.hypot(s.vx, s.vy);
-            const flat = Math.abs(slope) < .5 && Math.abs(wrap(s.a)) < .5;
-            if (flat && spd <= v.land && s.vy > -30) {
+            const flat = Math.abs(slope) < .9 && Math.abs(wrap(s.a)) < .85;          // wide angle tolerance (was .5 / .5)
+            if (flat && spd <= v.land * 1.8 && s.vy > -30) {                         // any slow-ish speed is a safe landing
               s.y = gy - FOOT; s.vx = 0; s.vy = 0; s.a = 0; s.ph = 'land'; s.burn = 0; applyLand();
+            } else if (flat && spd <= v.land * 3.2) {                               // medium bump: bounce instead of crash
+              s.y = gy - FOOT - 1; s.vy = -Math.abs(s.vy) * .35 - 20; s.vx *= .5; s.a *= .5; s.air = .25;
+              Sfx.tone(220, .06, 'triangle', .03); nmPop(s.sx, s.sy - 24, 'Boing!', '#ffffff');
             } else crash();
           }
         }
@@ -17592,9 +17599,9 @@ wgAdd('space_rescue', (() => {
       }
     },
     up() { s.hold = 0; },
-    acc() { return clamp(s.saved / 5 - s.crashes * .06, 0, 1); },
+    acc() { return clamp(s.saved / 3, 0, 1); },   // pass = 3 of 5 home (all 5 = 3 stars / bonus)
     hud() { return { right: '🐱 ' + s.saved + '/5' }; },
-    timeUp() { nmEnd(g.acc(), s.saved >= 5 ? 'Every cat made it home!' : 'Out of time — the moon grows quiet'); },
+    timeUp() { nmEnd(g.acc(), s.saved >= 5 ? 'Every cat made it home!' : s.saved >= 3 ? 'Rescue complete!' : 'Out of time — the moon grows quiet'); },
     draw(c, W, H) {
       const G = geo(W, H), F = G.F, t = s.t, v = NM.v;
       // sky bands + stars + earth (painted, no glow)
@@ -17645,6 +17652,20 @@ wgAdd('space_rescue', (() => {
       nmText(c, '⛽', fx + 14, fy + fh / 2, 12, '#3a2a30', 'center');
       c.fillStyle = '#d8d0c8'; rr(c, fx + 26, fy + 6, fw - 36, fh - 12, 4); c.fill();
       c.fillStyle = s.fuel > .25 ? '#5aaa4a' : '#e0484e'; rr(c, fx + 26, fy + 6, (fw - 36) * s.fuel, fh - 12, 4); c.fill();
+      // visible guide arrow: direction to the next cat, or to base when carrying cats to bank
+      if (s.ph !== 'crash' && s.fin <= 0) {
+        const tg = pickTargetRaw();
+        if (tg) {
+          const txx = F.X(tg.kind === 'cat' ? tg.x : tg.x), tyy = F.Y(tg.y) - (tg.kind === 'cat' ? 30 : 10) * F.sc;
+          const ang = Math.atan2(tyy - s.sy, txx - s.sx), rr2 = 56 * Math.max(.8, F.sc);
+          const ax = s.sx + Math.cos(ang) * rr2, ay = s.sy + Math.sin(ang) * rr2;
+          c.save(); c.translate(ax, ay); c.rotate(ang);
+          const L = 21 * Math.max(.9, F.sc);
+          c.beginPath(); c.moveTo(L, 0); c.lineTo(-L * .55, -L * .62); c.lineTo(-L * .2, 0); c.lineTo(-L * .55, L * .62); c.closePath();
+          c.fillStyle = tg.kind === 'base' ? '#7ec8ff' : tg.kind === 'fuel' ? '#9ad46a' : '#ffd15c'; c.fill();
+          c.strokeStyle = '#3a2a30'; c.lineWidth = 2.2; c.lineJoin = 'round'; c.stroke(); c.restore();
+        }
+      }
       G.bar.btns.forEach((b, i) => wkBtn(c, b, i === 1 ? '▲  THRUST' : (i === 0 ? '↺  Left' : 'Right  ↻'), i === 1 ? '#e07060' : '#c9a07a', { on: s.hold === (i === 1 ? 2 : i === 0 ? -1 : 1) }));
     },
     plan(win) {
@@ -17655,16 +17676,22 @@ wgAdd('space_rescue', (() => {
       const cx = i => b[i].x + b[i].w / 2, cy = i => b[i].y + b[i].h / 2;
       const tap = (i, after) => wkTap(cx(i), cy(i), after || 40);
       const hold = (i, ms) => { const n = Math.max(5, Math.round(ms / 18)); const pts = []; for (let k = 0; k <= n; k++) pts.push([cx(i), cy(i)]); return { type: 'drag', pts, stepMs: 18 }; };
-      const tgt = pickTarget(), des = desired(tgt), da = wrap(des.a - s.a);
-      if (s.ph === 'land') return hold(1, 200);
-      const dist = (tgt.y - FOOT) - s.y;
-      const danger = des.descending && s.vy > 70 && dist < 160;
-      /* when falling onto a pad, keep thrusting; straighten only if badly tilted */
-      if (Math.abs(da) > (danger ? .7 : des.descending ? .4 : .2)) return tap(da < 0 ? 0 : 2, 28);
-      if (des.burn && s.fuel > .02) {
-        const ms = danger ? 200 : des.descending ? (dist < 36 ? 70 : 160) : 120;
-        return hold(1, ms);
+      const tgt = pickTarget();
+      if (s.ph === 'land') return hold(1, 220);
+      /* velocity controller (tuned for the easy physics): hold a safe cruise altitude, steer vx toward the target, then settle gently */
+      const dx = tgt.x - s.x, adx = Math.abs(dx), padY = tgt.y - FOOT, cruise = cruiseY(tgt.x);
+      let vxD, vyD;
+      if (adx > 26 || Math.abs(s.vx) > 30) {
+        const sg = Math.sign(dx) || 1, ahead = peakBetween(Math.min(s.x, s.x + sg * Math.min(adx + 20, 110)), Math.max(s.x, s.x + sg * Math.min(adx + 20, 110)));
+        const wantY = Math.min(ahead - 62, padY - 60);
+        vyD = clamp((wantY - s.y) * 1.1, -75, 55);
+        vxD = (s.y + FOOT < ahead - 28 || adx < 40) ? clamp(dx * .9, -105, 105) : 0;
+      } else {
+        vxD = clamp(dx * 1.5, -22, 22); vyD = clamp((padY - s.y) * .9, 12, 55);
       }
+      const aD = clamp((vxD - s.vx) * .014, -.5, .5), dA = wrap(aD - s.a);
+      if (Math.abs(dA) > (adx < 40 ? .22 : .12)) return hold(dA < 0 ? 0 : 2, Math.max(50, Math.min(260, Math.abs(dA) / NM.v.rot * 1000 * .7)));
+      if (s.vy > vyD && s.fuel > .02) return hold(1, s.vy > vyD + 60 ? 200 : 110);
       return { type: 'wait', ms: 40 };
     },
     shot() {
