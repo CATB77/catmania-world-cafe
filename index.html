@@ -14620,11 +14620,11 @@ wgAdd('home_boxfort', (() => {
 wgAdd('home_yarn', (() => {
   const COLS = ['#e0484e', '#3f78d0', '#f2a33a', '#5fb85a', '#b06ad8'];
   const VARS = [
-    { name: 'Loose Knot', d: 0, desc: 'Grab the loose end and trace it along the yarn to wind it into a ball. Stay ahead of the kitten!', n: 2, len: 150, turn: 1, cat: 52, cats: 1 },
-    { name: 'Long Strands', d: 0, desc: 'Three long, winding strands. Keep your finger on the yarn through every loop!', n: 3, len: 215, turn: 1.1, cat: 60, cats: 1 },
-    { name: 'Zoomies', d: 0, desc: 'The kitten has the zoomies and runs much faster after your yarn ball!', n: 3, len: 175, turn: 1.1, cat: 92, cats: 1 },
-    { name: 'Two Kittens', d: 0, desc: 'Two kittens chase your yarn ball, and the knot has extra crossings!', n: 3, len: 195, turn: 1.55, cat: 66, cats: 2 },
-    { name: 'Rolling Knot', d: 0, desc: 'The whole knot rolls around the rug while you trace it!', n: 3, len: 185, turn: 1.25, cat: 68, cats: 1, roll: 1 }
+    { name: 'Loose Knot', d: 0, desc: 'Grab the loose end and trace it along the yarn to wind it into a ball. Stay ahead of the kitten!', n: 2, len: 150, turn: 1, cat: 88, cats: 1 },
+    { name: 'Long Strands', d: 0, desc: 'Three long, winding strands. Keep your finger on the yarn through every loop!', n: 3, len: 215, turn: 1.1, cat: 102, cats: 1 },
+    { name: 'Zoomies', d: 0, desc: 'The kitten has the zoomies and runs much faster after your yarn ball!', n: 3, len: 175, turn: 1.1, cat: 156, cats: 1 },
+    { name: 'Two Kittens', d: 0, desc: 'Two kittens chase your yarn ball, and the knot has extra crossings!', n: 3, len: 195, turn: 1.55, cat: 112, cats: 2 },
+    { name: 'Rolling Knot', d: 0, desc: 'The whole knot rolls around the rug while you trace it!', n: 3, len: 185, turn: 1.25, cat: 116, cats: 1, roll: 1 }
   ];
   let s = null;
   function geo(W, H) { const G = wkGeo(W, H); const r = { x: G.port ? 26 : W * .1, y: G.top + 24 * G.k, w: G.port ? W - 52 : W * .8, h: H - G.top - 24 * G.k - (G.port ? 40 : 18) * G.k }; return Object.assign(G, { r }); }
@@ -14682,9 +14682,12 @@ wgAdd('home_yarn', (() => {
       for (let i = P.length - 1; i > pi; i -= 5) { const j0 = Math.max(pi, i - 6); c.beginPath(); c.moveTo(P[i].x, P[i].y); for (let j = i - 1; j >= j0; j--) c.lineTo(P[j].x, P[j].y); if (j0 === pi) { const q = ptAt(P, s.pi); c.lineTo(q.x, q.y); }
         c.strokeStyle = dk; c.lineWidth = 10 * k; c.stroke(); c.strokeStyle = col; c.lineWidth = 6.5 * k; c.stroke(); c.strokeStyle = li; c.lineWidth = 1.6 * k; c.setLineDash([4 * k, 5 * k]); c.stroke(); c.setLineDash([]); }
       { const e = P[P.length - 1]; yarnBall(c, e.x, e.y, 11 * k, col); }
+      /* the wound-up part stays on the rug as a thin loose thread: it is the exact track the kittens run on */
+      if (pi > 0) { c.beginPath(); c.moveTo(P[0].x, P[0].y); for (let j = 1; j <= pi; j++) c.lineTo(P[j].x, P[j].y); { const q0 = ptAt(P, s.pi); c.lineTo(q0.x, q0.y); }
+        c.lineJoin = 'round'; c.lineCap = 'round'; c.strokeStyle = dk; c.globalAlpha = .55; c.lineWidth = 5 * k; c.stroke(); c.strokeStyle = col; c.lineWidth = 2.6 * k; c.stroke(); c.globalAlpha = 1; }
       // kittens
-      for (const kt of s.cats) { const p = ptAtArc(P, kt.ca), near = arcAt(s.pi) - kt.ca < 70 * k, hop = kt.pounce > 0 ? Math.sin(kt.pounce / .7 * Math.PI) * 30 * k : (kt.wait > 0 ? 0 : Math.abs(Math.sin(t * 12)) * 5 * k);
-        c.save(); c.translate(p.x, p.y + 20 * k - hop); c.scale(p.dir, 1); drawCat(c, 0, 0, .36 * k, s.kit[s.cats.indexOf(kt)] || s.kit[0], { t, mood: kt.pounce > 0 ? 'happy' : near ? 'nervous' : 'normal', pawUp: kt.pounce > 0 || near ? 1 : 0, tailAmp: 1.2 }); c.restore(); }
+      for (const kt of s.cats) { const p = ptAtArc(P, kt.ca), pa = ptAtArc(P, kt.ca - 14 * k), pb = ptAtArc(P, kt.ca + 14 * k); if (Math.abs(pb.x - pa.x) > 1.5 * k) kt.fd = pb.x >= pa.x ? 1 : -1; p.dir = kt.fd || p.dir; const near = arcAt(s.pi) - kt.ca < 70 * k, hop = kt.pounce > 0 ? Math.sin(kt.pounce / .7 * Math.PI) * 30 * k : (kt.wait > 0 ? 0 : Math.abs(Math.sin(t * 12)) * 5 * k);
+        c.save(); c.translate(p.x, p.y + 3 * k - hop); c.scale(p.dir, 1); drawCat(c, 0, 0, .36 * k, s.kit[s.cats.indexOf(kt)] || s.kit[0], { t, mood: kt.pounce > 0 ? 'happy' : near ? 'nervous' : 'normal', pawUp: kt.pounce > 0 || near ? 1 : 0, tailAmp: 1.2 }); c.restore(); }
       // yarn ball at the loose end (grows as you wind)
       const q = ptAt(P, s.pi), br = (9 + 12 * s.pi / P.length) * k; yarnBall(c, q.x, q.y, br, col);
       if (!s.hold) { c.strokeStyle = '#ffffff'; c.lineWidth = 3; c.setLineDash([6, 6]); c.lineDashOffset = -t * 20; circ(c, q.x, q.y, br + 10 * k + Math.sin(t * 6) * 3); c.stroke(); c.setLineDash([]); nmText(c, '👆', q.x + br + 12 * k, q.y + br + 8 * k, 18 * k, '#000', 'center'); }
@@ -14692,7 +14695,7 @@ wgAdd('home_yarn', (() => {
     plan(win) {
       if (!s || s.fin > 0 || s.next > 0 || !s.P) return wkF(.1); if (!win) return wkF(60);
       const G = geo(NM.w, NM.h), P = pts(G), a0 = arcAt(s.pi), out = []; const q = ptAt(P, s.pi); out.push([q.x, q.y]);
-      for (let j = Math.floor(s.pi) + 1; j < P.length && s.A[j] - a0 < 150 * G.k; j++) out.push([P[j].x, P[j].y]);
+      for (let j = Math.floor(s.pi) + 1; j < P.length && s.A[j] - a0 < 320 * G.k; j++) out.push([P[j].x, P[j].y]);
       return { type: 'drag', pts: out, stepMs: 14 };
     },
     state() { return { done: s.done, catches: s.catches, slips: s.slips, pi: Math.round(s.pi), n: s.P ? s.P.length : 0, ca: s.cats ? Math.round(s.cats[0].ca) : 0 }; }
@@ -14976,9 +14979,11 @@ wgAdd('beach_shell', (() => {
 /* ---------- Beach · Sandcastle Builder ---------- */
 wgAdd('beach_sand', (() => {
   const VARS = [
-    { name: 'Bucket Basics', d: 0, desc: 'The bucket slides over the castle plan. Tap to drop sand into a column, and match the blueprint before the tide comes in!', goal: 3, cols: 4, maxH: 3, sp: 120, tide: 24, crab: 0, tur: 0 },
-    { name: 'Turret Towers', d: 0, desc: 'Wider castles with tall towers, and the bucket moves faster. Tall towers get pointy turrets on top!', goal: 3, cols: 5, maxH: 5, sp: 155, tide: 28, crab: 0, tur: 1 },
-    { name: 'Crabby Helpers', d: 0, desc: 'A cheeky crab knocks sand off your towers. Tap the crab to shoo it away!', goal: 3, cols: 4, maxH: 4, sp: 130, tide: 26, crab: 1, tur: 0 }
+    { name: 'Bucket Basics', d: 0, desc: 'The bucket slides over the castle plan. Tap to drop sand into a column, and match the blueprint before the tide comes in! A shy crab sometimes wanders by. Careful: more sand on a finished tower makes it collapse!', goal: 3, cols: 4, maxH: 3, sp: 120, tide: 24, crab: .5, tur: 0 },
+    { name: 'Turret Towers', d: 0, desc: 'Wider castles with tall towers, and the bucket moves faster. Tall towers get pointy turrets on top! Crabs visit now and then. Don\'t over-fill a finished tower!', goal: 3, cols: 5, maxH: 5, sp: 155, tide: 28, crab: .7, tur: 1 },
+    { name: 'Crabby Helpers', d: 0, desc: 'A cheeky crab knocks sand off your towers. Tap the crab to shoo it away!', goal: 3, cols: 4, maxH: 4, sp: 130, tide: 26, crab: 1, tur: 0 },
+    { name: 'Tide Rush', d: 0, desc: 'The tide rolls in quicker today! Build fast, shoo the crab, and never over-fill a finished tower.', goal: 3, cols: 5, maxH: 4, sp: 140, tide: 21, crab: .8, tur: 0 },
+    { name: 'Crab Party', d: 0, desc: 'Crabs everywhere! Tall turret towers, and the crabs keep coming. Tap them away before they steal your sand.', goal: 3, cols: 5, maxH: 5, sp: 150, tide: 28, crab: 1.5, tur: 1 }
   ];
   let s = null;
   function geo(W, H) { const port = W / H < 1.2, n = NM.v.cols;
@@ -14988,12 +14993,14 @@ wgAdd('beach_sand', (() => {
     return { port, W, H, k, base, cw, x0, track, bh, bp: { x: W * .03, y: 40, w: W * .2, h: H * .34 } }; }
   function newCastle() { const v = NM.v, n = v.cols, lvl = s.done; const tg = []; for (let i = 0; i < n; i++) { const mid = 1 - Math.abs(i - (n - 1) / 2) / ((n - 1) / 2 + .01); tg.push(clamp(Math.round(1 + mid * (v.maxH - 1) * nmRand(.6, 1.05) + (lvl > 0 && Math.random() < .4 ? 1 : 0)), 1, v.maxH)); }
     if (v.tur) { tg[0] = Math.max(tg[0], v.maxH - 1); tg[n - 1] = Math.max(tg[n - 1], v.maxH - 1); }
-    s.tg = tg; s.h = tg.map(() => 0); s.tide = 0; s.crabT = 4; s.crab = null; s.complete = 0; NM.msg = 'Tap to drop sand where the blueprint shows!'; }
+    s.tg = tg; s.h = tg.map(() => 0); s.tide = 0; s.crabT = 4 / Math.max(.3, v.crab || 1); s.crab = null; s.rub = tg.map(() => 0); s.crumb = []; s.complete = 0; NM.msg = 'Tap to drop sand where the blueprint shows!'; }
   function bucketX(G) { const L = G.x0 + G.cw * .5, R = G.x0 + G.cw * (NM.v.cols - .5), span = R - L, sp = NM.v.sp * G.k * (1 + s.done * .12), d = (s.bt * sp) % (span * 2); return { x: L + (d < span ? d : span * 2 - d), dir: d < span ? 1 : -1, sp, L, R }; }
   function drop() { if (s.fin > 0 || s.complete > 0 || s.fall) return; const G = geo(NM.w, NM.h), b = bucketX(G), ci = Math.floor((b.x - G.x0) / G.cw); if (ci < 0 || ci >= NM.v.cols) return; s.fall = { ci, t: 0, x: b.x }; Sfx.whee ? Sfx.whee() : Sfx.click(); }
   function land(ci) { const G = geo(NM.w, NM.h), x = G.x0 + (ci + .5) * G.cw, y = G.base - s.h[ci] * G.bh;
-    if (s.h[ci] >= s.tg[ci]) { s.miss++; s.oops = 1; Sfx.bad(); nmPop(x, y - 20, 'Too tall! It crumbled', '#ffb0a0'); nmBurst(x, y - 10, ['#e8c890', '#d4b070'], 8); NM.msg = 'Only fill columns the blueprint shows!'; return; }
-    s.h[ci]++; s.pat.push({ ci, t: 0 }); Sfx.tone(300 + s.h[ci] * 60, .08, 'triangle', .05, 240); nmBurst(x, y - G.bh * .5, ['#e8c890', '#f4dca8'], 5);
+    if (s.h[ci] >= s.tg[ci]) {   /* sand on an already-complete tower: it collapses into a painted crumble and its progress resets */
+      const oh = s.h[ci]; for (let j = 0; j < oh; j++) for (let q = 0; q < 3; q++) s.crumb.push({ x: x + nmRand(-G.cw * .3, G.cw * .3), y: G.base - (j + .5) * G.bh, vx: nmRand(-90, 90) * G.k, vy: nmRand(-140, 20), r: nmRand(0, 6), w: nmRand(.14, .26) * G.cw, t: 0 });
+      s.h[ci] = 0; s.rub[ci] = 1; s.miss += 2; s.oops = 1.2; s.shake = .4; Sfx.bad(); nmPop(x, y - 30, 'Too much sand! Tower collapsed', '#ffb0a0'); nmBurst(x, y - 10, ['#e8c890', '#d4b070', '#b08a50'], 14); NM.msg = 'Too much sand! Tower collapsed. Only fill what the blueprint shows!'; return; }
+    s.h[ci]++; s.rub[ci] = 0; s.pat.push({ ci, t: 0 }); Sfx.tone(300 + s.h[ci] * 60, .08, 'triangle', .05, 240); nmBurst(x, y - G.bh * .5, ['#e8c890', '#f4dca8'], 5);
     if (s.h[ci] === s.tg[ci]) nmPop(x, y - G.bh - 14, '✓', '#7ad07a');
     if (s.h.every((h, i) => h === s.tg[i])) { s.done++; s.complete = 1.8; s.cheer = 1.8; Sfx.mgWin ? Sfx.mgWin() : Sfx.good(); nmPop(G.W / 2, G.track - 14, s.done >= NM.v.goal ? 'The finest castle on the beach!' : 'Castle ' + s.done + ' built!', '#ffe27a'); nmBurst(G.W / 2, G.base - G.bh * 2, ['#ffe27a', '#ff8aa5', '#7fd0e8', '#ffffff'], 14, true); NM.msg = s.done + '/' + NM.v.goal + ' castles'; } }
   const g = {
@@ -15015,19 +15022,19 @@ wgAdd('beach_sand', (() => {
     },
     tick(dt) {
       const v = NM.v, G = geo(NM.w, NM.h); s.t += dt; s.cheer = Math.max(0, s.cheer - dt); s.oops = Math.max(0, s.oops - dt); s.waveT = Math.max(0, s.waveT - dt);
-      for (const p of s.pat) p.t += dt; s.pat = s.pat.filter(p => p.t < .3);
+      for (const p of s.pat) p.t += dt; s.pat = s.pat.filter(p => p.t < .3); s.shake = Math.max(0, (s.shake || 0) - dt); for (const q of s.crumb) { q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 700 * dt; q.r += q.vx * dt * .05; } s.crumb = s.crumb.filter(q => q.t < .9);
       if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'King of the sandcastles!'); return; }
       if (s.complete > 0) { s.complete -= dt; s.tide = Math.max(0, s.tide - dt * .5); if (s.complete <= 0) { if (s.done >= v.goal) s.fin = .5; else newCastle(); } return; }
       s.bt += dt; if (s.fall) { s.fall.t += dt; if (s.fall.t >= .28) { const ci = s.fall.ci; s.fall = null; land(ci); } }
       s.tide += dt / (v.tide * Math.max(.7, 1 - s.done * .12)); if (s.tide >= 1) { s.washes++; s.miss++; s.waveT = 1; s.tide = .45; s.h = s.h.map(h => Math.max(0, h - 1)); Sfx.bad(); nmPop(G.W / 2, G.base - 40, 'Splash! The tide washed the tops away', '#ffffff'); NM.msg = 'Hurry before the next wave!'; }
       if (v.crab && !s.complete) { if (!s.crab) { s.crabT -= dt; if (s.crabT <= 0) { const from = Math.random() < .5 ? -1 : 1; s.crab = { x: from < 0 ? -30 : G.W + 30, dir: -from, tgt: Math.floor(Math.random() * v.cols), t: 0, gone: 0 }; } }
-        else { const cr = s.crab, tx = G.x0 + (cr.tgt + .5) * G.cw; if (cr.gone) { cr.x += cr.gone * 260 * dt; if (cr.x < -60 || cr.x > G.W + 60) { s.crab = null; s.crabT = nmRand(3, 5); } }
+        else { const cr = s.crab, tx = G.x0 + (cr.tgt + .5) * G.cw; if (cr.gone) { cr.x += cr.gone * 260 * dt; if (cr.x < -60 || cr.x > G.W + 60) { s.crab = null; s.crabT = nmRand(3, 5) / Math.max(.3, v.crab || 1); } }
           else { cr.x += Math.sign(tx - cr.x) * 70 * G.k * dt; if (Math.abs(tx - cr.x) < 3) { cr.t += dt; if (cr.t > 1.4) { if (s.h[cr.tgt] > 0) { s.h[cr.tgt]--; s.miss++; Sfx.bad(); nmPop(tx, G.base - s.h[cr.tgt] * G.bh - 20, 'Crab stole some sand!', '#ffb0a0'); } cr.gone = cr.dir; } } } } }
     },
     down(x, y) { const G = geo(NM.w, NM.h); if (s.crab && !s.crab.gone && nmDist(x, y, s.crab.x, G.base - 14 * G.k) < 46 * G.k) { s.crab.gone = x < G.W / 2 ? -1 : 1; s.shoos++; Sfx.pop(); nmPop(s.crab.x, G.base - 50 * G.k, 'Shoo!', '#ffe27a'); return; } drop(); },
     act(on) { if (on) drop(); },
     acc() { return clamp(s.done / NM.v.goal * .88 + (s.done >= NM.v.goal ? .12 : 0) - s.miss * .04, 0, 1); },
-    hud() { return { right: '🏰 ' + s.done + '/' + NM.v.goal }; },
+    hud() { return { right: '🏰 ' + s.done + '/' + NM.v.goal + ' · ▮' + s.h.filter((h, i) => h === s.tg[i]).length + '/' + s.tg.length }; },
     timeUp() { nmEnd(g.acc(), s.done >= NM.v.goal ? 'King of the sandcastles!' : 'A lovely day of building'); },
     draw(c, W, H) {
       const G = geo(W, H), t = s.t, v = NM.v, n = v.cols, k = G.k;
@@ -15042,6 +15049,10 @@ wgAdd('beach_sand', (() => {
         c.save(); c.translate(x + G.cw / 2, y + G.bh); c.scale(sq, 2 - sq); c.fillStyle = j % 2 ? '#e8c890' : '#dcb878'; c.strokeStyle = '#b08a50'; c.lineWidth = 2; c.beginPath(); c.moveTo(-G.cw * .44, 0); c.lineTo(-G.cw * .4, -G.bh); c.lineTo(G.cw * .4, -G.bh); c.lineTo(G.cw * .44, 0); c.closePath(); c.fill(); c.stroke(); c.strokeStyle = 'rgba(176,138,80,.5)'; c.beginPath(); c.moveTo(-G.cw * .38, -G.bh * .5); c.lineTo(G.cw * .38, -G.bh * .5); c.stroke(); c.restore(); }
         const top = G.base - s.h[i] * G.bh; if (s.h[i] && s.h[i] === s.tg[i]) { if (v.tur && s.tg[i] >= v.maxH - 1) { c.fillStyle = '#d8a868'; c.strokeStyle = '#b08a50'; c.beginPath(); c.moveTo(x + G.cw * .14, top); c.lineTo(x + G.cw / 2, top - G.bh * 1.2); c.lineTo(x + G.cw * .86, top); c.fill(); c.stroke(); } else { c.fillStyle = '#dcb878'; for (let q = 0; q < 3; q++) c.fillRect(x + G.cw * (.12 + q * .3), top - G.bh * .3, G.cw * .16, G.bh * .3); }
           if (s.complete > 0 || i === Math.floor(n / 2)) { c.strokeStyle = '#8a6a4a'; c.lineWidth = 2; c.beginPath(); c.moveTo(x + G.cw / 2, top - (v.tur ? G.bh * 1.2 : G.bh * .3)); c.lineTo(x + G.cw / 2, top - G.bh * 1.6 - 20); c.stroke(); c.fillStyle = ['#ff8aa5', '#7fd0e8', '#ffe27a'][s.done % 3]; c.beginPath(); c.moveTo(x + G.cw / 2, top - G.bh * 1.6 - 20); c.lineTo(x + G.cw / 2 + 16 + Math.sin(t * 6) * 2, top - G.bh * 1.6 - 14); c.lineTo(x + G.cw / 2, top - G.bh * 1.6 - 8); c.fill(); } } }
+      /* painted rubble where a tower collapsed + flying crumbs */
+      for (let i = 0; i < n; i++) if (s.rub[i]) { const x = G.x0 + (i + .5) * G.cw; c.fillStyle = '#d4b070'; c.strokeStyle = '#b08a50'; c.lineWidth = 2; c.beginPath(); c.moveTo(x - G.cw * .46, G.base); c.quadraticCurveTo(x - G.cw * .2, G.base - G.bh * .55, x, G.base - G.bh * .42); c.quadraticCurveTo(x + G.cw * .22, G.base - G.bh * .5, x + G.cw * .46, G.base); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = '#e8c890'; for (let q = 0; q < 4; q++) { c.save(); c.translate(x + (q - 1.5) * G.cw * .2, G.base - G.bh * (.12 + (q % 2) * .16)); c.rotate(q * 1.3); rr(c, -G.cw * .07, -G.bh * .09, G.cw * .14, G.bh * .18, 2); c.fill(); c.stroke(); c.restore(); } }
+      for (const q of s.crumb) { c.save(); c.globalAlpha = Math.min(1, (.9 - q.t) * 3); c.translate(q.x, q.y); c.rotate(q.r); c.fillStyle = '#dcb878'; c.strokeStyle = '#b08a50'; c.lineWidth = 1.6; rr(c, -q.w / 2, -q.w * .35, q.w, q.w * .7, 3); c.fill(); c.stroke(); c.restore(); }
       // shells + starfish decoration
       for (let i = 0; i <= n; i++) { nmText(c, i % 2 ? '🐚' : '⭐', G.x0 + i * G.cw, G.base + 16 * k, 12 * k, '#000', 'center'); }
       // tide
@@ -15213,11 +15224,13 @@ wgAdd('beach_dive', (() => {
     { name: 'Wobbly Board', d: 0, desc: 'The springy board makes every dive different: the poses come at uneven times!', D: 6.0, w: .9, dives: 3, wob: 1 },
     { name: 'Encore Dives', d: 0, desc: 'Four dives, each one quicker than the last!', D: 6.4, w: 1.0, dives: 4, faster: 1 }
   ];
+  const PS = 1 / .75;   /* pose commands 25% slower: longer fall (D) and longer window (w) in every variation */
+  VARS.forEach(v => { v.D *= PS; v.w *= PS; });
   let s = null;
   function geo(W, H) { const G = wkGeo(W, H); let bar = wkBar(G, 6, 3); if (!G.port) { const x0 = W * .64, bw = (W - 10 - x0 - 6) / 2, bh = Math.min(52, (H - G.top - 16 - 12) / 3); bar = { y0: H, btns: Array.from({ length: 6 }, (_, i) => ({ x: x0 + (i % 2) * (bw + 6), y: G.top + 8 + Math.floor(i / 2) * (bh + 6), w: bw, h: bh })) }; }
     const ay = G.top + (G.port ? 44 * G.k : 26), by = G.port ? bar.y0 - 8 : H - 6; if (!G.port) W = W * .62; const poolH = G.port ? 64 * G.k : clamp((by - ay) * .2, 26, 50);
     return Object.assign(G, { SW: W, bar, ay, by, poolY: by - poolH, poolH, tx: G.port ? W * .3 : W * .26, ty: ay + (G.port ? 30 : 16) * G.k, fx: G.port ? W * .46 : W * .44, cs: G.port ? .55 * G.k : clamp((by - ay) / 300, .32, .62) * .8, phx: G.port ? W - 60 * G.k : W * .8 }); }
-  function newDive() { const v = NM.v, n = s.dive; let D = v.D; if (v.faster) D = v.D - n * .45; const seq = nmShuffle(POSES.map((p, i) => i)).slice(0, 5); const times = [];
+  function newDive() { const v = NM.v, n = s.dive; let D = v.D; if (v.faster) D = v.D - n * .45 * PS; const seq = nmShuffle(POSES.map((p, i) => i)).slice(0, 5); const times = [];
     for (let i = 0; i < 5; i++) times.push(D * (.1 + i * .17) + (v.wob ? nmRand(-.05, .05) * D : 0)); s.d = { D, seq, times, res: Array(5).fill(0), f: 0 }; s.ph = 'bounce'; s.pt = 1.3; s.pose = -1; s.poseT = 0; if (v.shuf || !s.order) s.order = v.shuf ? nmShuffle([0, 1, 2, 3, 4, 5]) : [0, 1, 2, 3, 4, 5]; }
   function cur() { if (s.ph !== 'fall') return -1; const d = s.d, w = NM.v.w * (d.D / NM.v.D); for (let i = 0; i < 5; i++) if (!d.res[i] && d.f >= d.times[i] && d.f <= d.times[i] + w) return i; return -1; }
 
@@ -15350,7 +15363,7 @@ wgAdd('beach_dive', (() => {
     // flailing while falling between poses
     rot = Math.sin(t * 9) * .22; o.pawUp = Math.sin(t * 14) > 0 ? 1 : 0; c.save(); c.rotate(rot); drawCat(c, 0, 55 * cs, cs, cat, o); c.restore(); }
   const g = {
-    cafe: 'beach', short: 'High Dive', icon: '📸', title: 'High Dive Photo Shoot', wname: 'High Dive Photo', sub: 'Strike 5 poses before the splash', dur: 60, action: '', go: 'Smile!', vars: VARS,
+    cafe: 'beach', short: 'High Dive', icon: '📸', title: 'High Dive Photo Shoot', wname: 'High Dive Photo', sub: 'Strike 5 poses before the splash', dur: 75, action: '', go: 'Smile!', vars: VARS,
     ticket: 'High Dive!', done: 'Front-page photos!',
     help: 'The cat bounces off a very high trampoline toward the pool. On the way down the photographer calls 5 poses. Tap the matching button and the cat strikes that pose for the photo: spin, cannonball, flip, superman, loaf or star!',
     help2: 'Wrong pose or too slow and the photographer falls over with a blurry shot! Five great photos per dive and the crew cheers.',
@@ -15719,15 +15732,18 @@ wgAdd('tokyo_train', (() => {
     else { let r = byCol('red'), b = byCol('blue'); if (Math.abs(r - b) < 2 && Math.random() < .7) { const pc = Math.random() < .5 ? 'red' : 'blue', tr = s.trains.find(q => q.col === pc); for (let q = 0; q < 2; q++) { const i = tr.seats.findIndex(o => o.k !== 'cat'); if (i >= 0) tr.seats[i] = occ(1).k === 'cat' ? occ(1) : { k: 'cat', cat: Object.assign({}, s.pool[0], { color: 'cream', outfit: null }) }; } r = byCol('red'); b = byCol('blue'); }
       s.count = r > b ? 'Red' : b > r ? 'Blue' : 'Same'; s.opts = ['Red', 'Blue', 'Same', '?']; } }
   function nOpts(n) { const set = new Set([n]); for (const q of nmShuffle([n - 2, n - 1, n + 1, n + 2, n + 3, n - 3]).filter(q => q >= 0)) { if (set.size >= 4) break; set.add(q); } return [...set].sort((a, b) => a - b); }
-  function trainLen(G, tr) { return tr.cars * (tr.back ? 46 : 64) * G.z + 30 * G.z; }
-  function trainX(G, tr) { const L = trainLen(G, tr), D = G.ww + L + 40, u = (s.tt - tr.t0) / NM.v.T; return tr.dir > 0 ? G.wx - L - 20 + u * D : G.wx + G.ww + 20 - u * D; }
+  const BIG = 1.25, SLOW = .8;   /* trains 25% bigger, 20% slower (px/s) */
+  function trainLen(G, tr) { return (tr.cars * (tr.back ? 46 : 64) + 30) * G.z * BIG; }
+  /* seconds to cross: the pre-change time T was for the old (shorter) trains; keep px/s at SLOW x the old speed */
+  function trainDur(G, tr) { const Lo = (tr.cars * (tr.back ? 46 : 64) + 30) * G.z, Do = G.ww + Lo + 40, Dn = G.ww + trainLen(G, tr) + 40; return NM.v.T * Dn / Do / SLOW; }
+  function trainX(G, tr) { const L = trainLen(G, tr), D = G.ww + L + 40, u = (s.tt - tr.t0) / trainDur(G, tr); return tr.dir > 0 ? G.wx - L - 20 + u * D : G.wx + G.ww + 20 - u * D; }
   function drawOcc(c, o, x, y, w, h, t) { c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.fillStyle = '#f4f0e0'; c.fillRect(x, y, w, h);
     if (o.k === 'cat') drawCat(c, x + w / 2, y + h * 1.55, h / 52, o.cat, { t, noShadow: true, mood: 'happy' });
     else if (o.k === 'dog') { const cx = x + w / 2, cy = y + h * .62, r = h * .36; c.fillStyle = '#a8784a'; circ(c, cx, cy, r); c.fill(); c.fillStyle = '#6a4a2a'; ell(c, cx - r, cy, r * .35, r * .7); c.fill(); ell(c, cx + r, cy, r * .35, r * .7); c.fill(); c.fillStyle = '#2a1a1a'; circ(c, cx - r * .35, cy - r * .1, r * .13); c.fill(); circ(c, cx + r * .35, cy - r * .1, r * .13); c.fill(); ell(c, cx, cy + r * .3, r * .22, r * .15); c.fill(); }
     else if (o.k === 'bear') { const cx = x + w / 2, cy = y + h * .62, r = h * .33; c.fillStyle = '#c89a6a'; circ(c, cx - r * .8, cy - r * .8, r * .4); c.fill(); circ(c, cx + r * .8, cy - r * .8, r * .4); c.fill(); circ(c, cx, cy, r); c.fill(); c.fillStyle = '#f0d8b8'; ell(c, cx, cy + r * .3, r * .45, r * .32); c.fill(); c.fillStyle = '#2a1a1a'; circ(c, cx - r * .35, cy - r * .15, r * .11); c.fill(); circ(c, cx + r * .35, cy - r * .15, r * .11); c.fill(); }
     else if (o.k === 'bag') { c.fillStyle = '#5a7ab0'; rr(c, x + w * .2, y + h * .4, w * .6, h * .55, 3); c.fill(); c.strokeStyle = '#3a4a7a'; c.lineWidth = 1.5; c.stroke(); c.beginPath(); c.arc(x + w / 2, y + h * .4, w * .12, Math.PI, 0); c.stroke(); }
     c.restore(); }
-  function drawTrain(c, G, tr, t) { const z = G.z, cw = (tr.back ? 46 : 64) * z, chh = (tr.back ? 26 : 36) * z, y = (tr.back ? G.by : G.fy) - chh - 4 * z, x0 = trainX(G, tr), col = tr.col === 'red' ? '#e0484e' : '#3f78d0';
+  function drawTrain(c, G, tr, t) { const z = G.z * BIG, cw = (tr.back ? 46 : 64) * z, chh = (tr.back ? 26 : 36) * z, y = (tr.back ? G.by : G.fy) - chh - 4 * z, x0 = trainX(G, tr), col = tr.col === 'red' ? '#e0484e' : '#3f78d0';
     for (let i = 0; i < tr.cars; i++) { const x = x0 + (tr.dir > 0 ? (tr.cars - 1 - i) : i) * cw + 15 * z; if (x > G.wx + G.ww + 10 || x + cw < G.wx - 10) continue;
       c.fillStyle = '#f4f4f8'; rr(c, x + 1, y, cw - 2, chh, 6 * z); c.fill(); c.fillStyle = col; c.fillRect(x + 1, y + chh * .72, cw - 2, chh * .14); c.strokeStyle = '#6a6a7a'; c.lineWidth = 1.5; rr(c, x + 1, y, cw - 2, chh, 6 * z); c.stroke();
       for (let q = 0; q < 3; q++) { const ww2 = (cw - 10 * z) / 3 - 3 * z, wx2 = x + 5 * z + q * (ww2 + 3 * z), wy2 = y + chh * .14, wh2 = chh * .5; drawOcc(c, tr.seats[i * 3 + q], wx2, wy2, ww2, wh2, t + i + q); c.strokeStyle = '#3a3a4a'; c.lineWidth = 1.2; c.strokeRect(wx2, wy2, ww2, wh2); } }
@@ -15735,7 +15751,7 @@ wgAdd('tokyo_train', (() => {
     const L = x0 + 15 * z, R = x0 + 15 * z + tr.cars * cw; nose(tr.dir > 0 ? R : L, tr.dir); nose(tr.dir > 0 ? L : R, -tr.dir); }
   function track(c, G, y, back) { const z = G.z; c.fillStyle = back ? '#9a8a7a' : '#7a6a5a'; c.fillRect(G.wx, y - 1, G.ww, 6 * z); c.fillStyle = '#5a4a3a'; for (let x = G.wx; x < G.wx + G.ww; x += 12 * z) c.fillRect(x, y + 2 * z, 7 * z, 4 * z); c.strokeStyle = '#4a4a56'; c.lineWidth = 2; c.beginPath(); c.moveTo(G.wx, y); c.lineTo(G.wx + G.ww, y); c.stroke(); }
   const g = {
-    cafe: 'tokyo', short: 'Bullet Train', icon: '🚄', title: 'Bullet Train Window', wname: 'Bullet Train', sub: 'Two trains, two railways: count the cats', dur: 75, action: '', go: 'All aboard!', vars: VARS,
+    cafe: 'tokyo', short: 'Bullet Train', icon: '🚄', title: 'Bullet Train Window', wname: 'Bullet Train', sub: 'Two trains, two railways: count the cats', dur: 90, action: '', go: 'All aboard!', vars: VARS,
     ticket: 'Bullet Train!', done: 'Sharp eyes, conductor!',
     help: 'Two bullet trains race past on different railways, full of passengers! Read the question, count the right cats in the windows, then tap your answer.',
     help2: 'Tunnels, trees and the other train get in the way, and dogs and teddy bears ride along too. Only count the cats the question asks for!',
@@ -15743,8 +15759,8 @@ wgAdd('tokyo_train', (() => {
     bg(c, W, H) { const G = geo(W, H); nmGrad(c, 0, 0, W, H, [[0, '#f2ece0'], [1, '#e2d6c2']]); c.fillStyle = '#8a8a96'; rr(c, G.wx - 6, G.wy - 6, G.ww + 12, G.wh + 12, 22); c.fill(); c.fillStyle = '#b8b8c4'; rr(c, G.wx - 3, G.wy - 3, G.ww + 6, G.wh + 6, 20); c.fill(); },
     tick(dt) { const v = NM.v, G = geo(NM.w, NM.h); s.t += dt; if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'Sharp eyes, conductor!'); return; }
       if (s.fb > 0) { s.fb -= dt; if (s.fb <= 0) { s.rd++; if (s.rd >= v.R) { s.fin = .8; Sfx.mgWin ? Sfx.mgWin() : Sfx.good(); } else round(); } return; }
-      if (s.ph === 'pass') { const was = s.tt; s.tt += dt; if (Math.floor(was * 2) !== Math.floor(s.tt * 2) && s.tt < v.T) Sfx.tone(120, .08, 'sine', .015, 90);
-        if (s.trains.every(tr => s.tt - tr.t0 > v.T)) { s.ph = 'ask'; Sfx.tone(660, .1, 'triangle', .04, 880); } } },
+      if (s.ph === 'pass') { const was = s.tt; s.tt += dt; if (Math.floor(was * 2) !== Math.floor(s.tt * 2) && s.tt < v.T / SLOW) Sfx.tone(120, .08, 'sine', .015, 90);
+        if (s.trains.every(tr => s.tt - tr.t0 > trainDur(G, tr))) { s.ph = 'ask'; Sfx.tone(660, .1, 'triangle', .04, 880); } } },
     down(x, y) { if (s.fin > 0 || s.fb > 0 || s.ph !== 'ask') return; const G = geo(NM.w, NM.h), j = G.bar.btns.findIndex(b => wkIn(b, x, y, 3)); if (j < 0 || s.opts[j] === '?') return; const a = s.opts[j]; s.ans = a; s.fb = 1.2;
       const ok = a === s.count, near = typeof a === 'number' && Math.abs(a - s.count) === 1; s.score += ok ? 1 : near ? .3 : 0;
       if (ok) { Sfx.good(); nmPop(G.wx + G.ww / 2, G.wy + G.wh / 2, typeof a === 'number' ? 'Yes! ' + a + '!' : 'Yes! ' + a + '!', '#ffffff'); } else { Sfx.bad(); nmPop(G.wx + G.ww / 2, G.wy + G.wh / 2, 'It was ' + s.count + '!', '#ffb0a0'); } },
