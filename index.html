@@ -4787,7 +4787,7 @@ function pauseCheckpoint(){
  writeSave();const d=loadSave();if(!d)return false;d.day=G.day;d.checkpoint={hearts:G.hearts,remaining,dayTotal:G.dayTotal,spawned:G.spawned,stats:{...G.stats},dayStartScore:G.dayStartScore};writeRaw(d);return true;
 }
 function pauseToMenu(){if(!pauseCheckpoint()){toast('Could not save. Please resume instead.');return;}closePurr(true);closeWrongSpill(true);closeSpill(true);WM.active=false;WM.hiddenForPause=false;$('#worldMap').classList.add('hidden');resumeGame();['#barista','#minigame','#latte','#money','#unlock'].forEach(s=>$(s).classList.add('hidden'));CP.active=false;CP.cats=[];MG.phase='off';MO.phase='off';LA.active=false;$('#btnMenu').click();}
-function restoreCheckpoint(){const p=G.resumeCheckpoint;if(!p)return;G.resumeCheckpoint=null;G.hearts=clamp(p.hearts||D().hearts,1,D().hearts);G.toSpawn=Math.max(0,Math.floor(p.remaining)||0);G.dayTotal=Math.max(G.toSpawn,Math.floor(p.dayTotal)||G.toSpawn);G.spawned=Math.max(0,Math.floor(p.spawned)||0);G.dayStartScore=Math.max(0,Number(p.dayStartScore)||0);G.stats={...G.stats,...p.stats};G.spawnTimer=.5;toast('Day resumed — completed visits and earnings kept.');}
+function restoreCheckpoint(){const p=G.resumeCheckpoint;if(!p)return;G.resumeCheckpoint=null;G.hearts=clamp(p.hearts||D().hearts,1,10);G.toSpawn=Math.max(0,Math.floor(p.remaining)||0);G.dayTotal=Math.max(G.toSpawn,Math.floor(p.dayTotal)||G.toSpawn);G.spawned=Math.max(0,Math.floor(p.spawned)||0);G.dayStartScore=Math.max(0,Number(p.dayStartScore)||0);G.stats={...G.stats,...p.stats};G.spawnTimer=.5;toast('Day resumed — completed visits and earnings kept.');}
 function initPause(){
  $('#btnPause').onclick=()=>G.paused?resumeGame():pauseGame();$('#pauseResume').onclick=resumeGame;
  $('#pauseMap').onclick=()=>{$('#wmHeading').textContent='World map · view only';openWorldMap();};
@@ -4967,7 +4967,7 @@ function drawHUDMobile(c) {
   let x = 6; const dayT = `Day ${G.day}`, scT = `Score ${G.score}`;
   let w = c.measureText(dayT).width + 26; pill(x, w); c.fillStyle = '#c25b84'; c.fillText(dayT, x + 13, 29); x += w + 6;
   w = c.measureText(scT).width + 26; pill(x, w, 1); c.fillStyle = '#5a3d4a'; c.fillText(scT, x + 13, 29); x += w + 6;
-  { const nH = D().hearts, sp = nH > 5 ? 16 : 23, hs = nH > 5 ? 15 : 19; pill(x, 134); const x0 = x + (134 - sp * (nH - 1)) / 2; for (let i = 0; i < nH; i++) drawHeartIcon(c, x0 + i * sp, 25, hs, i < G.hearts ? '#f06292' : '#ead6dd'); x += 140; }
+  { const nH = Math.max(D().hearts, G.hearts), sp = nH > 7 ? 13 : nH > 5 ? 16 : 23, hs = nH > 7 ? 12 : nH > 5 ? 15 : 19; pill(x, 134); const x0 = x + (134 - sp * (nH - 1)) / 2; for (let i = 0; i < nH; i++) drawHeartIcon(c, x0 + i * sp, 25, hs, i < G.hearts ? '#f06292' : '#ead6dd'); x += 140; }
   { const dw = drawDiffTag(c, x, 7, 32, true); x += dw + 6; }
   { const mT = fmt$(G.money || 0); w = c.measureText(mT).width + 44; pill(x, w); drawMoneyIcon(c, 25, x + 17, 23, 0.7); c.fillStyle = '#4f8a4a'; c.fillText(mT, x + 32, 29); x += w + 6; }
   const left = G.toSpawn + customers.filter(q => q.state !== 'leaving').length, gT = `Guests ${left}/${G.dayTotal}`;
@@ -5036,7 +5036,7 @@ function drawHUD(c) {
   c.font = 'bold 18px ' + FONT;
   pill(14, 96); c.fillStyle = '#c25b84'; c.fillText(`Day ${G.day}`, 34, 38);
   pill(120, 160, 1); c.fillStyle = '#5a3d4a'; c.fillText(`Score ${G.score}`, 140, 38);
-  { const nH = D().hearts, sp = nH > 5 ? 20 : 29, hs = nH > 5 ? 17 : 22; pill(290, 168); const x0 = 290 + (168 - sp * (nH - 1)) / 2; for (let i = 0; i < nH; i++) drawHeartIcon(c, x0 + i * sp, 33, hs, i < G.hearts ? '#f06292' : '#ead6dd'); }
+  { const nH = Math.max(D().hearts, G.hearts), sp = nH > 7 ? 16 : nH > 5 ? 20 : 29, hs = nH > 7 ? 14 : nH > 5 ? 17 : 22; pill(290, 168); const x0 = 290 + (168 - sp * (nH - 1)) / 2; for (let i = 0; i < nH; i++) drawHeartIcon(c, x0 + i * sp, 33, hs, i < G.hearts ? '#f06292' : '#ead6dd'); }
   drawDiffTag(c, 768, 14, 34);
   pill(468, 150); c.fillStyle = '#5a3d4a';
   const left = G.toSpawn + customers.filter(x => x.state !== 'leaving').length;
@@ -7267,7 +7267,7 @@ function loadSave() {
     if(!PICK_IDS.includes(d.barista)){d.barista='momo';try{localStorage.setItem(SAVE_KEY,JSON.stringify(d));}catch(e){}}
     const day = Math.floor(Number(d.day)), score = Math.floor(Number(d.score));
     if (!(day >= 1 && day < 10000) || !(score >= 0 && Number.isFinite(score))) throw new Error('bad values');
-    return { v: SAVE_V, day, score, hearts: clamp(Math.floor(Number(d.hearts)) || 5, 1, 7), diff: DIFF[d.diff] ? d.diff : 'normal', barista: PICK_IDS.includes(d.barista) ? d.barista : 'momo',
+    return { v: SAVE_V, day, score, hearts: clamp(Math.floor(Number(d.hearts)) || 5, 1, 10), diff: DIFF[d.diff] ? d.diff : 'normal', barista: PICK_IDS.includes(d.barista) ? d.barista : 'momo',
       actions: Array.isArray(d.actions) ? d.actions : [], music: Music.MODES.includes(d.music) ? d.music : 'auto', best: Math.max(0, Math.floor(Number(d.best)) || 0), ts: d.ts || 0, money: Math.max(0, Math.floor(Number(d.money)) || 0),
       checkpoint: d.checkpoint && typeof d.checkpoint === 'object' ? d.checkpoint : null, spillUntil: clamp(Math.floor(Number(d.spillUntil)) || 3, 1, 4),
       purrStreak: clamp(Math.floor(Number(d.purrStreak)) || 0, 0, 2), purrAura: clamp(Number(d.purrAura) || 0, 0, 60), purrMultiplier: clamp(Number(d.purrMultiplier) || 1, 1, 1.75),
@@ -11080,10 +11080,13 @@ function whSize() {
   S = Math.max(170, Math.floor(S)); WH.size = S; WH.dpr = Math.min(devicePixelRatio || 1, 2);
   cv.style.width = S + 'px'; cv.style.height = S + 'px'; cv.width = Math.round(S * WH.dpr); cv.height = Math.round(S * WH.dpr); WH.ctx = cv.getContext('2d');
 }
-function whCanOpen() { return whOn() && nmCanStart(); }
+/* round 3: the wheel stays open the whole cafe day (any step of serving); only full-screen overlays make it wait a moment */
+function whFree() { return V.enabled && G.state === 'play' && !G.paused && !NM.active && !MP.active && !FN.active && !WM.active && !LA.active && SC.phase !== 'play' && !(V.modal && V.modal !== 'wheel') && !(typeof LT !== 'undefined' && LT.active) && !['purr', 'spill', 'wrongspill'].includes(G.mode) && !(typeof tokyoMochiNow === 'function' && tokyoMochiNow()); }
+function whCanOpen() { return whOn() && whFree(); }
 function whOpen() {
   if (!whOn()) return false;
-  if (!whCanOpen()) { if (G.loc === 'tokyo' && typeof tokyoMochiNow === 'function' && tokyoMochiNow()) toast('🍡 Finish the mochi bento first, then spin!'); return false; }
+  if (!whCanOpen()) { if (G.state === 'play' && !G.paused && !NM.active) { WH.want = true; toast(G.loc === 'tokyo' && typeof tokyoMochiNow === 'function' && tokyoMochiNow() ? '🍡 Finish the mochi bento and the wheel opens right after!' : '🎡 The wheel opens as soon as this little moment ends!'); } return false; }
+  WH.want = false;
   whInstall(); WH.wedges = whWedges(G.loc); WH.open = true; WH.phase = 'idle'; WH.conf = []; WH.landT = 0; WH.pick = null; WH.flap = 0;
   WH.seg = -1; V.modal = 'wheel'; vShowModal('wheel'); whSize(); whUI(); whDraw(); Sfx.whooshOpen && Sfx.whooshOpen(); return true;
 }
@@ -11264,6 +11267,7 @@ vHud = function () {
 const whTick0 = vTick;
 vTick = function (dt) {
   if (WH.open) { try { whKick(); } catch (e) { try { whFailSafe(); } catch (_) {} } return; }
+  if (WH.want) { if (!whOn() || G.state !== 'play') WH.want = false; else if (whCanOpen()) whOpen(); }
   if (V.enabled && whOn() && !NM.run.pending) NM.run.next = 1e9;
   whTick0(dt);
 };
@@ -11286,6 +11290,34 @@ vVisit = function (id, day) {
   if (V.enabled && whOn(id) && seenOld) vTip('wh_' + id, whTipText(id));
 };
 window.WHL = { WH, open: whOpen, spin: whSpin, close: whClose, go: whGo, tok: whTok, setTok: whTokSet, wedges: () => WH.wedges.slice(), ff(sec) { for (let i = 0; i < Math.round(sec / .05); i++) { if (!WH.open) break; whTick(.05); } }, under: () => whUnder(WH.ang), toClient() { const r = $('#whCanvas').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; } };
+
+/* ---------- round 3: wheel games can start from any cafe step, the cafe stays paused while they play, and a WIN gives +1 heart (cap 10) ---------- */
+const WH_HEART_CAP = 10;
+const whGoR3 = whGo; whGo = function () { WH.go = 1; try { return whGoR3.apply(this, arguments); } finally { WH.go = 0; } };
+const whStartR3 = nmStart; nmStart = function (id, opt) { opt = opt || {}; if (WH.go && whFree()) opt = Object.assign({}, opt, { force: true }); return whStartR3.call(this, id, opt); };
+nmDockOn = function () { return V.enabled && nmLocGames(G.loc).length > 0 && G.state === 'play' && !G.paused && !V.modal && !NM.active; };
+function whHeartPop(full) {
+  let el = document.getElementById('whHeartPop');
+  if (!el) { el = document.createElement('div'); el.id = 'whHeartPop'; document.body.appendChild(el);
+    const st = document.createElement('style'); st.textContent = '#whHeartPop{position:fixed;left:50%;top:34%;transform:translate(-50%,0);z-index:60;pointer-events:none;display:none;font:900 30px/1 system-ui,sans-serif;color:#fff;text-align:center;-webkit-text-stroke:2px #8a2a4a;paint-order:stroke fill}' +
+      '#whHeartPop .h{display:inline-block;font-size:64px;-webkit-text-stroke:0;filter:none}#whHeartPop.go{display:block;animation:whHP 1.7s ease-out forwards}' +
+      '@keyframes whHP{0%{opacity:0;transform:translate(-50%,30px) scale(.4)}18%{opacity:1;transform:translate(-50%,0) scale(1.15)}30%{transform:translate(-50%,0) scale(1)}78%{opacity:1;transform:translate(-50%,-10px) scale(1)}100%{opacity:0;transform:translate(-50%,-46px) scale(.9)}}';
+    document.head.appendChild(st); }
+  el.innerHTML = '<span class="h">❤️</span><br>' + (full ? 'Hearts full!' : '+1 heart!'); el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
+}
+function whHeart(id) {
+  const g = NG[id]; if (G.hearts >= WH_HEART_CAP) { toast('❤️ ' + (g ? g.title : 'Bonus') + ' won! Hearts are already full (' + WH_HEART_CAP + ').'); whHeartPop(true); return; }
+  G.hearts = Math.min(WH_HEART_CAP, G.hearts + 1); V.hudStamp = '';
+  try { Sfx.tone(660, .12, 'sine', .05, 880); Sfx.tone(990, .18, 'triangle', .04, 1320, .1); } catch (_) {}
+  toast('❤️ ' + (g ? g.title : 'Bonus') + ' won! +1 heart (' + G.hearts + '/' + WH_HEART_CAP + ')'); whHeartPop(false); try { vHud(); } catch (_) {}
+}
+const whFinR3 = nmFinish; nmFinish = function (skip) {
+  const live = NM.active && !G.paused, ph = NM.phase, res = NM.res, id = NM.id;
+  const out = whFinR3.apply(this, arguments);
+  if (live && !skip && ph === 'result' && res && res.acc >= .55 && !NM.active && G.state === 'play' && whOn()) whHeart(id);
+  return out;
+};
+if (window.NMG) { NMG.finish = nmFinish; NMG.start = nmStart; }
 
 /* =====================================================================
    CREEKSIDE LOG CABIN — Enchanted Forest cafe layout (SMA-7, approved)
@@ -14108,7 +14140,7 @@ global.TitleV3 = {
 (function () {
   'use strict';
   const ORDER = ['home', 'beach', 'tokyo', 'forest', 'egypt', 'neon', 'space', 'diner', 'paris', 'lodge'];
-  const NEW = new Set(['home_boxfort', 'home_yarn', 'beach_volley', 'beach_dive', 'tokyo_train', 'tokyo_lantern', 'forest_leaf', 'forest_mushroom', 'egypt_scarab', 'egypt_sphinx', 'neon_taxi', 'neon_wires', 'space_fuel', 'space_rescue', 'diner_jukebox', 'diner_burger', 'paris_mime', 'paris_waiter', 'lodge_slalom', 'lodge_fish']);
+  const NEW = new Set(['home_boxfort', 'home_yarn', 'beach_volley', 'beach_dive', 'tokyo_train', 'tokyo_lantern', 'forest_leaf', 'forest_river', 'egypt_scarab', 'egypt_sphinx', 'neon_taxi', 'neon_wires', 'space_fuel', 'space_rescue', 'diner_jukebox', 'diner_burger', 'paris_mime', 'paris_waiter', 'lodge_slalom', 'lodge_fish']);
   const S = { el: null, playing: false, raf: 0, last: 0, wrapped: false, best: {}, sheet: null, pz: null, oldP: null };
   const css = `
 #ccGal{position:fixed;inset:0;z-index:10060;display:flex;flex-direction:column;background:#fbeee0;color:#5a3d48;font:600 15px 'Trebuchet MS',sans-serif;-webkit-user-select:none;user-select:none}
@@ -16158,81 +16190,133 @@ wgAdd('forest_leaf', (() => {
   return g;
 })());
 
-/* ---------- Forest · Mushroom Garden (round 2: grow caps ahead of the walking cat) ---------- */
-wgAdd('forest_mushroom', (() => {
+/* ---------- Forest · River Bounce (round 3: replaces Mushroom Garden) — bounce jumping fish off the boat net up to the hungry cats on the cliffs ---------- */
+wgAdd('forest_river', (() => {
   const VARS = [
-    { name: 'Sunny Path', d: 0, desc: 'The cat strolls along by itself. Tap the ground just ahead to grow a bouncy mushroom and boing it over creeks!', gaps: 4, gw: [60, 90], snails: 1, ber: 3, sp: 85 },
-    { name: 'Creek Crossing', d: 0, desc: 'Lots of wide creeks to cross. Grow each mushroom a little before the water!', gaps: 7, gw: [80, 120], snails: 1, ber: 2, sp: 88 },
-    { name: 'Snail Parade', d: 0, desc: 'Slow snails crawl along the path. Bounce over them or the cat trips!', gaps: 3, gw: [60, 100], snails: 6, ber: 2, sp: 88 },
-    { name: 'Berry Bonanza', d: 0, desc: 'Berries float in the air. Place each mushroom just right so the cat bounces through them!', gaps: 4, gw: [70, 110], snails: 2, ber: 7, sp: 88 },
-    { name: 'Quick Paws', d: 0, desc: 'The cat is in a hurry today! Think fast and grow mushrooms early.', gaps: 6, gw: [70, 115], snails: 3, ber: 3, sp: 125 }
+    { name: 'Gentle Stream', d: 0, desc: 'Fish leap out of the river in waves of 1, 2, 3… Slide the boat under them so the net bounces them up to the hungry cats!', g: .8, goal: 10, bad: .12, maxN: 3, gap: .95, drift: 0, picky: 0 },
+    { name: 'Big Waves', d: 0, desc: 'Bigger waves of fish, and faster! Keep that boat moving.', g: 1, goal: 14, bad: .14, maxN: 5, gap: .6, drift: 0, picky: 0 },
+    { name: 'Crab Cove', d: 0, desc: 'Cheeky crabs and an octopus jump too. Let them splash back in: bounce one up and the cats get cross!', g: .85, goal: 10, bad: .38, maxN: 4, gap: .8, drift: 0, picky: 0 },
+    { name: 'Picky Cats', d: 0, desc: 'Left cats only eat ORANGE fish, right cats only BLUE. Hit the net left of centre to bounce left, right of centre to bounce right!', g: .78, goal: 10, bad: .08, maxN: 3, gap: 1.05, drift: 0, picky: 1 },
+    { name: 'Drifting Boat', d: 0, desc: 'The river current keeps pushing your boat. Steer against it!', g: .88, goal: 12, bad: .15, maxN: 4, gap: .8, drift: 1, picky: 0 }
   ];
-  const GY = 250, VY = -500, GRV = 900, AIR = 2 * 500 / 900, VXA = 180;
+  const INK = '#2f2430', FISH = [['#f39a3a', '#ffe0a0', '#e06a2a'], ['#4a9ee0', '#d8f0ff', '#2f6aa8'], ['#f06aa0', '#ffe0ee', '#c84a7a'], ['#7ac05a', '#e8ffd0', '#4a8a3a']];
   let s = null;
-  function geo(W, H) { const G = wkGeo(W, H), z = Math.min((H - G.top - 10) / 300, W / 560), top = G.port ? H * .72 - 250 * z : G.top + 4; return Object.assign(G, { z, top, cam: x => x - (W / z) * .28, X: x => (x - s.cam) * z, Y: y => top + y * z }); }
-  function build() { const v = NM.v, F = nmShuffle([...Array(v.gaps).fill('gap'), ...Array(v.snails).fill('snail'), ...Array(v.ber).fill('ber')]); let x = 420; s.gaps = []; s.snails = []; s.berries = []; s.spots = [];
-    const berArc = (xb, n) => { for (let i = 0; i < n; i++) { const tt = AIR * (.3 + i * .2); s.berries.push({ x: xb + VXA * tt, y: GY - 28 - (-VY * tt - .5 * GRV * tt * tt), got: 0 }); } };
-    for (const f of F) { if (f === 'gap') { const w = nmRand(v.gw[0], v.gw[1]); s.gaps.push({ x, w }); const sp = x - 45; s.spots.push({ x: sp, kind: 'gap' }); if (Math.random() < .5) berArc(sp, 3); x += w + 270; }
-      else if (f === 'snail') { s.snails.push({ x: x + 110, home: x + 110, shell: 0 }); s.spots.push({ x: x + 20, kind: 'snail', sn: s.snails[s.snails.length - 1] }); x += 320; }
-      else { berArc(x, 3); s.spots.push({ x, kind: 'ber' }); x += 300; } }
-    s.end = x + 120; s.tot = s.berries.length; }
-  function inGap(x) { return s.gaps.find(g2 => x > g2.x && x < g2.x + g2.w); }
-  function grow(wx) { const v = NM.v; if (s.cat.st !== 'walk' && s.cat.st !== 'air') return; if (wx < s.cat.x + 12) { nmPop(geo(NM.w, NM.h).X(s.cat.x) + 40, geo(NM.w, NM.h).Y(GY - 90), 'Tap AHEAD of the cat!', '#ffffff'); return; }
-    const gp = inGap(wx); if (gp) wx = gp.x - 8; s.mush = s.mush.filter(m => m.x > s.cat.x - 40); if (s.mush.filter(m => !m.used).length >= 3) s.mush.shift();
-    s.mush.push({ x: wx, g: 0, used: 0, sq: 0 }); s.placed++; Sfx.tone(380, .1, 'triangle', .04, 620); }
-  function drawShroom(c, x, y, z, m) { const gr = Math.min(1, m.g / .25), sq = m.sq > 0 ? Math.sin(m.sq / .3 * Math.PI) * .35 : 0, h = 34 * gr * (1 - sq * .6), w = 30 * gr * (1 + sq);
-    if (gr <= 0) return; c.save(); c.translate(x, y); c.scale(z, z); c.globalAlpha = m.used ? .6 : 1; c.fillStyle = '#f4e8d0'; c.strokeStyle = '#a8946a'; c.lineWidth = 2; rr(c, -6 * gr, -h, 12 * gr, h, 4); c.fill(); c.stroke();
-    wkBlob(c, 0, -h, w, w * .55, '#e0484e', { lw: 2.2 }); c.fillStyle = '#ffffff'; for (const [dx, dy, r] of [[-12, -4, 4], [8, -8, 5], [14, 1, 3], [-2, -12, 3]]) { circ(c, dx * w / 30, -h + dy * w / 30, r * gr); c.fill(); } c.restore(); }
-  function drawSnail(c, x, y, z, sn, t) { c.save(); c.translate(x, y); c.scale(z, z); c.fillStyle = '#c8d888'; c.strokeStyle = '#7a8a4a'; c.lineWidth = 2; if (!sn.shell) { rr(c, -22, -9, 36, 10, 5); c.fill(); c.stroke(); c.beginPath(); c.moveTo(-16, -8); c.lineTo(-20, -24 + Math.sin(t * 4) * 2); c.moveTo(-10, -8); c.lineTo(-10, -25); c.stroke(); c.fillStyle = '#ffffff'; circ(c, -20, -25, 3.6); c.fill(); circ(c, -10, -26, 3.6); c.fill(); c.fillStyle = '#2a2a2a'; circ(c, -20.5, -25, 1.8); c.fill(); circ(c, -10.5, -26, 1.8); c.fill(); }
-    wkBlob(c, 4, -16, 15, 14, '#d8944a', { lw: 2 }); c.strokeStyle = '#8a5a2a'; c.lineWidth = 2; c.beginPath(); for (let a = 0; a < 10; a += .3) { const r = 11 - a; c.lineTo(4 + Math.cos(a) * r, -16 + Math.sin(a) * r); } c.stroke(); c.restore(); }
+  function geo(W, H) { const G = wkGeo(W, H), port = G.port, z = port ? clamp(W / 420, .8, 1.5) : clamp(H / 380, .62, 1.15);
+    const deckH = port ? clamp(H * .15, 84, 130) : clamp(H * .2, 54, 78), deckY = H - deckH, ledgeY = port ? G.top + (deckY - G.top) * .34 : G.top + (deckY - G.top) * .52, waterY = port ? deckY - clamp((deckY - ledgeY) * .55, 140, 300) : deckY - clamp((deckY - ledgeY) * .5, 60, 130);
+    const cw = port ? W * .2 : W * .17, boatY = deckY - 14 * z, netY = boatY - 62 * z, netW = 108 * z, bs = port ? clamp(deckH - 22, 60, 104) : clamp(deckH - 14, 42, 64);
+    const bl = { x: 12, y: deckY + (deckH - bs) / 2, w: bs * 1.15, h: bs }, br = { x: W - 12 - bs * 1.15, y: deckY + (deckH - bs) / 2, w: bs * 1.15, h: bs };
+    return Object.assign(G, { z, deckY, deckH, ledgeY, waterY, cw, rl: cw, rr: W - cw, boatY, netY, netW, bl, br, g: 900 * z }); }
+  function catSpots(G) { return [{ x: G.cw * .32, sd: -1 }, { x: G.cw * .74, sd: -1 }, { x: G.W - G.cw * .74, sd: 1 }, { x: G.W - G.cw * .32, sd: 1 }]; }
+  function want(sd) { return sd < 0 ? 0 : 1; }
+  function spawn(bad) { const G = geo(NM.w, NM.h), v = NM.v, z = G.z, g = G.g * v.g, x = nmRand(G.rl + 46 * z, G.rr - 46 * z), y = G.waterY + 8 * z, apex = nmRand(G.top + 40 * z, Math.max(G.top + 60 * z, G.ledgeY - 30 * z));
+    const it = { x, y, vx: nmRand(-36, 36) * z, vy: -Math.sqrt(2 * g * (y - apex)), kind: bad ? (Math.random() < .7 ? 'crab' : 'octo') : 'fish', sz: [.78, 1, 1.28][Math.floor(Math.random() * 3)], col: v.picky ? Math.floor(Math.random() * 2) : Math.floor(Math.random() * 4), rot: 0, fl: 0, t: 0, id: s.uid++ };
+    s.items.push(it); s.splash.push({ x, y: G.waterY, t: 0 }); Sfx.tone(520, .06, 'sine', .03, 700); }
+  function nextWave() { const v = NM.v; s.wave++; const n = Math.min(s.wave, v.maxN) + (s.wave > v.maxN + 1 && Math.random() < .4 ? 1 : 0); const q = []; let fish = 0;
+    for (let i = 0; i < n; i++) { const bad = Math.random() < v.bad && (fish > 0 || i < n - 1); if (!bad) fish++; q.push({ at: i * v.gap * (1 - Math.min(.35, s.wave * .03)), bad }); }
+    if (!fish) q[q.length - 1].bad = false; s.queue = q; s.qt = 0; NM.msg = 'Wave ' + s.wave + ': ' + n + (n > 1 ? ' jumpers' : ' jumper') + '!'; }
+  function hitT(it, G) { const g = G.g * NM.v.g, a = .5 * g, b = it.vy, c2 = it.y - G.netY, d = b * b - 4 * a * c2; if (d < 0) return null; const t = (-b + Math.sqrt(d)) / (2 * a); return t > 0 ? t : null; }
+  function fishArt(c, x, y, sc, rot, col) { const [body, belly, fin] = FISH[col]; c.save(); c.translate(x, y); c.rotate(rot); if (Math.cos(rot) < 0) c.scale(1, -1); c.scale(sc, sc); c.strokeStyle = INK; c.lineWidth = 2.4; c.lineJoin = 'round';
+    c.fillStyle = fin; c.beginPath(); c.moveTo(-22, 0); c.lineTo(-40, -15); c.quadraticCurveTo(-35, 0, -40, 15); c.closePath(); c.fill(); c.stroke(); c.beginPath(); c.moveTo(-6, -14); c.lineTo(2, -26); c.lineTo(12, -13); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = body; ell(c, 0, 0, 28, 17); c.fill(); c.save(); ell(c, 0, 0, 28, 17); c.clip(); c.fillStyle = belly; ell(c, 0, 14, 30, 11); c.fill(); c.fillStyle = 'rgba(0,0,0,.13)'; for (let i = 0; i < 4; i++) { circ(c, -8 + i * 8, -2, 7); c.fill(); } c.fillStyle = 'rgba(255,255,255,.4)'; ell(c, 4, -9, 14, 3.2); c.fill(); c.restore();
+    ell(c, 0, 0, 28, 17); c.stroke(); c.fillStyle = '#fff'; circ(c, 15, -4, 6.8); c.fill(); c.stroke(); c.fillStyle = INK; circ(c, 16.8, -3.5, 3.6); c.fill(); c.fillStyle = '#fff'; circ(c, 18, -5.2, 1.3); c.fill(); c.lineWidth = 2; c.beginPath(); c.arc(24, 5, 4, .2, 2.4); c.stroke(); c.restore(); }
+  function crabArt(c, x, y, sc, rot, t) { c.save(); c.translate(x, y); c.rotate(rot); c.scale(sc, sc); c.lineJoin = 'round'; c.lineCap = 'round';
+    for (const sd of [-1, 1]) { for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(sd * 14, 6 + i * 3); c.lineTo(sd * 26, 10 + i * 5 + Math.sin(t * 14 + i) * 2); c.lineTo(sd * 30, 20 + i * 4); c.lineWidth = 4.4; c.strokeStyle = INK; c.stroke(); c.lineWidth = 2.2; c.strokeStyle = '#c93a34'; c.stroke(); }
+      c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); c.moveTo(sd * 14, -4); c.lineTo(sd * 24, -16); c.stroke(); c.fillStyle = '#e8504a'; c.lineWidth = 2.6; circ(c, sd * 28, -24, 11); c.fill(); c.stroke(); c.fillStyle = INK; c.beginPath(); c.moveTo(sd * 28, -24); c.lineTo(sd * 36, -32); c.lineTo(sd * 22, -33); c.closePath(); c.fill(); }
+    c.fillStyle = '#e8504a'; ell(c, 0, 4, 22, 15); c.fill(); c.strokeStyle = INK; c.lineWidth = 2.6; c.stroke(); c.fillStyle = 'rgba(120,20,20,.22)'; ell(c, 3, 10, 18, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.3)'; ell(c, -4, -2, 12, 4); c.fill();
+    for (const sd of [-1, 1]) { c.strokeStyle = INK; c.lineWidth = 2.6; c.beginPath(); c.moveTo(sd * 8, -6); c.lineTo(sd * 9, -16); c.stroke(); c.fillStyle = '#fff'; circ(c, sd * 9, -19, 6.4); c.fill(); c.stroke(); c.fillStyle = INK; circ(c, sd * 8.5, -18, 3.2); c.fill(); c.fillStyle = '#fff'; circ(c, sd * 9 + 1.4, -20, 1.1); c.fill(); }
+    c.lineWidth = 2.2; c.beginPath(); c.arc(0, 8, 6, .2, Math.PI - .2); c.stroke(); c.restore(); }
+  function octoArt(c, x, y, sc, rot, t) { c.save(); c.translate(x, y); c.rotate(rot * .3); c.scale(sc, sc); c.lineJoin = 'round'; c.lineCap = 'round';
+    for (let i = 0; i < 5; i++) { const ax = -16 + i * 8; c.beginPath(); c.moveTo(ax, 6); c.quadraticCurveTo(ax + Math.sin(t * 8 + i) * 8, 22, ax + (i - 2) * 6, 32); c.lineWidth = 8; c.strokeStyle = INK; c.stroke(); c.lineWidth = 5; c.strokeStyle = '#a76ad0'; c.stroke(); }
+    c.fillStyle = '#a76ad0'; ell(c, 0, -4, 22, 20); c.fill(); c.strokeStyle = INK; c.lineWidth = 2.6; c.stroke(); c.fillStyle = 'rgba(60,20,80,.2)'; ell(c, 4, 6, 18, 8); c.fill(); c.fillStyle = 'rgba(255,255,255,.3)'; ell(c, -7, -14, 8, 4); c.fill();
+    for (const sd of [-1, 1]) { c.fillStyle = '#fff'; circ(c, sd * 8, -4, 6.5); c.fill(); c.lineWidth = 2; c.stroke(); c.fillStyle = INK; circ(c, sd * 8, -3, 3.4); c.fill(); c.fillStyle = '#fff'; circ(c, sd * 8 + 1.3, -4.6, 1.2); c.fill(); } c.restore(); }
+  function itemArt(c, it, z) { if (it.kind === 'fish') fishArt(c, it.x, it.y, .62 * z * it.sz, it.rot, it.col); else if (it.kind === 'crab') crabArt(c, it.x, it.y, .55 * z, it.rot * .4, s.t); else octoArt(c, it.x, it.y, .6 * z, it.rot, s.t); }
+  function land(it, G) { const all = catSpots(G), sp = all.filter(q => q.sd === it.side).sort((a, b) => Math.abs(a.x - it.x) - Math.abs(b.x - it.x))[0] || all[0], ci = all.indexOf(sp), cat = s.cm[ci] || s.cm[0]; it.gone = 1;
+    if (it.kind !== 'fish') { s.hp--; s.bads++; cat.mood = 'angry'; cat.t = 1.4; cat.say = 'Hey!'; Sfx.bad(); nmPop(sp.x, G.ledgeY - 70 * G.z, '-1 ❤', '#ff8a8a'); NM.msg = 'Let crabs and octopus splash back in!'; if (s.hp <= 0) { s.fin = .9; NM.msg = 'The cats went home grumpy…'; } return; }
+    if (NM.v.picky && want(it.side) !== it.col) { cat.mood = 'nervous'; cat.t = 1.2; cat.say = 'Not that one!'; s.wrong++; Sfx.tone(220, .14, 'sine', .04, 160); NM.msg = 'Left cats want ORANGE, right cats want BLUE'; return; }
+    s.fed++; cat.mood = 'eat'; cat.t = 1.1; cat.say = 'Yum! +1'; Sfx.good(); nmBurst(sp.x, G.ledgeY - 20 * G.z, ['#ff9ec0', '#ffffff', '#ffd56a'], 6);
+    if (s.fed >= NM.v.goal) { s.fin = 1; NM.msg = 'Every cat is full!'; Sfx.mgWin ? Sfx.mgWin() : 0; } else NM.msg = 'Fed ' + s.fed + '/' + NM.v.goal; }
   const g = {
-    cafe: 'forest', short: 'Mushrooms', icon: '🍄', title: 'Mushroom Garden', wname: 'Mushroom Garden', sub: 'Grow bouncy mushrooms ahead of the walking cat', dur: 70, action: '', go: 'Boing!', vars: VARS,
-    ticket: 'Mushroom Garden!', done: 'What a bouncy stroll!',
-    help: 'The cat walks along all by itself. Tap the ground just ahead of it to grow a bouncy mushroom. When the cat steps on it, BOING: a big, floaty jump over creeks and snails!',
-    help2: 'Jumps are long and gentle, so grow mushrooms a little before each creek. Bounce through the floating berries for bonus points!',
-    init() { s = { t: 0, cam: 0, mush: [], placed: 0, falls: 0, bonks: 0, got: 0, fin: 0, done: 0, parts: [], kit: wgCats('forest', 1)[0] }; build(); s.cat = { x: 120, y: GY, vy: 0, st: 'walk', w: 0 }; NM.msg = 'Tap ahead of the cat to grow a mushroom!'; },
-    bg(c, W, H) { const G = geo(W, H); nmGrad(c, 0, 0, W, H, [[0, '#bfe4f0'], [.6, '#e2f2dc'], [1, '#cfe8c0']]); const cam = s ? s.cam : 0;
-      for (const [par, col, hh, sp] of [[.15, '#a8cfa0', 90, 260], [.35, '#86b880', 70, 190]]) { c.fillStyle = col; const o = (cam * par * G.z) % (sp * G.z); for (let x = -o - sp * G.z; x < W + sp * G.z; x += sp * G.z) { c.beginPath(); c.moveTo(x, G.Y(GY)); c.quadraticCurveTo(x + sp * G.z / 2, G.Y(GY - hh * 2), x + sp * G.z, G.Y(GY)); c.fill(); } }
-      const o2 = (cam * .6 * G.z) % (150 * G.z); for (let x = -o2; x < W + 150 * G.z; x += 150 * G.z) { c.fillStyle = '#6a4a2a'; c.fillRect(x, G.Y(GY - 110), 10 * G.z, 110 * G.z); c.fillStyle = '#3f7a3a'; c.beginPath(); c.moveTo(x - 30 * G.z, G.Y(GY - 70)); c.lineTo(x + 5 * G.z, G.Y(GY - 170)); c.lineTo(x + 40 * G.z, G.Y(GY - 70)); c.fill(); } },
-    tick(dt) { const v = NM.v, G = geo(NM.w, NM.h), k = s.cat; s.t += dt; for (const m of s.mush) { m.g += dt; m.sq = Math.max(0, m.sq - dt); }
-      for (const p of s.parts) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 500 * dt; } s.parts = s.parts.filter(p => p.t < .7);
-      for (const sn of s.snails) { sn.shell = Math.max(0, sn.shell - dt); if (!sn.shell) sn.x = sn.home - ((s.t * 14) % 60); }
-      if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'What a bouncy stroll!'); return; }
-      if (k.st === 'walk') { k.x += v.sp * dt; k.w += dt;
-        const m = s.mush.find(q => !q.used && q.g > .12 && Math.abs(q.x - k.x) < 14); if (m) { m.used = 1; m.sq = .3; k.st = 'air'; k.vy = VY; Sfx.tone(260, .2, 'sine', .05, 700); }
-        else if (inGap(k.x)) { k.st = 'fall'; k.vy = 0; s.falls++; Sfx.bad(); nmPop(G.X(k.x), G.Y(GY - 80), 'Splash! Grow a mushroom before the creek', '#ffb0a0'); }
-        else { const sn = s.snails.find(q => !q.shell && Math.abs(q.x - k.x) < 18); if (sn) { sn.shell = 2.5; s.bonks++; k.st = 'trip'; k.tt = .7; k.x -= 30; Sfx.tone(140, .15, 'square', .03); nmPop(G.X(k.x), G.Y(GY - 80), 'Oops, a snail!', '#ffb0a0'); } } }
-      else if (k.st === 'air') { k.x += VXA * (v.sp / 88) * dt; k.vy += GRV * dt; k.y += k.vy * dt; if (k.y >= GY && k.vy > 0) { if (inGap(k.x)) { k.st = 'fall'; s.falls++; Sfx.bad(); } else { k.y = GY; k.st = 'walk'; k.land = .25; for (let q = 0; q < 5; q++) s.parts.push({ x: k.x, y: GY, vx: nmRand(-60, 60), vy: nmRand(-120, -40), t: 0, col: '#8a6a4a' }); } } }
-      else if (k.st === 'fall') { k.vy += GRV * dt; k.y += k.vy * dt; if (k.y > GY + 70) { const gp = s.gaps.find(q => k.x > q.x - 30 && k.x < q.x + q.w + 30) || { x: k.x }; for (let q = 0; q < 8; q++) s.parts.push({ x: k.x, y: GY + 20, vx: nmRand(-80, 80), vy: nmRand(-260, -120), t: 0, col: '#7ac8f0' }); k.st = 'wait'; k.tt = .9; k.rx = gp.x - 110; } }
-      else if (k.st === 'wait') { k.tt -= dt; if (k.tt <= 0) { k.x = k.rx; k.y = GY; k.vy = 0; k.st = 'walk'; s.mush = []; NM.msg = 'Try again: grow a mushroom before the creek!'; } }
-      else if (k.st === 'trip') { k.tt -= dt; if (k.tt <= 0) k.st = 'walk'; }
-      k.land = Math.max(0, (k.land || 0) - dt);
-      for (const b of s.berries) if (!b.got && Math.hypot(b.x - k.x, b.y - (k.y - 28)) < 30) { b.got = 1; s.got++; Sfx.coin ? Sfx.coin() : Sfx.good(); nmPop(G.X(b.x), G.Y(b.y - 20), '+🫐', '#ffffff'); }
-      s.cam = G.cam(k.x); if (k.x >= s.end) { s.done = 1; s.fin = 1.2; Sfx.mgWin ? Sfx.mgWin() : Sfx.good(); NM.msg = 'Home to the cabin!'; } },
-    down(x, y) { if (s.fin > 0) return; const G = geo(NM.w, NM.h); grow(s.cam + x / G.z); },
-    acc() { const prog = s.done ? 1 : clamp((s.cat.x - 120) / (s.end - 120), 0, 1); return clamp(.6 * prog + .4 * (s.tot ? s.got / s.tot : 1) - s.falls * .08 - s.bonks * .04, 0, 1); },
-    hud() { return { right: '🫐 ' + s.got + '/' + s.tot }; },
-    timeUp() { nmEnd(g.acc(), 'Sunset in the garden'); },
-    draw(c, W, H) { const v = NM.v, G = geo(W, H), z = G.z, t = s.t, gy = G.Y(GY);
-      // ground with creeks
-      let x0 = s.cam - 50; const segs = []; let gx = -200; for (const gp of s.gaps) { segs.push([gx, gp.x]); gx = gp.x + gp.w; } segs.push([gx, s.end + 2000]);
-      for (const gp of s.gaps) { const a = G.X(gp.x), b = G.X(gp.x + gp.w); if (b < 0 || a > W) continue; c.fillStyle = '#4aa0d0'; c.fillRect(a, gy + 14 * z, b - a, H - gy); c.fillStyle = '#7ac8f0'; c.fillRect(a, gy + 14 * z, b - a, 5 * z); c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 2; for (let q = 0; q < 3; q++) { const xx = a + ((t * 20 + q * 30) % Math.max(10, b - a)); c.beginPath(); c.moveTo(xx, gy + 24 * z); c.lineTo(xx + 10 * z, gy + 24 * z); c.stroke(); } }
-      for (const [a0, b0] of segs) { const a = G.X(a0), b = G.X(b0); if (b < 0 || a > W) continue; c.fillStyle = '#8a6a4a'; rr(c, a, gy, b - a, H - gy + 10, 8); c.fill(); c.fillStyle = '#5fae4a'; rr(c, a, gy - 4 * z, b - a, 12 * z, 6); c.fill(); c.fillStyle = '#7ac85a'; for (let xx = Math.max(a, 0); xx < Math.min(b, W); xx += 14 * z) { c.beginPath(); c.moveTo(xx, gy - 3 * z); c.lineTo(xx + 4 * z, gy - 10 * z); c.lineTo(xx + 8 * z, gy - 3 * z); c.fill(); } }
-      // flag + cabin at the end
-      { const fx = G.X(s.end); if (fx < W + 100) { c.fillStyle = '#8a5a3a'; c.fillRect(fx + 30 * z, gy - 70 * z, 80 * z, 70 * z); c.fillStyle = '#a83a2a'; c.beginPath(); c.moveTo(fx + 22 * z, gy - 70 * z); c.lineTo(fx + 70 * z, gy - 110 * z); c.lineTo(fx + 118 * z, gy - 70 * z); c.fill(); c.fillStyle = '#ffe9a8'; c.fillRect(fx + 50 * z, gy - 50 * z, 16 * z, 16 * z); c.fillStyle = '#5a3a2a'; c.fillRect(fx, gy - 80 * z, 4 * z, 80 * z); c.fillStyle = '#f2c94c'; c.beginPath(); c.moveTo(fx + 4 * z, gy - 80 * z); c.lineTo(fx + 30 * z, gy - 70 * z); c.lineTo(fx + 4 * z, gy - 60 * z); c.fill(); } }
-      for (const b of s.berries) if (!b.got) { const bx = G.X(b.x), by = G.Y(b.y) + Math.sin(t * 3 + b.x) * 3 * z; if (bx < -20 || bx > W + 20) continue; for (const [dx, dy] of [[-5, 0], [5, 0], [0, -7]]) wkBlob(c, bx + dx * z, by + dy * z, 6 * z, 6 * z, '#5a5ad0', { lw: 1.4 }); c.fillStyle = '#5fae4a'; ell(c, bx, by - 13 * z, 5 * z, 2.5 * z); c.fill(); }
-      for (const sn of s.snails) drawSnail(c, G.X(sn.x), gy, z, sn, t);
-      for (const m of s.mush) drawShroom(c, G.X(m.x), gy, z, m);
-      for (const p of s.parts) { c.fillStyle = p.col; circ(c, G.X(p.x), G.Y(p.y), 3 * z); c.fill(); }
-      const k = s.cat; if (k.st !== 'wait') { let sx = 1, sy = 1, rot = 0, yy = k.y; if (k.st === 'air') { sy = k.vy < 0 ? 1.15 : .95; sx = 2 - sy; rot = .15; } else if (k.land > 0) { sy = .82; sx = 1.18; } else if (k.st === 'walk') yy -= Math.abs(Math.sin(k.w * 10)) * 3; else if (k.st === 'trip') rot = -.5; else if (k.st === 'fall') rot = .6;
-        c.save(); if (k.st === 'fall') { c.beginPath(); c.rect(0, 0, W, gy + 16 * z); c.clip(); } c.translate(G.X(k.x), G.Y(yy)); c.rotate(rot); c.scale(sx * z, sy * z); drawCat(c, 0, 0, .42, s.kit, { t, mood: k.st === 'fall' || k.st === 'trip' ? 'nervous' : k.st === 'air' ? 'happy' : 'normal', pawUp: k.st === 'air' ? 1 : 0, tailAmp: 1, noShadow: k.st !== 'walk' }); c.restore(); }
-      // hint: next creek marker
-      const ng = s.gaps.find(q => q.x > k.x); if (ng && G.X(ng.x) < W) { nmText(c, '💧', G.X(ng.x + ng.w / 2), gy - 30 * z, 16 * z, '#000', 'center'); }
-      const prog = clamp((k.x - 120) / (s.end - 120), 0, 1), pw = W * .4, px = W * .55; c.fillStyle = 'rgba(60,80,50,.25)'; rr(c, px, G.top + 2, pw, 8, 4); c.fill(); c.fillStyle = '#5fae4a'; rr(c, px, G.top + 2, pw * prog, 8, 4); c.fill(); nmText(c, '🏡', px + pw + 10, G.top + 6, 12, '#000', 'center'); },
-    plan(win) { if (!s || s.fin > 0) return wkF(.1); if (!win) return wkF(60); const k = s.cat, G = geo(NM.w, NM.h); if (k.st !== 'walk') return wkF(.05);
-      const sp = s.spots.find(q => q.x > k.x + 16 && !q.done); if (!sp) return wkF(.1); let tx = sp.kind === 'snail' ? sp.sn.x - 80 : sp.x;
-      if (tx - k.x < 120 && tx > k.x + 16) { sp.done = 1; return wkTap(G.X(tx), G.Y(GY - 5), 20); } if (tx <= k.x + 16) { sp.done = 1; return wkF(.02); } return wkF(.05); },
-    state() { return { x: Math.round(s.cat.x), end: Math.round(s.end), got: s.got, tot: s.tot, falls: s.falls, bonks: s.bonks, st: s.cat.st }; }
+    cafe: 'forest', short: 'River', icon: '🐟', title: 'River Bounce', wname: 'River Bounce', sub: 'Slide the boat, bounce fish up to the hungry cats', dur: 90, action: '', go: 'Row, row!', vars: VARS,
+    ticket: 'River Bounce!', done: 'Full tummies on both cliffs!',
+    help: 'Fish jump out of the river in waves of 1, 2, 3… Slide the boat with ◀ ▶ (or drag anywhere) so a falling fish lands on the bouncy net. Hit the left half of the net to send it to the LEFT cliff, the right half for the RIGHT cliff.',
+    help2: 'Crabs and octopus jump too: let them splash back in. Bounce one up and the cats complain (−1 heart). Three hearts, then the cats go home.',
+    init() { const cats = wgCats('forest', 5); s = { t: 0, items: [], splash: [], uid: 0, wave: 0, queue: [], qt: 0, pause: 1.2, fed: 0, miss: 0, wrong: 0, bads: 0, hp: 3, fin: 0, bx: null, vx: 0, dir: 0, tx: null, cats, cm: [0, 1, 2, 3].map(() => ({ mood: 'happy', t: 0, say: '' })), boing: 0 }; NM.msg = 'Get ready: the first fish is coming!'; },
+    bg(c, W, H) { const G = geo(W, H), z = G.z;
+      nmGrad(c, 0, 0, W, G.waterY, [[0, '#8fd0f2'], [1, '#e4f4f6']]); c.fillStyle = '#ffe9a8'; circ(c, W * .5, G.top + 46 * z, 26 * z); c.fill(); c.strokeStyle = '#e8c870'; c.lineWidth = 3; c.stroke();
+      wgCloud(c, W * .26, G.top + 30 * z, .8 * z); wgCloud(c, W * .74, G.top + 64 * z, .65 * z);
+      c.fillStyle = '#9ec8a8'; c.beginPath(); c.moveTo(0, G.waterY); for (let x = 0; x <= W; x += 20) c.lineTo(x, G.waterY - 26 * z - Math.sin(x * .02) * 14 * z); c.lineTo(W, G.waterY); c.closePath(); c.fill(); c.fillStyle = '#7fb08a'; c.beginPath(); c.moveTo(0, G.waterY); for (let x = 0; x <= W; x += 20) c.lineTo(x, G.waterY - 10 * z - Math.sin(x * .03 + 2) * 8 * z); c.lineTo(W, G.waterY); c.closePath(); c.fill();
+      nmGrad(c, 0, G.waterY, W, G.deckY - G.waterY, [[0, '#5ec0e0'], [1, '#2f86b8']]);
+      for (const sd of [-1, 1]) { const x0 = sd < 0 ? 0 : W, e = sd < 0 ? G.cw : W - G.cw, m = -sd; c.beginPath(); c.moveTo(x0, G.ledgeY); c.lineTo(e, G.ledgeY); c.lineTo(e - m * -8 * z, G.ledgeY + 30 * z); c.lineTo(e + m * -8 * z * -1, G.ledgeY + 90 * z); c.lineTo(e - m * -12 * z, G.deckY); c.lineTo(x0, G.deckY); c.closePath(); c.fillStyle = '#b08a64'; c.fill(); c.strokeStyle = INK; c.lineWidth = 3; c.stroke();
+        c.save(); c.clip(); c.fillStyle = 'rgba(80,50,30,.18)'; for (let i = 0; i < 6; i++) c.fillRect(0, G.ledgeY + 26 * z + i * 34 * z, W, 7 * z); c.fillStyle = 'rgba(80,50,30,.22)'; c.fillRect(sd < 0 ? e - 22 * z : e, G.ledgeY, 22 * z, G.deckY); c.fillStyle = 'rgba(255,240,220,.18)'; c.fillRect(sd < 0 ? 0 : e + 22 * z, G.ledgeY, 18 * z, G.deckY); c.restore();
+        c.fillStyle = '#7cc05a'; rr(c, sd < 0 ? -10 : e - 6 * z, G.ledgeY - 8 * z, G.cw + 16 * z, 16 * z, 8 * z); c.fill(); c.strokeStyle = INK; c.lineWidth = 2.5; c.stroke(); c.fillStyle = '#5a9a40'; for (let k = 0; k < 6; k++) { const gx = (sd < 0 ? 6 : e + 4) + k * G.cw / 6; c.beginPath(); c.moveTo(gx, G.ledgeY + 7 * z); c.lineTo(gx + 4 * z, G.ledgeY + 13 * z); c.lineTo(gx + 8 * z, G.ledgeY + 7 * z); c.fill(); } }
+      c.fillStyle = '#6b4a2c'; c.fillRect(0, G.deckY, W, H - G.deckY); c.fillStyle = '#8a6238'; c.fillRect(0, G.deckY, W, 7); c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); c.moveTo(0, G.deckY); c.lineTo(W, G.deckY); c.stroke(); c.strokeStyle = 'rgba(0,0,0,.18)'; c.lineWidth = 2; for (let x = 40; x < W; x += 80) { c.beginPath(); c.moveTo(x, G.deckY + 9); c.lineTo(x, H); c.stroke(); } },
+    tick(dt) { const v = NM.v, G = geo(NM.w, NM.h), z = G.z, gv = G.g * v.g; s.t += dt; s.boing = Math.max(0, s.boing - dt);
+      if (s.bx == null) s.bx = NM.w / 2;
+      for (const cm of s.cm) { cm.t = Math.max(0, cm.t - dt); if (!cm.t) { cm.mood = 'happy'; cm.say = ''; } }
+      for (const sp of s.splash) sp.t += dt; s.splash = s.splash.filter(q => q.t < .6);
+      /* boat */
+      const lo = G.rl + G.netW / 2 - 14 * z, hi = G.rr - G.netW / 2 + 14 * z, vmax = 470 * z; let vt = 0;
+      if (s.dir) vt = s.dir * vmax; else if (s.tx != null) { const d = s.tx - s.bx; vt = clamp(d * 9, -vmax, vmax); if (Math.abs(d) < 1) vt = 0; }
+      s.vx += (vt - s.vx) * Math.min(1, dt * 14); s.bx += s.vx * dt; if (v.drift) s.bx += Math.sin(s.t * .55) * 85 * z * dt; s.bx = clamp(s.bx, lo, hi);
+      if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), s.hp <= 0 ? 'The cats went home grumpy' : 'Every cat is full!'); }
+      /* waves */
+      if (!s.fin) { if (s.queue.length) { s.qt += dt; while (s.queue.length && s.qt >= s.queue[0].at) spawn(s.queue.shift().bad); }
+        else if (!s.items.length) { s.pause -= dt; if (s.pause <= 0) { s.pause = 1.1; nextWave(); } } }
+      /* items */
+      for (const it of s.items) { it.t += dt;
+        if (it.fl) { it.ft += dt; const u = it.ft; it.x = it.x0 + it.fvx * u; it.y = it.y0 + it.fvy * u + .5 * gv * u * u; it.rot = Math.atan2(it.fvy + gv * u, it.fvx); if (u >= it.T) land(it, G); continue; }
+        const py = it.y; it.vy += gv * dt; it.x += it.vx * dt; it.y += it.vy * dt; it.rot = Math.atan2(it.vy, it.vx || .01) * (it.kind === 'fish' ? 1 : .2);
+        if (it.x < G.rl + 20 * z || it.x > G.rr - 20 * z) { it.vx = -it.vx; it.x = clamp(it.x, G.rl + 20 * z, G.rr - 20 * z); }
+        if (it.vy > 0 && py < G.netY && it.y >= G.netY && Math.abs(it.x - s.bx) < G.netW / 2 + 8 * z) { const sd = it.x < s.bx ? -1 : 1, tx = sd < 0 ? G.cw * nmRand(.3, .75) : G.W - G.cw * nmRand(.3, .75), ty = G.ledgeY - 8 * z, T = .85 + Math.abs(tx - it.x) / G.W * .55;
+          it.fl = 1; it.side = sd; it.ft = 0; it.T = T; it.x0 = it.x; it.y0 = G.netY; it.fvx = (tx - it.x) / T; it.fvy = (ty - G.netY - .5 * gv * T * T) / T; s.boing = .3; Sfx.tone(300, .12, 'triangle', .05, 620); nmPop(it.x, G.netY - 20 * z, 'Boing!', '#ffffff'); }
+        if (it.vy > 0 && it.y > G.waterY + 30 * z && it.y > G.netY + 10 * z) { it.gone = 1; s.splash.push({ x: it.x, y: Math.max(G.waterY, Math.min(it.y, G.deckY - 10)), t: 0 }); if (it.kind === 'fish') { s.miss++; Sfx.tone(180, .1, 'sine', .03, 120); } else nmPop(it.x, it.y - 30 * z, 'Bye, crab!', '#e8f6ff'); } }
+      s.items = s.items.filter(it => !it.gone); },
+    down(x, y) { const G = geo(NM.w, NM.h); if (wkIn(G.bl, x, y, 6)) { s.dir = -1; s.tx = null; return; } if (wkIn(G.br, x, y, 6)) { s.dir = 1; s.tx = null; return; } s.dir = 0; s.tx = x; },
+    move(x, y) { if (!s.dir) s.tx = x; },
+    up() { s.dir = 0; },
+    acc() { return clamp(s.fed / NM.v.goal - s.bads * .04, 0, 1); },
+    hud() { return { right: '🐟 ' + s.fed + '/' + NM.v.goal }; },
+    timeUp() { nmEnd(g.acc(), s.fed >= NM.v.goal ? 'Every cat is full!' : 'Some cats are still peckish'); },
+    draw(c, W, H) { const v = NM.v, G = geo(W, H), z = G.z, t = s.t, bx = s.bx == null ? W / 2 : s.bx;
+      /* water wave lines */
+      c.strokeStyle = 'rgba(255,255,255,.45)'; c.lineWidth = 3; c.lineCap = 'round'; const rows = 6; for (let r = 0; r < rows; r++) { const yy = G.waterY + 14 * z + r * (G.deckY - G.waterY - 24 * z) / rows; for (let x = G.rl + (r % 2) * 40 - 60 + (t * 30 * (r % 2 ? 1 : -1)) % 80; x < G.rr; x += 80) { if (x < G.rl - 10) continue; c.beginPath(); c.moveTo(x, yy); c.quadraticCurveTo(x + 12 * z, yy - 5 * z, x + 24 * z, yy); c.stroke(); } }
+      /* cats on the cliffs */
+      const spots = catSpots(G); spots.forEach((sp, i) => { const cm = s.cm[i], cat = s.cats[i + 1], hop = cm.mood === 'eat' ? Math.abs(Math.sin(cm.t * 9)) * 6 * z : 0; drawCat(c, sp.x, G.ledgeY - 4 * z - hop, (G.port ? .36 : .42) * z, cat, { t: t + i, mood: cm.mood === 'happy' ? 'normal' : cm.mood, pawUp: cm.mood === 'eat' ? 1 : 0, tailAmp: .6 });
+        if (cm.say) { const fs = clamp(11 * z, 10, 14), bw = Math.max(50 * z, cm.say.length * fs * .62 + 16), by = G.ledgeY - (G.port ? 74 : 60) * z; c.fillStyle = '#fffaf2'; c.strokeStyle = INK; c.lineWidth = 2; rr(c, sp.x - bw / 2, by - 11 * z, bw, 22 * z, 11 * z); c.fill(); c.stroke(); nmText(c, cm.say, sp.x, by, fs, cm.mood === 'eat' ? '#2f8a4a' : '#c84a3a', 'center'); } });
+      if (v.picky) for (const sd of [-1, 1]) { const x = sd < 0 ? G.cw * .5 : W - G.cw * .5, y = G.ledgeY - 100 * z; c.fillStyle = '#fffaf2'; c.strokeStyle = INK; c.lineWidth = 2; rr(c, x - 30 * z, y - 15 * z, 60 * z, 30 * z, 14 * z); c.fill(); c.stroke(); fishArt(c, x + 3 * z, y, .48 * z, 0, want(sd)); }
+      /* splashes */
+      for (const sp of s.splash) { const k = sp.t / .6; c.strokeStyle = 'rgba(255,255,255,' + (1 - k) + ')'; c.lineWidth = 3; for (const sd of [-1, 1]) { c.beginPath(); c.moveTo(sp.x + sd * 6 * z, sp.y); c.quadraticCurveTo(sp.x + sd * (10 + k * 20) * z, sp.y - (14 + k * 10) * z, sp.x + sd * (16 + k * 26) * z, sp.y + 2); c.stroke(); } c.beginPath(); c.ellipse(sp.x, sp.y + 3, (10 + k * 30) * z, (3 + k * 6) * z, 0, 0, 7); c.stroke(); }
+      /* guide: dotted drop line under the next falling fish */
+      const nxt = s.items.filter(it => !it.fl && it.vy > 0).sort((a, b) => b.y - a.y)[0]; if (nxt) { const tt = hitT(nxt, G); if (tt != null) { const hx = clamp(nxt.x + nxt.vx * tt, G.rl, G.rr), bad = nxt.kind !== 'fish'; c.strokeStyle = bad ? 'rgba(200,60,60,.6)' : 'rgba(255,255,255,.7)'; c.setLineDash([5, 6]); c.lineWidth = 2; c.beginPath(); c.moveTo(hx, nxt.y + 18 * z); c.lineTo(hx, G.netY); c.stroke(); c.setLineDash([]); c.fillStyle = bad ? 'rgba(200,60,60,.35)' : 'rgba(255,255,255,.45)'; ell(c, hx, G.netY + 2, 14 * z, 4 * z); c.fill(); } }
+      /* boat + cat + net */
+      { const by = G.boatY, bob = Math.sin(t * 2.4) * 2 * z, nb = s.boing > 0 ? Math.sin(s.boing / .3 * Math.PI) * 9 * z : 0, ny = G.netY + bob + nb, nw = G.netW;
+        c.fillStyle = 'rgba(20,60,90,.25)'; ell(c, bx, by + 18 * z, 80 * z, 9 * z); c.fill();
+        drawCat(c, bx, by - 2 * z + bob, .4 * z, s.cats[0], { t, mood: s.boing > 0 ? 'happy' : 'normal', tailAmp: .5 });
+        for (const sd of [-1, 1]) { c.strokeStyle = INK; c.lineWidth = 6 * z; c.beginPath(); c.moveTo(bx + sd * nw * .46, by + bob); c.lineTo(bx + sd * nw / 2, ny); c.stroke(); c.strokeStyle = '#d9a95a'; c.lineWidth = 3.4 * z; c.stroke(); }
+        c.beginPath(); c.moveTo(bx - nw / 2, ny); c.quadraticCurveTo(bx, ny + 10 * z + nb, bx + nw / 2, ny); c.quadraticCurveTo(bx, ny - 6 * z, bx - nw / 2, ny); c.closePath(); c.fillStyle = 'rgba(255,250,240,.75)'; c.fill(); c.save(); c.clip(); c.strokeStyle = 'rgba(160,110,80,.7)'; c.lineWidth = 1.2; for (let k2 = -6; k2 <= 6; k2++) { c.beginPath(); c.moveTo(bx + k2 * nw / 12 - 6, ny - 8 * z); c.lineTo(bx + k2 * nw / 12 + 6, ny + 12 * z); c.stroke(); c.beginPath(); c.moveTo(bx + k2 * nw / 12 + 6, ny - 8 * z); c.lineTo(bx + k2 * nw / 12 - 6, ny + 12 * z); c.stroke(); } c.restore();
+        c.strokeStyle = '#e0484e'; c.lineWidth = 3.4 * z; c.beginPath(); c.moveTo(bx - nw / 2, ny); c.quadraticCurveTo(bx, ny - 6 * z, bx + nw / 2, ny); c.stroke(); c.strokeStyle = INK; c.lineWidth = 1.6; c.stroke();
+        c.fillStyle = '#ffffff'; c.strokeStyle = INK; c.lineWidth = 1.5; c.beginPath(); c.moveTo(bx, ny - 10 * z); c.lineTo(bx - 4 * z, ny - 17 * z); c.lineTo(bx + 4 * z, ny - 17 * z); c.closePath(); c.fill(); c.stroke();
+        nmText(c, '◀', bx - nw * .28, ny - 13 * z, clamp(10 * z, 9, 13), '#ffffff', 'center', INK); nmText(c, '▶', bx + nw * .28, ny - 13 * z, clamp(10 * z, 9, 13), '#ffffff', 'center', INK);
+        c.fillStyle = '#c0643a'; c.beginPath(); c.moveTo(bx - 76 * z, by + bob); c.lineTo(bx + 76 * z, by + bob); c.lineTo(bx + 58 * z, by + 20 * z + bob); c.lineTo(bx - 58 * z, by + 20 * z + bob); c.closePath(); c.fill(); c.strokeStyle = INK; c.lineWidth = 3; c.stroke(); c.fillStyle = '#8a3f22'; c.fillRect(bx - 66 * z, by + 12 * z + bob, 132 * z, 4 * z); c.fillStyle = '#f2d484'; rr(c, bx - 40 * z, by + 4 * z + bob, 80 * z, 6 * z, 3 * z); c.fill(); }
+      for (const it of s.items) itemArt(c, it, z);
+      /* hearts + wave (top-left pill, off the play lane) */
+      { const x = G.port ? 8 : W / 2 - 59, y = G.port ? G.top + 4 : 8; c.fillStyle = 'rgba(255,250,242,.92)'; rr(c, x, y, 118, 22, 11); c.fill(); c.strokeStyle = INK; c.lineWidth = 1.6; c.stroke(); for (let i = 0; i < 3; i++) { c.fillStyle = i < s.hp ? '#ff5a7a' : '#e6d6da'; heartPath(c, x + 14 + i * 18, y + 11, 13); c.fill(); } nmText(c, '🌊 ' + Math.max(1, s.wave), x + 92, y + 11, 12, INK, 'center'); }
+      wkBtn(c, G.bl, '◀', '#3f9ed0', { on: s.dir < 0, fs: clamp(G.bl.h * .45, 18, 40) }); wkBtn(c, G.br, '▶', '#3f9ed0', { on: s.dir > 0, fs: clamp(G.br.h * .45, 18, 40) });
+      nmText(c, G.port ? 'or drag the boat' : 'or drag', W / 2, G.deckY + G.deckH / 2, clamp(13 * z, 11, 16), '#fff2d8', 'center', INK); },
+    plan(win) { if (!s || s.fin > 0) return wkF(.1); const G = geo(NM.w, NM.h), v = NM.v;
+      if (!win) { if (s.t > 12) return wkF(60); const far = s.bx < NM.w / 2 ? G.rr - 20 : G.rl + 20; return Math.abs(s.tx - far) > 4 ? wkTap(far, G.waterY + 30, 40) : wkF(.2); }
+      const cand = s.items.filter(it => !it.fl).map(it => ({ it, tt: hitT(it, G) })).filter(o => o.tt != null).map(o => Object.assign(o, { hx: clamp(o.it.x + o.it.vx * o.tt, G.rl + 20 * G.z, G.rr - 20 * G.z) }));
+      const fish = cand.filter(o => o.it.kind === 'fish').sort((a, b) => a.tt - b.tt), bad = cand.filter(o => o.it.kind !== 'fish');
+      let target; if (fish.length) { const f = fish[0], sd = v.picky ? (f.it.col === 0 ? -1 : 1) : (f.hx < NM.w / 2 ? 1 : -1); target = f.hx - sd * G.netW * .22;
+        for (const b of bad) if (b.tt < f.tt + .05 && Math.abs(b.hx - target) < G.netW / 2 + 20 * G.z) { const alt = f.hx + sd * G.netW * .22; if (Math.abs(b.hx - alt) >= G.netW / 2 + 20 * G.z) target = alt; } }
+      else if (bad.length) { const b = bad[0]; if (Math.abs(b.hx - s.bx) > G.netW / 2 + 30 * G.z) return { type: 'wait', ms: 40 }; target = b.hx < NM.w / 2 ? b.hx + G.netW : b.hx - G.netW; }
+      else return { type: 'wait', ms: 40 };
+      target = clamp(target, G.rl + G.netW / 2 - 14 * G.z, G.rr - G.netW / 2 + 14 * G.z); if (s.tx != null && Math.abs(s.tx - target) < 5 && !v.drift) return { type: 'wait', ms: 30 };
+      return wkTap(target, G.waterY + 40, 30); },
+    shot() { const G = geo(NM.w, NM.h); s.wave = 3; s.fed = 6; s.bx = NM.w * .52; s.queue = []; s.items = []; const z = G.z, gv = G.g * NM.v.g;
+      const f1 = { x: s.bx - 28 * z, y: G.netY - 90 * z, vx: 0, vy: 260 * z, kind: 'fish', sz: 1, col: 0, rot: 1.2, fl: 0, t: 0, id: 1 }, f2 = { x: G.W * .3, y: G.ledgeY - 60 * z, kind: 'fish', sz: 1.28, col: 1, rot: -.4, fl: 1, ft: .3, T: 2, x0: G.W * .3, y0: G.ledgeY - 60 * z, fvx: -60, fvy: -40, t: 0, id: 2 }, cr = { x: G.W * .66, y: G.top + 70 * z, vx: 0, vy: 40, kind: 'crab', sz: 1, col: 0, rot: 0, fl: 0, t: 0, id: 3 }, f3 = { x: G.W * .6, y: G.waterY - 40 * z, vx: 10, vy: -300 * z, kind: 'fish', sz: .78, col: 2, rot: -1.2, fl: 0, t: 0, id: 4 };
+      s.items.push(f1, f2, cr, f3); s.cm[2].mood = 'eat'; s.cm[2].t = 3; s.cm[2].say = 'Yum! +1'; s.cm[1].mood = 'angry'; s.cm[1].t = 3; s.cm[1].say = 'Hey!'; s.hp = 2; },
+    state() { return { fed: s.fed, goal: NM.v.goal, wave: s.wave, miss: s.miss, wrong: s.wrong, bads: s.bads, hp: s.hp, items: s.items.length }; }
   };
   return g;
 })());
