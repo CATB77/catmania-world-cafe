@@ -16374,27 +16374,56 @@ wgAdd('egypt_slide', (() => {
 /* ---------- Egypt · Mummy Wrap ---------- */
 wgAdd('egypt_mummy', (() => {
   const VARS = [
-    { name: 'Neat Wraps', d: 0, desc: 'Swipe straight across the cat at the arrow to wrap one bandage. Work from the paws up to the ears!', bands: 6, tol: 1, sway: 0, scarabs: 0, cats: 3 },
-    { name: 'Wiggly Mummy', d: 0, desc: 'This cat cannot keep still! It sways and bobs, so follow the arrow as it moves.', bands: 7, tol: .85, sway: 1, scarabs: 0, cats: 3 },
-    { name: 'Scarab Snatch', d: 0, desc: 'Cheeky scarabs crawl onto the cat. Tap them away before you wrap over them!', bands: 6, tol: .95, sway: 0, scarabs: 1, cats: 3 }
+    { name: 'Neat Wraps', d: 0, desc: 'Swipe across the cat at the arrow to lay a bandage, then tap SPIN to turn the cat and wind it all the way round. Paws up to ears!', bands: 6, tol: 1, sway: 0, scarabs: 0, cats: 3, dir: 0 },
+    { name: 'Wiggly Mummy', d: 0, desc: 'This cat cannot keep still! It sways and bobs, so follow the arrow as it moves.', bands: 6, tol: .85, sway: 1, scarabs: 0, cats: 3, dir: 0 },
+    { name: 'Scarab Snatch', d: 0, desc: 'Cheeky scarabs crawl onto the cat. Tap them away before you wrap over them!', bands: 6, tol: .95, sway: 0, scarabs: 1, cats: 3, dir: 0 },
+    { name: 'Which Way?', d: 0, desc: 'The loose end hangs off one side. Spin the turntable TOWARD the loose end (⟲ or ⟳) or the bandage unravels!', bands: 6, tol: .95, sway: 0, scarabs: 0, cats: 3, dir: 1 },
+    { name: 'Tall Pharaoh', d: 0, desc: 'A very tall pharaoh cat needs eight snug bandages, paws to ears. Neat and quick!', bands: 8, tol: .9, sway: 0, scarabs: 0, cats: 3, dir: 0, dur: 85 }
   ];
   let s = null;
   function geo(W, H) {
     const port = W / H < 1.2;
-    if (port) { const cs = clamp(Math.min(W / 150, (H - 150) / 140), 1, 3); return { port, W, H, cx: W / 2, cy: H - clamp(H * .14, 50, 120), cs }; }
+    if (port) { const cs = clamp(Math.min(W / 160, (H - 190) / 150), 1, 2.8); return { port, W, H, cx: W / 2, cy: H - clamp(H * .14, 50, 120) - 24, cs }; }
     const cs = clamp((H - 70) / 120, .9, 1.9); return { port, W, H, cx: W * .46, cy: H - 16, cs };
   }
   function catPos(G) { const k = s.sway; return [G.cx + Math.sin(s.t * 1.9) * 26 * G.cs * k, G.cy - Math.abs(Math.sin(s.t * 3.8)) * 6 * G.cs * k]; }
   function bandY(G, i) { const [, y] = catPos(G), n = NM.v.bands, f = .06 + i * (.82 / (n - 1)); return y - f * 112 * G.cs; }
   function halfW(G, i) { const n = NM.v.bands, f = .06 + i * (.82 / (n - 1)); return (f < .55 ? 40 - f * 8 : 33) * G.cs; }
   function tolPx(G) { return 9 * G.cs * NM.v.tol; }
-  function newCat() { s.cat = s.cats[s.made % s.cats.length]; s.wraps = []; s.band = 0; s.enter = 1; s.scs = []; s.scT = 1.5; s.done = 0; }
+  function newCat() { s.cat = s.cats[s.made % s.cats.length]; s.wraps = []; s.band = 0; s.enter = 1; s.scs = []; s.scT = 1.5; s.done = 0; s.lz = null; s.spin = null; }
+  const LIN = '#f3e9d2', LIN2 = '#e8dcbe', INK = '#4a3424';
+  function bandStep(G) { return .82 / (NM.v.bands - 1) * 112 * G.cs; }
+  /* SPIN buttons sit below / beside the turntable, never over the cat */
+  function spinBtns(G) { const two = NM.v.dir, bw = G.port ? clamp(G.W * .34, 110, 170) : clamp(G.W * .16, 96, 150), bh = G.port ? clamp(G.H * .065, 44, 60) : clamp(G.H * .13, 42, 58);
+    if (G.port) { const y = G.H - bh - 8; return two ? [{ x: 10, y, w: bw, h: bh, d: -1, l: '⟲ SPIN' }, { x: G.W - bw - 10, y, w: bw, h: bh, d: 1, l: 'SPIN ⟳' }] : [{ x: G.W - bw - 10, y, w: bw, h: bh, d: 1, l: 'SPIN ⟳' }]; }
+    const x = G.W - bw - 12, y = G.H / 2 - bh / 2; return two ? [{ x, y: y - bh * .62, w: bw, h: bh, d: -1, l: '⟲ SPIN' }, { x, y: y + bh * .62, w: bw, h: bh, d: 1, l: 'SPIN ⟳' }] : [{ x, y, w: bw, h: bh, d: 1, l: 'SPIN ⟳' }]; }
+  /* one linen strip wound round the body cylinder: the front arc sags, the ends turn under at the sides (the back half is hidden behind the cat) */
+  function strip(c, cx, y, hw, tilt, th, tone, k, x0f, x1f) {
+    const sag = hw * .26, ty = tilt * hw, a = x0f == null ? -1 : x0f, b = x1f == null ? 1 : x1f, N = 26, top = u => y + ty * u + sag * Math.sqrt(Math.max(0, 1 - u * u)) - sag * .5 - th / 2;
+    c.save(); const rd = th * .32, wob = u => Math.sin(u * 9 + y * .13) * th * .05; c.beginPath(); for (let i = 0; i <= N; i++) { const u = a + (b - a) * i / N; i ? c.lineTo(cx + u * hw, top(u) + wob(u)) : c.moveTo(cx + u * hw, top(u) + wob(u)); } if (b >= 1) c.quadraticCurveTo(cx + hw + rd, top(1) + th * .5, cx + hw, top(1) + th); for (let i = N; i >= 0; i--) { const u = a + (b - a) * i / N; c.lineTo(cx + u * hw, top(u) + th + wob(u + 1)); } if (a <= -1) c.quadraticCurveTo(cx - hw - rd, top(-1) + th * .5, cx - hw, top(-1)); c.closePath();
+    c.fillStyle = tone; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.7 * k; c.lineJoin = 'round'; c.stroke(); c.clip();
+    const gr = c.createLinearGradient(cx - hw, 0, cx + hw, 0); gr.addColorStop(0, 'rgba(110,72,36,.5)'); gr.addColorStop(.24, 'rgba(110,72,36,0)'); gr.addColorStop(.72, 'rgba(110,72,36,0)'); gr.addColorStop(1, 'rgba(110,72,36,.55)'); c.fillStyle = gr; c.fillRect(cx - hw - 2, y - th * 3 - sag, hw * 2 + 4, th * 6 + sag * 2);
+    c.fillStyle = 'rgba(110,72,36,.24)'; c.beginPath(); for (let i = 0; i <= N; i++) { const u = a + (b - a) * i / N; i ? c.lineTo(cx + u * hw, top(u) + th) : c.moveTo(cx + u * hw, top(u) + th); } for (let i = N; i >= 0; i--) { const u = a + (b - a) * i / N; c.lineTo(cx + u * hw, top(u) + th * .72); } c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(130,100,60,.3)'; c.lineWidth = 1; for (let q = 1; q < 3; q++) { c.beginPath(); for (let i = 0; i <= N; i++) { const u = a + (b - a) * i / N, yy = top(u) + th * q / 3; i ? c.lineTo(cx + u * hw, yy) : c.moveTo(cx + u * hw, yy); } c.stroke(); }
+    c.strokeStyle = 'rgba(255,250,232,.6)'; c.lineWidth = 1.8 * k; c.beginPath(); let st = 0; for (let i = 0; i <= N; i++) { const u = a + (b - a) * i / N; if (u < -.75 || u > .1) continue; const yy = top(u) + th * .24; st++ ? c.lineTo(cx + u * hw, yy) : c.moveTo(cx + u * hw, yy); } c.stroke();
+    c.restore(); }
+  /* loose tail hanging off one side, waiting for a SPIN */
+  function tail(c, x, y, sd, th, len, t, k) { c.save(); c.translate(x, y); c.scale(sd, 1); const wv = Math.sin(t * 5) * 6 * k; c.beginPath(); c.moveTo(0, -th / 2); c.bezierCurveTo(len * .45, -th / 2 + wv * .3, len * .8, th * .6 + wv, len, th * 1.6 + wv); c.lineTo(len - th * .2, th * 2.5 + wv); c.bezierCurveTo(len * .7, th * 1.5 + wv, len * .4, th * .6, 0, th / 2); c.closePath(); c.fillStyle = LIN2; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.7 * k; c.stroke(); c.fillStyle = 'rgba(110,72,36,.22)'; c.beginPath(); c.moveTo(0, th * .1); c.bezierCurveTo(len * .4, th * .4, len * .7, th * 1.3 + wv, len - th * .2, th * 2.5 + wv); c.lineTo(len * .7, th * 1.5 + wv); c.bezierCurveTo(len * .4, th * .6, len * .2, th * .5, 0, th / 2); c.closePath(); c.fill(); c.restore(); }
+  function doSpin(dir) { if (s.spin || s.done > 0 || s.fin > 0) return; const v = NM.v;
+    if (!s.lz) { s.spin = { t: 0, dir, idle: 1 }; Sfx.tone(240, .12, 'sine', .03, 300); return; }
+    if (v.dir && dir !== s.lz.side) { s.loose++; s.oops = 1; Sfx.bad(); const G = geo(NM.w, NM.h), [cx] = catPos(G); s.flutter.push({ x: cx + s.lz.side * halfW(G, s.lz.i), y: bandY(G, s.lz.i), t: 0, r: 0 }); nmPop(G.W / 2, 64, 'Wrong way! It unravelled', '#ffb0a0'); NM.msg = 'Spin toward the loose end!'; s.lz = null; return; }
+    s.spin = { t: 0, dir }; Sfx.tone(300, .3, 'triangle', .04, 520); Sfx.rustle && Sfx.rustle(); }
+  function finishBand() { const G = geo(NM.w, NM.h), [cx] = catPos(G), lz = s.lz, by = bandY(G, lz.i), hw = halfW(G, lz.i); s.lz = null;
+    s.wraps.push({ i: lz.i, slope: lz.slope, q: lz.q, t: 0, off: lz.off }); if (lz.q === 2) s.perfect++; s.good++; s.band++;
+    Sfx.tone(320 + s.band * 60, .1, 'triangle', .05, 520 + s.band * 60); nmBurst(cx, by, ['#f6efe0', '#ffffff', '#e8d8b8'], 5); if (lz.q === 2) nmPop(cx + hw + 10, by, 'Snug!', '#ffe27a');
+    if (s.band >= NM.v.bands) { s.done = .001; s.cheer = 1.6; Sfx.good(); Sfx.purr && Sfx.purr(); nmBurst(cx, by - 30, ['#f2c04a', '#4fa3a3', '#ffffff'], 14, true); nmPop(cx, by - 50 * G.cs, 'Mummy ' + (s.made + 1) + ' done!', '#ffe27a'); NM.msg = 'So cosy! ' + (s.made + 1) + '/' + NM.v.cats; }
+    else NM.msg = 'Wrap ' + s.band + '/' + NM.v.bands + ' · swipe the next one'; }
   const g = {
-    cafe: 'egypt', short: 'Mummy Wrap', icon: '🧻', title: 'Mummy Wrap', wname: 'Mummy Wrap', sub: 'Swipe across the cat to wrap it from paws to ears', dur: 50, action: '', go: 'Wrap!', vars: VARS,
+    cafe: 'egypt', short: 'Mummy Wrap', icon: '🧻', title: 'Mummy Wrap', wname: 'Mummy Wrap', sub: 'Swipe a bandage across, SPIN to wind it round', dur: 75, action: '', go: 'Wrap!', vars: VARS,
     ticket: 'Mummy Wrap!', done: 'The cosiest mummies in Egypt!',
-    help: 'Swipe straight across the cat at the arrow to wrap one bandage. Start at the paws and work up. Neat swipes right on the arrow wrap best (the cat loves a cosy wrap!).',
+    help: 'Swipe straight across the cat at the arrow to lay a bandage on the front. Then tap SPIN: the turntable turns the cat and the loose end winds all the way round the back. Start at the paws and work up to the ears!',
     help2: 'A swipe far from the arrow flutters away and costs points. Wrap 3 cats for 3 stars.',
-    init() { s = { t: 0, made: 0, good: 0, perfect: 0, loose: 0, bites: 0, cats: wgCats('egypt', 3), cheer: 0, oops: 0, fin: 0, trail: [], start: null, flutter: [], sway: NM.v.sway }; newCat(); NM.msg = 'Swipe across at the arrow, paws first!'; },
+    init() { s = { t: 0, made: 0, good: 0, perfect: 0, loose: 0, bites: 0, cats: wgCats('egypt', 3), lz: null, spin: null, cheer: 0, oops: 0, fin: 0, trail: [], start: null, flutter: [], sway: NM.v.sway }; newCat(); if (NM.v.dur) NM.clock = NM.v.dur; NM.msg = 'Swipe across at the arrow, paws first!'; },
     bg(c, W, H) {
       const G = geo(W, H);
       nmGrad(c, 0, 0, W, H, [[0, '#3b2f5a'], [.5, '#6a4a6a'], [1, '#c9864a']]);
@@ -16428,6 +16457,8 @@ wgAdd('egypt_mummy', (() => {
       s.sway = v.sway ? Math.min(1.6, v.sway + s.made * .2 + NM.lvl * .3) : 0;
       if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) { nmEnd(g.acc(), 'Wrapped up tight!'); return; } }
       if (s.done > 0) { s.done += dt; if (s.done > 1.4) { s.made++; if (s.made >= v.cats) { s.fin = .3; s.done = 0; return; } newCat(); NM.msg = 'Next cat! Paws first.'; } return; }
+      s.rot = (s.rot || 0) + (s.spin ? s.spin.dir * dt * 10.5 : 0);
+      if (s.spin) { s.spin.t += dt; if (s.spin.t >= .6) { const sp = s.spin; s.spin = null; if (!sp.idle && s.lz) finishBand(); } }
       for (const f of s.flutter) { f.t += dt; f.y += 70 * dt; f.x += Math.sin(f.t * 6) * 40 * dt; f.r += dt * 3; } s.flutter = s.flutter.filter(f => f.t < 1.4);
       for (const p of s.trail) p.t += dt; s.trail = s.trail.filter(p => p.t < .25);
       if (v.scarabs && s.enter <= 0) { s.scT -= dt; const max = 1 + (s.made > 0 ? 1 : 0); if (s.scT <= 0 && s.scs.length < max) { s.scT = nmRand(1.6, 2.6) - NM.lvl * .4; const bi = s.band + 1 + Math.floor(Math.random() * 2); if (bi >= v.bands) { s.scT = .5; return; } s.scs.push({ bi, f: Math.random() < .5 ? -1.4 : 1.4, t: 0, gone: 0 }); } }
@@ -16435,22 +16466,21 @@ wgAdd('egypt_mummy', (() => {
     },
     down(x, y) {
       if (s.fin > 0 || s.done > 0 || s.enter > 0) return; const G = geo(NM.w, NM.h), [cx] = catPos(G);
+      for (const b of spinBtns(G)) if (wkIn(b, x, y, 6)) { doSpin(b.d); return; }
       for (const sc of s.scs) { if (sc.gone) continue; const sx = cx + sc.f * halfW(G, sc.bi) * .6, sy = bandY(G, sc.bi); if (nmDist(x, y, sx, sy) < 22 * Math.max(1, G.cs * .7)) { sc.gone = .001; Sfx.pop ? Sfx.pop() : Sfx.click(); nmPop(sx, sy - 16, 'Shoo, scarab!', '#bfe8ff'); nmBurst(sx, sy, ['#2f6a8a', '#f2c04a'], 6); return; } }
-      s.start = [x, y]; s.path = [[x, y]];
+      if (s.lz) { NM.msg = NM.v.dir ? 'Spin toward the loose end first!' : 'Tap SPIN to wind this bandage round first!'; return; } s.start = [x, y]; s.path = [[x, y]];
     },
     move(x, y) { if (!s.start) return; s.path.push([x, y]); s.trail.push({ x, y, t: 0 }); },
     up(x, y) {
-      if (!s.start) return; const G = geo(NM.w, NM.h), [cx] = catPos(G), P = s.path.concat([[x, y]]), x0 = Math.min(...P.map(p => p[0])), x1 = Math.max(...P.map(p => p[0])), hw = halfW(G, s.band); s.start = null;
+      if (!s.start) return; if (s.lz || s.spin) { s.start = null; return; } const G = geo(NM.w, NM.h), [cx] = catPos(G), P = s.path.concat([[x, y]]), x0 = Math.min(...P.map(p => p[0])), x1 = Math.max(...P.map(p => p[0])), hw = halfW(G, s.band); s.start = null;
       if (x1 - x0 < hw * 1.3 || x0 > cx - hw * .4 || x1 < cx + hw * .4) { if (x1 - x0 > 20) { NM.msg = 'Swipe all the way across the cat!'; } return; }
       const my = P.reduce((a, p) => a + p[1], 0) / P.length, by = bandY(G, s.band), err = Math.abs(my - by), tol = tolPx(G), slope = clamp((P[P.length - 1][1] - P[0][1]) / Math.max(1, P[P.length - 1][0] - P[0][0]), -.4, .4);
       const hit = s.scs.find(sc => !sc.gone && sc.bi === s.band);
       if (hit) { s.bites++; s.oops = 1; Sfx.bad(); nmPop(cx, by - 20, 'A scarab nibbled it!', '#ffb0a0'); s.flutter.push({ x: cx, y: by, t: 0, r: 0 }); NM.msg = 'Tap the scarab away first!'; return; }
       if (err > tol * 2.4) { s.loose++; s.oops = .8; Sfx.bad(); s.flutter.push({ x: cx, y: my, t: 0, r: 0 }); nmPop(cx, my - 16, 'Too loose!', '#ffb0a0'); NM.msg = 'Wrap at the arrow!'; return; }
-      const q = err <= tol ? 2 : 1; if (q === 2) s.perfect++; s.good++; s.wraps.push({ i: s.band, slope: slope * .6, q, t: 0, off: clamp((my - by) / G.cs, -6, 6) }); s.band++;
-      Sfx.tone(320 + s.band * 60, .1, 'triangle', .05, 520 + s.band * 60); Sfx.rustle && Sfx.rustle(); nmBurst(cx, by, ['#f6efe0', '#ffffff', '#e8d8b8'], 5);
-      if (q === 2) nmPop(cx + hw + 10, by, 'Snug!', '#ffe27a');
-      if (s.band >= NM.v.bands) { s.done = .001; s.cheer = 1.6; Sfx.good(); Sfx.purr && Sfx.purr(); nmBurst(cx, by - 30, ['#f2c04a', '#4fa3a3', '#ffffff'], 14, true); nmPop(cx, by - 50 * G.cs, 'Mummy ' + (s.made + 1) + ' done!', '#ffe27a'); NM.msg = 'So cosy! ' + (s.made + 1) + '/' + NM.v.cats; }
-      else NM.msg = 'Wrap ' + s.band + '/' + NM.v.bands;
+      const q = err <= tol ? 2 : 1, dx = P[P.length - 1][0] - P[0][0], side = NM.v.dir ? (Math.random() < .5 ? -1 : 1) : (dx >= 0 ? 1 : -1);
+      s.lz = { i: s.band, slope: slope * .6, q, off: clamp((my - by) / G.cs, -6, 6), side, t: 0 }; Sfx.rustle && Sfx.rustle(); Sfx.tone(380, .06, 'triangle', .03);
+      NM.msg = NM.v.dir ? 'Loose end on the ' + (side < 0 ? 'LEFT: tap ⟲ SPIN' : 'RIGHT: tap SPIN ⟳') : 'Now tap SPIN to wind it round!';
     },
     acc() { const v = NM.v, tot = v.cats * v.bands, done = s.made * v.bands + (s.done > 0 ? 0 : s.band); return clamp((done / tot) * .85 + (s.made >= v.cats ? .07 : 0) + Math.min(.08, s.perfect / tot * .1) - s.loose * .06 - s.bites * .07, 0, 1); },
     hud() { return { right: '🧻 ' + s.made + '/' + NM.v.cats }; },
@@ -16458,34 +16488,46 @@ wgAdd('egypt_mummy', (() => {
     draw(c, W, H) {
       const v = NM.v, G = geo(W, H), t = s.t, [cx, cy] = catPos(G), ent = s.enter, ox = ent * W * .7;
       c.save(); c.translate(ox, 0);
-      const wrapped = s.done > 0;
+      const wrapped = s.done > 0, sp = s.spin, sa = (s.rot || 0);
+      { const pr = 62 * G.cs, py = G.cy + 2 * G.cs, ph = 10 * G.cs; c.fillStyle = '#7a5428'; ell(c, cx, py + ph * .9, pr, pr * .26); c.fill(); c.strokeStyle = INK; c.lineWidth = 2.4; c.stroke();
+        c.fillStyle = '#c9965a'; c.fillRect(cx - pr, py, pr * 2, ph * .9); c.strokeStyle = INK; c.beginPath(); c.moveTo(cx - pr, py); c.lineTo(cx - pr, py + ph * .9); c.moveTo(cx + pr, py); c.lineTo(cx + pr, py + ph * .9); c.stroke();
+        c.fillStyle = '#e2b47a'; ell(c, cx, py, pr, pr * .26); c.fill(); c.stroke(); c.fillStyle = 'rgba(110,72,36,.25)'; ell(c, cx, py + pr * .04, pr * .8, pr * .19); c.fill();
+        c.fillStyle = '#4fa3a3'; for (let k2 = 0; k2 < 12; k2++) { const a = sa + k2 / 12 * Math.PI * 2, sx = Math.cos(a), sy = Math.sin(a); if (sy < 0) continue; ell(c, cx + sx * pr * .96, py + ph * .45, 4.5 * G.cs * (.3 + sy * .7), 2.6 * G.cs); c.fill(); } }
       drawCat(c, cx, cy, G.cs, s.cat, { t, mood: wrapped ? 'bliss' : s.oops > 0 ? 'nervous' : s.band >= v.bands - 2 ? 'happy' : 'normal', noShadow: true, tailAmp: wrapped ? .1 : .35, earsFlat: s.oops > 0, breath: Math.sin(t * 2) * .03, shakeX: s.oops > 0 ? Math.sin(t * 40) * 2 : 0 });
-      // bandages
-      for (const w of s.wraps) { const y = bandY(G, w.i) + w.off * G.cs, hw = halfW(G, w.i) + 4 * G.cs, bh = 13 * G.cs * (.82 / (v.bands - 1)) * 6.4 / 1.0 * .5 + 6 * G.cs; c.save(); c.translate(cx, y); c.rotate(w.slope);
-        c.fillStyle = '#f6efe0'; c.strokeStyle = '#b8a888'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(-hw, -bh / 2); c.quadraticCurveTo(0, -bh / 2 - 4 * G.cs, hw, -bh / 2); c.lineTo(hw, bh / 2); c.quadraticCurveTo(0, bh / 2 + 4 * G.cs, -hw, bh / 2); c.closePath(); c.fill(); c.stroke();
-        c.strokeStyle = 'rgba(184,168,136,.6)'; c.lineWidth = 1; for (let k = -2; k <= 2; k++) { c.beginPath(); c.moveTo(k * hw * .35, -bh / 2); c.lineTo(k * hw * .35 + 6, bh / 2); c.stroke(); } c.restore(); }
+      /* bandages: bottom first so each higher wrap overlaps the one below (spiral) */
+      const th = bandStep(G) * 1.12, k = Math.max(1, G.cs * .6);
+      for (const w of s.wraps) { const y = bandY(G, w.i) + w.off * G.cs * .5, hw = halfW(G, w.i) + 4 * G.cs, tl = (w.i % 2 ? .1 : -.08) + w.slope * .5; strip(c, cx, y, hw, tl, th, w.i % 3 === 1 ? LIN2 : LIN, k); }
+      if (s.lz) { const lz = s.lz, y = bandY(G, lz.i) + lz.off * G.cs * .5, hw = halfW(G, lz.i) + 4 * G.cs, tl = (lz.i % 2 ? .1 : -.08) + lz.slope * .5, p = sp && !sp.idle ? clamp(sp.t / .6, 0, 1) : 0, sd = lz.side;
+        strip(c, cx, y, hw, tl, th, LIN, k);
+        if (p < .45) tail(c, cx + sd * hw * .97, y + tl * hw * sd + th * .05, sd, th * .62, hw * .62 * (1 - p / .45) + 2, s.t, k);
+        else { const q2 = (p - .45) / .55, a = -sd, b = -sd + sd * 2 * q2; strip(c, cx, y - th * .18, hw, tl, th * .8, LIN2, k, Math.min(a, b), Math.max(a, b)); } }
+      if (sp) { c.strokeStyle = 'rgba(90,60,30,.45)'; c.lineWidth = 3 * k; c.lineCap = 'round'; const hw0 = 48 * G.cs; for (const sd of [-1, 1]) for (let q = 0; q < 3; q++) { const yy = cy - (22 + q * 26) * G.cs; c.beginPath(); if (sd > 0) c.arc(cx + hw0, yy, 10 * G.cs, -.9, .9); else c.arc(cx - hw0, yy, 10 * G.cs, Math.PI - .9, Math.PI + .9); c.stroke(); } }
       if (wrapped || s.band >= v.bands - 1) { const fy = cy - 80 * G.cs; for (const sd of [-1, 1]) { c.fillStyle = '#fff'; circ(c, cx + sd * 11 * G.cs, fy, 6 * G.cs); c.fill(); c.fillStyle = '#2a2026'; circ(c, cx + sd * 11 * G.cs + 1, fy + 1, 3.6 * G.cs); c.fill(); c.fillStyle = '#fff'; circ(c, cx + sd * 11 * G.cs - 1, fy - 1.5, 1.4 * G.cs); c.fill(); } }
       // scarabs
       for (const sc of s.scs) { const sx = cx + sc.f * halfW(G, sc.bi) * .6, sy = bandY(G, sc.bi) - (sc.gone ? sc.gone * 120 : 0), k = Math.max(1, G.cs * .7); c.save(); c.translate(sx, sy); c.rotate(sc.gone ? sc.gone * 12 : Math.sin(t * 20) * .15); c.globalAlpha = sc.gone ? 1 - sc.gone / .6 : 1; c.fillStyle = '#2f6a8a'; c.strokeStyle = '#173a4a'; c.lineWidth = 1.6; ell(c, 0, 0, 9 * k, 7 * k); c.fill(); c.stroke(); circ(c, 9 * k, 0, 3.5 * k); c.fill(); c.beginPath(); c.moveTo(-9 * k, 0); c.lineTo(6 * k, 0); c.stroke(); for (const sd of [-1, 1]) for (let j = -1; j <= 1; j++) { c.beginPath(); c.moveTo(j * 4 * k, sd * 6 * k); c.lineTo(j * 5 * k + Math.sin(t * 30 + j) * 2, sd * 10 * k); c.stroke(); } c.restore(); }
       c.restore();
       // the arrow guide at the current band
-      if (!wrapped && ent <= 0 && s.band < v.bands) { const by = bandY(G, s.band), hw = halfW(G, s.band), bob = Math.sin(t * 6) * 4, tol = tolPx(G);
+      if (!wrapped && ent <= 0 && s.band < v.bands && !s.lz) { const by = bandY(G, s.band), hw = halfW(G, s.band), bob = Math.sin(t * 6) * 4, tol = tolPx(G);
         c.fillStyle = 'rgba(255,240,200,.28)'; rr(c, cx - hw - 26, by - tol, (hw + 26) * 2, tol * 2, tol); c.fill();
         for (const sd of [-1, 1]) { c.save(); c.translate(cx + sd * (hw + 30 + bob), by); c.scale(-sd, 1); c.fillStyle = '#f2c04a'; c.strokeStyle = '#8a5a12'; c.lineWidth = 2; c.beginPath(); c.moveTo(-12, -9); c.lineTo(4, 0); c.lineTo(-12, 9); c.closePath(); c.fill(); c.stroke(); c.restore(); }
         c.strokeStyle = 'rgba(255,240,200,.75)'; c.setLineDash([6, 6]); c.lineWidth = 2; c.beginPath(); c.moveTo(cx - hw - 14, by); c.lineTo(cx + hw + 14, by); c.stroke(); c.setLineDash([]); }
       // swipe trail = bandage unrolling from the roll
       if (s.trail.length > 1) { c.strokeStyle = 'rgba(246,239,224,.9)'; c.lineWidth = 9; c.beginPath(); s.trail.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)); c.stroke(); const p = s.trail[s.trail.length - 1]; c.fillStyle = '#f6efe0'; c.strokeStyle = '#b8a888'; c.lineWidth = 2; ell(c, p.x, p.y, 12, 9); c.fill(); c.stroke(); circ(c, p.x, p.y, 3.5); c.stroke(); }
       for (const f of s.flutter) { c.save(); c.translate(f.x, f.y); c.rotate(Math.sin(f.r) * .6); c.globalAlpha = 1 - f.t / 1.4; c.fillStyle = '#f6efe0'; c.strokeStyle = '#b8a888'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-30, 0); c.quadraticCurveTo(0, -12, 30, 4); c.lineTo(30, 12); c.quadraticCurveTo(0, -2, -30, 8); c.closePath(); c.fill(); c.stroke(); c.restore(); }
+      for (const b of spinBtns(G)) wkBtn(c, b, b.l, s.lz && (!v.dir || b.d === s.lz.side) ? '#e0484e' : '#b07a4a', { on: !!(s.spin && s.spin.dir === b.d), dim: !s.lz, fs: clamp(b.h * .36, 14, 22) });
       // progress: wrapped mummies shelf
       for (let i = 0; i < v.cats; i++) { const px = 22 + i * 26, py = G.port ? 50 : H - 22; c.fillStyle = i < s.made ? '#f6efe0' : 'rgba(255,255,255,.25)'; c.strokeStyle = '#b8a888'; c.lineWidth = 1.6; rr(c, px - 9, py - 12, 18, 24, 8); c.fill(); c.stroke(); if (i < s.made) { c.fillStyle = '#2a2026'; circ(c, px - 3, py - 4, 1.6); c.fill(); circ(c, px + 3, py - 4, 1.6); c.fill(); } }
     },
     plan(win) {
       if (!s || s.fin > 0 || s.done > 0 || s.enter > 0) return { type: 'ff', s: .1 }; const G = geo(NM.w, NM.h), [cx] = catPos(G);
-      if (!win) { if (s.loose >= 3 || s.t > 10) return { type: 'ff', s: 60 }; const y = bandY(G, s.band) - 60 * G.cs, hw = halfW(G, s.band); return { type: 'drag', pts: [[cx - hw - 30, y], [cx, y], [cx + hw + 30, y]], stepMs: 20 }; }
+      if (!win) { if (s.loose >= 3 || s.t > 10) return { type: 'ff', s: 60 }; if (s.spin) return { type: 'ff', s: .1 }; if (s.lz) { const b = spinBtns(G).find(q => q.d !== s.lz.side) || spinBtns(G)[0]; return { type: 'tap', x: b.x + b.w / 2, y: b.y + b.h / 2, after: 40 }; } const y = bandY(G, s.band) - 60 * G.cs, hw = halfW(G, s.band); return { type: 'drag', pts: [[cx - hw - 30, y], [cx, y], [cx + hw + 30, y]], stepMs: 20 }; }
       const sc = s.scs.find(q => !q.gone && q.bi === s.band); if (sc) return { type: 'tap', x: cx + sc.f * halfW(G, sc.bi) * .6, y: bandY(G, sc.bi), after: 40 };
+      if (s.spin) return { type: 'ff', s: .1 };
+      if (s.lz) { const b = spinBtns(G).find(q => !NM.v.dir || q.d === s.lz.side); return { type: 'tap', x: b.x + b.w / 2, y: b.y + b.h / 2, after: 40 }; }
       const by = bandY(G, s.band), hw = halfW(G, s.band), pts = []; for (let k = 0; k <= 8; k++) pts.push([cx - hw - 34 + (hw * 2 + 68) * k / 8, by]); return { type: 'drag', pts, stepMs: 6 };
     },
-    state() { return { made: s.made, cats: NM.v.cats, band: s.band, perfect: s.perfect, loose: s.loose, bites: s.bites, scarabs: s.scs.length }; }
+    shot(m) { s.enter = 0; s.wraps = []; const n = Math.min(4, NM.v.bands - 2); for (let i = 0; i < n; i++) s.wraps.push({ i, slope: 0, q: 2, t: 0, off: 0 }); s.band = n; s.lz = { i: n, slope: 0, q: 2, off: 0, side: NM.v.dir ? -1 : 1, t: 0 }; s.spin = m ? { t: .12, dir: s.lz.side } : null; s.made = 1; },
+    state() { return { made: s.made, cats: NM.v.cats, band: s.band, perfect: s.perfect, loose: s.loose, bites: s.bites, scarabs: s.scs.length, lz: !!s.lz }; }
   };
   return g;
 })());
