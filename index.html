@@ -19344,7 +19344,8 @@ wgAdd('lodge_slalom', (() => {
   ];
   let s = null;
   const TR = { flip: { n: 'Backflip!', d: .6, pts: 120 }, spin: { n: 'Spin 360!', d: .6, pts: 100 }, grab: { n: 'Tail Grab!', d: .45, pts: 80 } };
-  const HOP = .8;
+  const HOP = .95;   /* a bit longer, so an early tap still clears */
+  const HOP_AIR = .62;   /* seconds after a hop starts during which the hop is high enough to clear */
   const S1 = .26, KN = 190, SK = .62, LD = 0, LL = 1500, S2 = .95, DROP = 36, RL = 760, G0 = 820, FLAT = 520;
   /* ---- track geometry in world units (x to the right, y up) ---- */
   function runLen(v) { return 330 + v.obs * v.spd * .66 + 150; }
@@ -19389,7 +19390,7 @@ wgAdd('lodge_slalom', (() => {
     ticket: 'Ski Jump Tricks!', done: 'What a flight!',
     help: 'Side view! The cat races down the long slope to a huge kicker. Tap to jump over snowmen and penguins, or swipe down to duck under hopping penguins. Off the kicker the camera zooms out as the cat flies high. In the air tap or swipe up for a flip, swipe sideways for a spin, swipe down for a tail grab (or use the buttons). Land with the board parallel to the landing slope, or it is a wipe-out!',
     help2: 'Wipe-outs, bonks and bad landings count as strikes.',
-    init() { s = { t: 0, x: 40, y: 0, vx: 0, vy: 0, rot: 0, yaw: 0, air: null, hop: 0, duck: 0, trick: null, queue: [], score: 0, best: 0, wipes: 0, crash: 0, cheer: 0, pops: [], spray: [], fin: 0, jumpN: 0, landed: 0, peakH: 0, bestH: 0, cam: null, zoom: 1, landT: 0, cat: wgCats('lodge', 1)[0], fl: [], sw: null, crouch: 0 };
+    init() { s = { t: 0, x: 40, y: 0, vx: 0, vy: 0, rot: 0, yaw: 0, air: null, hop: 0, duck: 0, trick: null, queue: [], score: 0, best: 0, wipes: 0, crash: 0, cheer: 0, pops: [], spray: [], fin: 0, jumpN: 0, landed: 0, peakH: 0, bestH: 0, cam: null, zoom: 1, landT: 0, cat: wgCats('lodge', 1)[0], fl: [], sw: null, crouch: 0, hopT: -9, duckT: -9 };
       build(); s.y = ground(s.x); s.rot = slope(s.x); for (let i = 0; i < 60; i++) s.fl.push({ x: Math.random(), y: Math.random(), r: nmRand(1, 2.6), v: nmRand(.3, .8) }); NM.msg = 'Tap to jump, swipe down to duck!'; },
     tick(dt) { const v = NM.v, G = geo(NM.w, NM.h); s.t += dt; s.cheer = Math.max(0, s.cheer - dt); s.landT = s.landT > 0 ? s.landT + dt : 0; for (const p of s.pops) p.t += dt;
       for (const p of s.spray) { p.t += dt; p.vy -= 700 * dt; p.x += p.vx * dt; p.y += p.vy * dt; } s.spray = s.spray.filter(p => p.t < .8);
@@ -19406,12 +19407,23 @@ wgAdd('lodge_slalom', (() => {
           const missed = s.segs.find(q => q.jumped && !q.launched && s.x >= q.lip && s.x < q.lip + 60);
           if (missed) { missed.launched = 1; s.crash = 0; const vy = Math.sqrt(2 * G0 * missed.apex); s.air = missed; s.vx = spd * .92; s.vy = vy; s.y = Math.max(s.y, missed.lipY); s.trick = null; s.queue = []; s.peakH = 0; NM.msg = 'Big air! Do tricks!'; } }
 
-        /* obstacles */
-        for (const o of s.obs) if (!o.hit && !o.ok && s.x > o.x - 26 && s.x < o.x + 80) { const hopH = s.hop > 0 ? Math.sin((1 - s.hop / HOP) * Math.PI) * 70 : 0;
-          const clear = o.duck ? s.duck > 0 : ((s.hop > 0 && hopH > 12) || s.duck > 0 && o.kind === 'penguin');
-          if (clear) { o.ok = 1; s.score += 20; pop(s.duck > 0 ? 'Ducked! +20' : 'Jumped! +20', '#d8ecff'); } else o.near = 1; }
-        /* judge an obstacle once the cat has passed it, so a jump started just before it still counts */
-        for (const o of s.obs) if (o.near && !o.hit && !o.ok && s.x > o.x + 80) { o.hit = 1; strike('Bonk! ' + (o.duck ? 'Duck under hopping penguins!' : 'Jump over the ' + o.kind + '!'), true); }
+        /* obstacles: judged against the obstacle body (not a long stretch past it).
+           A hop clears if it is airborne now, or if it started within about 0.6 s before reaching the obstacle (forgiving for sloppy phone taps).
+           A duck clears if the cat is ducking now or started ducking within about 0.5 s before. */
+        for (const o of s.obs) if (!o.hit && !o.ok && s.x > o.x - 22 && s.x < o.x + 26) {
+          const hopAir = s.hop > 0 && (HOP - s.hop) < HOP_AIR + .08;
+          const hopRecent = s.hopT > -1 && s.t - s.hopT < .56;
+          const duckNow = s.duck > 0, duckRecent = s.duckT > -1 && s.t - s.duckT < .5;
+          const hopped = hopAir || hopRecent, ducked = duckNow || duckRecent;
+          const clear = o.duck ? ducked : (hopped || (ducked && o.kind === 'penguin'));
+          if (clear) { o.ok = 1; s.score += 20; pop(o.duck || (ducked && !hopped) ? 'Ducked! +20' : 'Jumped! +20', '#d8ecff'); } else o.near = 1; }
+        /* judge an obstacle once the cat has passed its body, so a jump started just before it still counts */
+        for (const o of s.obs) if (o.near && !o.hit && !o.ok && s.x > o.x + 26) {
+          /* a hop / duck that started while the cat was at the obstacle but landed between two frames still counts */
+          { const hopAir = s.hop > 0 && (HOP - s.hop) < HOP_AIR + .08, hopRecent = s.hopT > -1 && s.t - s.hopT < .56;
+            const ducked = s.duck > 0 || (s.duckT > -1 && s.t - s.duckT < .5), hopped = hopAir || hopRecent;
+            if (o.duck ? ducked : (hopped || (ducked && o.kind === 'penguin'))) { o.ok = 1; o.near = 0; s.score += 20; pop(o.duck ? 'Ducked! +20' : 'Jumped! +20', '#d8ecff'); continue; } }
+          o.hit = 1; strike('Bonk! ' + (o.duck ? 'Duck under hopping penguins!' : 'Jump over the ' + o.kind + '!'), true); }
         if (s.x >= s.end && !s.air) { if (endIfOut()) return; s.fin = 1.2; Sfx.mgWin ? Sfx.mgWin() : Sfx.good(); NM.msg = 'What a flight!'; }
       } else { const a = s.air; s.x += s.vx * dt; s.vy -= G0 * dt; s.y += s.vy * dt; s.peakH = Math.max(s.peakH, s.y - ground(s.x + 1));
         if (s.trick) { const tr = s.trick; tr.t += dt; if (tr.k === 'flip') s.rot -= Math.PI * 2 * dt / TR.flip.d; if (tr.k === 'spin') s.yaw += Math.PI * 2 * dt / TR.spin.d;
@@ -19430,9 +19442,9 @@ wgAdd('lodge_slalom', (() => {
       s.sw = { x, y, x0: x, y0: y, done: 0 }; },
     move(x, y) { if (!s.sw || s.sw.done) return; const dx = x - s.sw.x0, dy = y - s.sw.y0; if (Math.hypot(dx, dy) > 26) { s.sw.done = 1;
         if (s.air) startTrick(Math.abs(dx) > Math.abs(dy) ? 'spin' : dy < 0 ? 'flip' : 'grab');
-        else if (dy > 0 && Math.abs(dy) > Math.abs(dx)) { if (s.duck <= 0) { s.hop = 0; s.duck = .6; Sfx.tone(260, .08, 'triangle', .03, 200); } }
+        else if (dy > 0 && Math.abs(dy) > Math.abs(dx)) { if (s.duck <= 0) { s.hop = 0; s.duck = .75; s.duckT = s.t; s.crash = 0; /* a duck works during the crash tumble and cancels it */ Sfx.tone(260, .08, 'triangle', .03, 200); } }
         else if (dy < 0) this.hopNow(); } },
-    hopNow() { if (!s.air && s.hop <= .2 && s.crash <= 0) { s.duck = 0; s.hop = HOP; Sfx.tone(520, .08, 'triangle', .03, 780); } },
+    hopNow() { if (!s.air && s.hop <= .25) { s.crash = 0; /* a tap during the crash tumble cancels it into a hop */ s.duck = 0; s.hop = HOP; s.hopT = s.t; Sfx.tone(520, .08, 'triangle', .03, 780); } },
     up() { if (s.sw && !s.sw.done) { if (s.air) startTrick('flip'); else this.hopNow(); } s.sw = null; },
     acc() { const v = NM.v, target = v.jumps * (160 + v.need * 120); const prog = clamp(s.x / s.end, 0, 1); return clamp(Math.min(1, s.score / target) * .6 + prog * .4 - (NM.strikes || 0) * .04, 0, 1); },
     hud() { return { right: '⭐ ' + s.score }; },
@@ -19476,6 +19488,30 @@ wgAdd('lodge_slalom', (() => {
         if (o.kind === 'snowman') { c.fillStyle = '#fff'; c.strokeStyle = '#8aa0b8'; c.lineWidth = 1.5; circ(c, 0, -12, 12); c.fill(); c.stroke(); circ(c, 0, -30, 8.5); c.fill(); c.stroke(); c.fillStyle = '#2a2026'; circ(c, -3, -32, 1.3); c.fill(); circ(c, 3, -32, 1.3); c.fill(); c.fillStyle = '#f08a2a'; c.beginPath(); c.moveTo(0, -30); c.lineTo(7, -28.5); c.lineTo(0, -28); c.fill(); c.fillStyle = '#3a5a8a'; c.fillRect(-7, -40, 14, 4); c.fillRect(-5, -47, 10, 8); }
         else { const hop = o.duck ? Math.abs(Math.sin(t * 4 + o.ph)) * 26 : 0; c.translate(0, -hop); c.fillStyle = '#2a2f45'; c.strokeStyle = '#15182a'; c.lineWidth = 1.4; ell(c, 0, -14, 9, 14); c.fill(); c.stroke(); c.fillStyle = '#fff'; ell(c, 0, -12, 6, 10); c.fill(); c.fillStyle = '#2a2f45'; circ(c, 0, -29, 7.5); c.fill(); c.stroke(); c.fillStyle = '#fff'; ell(c, 0, -28, 5.5, 5); c.fill(); c.fillStyle = '#2a2026'; circ(c, -2.2, -29, 1.3); c.fill(); circ(c, 2.2, -29, 1.3); c.fill(); c.fillStyle = '#f0a030'; c.beginPath(); c.moveTo(-2.5, -27); c.lineTo(2.5, -27); c.lineTo(0, -24.5); c.fill(); if (o.duck) { c.strokeStyle = '#e0484e'; c.lineWidth = 2; c.beginPath(); c.moveTo(-6, -44); c.lineTo(0, -39); c.lineTo(6, -44); c.stroke(); } }
         c.restore(); }
+      /* action cues: a world-space JUMP!/DUCK! label above the next obstacle, shown ~0.7 s before the cat reaches it; pulses when it is time to act */
+      if (!air && NM.phase === 'play') { const nx = s.obs.filter(o => !o.hit && !o.ok && o.x > s.x - 10).sort((p, q) => p.x - q.x)[0];
+        if (nx) { const spdNow = Math.max(1, v.spd * (s.crash > 0 ? .55 : 1)), tt = (nx.x - s.x) / spdNow;
+          if (tt < .78 && tt > -.05) { const duck = !!nx.duck, k = Math.max(.8, Math.min(1.25, sc * 1.9));
+            const hot = tt < .5 && tt > .08, pulse = hot ? 1 + Math.sin(t * 16) * .09 : 1, kk = k * pulse;
+            /* anchor the label above the cat (just ahead of it), so it is always on screen, even on a narrow portrait phone where the
+               obstacle is still off the right edge 0.7 s ahead, and stays clear of the centred strike notice and variant banner */
+            const bw0 = 94 * k, xCat = X(s.x);
+            const x = clamp(xCat + (G.port ? 62 : 118) * k, bw0 / 2 + 6, W - bw0 / 2 - 8);
+            let y = Y(s.y + hopY) - (G.port ? 128 : 40) * k;   /* landscape: sit just above the cat's head, below the variant banner and strike notice */
+            y = Math.max(G.y0 + 22 * k, y);   /* only keep it below the top strip; a large offset here pushed the label below the cat on tall tablets */
+            if (G.port) y = Math.max(y, NM.h * .3 + 34 * k);   /* portrait tablet: the slope sits high, so keep the label below the centred strike notice */
+            const lab = duck ? 'DUCK!' : 'JUMP!', col = duck ? '#d8323c' : '#2f7fd0', bw = (duck ? 92 : 88) * kk, bh = 34 * kk;
+            c.save(); c.translate(x, y);
+            c.fillStyle = 'rgba(255,255,255,.94)'; rr(c, -bw / 2, -bh / 2, bw, bh, bh / 2); c.fill(); c.strokeStyle = col; c.lineWidth = (hot ? 4 : 2.5) * k; c.stroke();
+            /* arrow icon on the left of the label */
+            const ax = -bw / 2 + 17 * kk; c.fillStyle = col; c.beginPath();
+            if (duck) { c.moveTo(ax - 7 * kk, -8 * kk); c.lineTo(ax + 7 * kk, -8 * kk); c.lineTo(ax, 8 * kk); }
+            else { c.moveTo(ax - 7 * kk, 8 * kk); c.lineTo(ax + 7 * kk, 8 * kk); c.lineTo(ax, -8 * kk); }
+            c.closePath(); c.fill();
+            nmText(c, lab, 9 * kk, 1, 17 * kk, col, 'center');
+            /* pointer tail down toward the obstacle */
+            c.fillStyle = col; c.beginPath(); if (G.port) { c.moveTo(-6 * kk, bh / 2 - 1); c.lineTo(6 * kk, bh / 2 - 1); c.lineTo(0, bh / 2 + 9 * kk); } else { c.moveTo(-bw / 2 + 1, -6 * kk); c.lineTo(-bw / 2 + 1, 6 * kk); c.lineTo(-bw / 2 - 9 * kk, 2 * kk); } c.closePath(); c.fill();
+            c.restore(); } } }
       /* snow spray */
       for (const p of s.spray) { c.fillStyle = 'rgba(255,255,255,.9)'; circ(c, X(p.x), Y(p.y), p.r * Math.max(.5, sc)); c.fill(); }
       /* cat */
