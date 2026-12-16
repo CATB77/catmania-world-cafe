@@ -8730,7 +8730,7 @@ NG.egypt = (() => {
       const bi = best.slot, bp = tpos(best);
       if (best.sym === s.need[s.pos]) { s.flash[bi] = .45; s.pos++; s.cheer = .7; Sfx.good(); const k2 = NM.v.rev ? s.seq.length - s.pos : s.pos - 1, sp = G0.sx0 + k2 * G0.sp; nmBurst(sp, G0.sy, ['#ffd95a', '#fff2b0', '#6fc3d8'], 6, true);
         if (s.pos >= s.seq.length) { s.treats++; s.r++; s.wait = .95; s.show = INF; s.pos = s.seq.length; Sfx.coin(); nmPop(G0.treat.x + (s.treats - 1) * G0.treat.d, G0.treat.y + 26, 'Treat!', '#ffe9a0'); nmBurst(G0.treat.x + (s.treats - 1) * G0.treat.d, G0.treat.y, ['#ffd95a', '#fff', '#e9b95a'], 12, true); NM.msg = s.treats >= 3 ? 'The shrine opens — treat unlocked!' : 'Scroll solved! A honey cake appears…'; } else NM.msg = 'Great! Next symbol…'; }
-      else { s.err++; s.miss++; s.shake[bi] = .4; s.dizzy = 1.3; if (s.show !== INF) s.show = Math.max(s.show, 1.6); Sfx.wrongBuzz(); nmPop(bp.x, bp.y - 10, 'Oops!', '#ffb0a0'); NM.msg = 'Wrong glyph — the cat is seeing stars! Peek at the scroll again.'; }
+      else { s.err++; s.miss++; typeof wkStrike === 'function' && wkStrike(); s.shake[bi] = .4; s.dizzy = 1.3; if (s.show !== INF) s.show = Math.max(s.show, 1.6); Sfx.wrongBuzz(); nmPop(bp.x, bp.y - 10, 'Oops!', '#ffb0a0'); NM.msg = 'Wrong glyph — the cat is seeing stars! Peek at the scroll again.'; }
     },
     acc() { return clamp(s.treats / 3 * .85 + (s.treats >= 3 ? .15 : 0) - s.err * .04, 0, 1); },
     hud() { return { right: '🍯 ' + s.treats + '/3' }; },
@@ -9079,7 +9079,7 @@ NG.diner = (() => {
   function pourIt(k) {
     if (s.fin > 0 || NM.phase !== 'play') return; const G = geo(NM.w, NM.h), N = s.rec.length;
     if (k === s.rec[s.layers]) { s.layers++; s.tapps.push(k); s.pour = .5; s.pourK = k; Sfx.pour(); const flav = k < 5; nmPop(G.gx, G.gy + G.gh * .35, flav ? 'Layer ' + Math.min(s.layers, NM.v.nL) + '!' : ING[k].n + '!', '#fff'); NM.msg = s.layers >= N ? 'Perfect shake! ' + (NM.v.tops.length ? 'Served with a smile…' : 'Whipped cream and a cherry on top…') : 'Nice! Next: ' + ING[s.rec[s.layers]].n + '.'; if (s.layers >= N) { s.fin = 1.6; s.top = .01; Sfx.coin(); } }
-    else { s.err++; s.wrong = .6; s.lick = Math.min(1, s.lick + .2); s.happy = .7; Sfx.wrongBuzz(); nmPop(G.gx, G.gy + G.gh * .3, 'Oops!', '#ffb0a0'); NM.msg = 'Wrong one — splash! The cat smells trouble. Next is ' + ING[s.rec[s.layers]].n + '.'; if (s.lick >= 1) lickStart(); }
+    else { s.err++; typeof wkStrike === 'function' && wkStrike(); s.wrong = .6; s.lick = Math.min(1, s.lick + .2); s.happy = .7; Sfx.wrongBuzz(); nmPop(G.gx, G.gy + G.gh * .3, 'Oops!', '#ffb0a0'); NM.msg = 'Wrong one — splash! The cat smells trouble. Next is ' + ING[s.rec[s.layers]].n + '.'; if (s.lick >= 1) lickStart(); }
   }
   return g;
 })();
@@ -9310,7 +9310,7 @@ NG.forest = (() => {
     if (e.type === 'moth') { e.out = 1; s.errs++; s.meter = Math.min(1, s.meter + .22); Sfx.squeak(); nmPop(e.x, e.y - 18, 'Just a moth!', '#d9c9b0'); nmBurst(e.x, e.y, ['#d9c9b0', '#a89880'], 8); NM.msg = 'That was a moth! Look for the lit fireflies.'; return; }
     if (e.ci === s.seq[s.pos]) { e.jar = .001; s.jarCols.push(e.ci); s.pos++; Sfx.good(); nmPop(e.x, e.y - 18, 'Got it!', PAL[e.ci].col); nmBurst(e.x, e.y, [PAL[e.ci].col, '#fff'], 7, true); NM.msg = s.pos + ' of ' + s.seq.length + ' in the jar.';
       if (s.pos >= s.seq.length) { s.done += s.seq.length; s.r++; Sfx.coin(); nmPop(G.jx, G.jy - G.jh - 12, 'Lantern lit!', '#ffe27a'); if (s.r >= s.lens.length) { s.fin = 1.1; NM.msg = 'Both lanterns are lit!'; } else { s.wait = 1.1; NM.msg = 'Lantern lit! One more, with a longer order.'; } } }
-    else { e.out = 1; s.errs++; s.meter = Math.min(1, s.meter + .2); Sfx.wrongBuzz(); nmPop(e.x, e.y - 18, 'Wrong order!', '#ffb0a0'); NM.msg = 'Wrong order — that one flew away! Next is ' + PAL[s.seq[s.pos]].n + '.'; }
+    else { e.out = 1; s.errs++; typeof wkStrike === 'function' && wkStrike(); s.meter = Math.min(1, s.meter + .2); Sfx.wrongBuzz(); nmPop(e.x, e.y - 18, 'Wrong order!', '#ffb0a0'); NM.msg = 'Wrong order — that one flew away! Next is ' + PAL[s.seq[s.pos]].n + '.'; }
   }
   const lit = e => !NM.v.dim || PERF.on() ? true : Math.sin(NM.t * 2.3 + e.ph * 1.7) > -.15;
   function creature(c, e, t) {
@@ -9401,7 +9401,9 @@ NG.tokyo = (() => {
   const VARS = [
     { name: 'Classic Order', d: 0, desc: '3-item ticket on a lively counter. Tap only the guest’s sushi before the sneaky cat swipes it away.', lanes: 1, nOrder: 3, goal: 7, speed: 102, rev: false, decoys: false, decoyRate: 0.14, lunge: false },
     { name: 'Rush & Reverse', d: 0, desc: 'Speed bursts and sudden belt reversals! The sneaky cat dashes between ends and lunges early.', lanes: 1, nOrder: 3, goal: 8, speed: 124, rev: true, decoys: true, decoyRate: 0.22, lunge: true },
-    { name: 'Twin Belts & Decoys', d: 0, desc: '4-item order on twin counter-belts packed with wasabi & fishbone decoys. Stay sharp!', lanes: 2, nOrder: 4, goal: 9, speed: 94, rev: false, decoys: true, decoyRate: 0.36, lunge: true }
+    { name: 'Twin Belts & Decoys', d: 0, desc: '4-item order on twin counter-belts packed with wasabi & fishbone decoys. Stay sharp!', lanes: 2, nOrder: 4, goal: 9, speed: 94, rev: false, decoys: true, decoyRate: 0.36, lunge: true },
+    { name: 'Reverse Twin Belts', d: 0, desc: 'Twin belts that suddenly reverse! Keep your eyes on your 3-item ticket.', lanes: 2, nOrder: 3, goal: 8, speed: 108, rev: true, decoys: true, decoyRate: 0.25, lunge: false },
+    { name: 'Long Ticket', d: 0, desc: 'A hungry guest orders 4 pieces on one fast belt, with the sneaky cat lunging early.', lanes: 1, nOrder: 4, goal: 8, speed: 112, rev: false, decoys: true, decoyRate: 0.18, lunge: true }
   ];
   let s = null;
   function kind(id) { return KINDS.find(k => k.id === id) || KINDS[0]; }
@@ -9697,7 +9699,7 @@ NG.tokyo = (() => {
         nmPop(best.x, best.y - 24, k.name + '!', '#fff');
         NM.msg = 'Nice grab! ' + s.got + '/' + NM.v.goal;
       } else {
-        best.shake = 0.5; best.popT = 0.8; s.wrong++;
+        best.shake = 0.5; best.popT = 0.8; s.wrong++; typeof wkStrike === 'function' && wkStrike(); 
         s.chefMood = 'upset'; s.chefMoodT = 0.8; s.guestMood = 'nervous'; s.guestMoodT = 0.8;
         Sfx.wrongBuzz && Sfx.wrongBuzz();
         nmBurst(best.x, best.y, ['#ff7f7f', '#c9d687'], 6, false);
@@ -9888,7 +9890,9 @@ NG.home = (() => {
   const VARS = [
     { name: 'Drifting Beam', d: 0, desc: 'One big sunbeam drifts across the living room rug. Keep all 3 sleepy cats warm and cozy.', cats: 3, pads: 3, beams: 1, cloud: false, curtain: false, roll: false, need: 12, grace: 3.4 },
     { name: 'Twin Beams & Cloud', d: 0, desc: 'Two beams, 4 cozy nappers, and a drifting cloud that dims the sun — watch for cats rolling off cushions!', cats: 4, pads: 4, beams: 2, cloud: true, curtain: false, roll: true, need: 15, grace: 3.1 },
-    { name: 'Curtain Sway', d: 0, desc: 'A breezy curtain pushes the beam sharply across the rug. Keep 5 cats snug with a short shade grace!', cats: 5, pads: 5, beams: 1, cloud: false, curtain: true, roll: true, need: 17, grace: 2.9 }
+    { name: 'Curtain Sway', d: 0, desc: 'A breezy curtain pushes the beam sharply across the rug. Keep 5 cats snug with a short shade grace!', cats: 5, pads: 5, beams: 1, cloud: false, curtain: true, roll: true, need: 17, grace: 2.9 },
+    { name: 'Cloudy Curtain', d: 0, desc: 'A swaying curtain AND drifting clouds. Keep 4 nappers in the moving light.', cats: 4, pads: 4, beams: 1, cloud: true, curtain: true, roll: false, need: 14, grace: 3.2 },
+    { name: 'Sunbeam Party', d: 0, desc: 'Five sleepy cats, two beams and a cloud, and the cats roll off (cushion and all)!', cats: 5, pads: 5, beams: 2, cloud: true, curtain: false, roll: true, need: 18, grace: 3.0 }
   ];
   const COLS = ['#e898ae', '#8ab9da', '#eac866', '#b1cf92', '#c49fd8'];
   const OUTFS = ['vc_home_scarf', 'vc_home_bow', 'vc_home_bonnet', 'vc_tokyo_sakura', 'vc_paris_beret'];
@@ -10289,7 +10293,9 @@ NG.lodge_cocoa = (() => {
   const VARS = [
     { name: 'Classic Stack', d: 0, desc: 'Pile whipped cream, marshmallows & sprinkles on the mug! Tap rising steam to cool and boop the mantel cat before it swats.', goal: 8, wobble: false, surge: false, pattern: false, swatSpd: 1 },
     { name: 'Steam Surge & Wobble', d: 0, desc: 'The mug wobbles on its coaster and steam surges fast! Fan away steam bursts and time your topping taps cleanly.', goal: 8, wobble: true, surge: true, pattern: false, swatSpd: 1.05 },
-    { name: 'Order Pattern & Fast Paws', d: 0, desc: 'Follow the guest’s exact topping sequence on the chalkboard — and watch out for the sneaky mantel cat’s quick paws!', goal: 9, wobble: false, surge: false, pattern: true, swatSpd: 1.38 }
+    { name: 'Order Pattern & Fast Paws', d: 0, desc: 'Follow the guest’s exact topping sequence on the chalkboard — and watch out for the sneaky mantel cat’s quick paws!', goal: 9, wobble: false, surge: false, pattern: true, swatSpd: 1.38 },
+    { name: 'Wobbly Order', d: 0, desc: 'Follow the chalkboard order on a wobbling mug. Steady taps!', goal: 9, wobble: true, surge: false, pattern: true, swatSpd: 1.1 },
+    { name: 'Steamy Rush', d: 0, desc: 'Steam surges and quick paws: stack 10 toppings before the tower melts!', goal: 10, wobble: false, surge: true, pattern: false, swatSpd: 1.25 }
   ];
   let s = null;
   function topKind(id) { return TOPS.find(t => t.id === id) || TOPS[0]; }
@@ -10533,7 +10539,7 @@ NG.lodge_cocoa = (() => {
         if (Math.abs(x - b.x) <= b.w * .52 && Math.abs(y - b.y) <= b.h * .56) {
           const want = v.pattern ? s.order[s.stack.length] : null;
           if (want && b.id !== want) {
-            s.wrong++; Sfx.bad(); nmPop(b.x, b.y - 26, 'Wrong topping!', '#ffb0a0'); NM.msg = 'Need ' + topKind(want).name + ' next!';
+            s.wrong++; typeof wkStrike === 'function' && wkStrike(); Sfx.bad(); nmPop(b.x, b.y - 26, 'Wrong topping!', '#ffb0a0'); NM.msg = 'Need ' + topKind(want).name + ' next!';
             return;
           }
           const off = v.wobble ? clamp((mugCurX(G) - G.mugX) * .12, -8, 8) : nmRand(-3, 3);
@@ -10653,7 +10659,9 @@ NG.lodge_snow = (() => {
   const VARS = [
     { name: 'Snowbank Toss', d: 0, desc: 'Snowy cats outside toss snowballs at the lodge window. Tap or flick snowballs away before they frost the glass!', goal: 12, bigRate: 0, wind: false, roof: false, spawn: 1.05 },
     { name: 'Giant Slushballs & Wind', d: 0, desc: 'Blustery gusts curve snowballs mid-flight, and giant slushballs take a crisp flick (or two taps) to shatter!', goal: 14, bigRate: .42, wind: true, roof: false, spawn: .94 },
-    { name: 'Sneaky Roof Cat', d: 0, desc: 'Gusting wind, giant snowballs, PLUS a sneaky cat on the snowy roof eaves tossing surprise shots from above!', goal: 16, bigRate: .35, wind: true, roof: true, spawn: .84 }
+    { name: 'Sneaky Roof Cat', d: 0, desc: 'Gusting wind, giant snowballs, PLUS a sneaky cat on the snowy roof eaves tossing surprise shots from above!', goal: 16, bigRate: .35, wind: true, roof: true, spawn: .84 },
+    { name: 'Roof Cat Ambush', d: 0, desc: 'No wind, but the roof cat pops up from its snow drift to join the throwing!', goal: 14, bigRate: .15, wind: false, roof: true, spawn: .95 },
+    { name: 'Blizzard', d: 0, desc: 'A howling blizzard: snowballs come thick and fast, curving in the wind.', goal: 18, bigRate: .3, wind: true, roof: false, spawn: .72 }
   ];
   let s = null;
   function snowCat(idx) {
@@ -10902,7 +10910,7 @@ NG.lodge_snow = (() => {
 })();
 
 // ===== v10 debug + first-visit tips for the new cafes =====
-const NC_TIPS = { egypt: 'Ancient Egyptian Temple: tap the hieroglyphs in the right order to unlock a honey-cake treat when the bonus ticket glows.', neon: 'Neon Cyberpunk Alley: trace the glowing laser trail with your finger and the cat will hunt the light for tips.', space: 'Zero-G Space Station: snacks float to the ceiling — fling them into the bowls before they bonk it.', diner: 'Retro Diner: layer the milkshake in recipe order and boop the cat before it licks the glass.', paris: 'Paris Cafe: when the bonus ticket glows, stack macarons on the tray without letting the tower wobble.', lodge: "Snowy Lodge: bonus tickets rotate between Campfire S'mores, Cocoa Topping Tower, and Snowball Window Defense! Watch the glowing dock button.", forest: 'Forest Cafe: scoop fireflies into the jar in order. The log-cabin bar works just like Home; the bonus lives in the dock.', tokyo: 'Tokyo Rooftop: when the sushi bonus ticket glows, grab only the guest’s order off the conveyor before a sneaky cat paws it away. Mochi Pound Party still opens on Mochi bento tickets.', home: 'Home Cafe: when the sunbeam bonus glows, slide cushions so sleepy cats stay in the warm light. A cat left in the shade too long wakes up grumpy.' };
+const NC_TIPS = { egypt: 'Ancient Egyptian Temple: tap the hieroglyphs in the right order to unlock a honey-cake treat when the bonus ticket glows.', neon: 'Neon Cyberpunk Alley: trace the glowing laser trail with your finger and the cat will hunt the light for tips.', space: 'Zero-G Space Station: pull back and slingshot the cat between planets to grab every orbiting snack.' /*sling-tip*/, diner: 'Retro Diner: layer the milkshake in recipe order and boop the cat before it licks the glass.', paris: 'Paris Cafe: when the bonus ticket glows, stack macarons on the tray without letting the tower wobble.', lodge: "Snowy Lodge: bonus tickets rotate between Campfire S'mores, Cocoa Topping Tower, and Snowball Window Defense! Watch the glowing dock button.", forest: 'Forest Cafe: scoop fireflies into the jar in order. The log-cabin bar works just like Home; the bonus lives in the dock.', tokyo: 'Tokyo Rooftop: when the sushi bonus ticket glows, grab only the guest’s order off the conveyor before a sneaky cat paws it away. Mochi Pound Party still opens on Mochi bento tickets.', home: 'Home Cafe: when the sunbeam bonus glows, slide cushions so sleepy cats stay in the warm light. A cat left in the shade too long wakes up grumpy.' };
 const ncVisit0 = vVisit;
 vVisit = function (id, day) { ncVisit0(id, day); if (NC_TIPS[id] && NG[id]) vTip('nc_' + id, NC_TIPS[id]); };
 function ncDebug() {
@@ -14321,7 +14329,7 @@ wgAdd('home_bath', (() => {
     if (st.k === 'rinse') { s.foam = []; s.blobs = []; s.styled = null; s.hair = 0; }
     s.step++; if (s.step >= s.ord.length) { s.served++; s.trans = .001; Sfx.coin ? Sfx.coin() : Sfx.good(); nmBurst(catX(G), catY(G) - 80 * G.cs, ['#ffffff', '#bfe8ff', '#ffd6ea'], 14, true); NM.msg = 'Purr-fect! Next customer!'; } else NM.msg = 'Next: ' + label(s.ord[s.step]); }
   function label(st) { const T = TOOLS.find(q => q.k === st.k); return T.e + ' ' + (st.k === 'style' ? s.sty.n : T.n) + (st.need > 1 && st.k === 'bubbles' ? ' x' + st.need : ''); }
-  function mistake(G, x, y) { if (s.mcd > 0) return; s.mcd = .6; s.miss++; s.grr = .5; s.wob = (s.wob || 0) + 1.3; s.pat = Math.max(.5, s.pat - 1.5); Sfx.bad(); nmPop(x, y - 30, 'Wrong tool! Hiss!', '#ffb0a0'); }
+  function mistake(G, x, y) { if (s.mcd > 0) return; s.mcd = .6; s.miss++; wkStrike(x, y); s.grr = .5; s.wob = (s.wob || 0) + 1.3; s.pat = Math.max(.5, s.pat - 1.5); Sfx.bad(); nmPop(x, y - 30, 'Wrong tool! Hiss!', '#ffb0a0'); }
   function act(G, x, y, dist) { const st = curStep(); if (!st || s.trans > 0) return; const T = TOOLS[s.tool]; if (!T) { nmPop(x, y - 20, 'Pick a tool first!', '#ffffff'); return; }
     const k = T.k, hit = onCat(G, x, y) || (k === 'bubbles' && y > G.sy0 && y < G.rimY + 10 && x > G.sx0 && x < G.sx1);
     if (!hit) return; if (k !== st.k) { if (k === s.lastK && s.ldT > 0) return; mistake(G, x, y); return; } const cx = catX(G), cy = catY(G);
@@ -14425,7 +14433,9 @@ wgAdd('home_bird', (() => {
   const VARS = [
     { name: 'Morning Feeder', d: 0, desc: 'Birds visit the feeder and branches. Tap each bird before it flies off, but leave the bees alone!', goal: 10, stay: 2.7, every: 1.25, bees: 1, guide: false },
     { name: 'Busy Bees', d: 0, desc: 'The garden is buzzing! Bees zip around the birds, and birds leave faster. Tap carefully!', goal: 12, stay: 2.1, every: 1.0, bees: 3, guide: false },
-    { name: 'Bird Guide Book', d: 0, desc: 'Only tap the bird shown in the guide book. The wanted bird changes as you spot them, and bees still buzz by!', goal: 10, stay: 2.4, every: .9, bees: 2, guide: true }
+    { name: 'Bird Guide Book', d: 0, desc: 'Only tap the bird shown in the guide book. The wanted bird changes as you spot them, and bees still buzz by!', goal: 10, stay: 2.4, every: .9, bees: 2, guide: true },
+    { name: 'Bee Swarm Guide', d: 0, desc: 'Guide-book birds only, with a whole swarm of bees in the way!', goal: 11, stay: 2.0, every: .85, bees: 3, guide: true },
+    { name: 'Quick Visitors', d: 0, desc: 'Shy birds that barely stop. Be fast, and leave the bee alone!', goal: 12, stay: 1.6, every: .8, bees: 1, guide: false }
   ];
   let s = null;
   function geo(W, H) {
@@ -14556,7 +14566,7 @@ wgAdd('home_bird', (() => {
       const bee = s.bees.map(e => ({ e, d: nmDist(x, y, e.x, e.y) })).sort((a, b) => a.d - b.d)[0];
       if (bee && bee.d < he && (!bird || bird.d > bee.d)) { s.beeTaps++; s.startle = .9; Sfx.bad(); nmPop(bee.e.x, bee.e.y - 18, 'Bzzz! A bee!', '#ffb0a0'); bee.e.life = 0; NM.msg = 'Oops, that was a bee! Only tap birds.'; return; }
       if (bird && bird.d < hb) { const b = bird.b, B = BIRDS[b.k];
-        if (v.guide && B.id !== s.want) { s.wrong++; Sfx.bad(); nmPop(b.x, b.y - 24, 'Not a ' + BIRDS.find(q => q.id === s.want).name + '!', '#ffb0a0'); b.ph = 'out'; b.t = 0; b.ox = b.x; b.oy = b.y; NM.msg = 'Check the guide book: find the ' + BIRDS.find(q => q.id === s.want).name + '.'; return; }
+        if (v.guide && B.id !== s.want) { s.wrong++; wkStrike(b.x, b.y); Sfx.bad(); nmPop(b.x, b.y - 24, 'Not a ' + BIRDS.find(q => q.id === s.want).name + '!', '#ffb0a0'); b.ph = 'out'; b.t = 0; b.ox = b.x; b.oy = b.y; NM.msg = 'Check the guide book: find the ' + BIRDS.find(q => q.id === s.want).name + '.'; return; }
         b.tapped = true; b.ph = 'out'; b.t = 0; b.ox = b.x; b.oy = b.y; const pts = b.gold ? 2 : 1; s.spotted += pts; s.chirp = .8; Sfx.catTrill ? Sfx.catTrill(s.cat) : Sfx.good(); Sfx.good();
         nmPop(b.x, b.y - 26, b.gold ? 'Golden! +2' : B.name + '!', b.gold ? '#ffe27a' : '#fff'); nmBurst(b.x, b.y, [B.body, '#ffffff', '#ffd95a'], 7, true);
         if (v.guide && ++s.wantN >= 3) { s.wantN = 0; const o = BIRDS.filter(q => q.id !== s.want); s.want = o[Math.floor(Math.random() * o.length)].id; NM.msg = 'New page! Now find the ' + BIRDS.find(q => q.id === s.want).name + '.'; } else NM.msg = 'Spotted ' + Math.min(s.spotted, v.goal) + '/' + v.goal + '!';
@@ -14649,7 +14659,7 @@ wgAdd('home_boxfort', (() => {
       for (const b of s.boxes) { const p = pos(G, b); if (Math.abs(x - p.x) > G.bw * .56 || y > p.top + G.bh + 4 || y < p.top - catH * Math.max(.3, b.up) - 8) continue;
         if (b.cat >= 0 && b.up > .4 && !b.hit) { if (b.cat < v.tg) { s.hits++; b.hit = 1; b.life = Math.min(b.life, .3); Sfx.good(); nmPop(p.x, p.top - catH * .9, 'Found you!', '#ffffff'); nmBurst(p.x, p.top - catH * .5, ['#ffd36a', '#ff9fb8', '#ffffff'], 8, true);
             if (s.hits >= v.goal) { s.fin = 1.2; s.cheer = 2; Sfx.mgWin ? Sfx.mgWin() : Sfx.good(); NM.msg = 'Found every hider!'; } }
-          else { s.wrong++; b.life = Math.min(b.life, .12); Sfx.bad(); nmPop(p.x, p.top - catH * .9, 'Not that cat!', '#ffb0a0'); } }
+          else { s.wrong++; wkStrike(p.x, p.top); b.life = Math.min(b.life, .12); Sfx.bad(); nmPop(p.x, p.top - catH * .9, 'Not that cat!', '#ffb0a0'); } }
         else b.wob = .25; return; } },
     acc() { return clamp(s.hits / NM.v.goal - s.wrong * .07 - s.missed * .025, 0, 1); },
     hud() { return { right: '📦 ' + s.hits + '/' + NM.v.goal }; },
@@ -14772,7 +14782,9 @@ wgAdd('beach_surf', (() => {
   const VARS = [
     { name: 'Sunny Swells', d: 0, desc: 'Swipe up/down or tap a lane to steer. Grab the shells and dodge the rocks, buoys and jellyfish!', goal: 14, spd: 1, swell: false, gull: false, crab: false },
     { name: 'Big Wave Day', d: 0, desc: 'The sea is rolling! Lanes bob on big swells, and giant curling waves block two lanes at once.', goal: 16, spd: 1.14, swell: true, gull: false, crab: false },
-    { name: 'Gulls & Crab Floaties', d: 0, desc: 'Sneaky seagulls swoop for your shells, and crabs on floaties drift between lanes. It gets faster too!', goal: 17, spd: 1.2, swell: false, gull: true, crab: true }
+    { name: 'Gulls & Crab Floaties', d: 0, desc: 'Sneaky seagulls swoop for your shells, and crabs on floaties drift between lanes. It gets faster too!', goal: 17, spd: 1.2, swell: false, gull: true, crab: true },
+    { name: 'Stormy Seas', d: 0, desc: 'Big rolling swells AND swooping gulls after your shells.', goal: 17, spd: 1.18, swell: true, gull: true, crab: false },
+    { name: 'Crab Cove Rush', d: 0, desc: 'Curling breakers plus drifting crab floaties, at full speed!', goal: 18, spd: 1.22, swell: true, gull: false, crab: true }
   ];
   let s = null;
   function geo(W, H) {
@@ -14932,7 +14944,9 @@ wgAdd('beach_shell', (() => {
   const VARS = [
     { name: 'Low Tide', d: 0, desc: 'Flip two shells at a time to find matching treasures. Waves creep in and cover the shells closest to the sea!', pairs: 6, crab: false, fast: false },
     { name: 'Rising Tide', d: 0, desc: 'More shells and a faster tide! Match the ones nearest the water first.', pairs: 8, crab: false, fast: true },
-    { name: 'Crabby Shuffle', d: 0, desc: 'A cheeky crab scuttles over and swaps two hidden shells now and then. Keep your eyes on the sand!', pairs: 8, crab: true, fast: false }
+    { name: 'Crabby Shuffle', d: 0, desc: 'A cheeky crab scuttles over and swaps two hidden shells now and then. Keep your eyes on the sand!', pairs: 8, crab: true, fast: false },
+    { name: 'Crab Tide', d: 0, desc: 'Eight pairs, a fast tide AND a shuffling crab. Good luck!', pairs: 8, crab: true, fast: true },
+    { name: 'Speedy Shallows', d: 0, desc: 'Six pairs, but the tide rushes in and the crab swaps shells.', pairs: 6, crab: true, fast: true }
   ];
   let s = null;
   function dims(G) { const n = NM.v.pairs * 2; if (G.port) return n === 12 ? (G.H / G.W > 1.3 ? [3, 4] : [4, 3]) : [4, 4]; return n === 12 ? [6, 2] : [8, 2]; }
@@ -15316,7 +15330,7 @@ wgAdd('beach_dive', (() => {
   let s = null;
   function geo(W, H) { const G = wkGeo(W, H); let bar = wkBar(G, 6, 3); if (!G.port) { const x0 = W * .64, bw = (W - 10 - x0 - 6) / 2, bh = Math.min(52, (H - G.top - 16 - 12) / 3); bar = { y0: H, btns: Array.from({ length: 6 }, (_, i) => ({ x: x0 + (i % 2) * (bw + 6), y: G.top + 8 + Math.floor(i / 2) * (bh + 6), w: bw, h: bh })) }; }
     const ay = G.top + (G.port ? 44 * G.k : 26), by = G.port ? bar.y0 - 8 : H - 6; if (!G.port) W = W * .62; const poolH = G.port ? 64 * G.k : clamp((by - ay) * .2, 26, 50);
-    return Object.assign(G, { SW: W, bar, ay, by, poolY: by - poolH, poolH, tx: G.port ? W * .3 : W * .26, ty: ay + (G.port ? 30 : 16) * G.k, fx: G.port ? W * .46 : W * .44, cs: G.port ? .55 * G.k : clamp((by - ay) / 300, .32, .62) * .8, phx: G.port ? W - 60 * G.k : W * .8 }); }
+    return Object.assign(G, { SW: W, bar, ay, by, poolY: by - poolH, poolH, tx: G.port ? W * .3 : W * .26, ty: ay + (G.port ? 40 : 52) * G.k, fx: G.port ? W * .46 : W * .44, cs: G.port ? .55 * G.k : clamp((by - ay) / 300, .32, .62) * .8, phx: G.port ? W - 60 * G.k : W * .8 }); }
   function bh() { const p = s.bounce || 0, t = performance.now() / 1000; if (p <= 0) return .28 * Math.abs(Math.sin(t * 4.2)); if (p < .5) return .42 * Math.sin(p / .5 * Math.PI); const q = Math.min(1, (p - .5) / .8); return Math.sin(q * Math.PI / 2); }
   function newDive() { const v = NM.v, n = s.dive; let D = v.D; if (v.faster) D = v.D - n * .45 * PS; const seq = nmShuffle(POSES.map((p, i) => i)).slice(0, 5); const times = [];
     for (let i = 0; i < 5; i++) times.push(D * (.1 + i * .17) + (v.wob ? nmRand(-.05, .05) * D : 0)); s.d = { D, seq, times, res: Array(5).fill(0), f: 0 }; s.ph = 'bounce'; s.pt = 1.3; s.bounce = 0; s.pose = -1; s.poseT = 0; if (v.shuf || !s.order) s.order = v.shuf ? nmShuffle([0, 1, 2, 3, 4, 5]) : [0, 1, 2, 3, 4, 5]; }
@@ -15473,7 +15487,7 @@ wgAdd('beach_dive', (() => {
     down(x, y) { if (s.fin > 0) return; const G = geo(NM.w, NM.h), bi = G.bar.btns.findIndex(b => wkIn(b, x, y, 3)); if (bi < 0) return; const pk = s.order[bi], i = cur();
       if (i < 0) { nmPop(x, y - 20, 'Wait for the call!', '#ffffff'); return; } const d = s.d;
       if (pk === d.seq[i]) { d.res[i] = 1; s.shots++; s.pose = pk; s.poseT = PT; const f = d.f / d.D; setPh(f > .6 ? 'crouch' : f < .3 ? 'tiptoe' : 'flash', .6); if (NM.v.pap) s.ph2 = { k: f > .5 ? 'tiptoe' : 'flash', t: .5, d: .5 }; s.photos.push({ p: pk, ok: 1 }); s.flash = .32; s.say = { text: SAY[s.sayI++ % SAY.length], t: 1.6 }; Sfx.tone(1400, .04, 'square', .04); Sfx.tone(700, .06, 'square', .03, 0, .05); }
-      else { d.res[i] = -1; s.blur++; s.photos.push({ p: pk, ok: 0 }); Sfx.bad(); nmPop(G.phx, G.poolY - 60, 'Blurry!', '#ffb0a0'); setPh('fall', 1); s.mood = 'upset'; s.moodT = .8; }
+      else { d.res[i] = -1; s.blur++; s.photos.push({ p: pk, ok: 0 }); Sfx.bad(); wkStrike(); nmPop(G.phx, G.poolY - 60, 'Blurry!', '#ffb0a0'); setPh('fall', 1); s.mood = 'upset'; s.moodT = .8; }
       if (NM.v.shuf) s.order = nmShuffle(s.order.slice()); },
     acc() { return clamp(s.shots / (5 * NM.v.dives), 0, 1); },
     hud() { return { right: '📸 ' + s.shots + '/' + 5 * NM.v.dives }; },
@@ -15482,7 +15496,14 @@ wgAdd('beach_dive', (() => {
       if (!s) return;
       const v = NM.v, G = geo(W, H), t = s.t, d = s.d, i = cur(), k = G.k;
       // trampoline
-      const dip = s.ph === 'bounce' ? Math.max(0, 1 - bh() / .18) * 9 : 0; c.fillStyle = '#6a6a7a'; rr(c, G.tx - 40 * k, G.ty + 4, 80 * k, 8, 4); c.fill(); c.strokeStyle = '#3a6ad0'; c.lineWidth = 5; c.beginPath(); c.moveTo(G.tx - 36 * k, G.ty + 4); c.quadraticCurveTo(G.tx, G.ty + 4 + dip * 2, G.tx + 36 * k, G.ty + 4); c.stroke();
+      /* round trampoline seen a little from above: rear rim → bed (dips under the cat) → contact shadow → cat → front rim, so the paws sit ON the bed */
+      const onT = s.ph === 'bounce', b0 = onT ? bh() : 1, dip = onT ? Math.max(0, 1 - b0 / .2) * 7 * k : 0, brx = 38 * k, bry = 8 * k, bcy = G.ty + 6, bedY = bcy + dip;
+      c.fillStyle = '#5a5a6a'; for (const sd of [-1, 1]) { rr(c, G.tx + sd * brx * .8 - 2.5 * k, bcy, 5 * k, 16 * k, 2); c.fill(); }
+      c.strokeStyle = '#4a4a5a'; c.lineWidth = 5 * k; c.beginPath(); c.ellipse(G.tx, bcy, brx, bry, 0, Math.PI, Math.PI * 2); c.stroke();
+      c.fillStyle = '#2f4fa8'; c.beginPath(); c.moveTo(G.tx - brx * .92, bcy); c.ellipse(G.tx, bcy, brx * .92, bry * .85, 0, Math.PI, Math.PI * 2); c.quadraticCurveTo(G.tx + brx * .4, bedY + bry * .9, G.tx, bedY + bry * .7); c.quadraticCurveTo(G.tx - brx * .4, bedY + bry * .9, G.tx - brx * .92, bcy); c.closePath(); c.fill();
+      c.fillStyle = 'rgba(255,255,255,.18)'; ell(c, G.tx - brx * .35, bcy - bry * .25, brx * .3, bry * .22); c.fill();
+      if (onT) { c.fillStyle = 'rgba(10,20,50,' + (.42 * (1 - b0 * .6)) + ')'; ell(c, G.tx, bedY + bry * .25, 22 * k * (1 - b0 * .45), 4.5 * k * (1 - b0 * .45)); c.fill(); }
+      const frontRim = () => { c.strokeStyle = '#5a5a6a'; c.lineWidth = 5 * k; c.beginPath(); c.ellipse(G.tx, bcy, brx, bry, 0, 0, Math.PI); c.stroke(); c.strokeStyle = '#8a8a9a'; c.lineWidth = 1.6 * k; for (let q = 1; q < 8; q++) { const a = q / 8 * Math.PI; c.beginPath(); c.moveTo(G.tx + Math.cos(a) * brx * .93, bcy + Math.sin(a) * bry * .93); c.lineTo(G.tx + Math.cos(a) * brx * .78, bcy + dip * Math.sin(a) * .6 + Math.sin(a) * bry * .7); c.stroke(); } }; if (!onT) frontRim();
       // photographers
       photog(c, G.phx, G.poolY - 2, G.cs, s.cats[1], s.ph1, t, 1); if (v.pap) photog(c, G.port ? 46 * k : G.SW * .1, G.poolY - 2, G.cs * .9, s.cats[2], s.ph2, t + 1, -1);
       // call bubble
@@ -15490,7 +15511,7 @@ wgAdd('beach_dive', (() => {
         wkTimerPie(c, bx + bw - 14, byy + bh / 2, 9, 1 - (d.f - d.times[i]) / (v.w * (d.D / v.D)), '#e0784e'); }
       // diving cat
       let x = G.tx, y = G.ty;
-      if (s.ph === 'bounce') { const b = bh(); y = G.ty - b * 50 * k; c.save(); c.translate(x, y); c.scale(b < .15 ? 1.2 : .92, b < .15 ? .8 : 1.1); drawCat(c, 0, 55 * G.cs, G.cs, s.cats[0], { t, mood: 'happy', pawUp: b > .5 ? 1 : 0, noShadow: true }); c.restore(); }
+      if (s.ph === 'bounce') { const b = b0, sq = b < .12 ? (1 - b / .12) : 0; y = bedY - b * (40 * k + 22 * G.cs); c.save(); c.translate(x, y); c.scale(1 + sq * .18, 1 - sq * .2); drawCat(c, 0, 0, G.cs, s.cats[0], { t, mood: 'happy', pawUp: b > .5 ? 1 : 0, noShadow: true, earsFlat: sq > .5 }); c.restore(); frontRim(); }
       else if (s.ph === 'fall') { const f = d.f / d.D; x = wkL(G.tx, G.fx, Math.min(1, f * 3)); y = wkL(G.ty - 50 * k, G.poolY + 10, Math.pow(f, 1.25)) - Math.sin(Math.min(1, f * 3) * Math.PI) * 40 * k;
         c.save(); c.translate(x, y); if (s.poseT > 0) diver(c, G.cs, s.cats[0], POSES[s.pose].k, 1 - s.poseT / PT, t, {}); else diver(c, G.cs, s.cats[0], null, 0, t, { mood: s.moodT > 0 ? s.mood : i >= 0 ? 'nervous' : 'happy' }); c.restore(); }
       else if (s.ph === 'splash') { const bob = Math.sin(t * 5) * 3; c.save(); c.beginPath(); c.rect(0, 0, W, G.poolY + 6); c.clip(); drawCat(c, G.fx, G.poolY + 40 * G.cs + bob, G.cs * .9, s.cats[0], { t, mood: s.d.res.every(q => q === 1) ? 'happy' : 'nervous', pawUp: 1, noShadow: true }); c.restore(); }
@@ -15525,7 +15546,9 @@ wgAdd('tokyo_ramen', (() => {
   const VARS = [
     { name: 'Steady Slurp', d: 0, desc: 'Tap when each noodle swirl reaches the chopsticks ring. Stay on the beat and the cat slurps with no splashes!', bpm: 88, bpm2: 96, lead: 2.1, dbl: 0, hold: 0, steam: 0 },
     { name: 'Spicy Speed-Up', d: 0, desc: 'The chef turns up the heat: the beat speeds up and double-swirls need two quick taps!', bpm: 92, bpm2: 132, lead: 1.8, dbl: .28, hold: 0, steam: 0 },
-    { name: 'Long Noodle Holds', d: 0, desc: 'Press and hold through the long noodles until they end. Steam puffs are fake-outs: do not tap them!', bpm: 94, bpm2: 112, lead: 2.0, dbl: .1, hold: .26, steam: .16 }
+    { name: 'Long Noodle Holds', d: 0, desc: 'Press and hold through the long noodles until they end. Steam puffs are fake-outs: do not tap them!', bpm: 94, bpm2: 112, lead: 2.0, dbl: .1, hold: .26, steam: .16 },
+    { name: 'Double Trouble', d: 0, desc: 'Lots of double-swirls on a quick beat. Two fast taps each!', bpm: 96, bpm2: 124, lead: 1.9, dbl: .4, hold: 0, steam: .1 },
+    { name: 'Steam Room', d: 0, desc: 'Steam puffs everywhere! Only tap real noodles and hold the long ones.', bpm: 90, bpm2: 108, lead: 2.0, dbl: .12, hold: .18, steam: .3 }
   ];
   let s = null;
   function chart() {
@@ -15664,7 +15687,9 @@ wgAdd('tokyo_origami', (() => {
   const VARS = [
     { name: 'Follow the Guide', d: 0, desc: 'Swipe across the paper in the direction of each step on the guide. Dashed lines show where to fold!', models: 3, memory: false, timer: 0, breeze: false, hint: true },
     { name: 'Memory Folds', d: 0, desc: 'Study the steps, then the guide hides! Fold from memory. Tap the guide to peek (it costs 2 seconds).', models: 3, memory: true, timer: 0, breeze: false, hint: false },
-    { name: 'Breezy Speed Fold', d: 0, desc: 'A breeze wiggles the paper and every fold has a timer. Ear order changes, so read each step!', models: 4, memory: false, timer: 3.1, breeze: true, hint: false }
+    { name: 'Breezy Speed Fold', d: 0, desc: 'A breeze wiggles the paper and every fold has a timer. Ear order changes, so read each step!', models: 4, memory: false, timer: 3.1, breeze: true, hint: false },
+    { name: 'Memory Rush', d: 0, desc: 'Fold from memory, and every fold has a timer!', models: 3, memory: true, timer: 3.6, breeze: false, hint: false },
+    { name: 'Windy Workshop', d: 0, desc: 'Four models with the guide shown, but a breeze keeps wiggling the paper.', models: 4, memory: false, timer: 0, breeze: true, hint: true }
   ];
   let s = null;
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1]], nrm = v => { const l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l]; };
@@ -15750,7 +15775,7 @@ wgAdd('tokyo_origami', (() => {
       const v = NM.v, G = geo(NM.w, NM.h); if (!s.start || s.anim || s.face > 0 || s.fin > 0) { s.start = null; return; } const dx = x - s.start[0], dy = y - s.start[1]; s.start = null; if (Math.hypot(dx, dy) < 26) { s.hintT = 1; return; }
       const f = F[s.model.steps[s.step]], want = dirOf(f) + s.rot, got = Math.atan2(dy, dx); let da = Math.abs(((got - want) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI);
       if (da < Math.PI / 5.2) { const r = fold(s.layers, f); s.anim = { p: 0, f, keep: r.keep, mv: r.mv }; s.folds++; Sfx.tone(520 + s.step * 90, .07, 'triangle', .05, 820); NM.msg = 'Fold ' + (s.step + 1) + '/' + s.model.steps.length + '!'; }
-      else { s.mistakes++; s.shake = .45; Sfx.bad(); nmPop(G.px, G.py - G.S * 1.05, 'Wrong way!', '#ffb0a0'); NM.msg = 'Crinkle! This fold goes ' + arrowOf(dirOf(f)) + '.'; s.hintT = 1.2; }
+      else { s.mistakes++; s.shake = .45; Sfx.bad(); wkStrike(); nmPop(G.px, G.py - G.S * 1.05, 'Wrong way!', '#ffb0a0'); NM.msg = 'Crinkle! This fold goes ' + arrowOf(dirOf(f)) + '.'; s.hintT = 1.2; }
     },
     acc() { const v = NM.v, cur = s.face > 0 ? 0 : s.step; return clamp(((s.made * 4 + cur) / s.total) * .92 + (s.made >= v.models ? .08 : 0) - s.mistakes * .05, 0, 1); },
     hud() { return { right: '🦢 ' + s.made + '/' + NM.v.models }; },
@@ -15854,7 +15879,7 @@ wgAdd('tokyo_train', (() => {
         if (s.trains.every(tr => s.tt - tr.t0 > trainDur(G, tr))) { s.ph = 'ask'; Sfx.tone(660, .1, 'triangle', .04, 880); } } },
     down(x, y) { if (s.fin > 0 || s.fb > 0 || s.ph !== 'ask') return; const G = geo(NM.w, NM.h), j = G.bar.btns.findIndex(b => wkIn(b, x, y, 3)); if (j < 0 || s.opts[j] === '?') return; const a = s.opts[j]; s.ans = a; s.fb = 1.2;
       const ok = a === s.count, near = typeof a === 'number' && Math.abs(a - s.count) === 1; s.score += ok ? 1 : near ? .3 : 0;
-      if (ok) { Sfx.good(); nmPop(G.wx + G.ww / 2, G.wy + G.wh / 2, typeof a === 'number' ? 'Yes! ' + a + '!' : 'Yes! ' + a + '!', '#ffffff'); } else { Sfx.bad(); nmPop(G.wx + G.ww / 2, G.wy + G.wh / 2, 'It was ' + s.count + '!', '#ffb0a0'); } },
+      if (ok) { Sfx.good(); nmPop(G.wx + G.ww / 2, G.wy + G.wh / 2, typeof a === 'number' ? 'Yes! ' + a + '!' : 'Yes! ' + a + '!', '#ffffff'); } else { Sfx.bad(); wkStrike(); nmPop(G.wx + G.ww / 2, G.wy + G.wh / 2, 'It was ' + s.count + '!', '#ffb0a0'); } },
     acc() { return clamp(s.score / NM.v.R, 0, 1); },
     hud() { return { right: '🚄 ' + Math.min(s.rd + 1, NM.v.R) + '/' + NM.v.R }; },
     timeUp() { nmEnd(g.acc(), 'Next stop: the cafe!'); },
@@ -15889,62 +15914,90 @@ wgAdd('tokyo_train', (() => {
   return g;
 })());
 
-/* ---------- Tokyo · Lantern Festival ---------- */
+/* ---------- Tokyo · Lantern Match (replaces Lantern Festival): tap the floating lanterns that match the cat's wish card ---------- */
 wgAdd('tokyo_lantern', (() => {
-  const COLS = ['#e0484e', '#3f78d0', '#4aa86a', '#9a5ad0'], NAMES = ['Red', 'Blue', 'Green', 'Purple'];
+  const COLS = [{ k: 'red', n: 'Red', c: '#e0484e' }, { k: 'gold', n: 'Gold', c: '#f2b632' }, { k: 'teal', n: 'Teal', c: '#3fb0a8' }, { k: 'purple', n: 'Purple', c: '#8a62c8' }, { k: 'pink', n: 'Pink', c: '#f07aa8' }, { k: 'coral', n: 'Coral', c: '#f0705a' }];
+  const PATS = ['flower', 'fish', 'moon', 'wave', 'star'];
   const VARS = [
-    { name: 'Three Colours', d: 0, desc: 'Pick a colour below, then tap the lanterns with that colour band to light them before they float away!', n: 3, sp: .12, gap: 1.0, goal: 14 },
-    { name: 'Four Colours', d: 0, desc: 'A fourth colour joins the festival. Switch colours quickly!', n: 4, sp: .12, gap: .95, goal: 14 },
-    { name: 'Breezy Night', d: 0, desc: 'A breeze makes the lanterns sway from side to side as they rise.', n: 3, sp: .13, gap: .95, goal: 14, sway: 1 },
-    { name: 'Festival Rush', d: 0, desc: 'So many lanterns at once! Light them as fast as you can.', n: 3, sp: .16, gap: .62, goal: 18 },
-    { name: 'Colour Change', d: 0, desc: 'Some lantern bands change colour halfway up. Watch for the little puff!', n: 4, sp: .12, gap: 1.0, goal: 14, shift: 1 }
+    { name: 'Lantern Night', d: 0, desc: 'Lanterns float up from the river. Tap only the ones that match the cat\'s wish card before they drift away!', goal: 8, cols: 3, pats: 2, spd: 34, every: .9, wind: 0, change: 0, alike: 0 },
+    { name: 'Breezy Night', d: 0, desc: 'A breeze sways the lanterns and they drift faster. Keep up!', goal: 9, cols: 4, pats: 3, spd: 46, every: .75, wind: 1, change: 0, alike: 0 },
+    { name: 'Pattern Party', d: 0, desc: 'Five patterns and five colours! Match BOTH the colour and the pattern.', goal: 9, cols: 5, pats: 5, spd: 38, every: .7, wind: 0, change: 0, alike: 0 },
+    { name: 'Changing Wish', d: 0, desc: 'The cat changes its mind! Watch for the wish card flipping mid-round.', goal: 9, cols: 4, pats: 3, spd: 40, every: .8, wind: 0, change: 7, alike: 0 },
+    { name: 'Look-Alikes', d: 0, desc: 'Sneaky look-alike lanterns: pink vs red, coral vs gold, stars vs flowers. Look closely!', goal: 9, cols: 6, pats: 5, spd: 38, every: .75, wind: .5, change: 0, alike: 1 }
   ];
   let s = null;
-  function geo(W, H) { const G = wkGeo(W, H), bar = wkBar(G, NM.v.n, NM.v.n), ay = G.top + 4, ah = bar.y0 - ay - 8, r = clamp(Math.min(W * .055, ah * .085), 13, 30); return Object.assign(G, { bar, ay, ah, ax: 10, aw: W - 20, r }); }
-  function lp(G, l) { return { x: G.ax + l.x * G.aw + (NM.v.sway ? Math.sin(s.t * 1.3 + l.ph) * G.aw * .05 : 0), y: G.ay + G.ah * (1 - l.y) }; }
-  function lantern(c, x, y, r, col, lit, t, ph) { const ry = r * 1.25, sw = Math.sin(t * 2 + ph) * .05; c.save(); c.translate(x, y); c.rotate(sw);
-    c.strokeStyle = '#3a2a2a'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(0, -ry - 6); c.lineTo(0, -ry - 18); c.stroke();
-    const body = lit ? wkShade(col, .25) : '#f4e8d2'; wkBlob(c, 0, 0, r, ry, body, { stroke: lit ? wkShade(col, -.4) : '#b8a080' });
-    if (lit) { c.fillStyle = wkShade(col, .6); ell(c, 0, r * .05, r * .5, ry * .55); c.fill(); c.fillStyle = 'rgba(255,248,220,.85)'; ell(c, 0, r * .05, r * .26, ry * .3); c.fill(); }
-    c.strokeStyle = lit ? wkShade(col, -.15) : '#d8c4a4'; c.lineWidth = 1.2; for (const q of [-.55, 0, .55]) { c.beginPath(); c.ellipse(0, 0, r * Math.abs(q) + .5, ry, 0, -Math.PI / 2, Math.PI / 2, q < 0); c.stroke(); }
-    c.fillStyle = col; c.fillRect(-r * .98, -ry * .14, r * 1.96, ry * .28); c.strokeStyle = wkShade(col, -.4); c.lineWidth = 1.2; c.strokeRect(-r * .98, -ry * .14, r * 1.96, ry * .28);
-    c.fillStyle = '#3a2a2a'; rr(c, -r * .45, -ry - 6, r * .9, 8, 3); c.fill(); rr(c, -r * .45, ry - 2, r * .9, 8, 3); c.fill(); c.strokeStyle = '#e0484e'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, ry + 6); c.lineTo(0, ry + 16); c.stroke();
-    if (lit) nmText(c, '🐾', 0, -ry * .45, r * .5, '#000', 'center'); c.restore(); }
+  function geo(W, H) { const G = wkGeo(W, H), k = G.k;
+    if (G.port) { const cardH = clamp(64 * k, 58, 84); return Object.assign(G, { card: { x: 10, y: G.top + 2, w: W - 20, h: cardH }, fx: 0, fy: G.top + cardH + 10, fw: W, fh: H - (G.top + cardH + 10), ls: clamp(k, .9, 1.4), catX: W - 44 * k, catY: H - 6 }); }
+    const cw = clamp(W * .22, 120, 190); return Object.assign(G, { card: { x: 8, y: G.top + 4, w: cw, h: H - G.top - 12 }, fx: cw + 16, fy: G.top, fw: W - cw - 16, fh: H - G.top, ls: clamp(k * 1.05, .7, 1.1), catX: W - 40 * k, catY: H - 4 });
+  }
+  function pickWish() { const v = NM.v; const ci = Math.floor(Math.random() * v.cols), pi = Math.floor(Math.random() * v.pats); return { ci, pi }; }
+  const isMatch = (l, w) => l.ci === w.ci && l.pi === w.pi;
+  function alikeOf(w) { const v = NM.v, pairC = { 0: 4, 4: 0, 1: 5, 5: 1, 2: 3, 3: 2 }, pairP = { 0: 4, 4: 0, 1: 2, 2: 1, 3: 1 };
+    return Math.random() < .5 ? { ci: Math.min(v.cols - 1, pairC[w.ci]), pi: w.pi } : { ci: w.ci, pi: Math.min(v.pats - 1, pairP[w.pi]) }; }
+  function spawn(G) { const v = NM.v, r = Math.random(); let o;
+    if (r < .38) o = { ci: s.wish.ci, pi: s.wish.pi }; else if (v.alike && r < .7) o = alikeOf(s.wish); else { do { o = { ci: Math.floor(Math.random() * v.cols), pi: Math.floor(Math.random() * v.pats) }; } while (isMatch(o, s.wish) && Math.random() < .7); }
+    const ls = G.ls, x = G.fx + 30 * ls + Math.random() * (G.fw - 60 * ls - 50 * G.k);
+    s.L.push(Object.assign(o, { x, y: G.fy + G.fh + 40 * ls, x0: x, vy: -(v.spd * (1 + NM.lvl * .25)) * nmRand(.85, 1.2) * ls, ph: Math.random() * 6, sw: nmRand(.6, 1.4), t: 0, hit: 0, bad: 0, id: s.n++ })); }
+  function lanternXY(l) { const v = NM.v; return [l.x + Math.sin(l.t * 1.3 * l.sw + l.ph) * (8 + v.wind * 26) * (NM.h / 640 + .5) + (v.wind ? Math.sin(s.t * .5) * 18 * v.wind : 0), l.y]; }
+  /* paper lantern: dark caps, curved ribs, a painted pattern, lighter inner face, swaying tassel */
+  function drawLantern(c, x, y, sc, col, pat, t, ph) { c.save(); c.translate(x, y); c.scale(sc, sc); c.rotate(Math.sin(t * 1.6 + ph) * .06); c.lineJoin = 'round';
+    c.strokeStyle = '#3a2a2a'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(0, -34); c.lineTo(0, -28); c.stroke();
+    c.fillStyle = '#2e2430'; rr(c, -11, -30, 22, 6, 2); c.fill();
+    c.fillStyle = col; c.strokeStyle = '#3a2430'; c.lineWidth = 2; c.beginPath(); c.ellipse(0, 0, 21, 25, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.save(); c.beginPath(); c.ellipse(0, 0, 21, 25, 0, 0, Math.PI * 2); c.clip(); c.fillStyle = wkShade(col, .38); c.beginPath(); c.ellipse(-2, -2, 13, 18, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = wkShade(col, -.25); c.beginPath(); c.ellipse(10, 6, 14, 24, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = col; c.beginPath(); c.ellipse(-1, 0, 15, 22, 0, 0, Math.PI * 2); c.globalAlpha = .55; c.fill(); c.globalAlpha = 1;
+    c.strokeStyle = 'rgba(60,30,30,.35)'; c.lineWidth = 1.1; for (const rx of [-14, -7, 0, 7, 14]) { c.beginPath(); c.moveTo(rx * .6, -25); c.quadraticCurveTo(rx * 1.5, 0, rx * .6, 25); c.stroke(); } c.restore();
+    c.fillStyle = '#fff8e8'; c.strokeStyle = '#3a2430'; c.lineWidth = 1.4; patternMark(c, pat);
+    c.fillStyle = '#2e2430'; rr(c, -11, 23, 22, 6, 2); c.fill();
+    c.strokeStyle = '#e8b04a'; c.lineWidth = 2.2; const tw = Math.sin(t * 3 + ph) * 3; c.beginPath(); c.moveTo(0, 29); c.quadraticCurveTo(tw, 36, tw * 1.5, 44); c.stroke(); c.fillStyle = '#e8b04a'; ell(c, tw * 1.5, 45, 2.6, 3.4); c.fill();
+    c.restore(); }
+  function patternMark(c, pat) {
+    if (pat === 'flower') { for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 - Math.PI / 2; ell(c, Math.cos(a) * 5.5, Math.sin(a) * 5.5, 4, 4); c.fill(); c.stroke(); } c.fillStyle = '#f2b632'; circ(c, 0, 0, 3); c.fill(); c.stroke(); }
+    else if (pat === 'fish') { c.beginPath(); c.ellipse(-2, 0, 8, 5, 0, 0, Math.PI * 2); c.moveTo(5, 0); c.lineTo(11, -5); c.lineTo(11, 5); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#3a2430'; circ(c, -6, -1, 1.2); c.fill(); }
+    else if (pat === 'moon') { c.beginPath(); c.arc(0, 0, 9.5, -2.2, 2.2, true); c.arc(5, 0, 7.2, 1.95, -1.95); c.closePath(); c.fill(); c.stroke(); }
+    else if (pat === 'wave') { c.lineWidth = 2.6; c.strokeStyle = '#fff8e8'; for (const yy of [-6, 0, 6]) { c.beginPath(); c.moveTo(-10, yy); c.quadraticCurveTo(-5, yy - 4, 0, yy); c.quadraticCurveTo(5, yy + 4, 10, yy); c.stroke(); } }
+    else if (pat === 'star') { nmStarP(c, 0, 0, 10, 0); c.fill(); c.stroke(); } }
   const g = {
-    cafe: 'tokyo', short: 'Lanterns', icon: '🏮', title: 'Lantern Festival', wname: 'Lantern Festival', sub: 'Match colours to light the floating lanterns', dur: 50, action: '', go: 'Light them up!', vars: VARS,
-    ticket: 'Lantern Festival!', done: 'The sky is full of lanterns!',
-    help: 'Paper lanterns float up into the night. Choose a colour on the bottom bar, then tap lanterns with the same colour band to light them!',
-    help2: 'Tapping a lantern with the wrong colour fizzles. Lanterns that float off the top unlit are missed.',
-    init() { s = { t: 0, L: [], spawn: .2, sel: 0, lit: 0, wrong: 0, missed: 0, fin: 0, cats: wgCats('tokyo', 2) }; NM.msg = 'Pick a colour, then tap matching lanterns!'; },
-    bg(c, W, H) { const G = geo(W, H); nmGrad(c, 0, 0, W, H, [[0, '#1e2450'], [.7, '#3a3a78'], [1, '#5a4a7a']]); c.fillStyle = '#f4f0d8'; for (let i = 0; i < 40; i++) { circ(c, (i * 131) % W, (i * 71) % (H * .6), i % 3 ? 1 : 1.8); c.fill(); } c.fillStyle = '#fff4c8'; circ(c, W * .85, H * .12, 20); c.fill(); c.fillStyle = '#e8dca8'; circ(c, W * .85 + 6, H * .12 - 4, 5); c.fill();
-      c.fillStyle = '#2a2040'; for (let x = 0; x < W; x += 90) { c.beginPath(); c.moveTo(x, G.bar.y0 - 6); c.lineTo(x + 10, G.bar.y0 - 40); c.lineTo(x + 45, G.bar.y0 - 56); c.lineTo(x + 80, G.bar.y0 - 40); c.lineTo(x + 90, G.bar.y0 - 6); c.fill(); } c.fillStyle = '#3a2a48'; c.fillRect(0, G.bar.y0 - 8, W, H); },
-    tick(dt) {
-      const v = NM.v, G = geo(NM.w, NM.h); s.t += dt; if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'The sky is full of lanterns!'); return; }
-      s.spawn -= dt; if (s.spawn <= 0) { s.spawn = v.gap * nmRand(.75, 1.25); const xs = s.L.filter(l => l.y < .25).map(l => l.x); let x = .5, tries = 0; do { x = nmRand(.08, .92); } while (tries++ < 8 && xs.some(q => Math.abs(q - x) < .16)); s.L.push({ x, y: -.08, c: Math.floor(Math.random() * v.n), lit: 0, ph: Math.random() * 6, sp: v.sp * nmRand(.85, 1.15), sh: 0, wob: 0 }); }
-      for (const l of s.L) { l.y += l.sp * dt * (l.lit ? 1.6 : 1); l.wob = Math.max(0, l.wob - dt); if (v.shift && !l.lit && !l.sh && l.y > .42) { l.sh = 1; l.c = (l.c + 1 + Math.floor(Math.random() * (v.n - 1))) % v.n; const p = lp(G, l); nmBurst(p.x, p.y, ['#ffffff'], 4); }
-        if (!l.lit && l.y > 1.08 && !l.gone) { l.gone = 1; s.missed++; } }
-      s.L = s.L.filter(l => l.y < 1.2);
-    },
-    down(x, y) { if (s.fin > 0) return; const v = NM.v, G = geo(NM.w, NM.h), j = G.bar.btns.findIndex(b => wkIn(b, x, y, 3)); if (j >= 0) { s.sel = j; Sfx.tone(500 + j * 80, .05, 'triangle', .03); return; }
-      let best = null, bd = 1e9; for (const l of s.L) { if (l.lit) continue; const p = lp(G, l), d = Math.hypot((x - p.x) / G.r, (y - p.y) / (G.r * 1.25)); if (d < 1.5 && d < bd) { bd = d; best = l; } } if (!best) return; const p = lp(G, best);
-      if (best.c === s.sel) { best.lit = 1; s.lit++; Sfx.tone(520 + (s.lit % 6) * 60, .12, 'sine', .05, 900); nmBurst(p.x, p.y, [COLS[best.c], '#fff4c8'], 6, true); if (s.lit >= v.goal) { s.fin = 1.2; Sfx.mgWin ? Sfx.mgWin() : Sfx.good(); NM.msg = 'The sky is full of lanterns!'; } }
-      else { s.wrong++; best.wob = .4; Sfx.bad(); nmPop(p.x, p.y - G.r * 2, 'Needs ' + NAMES[best.c] + '!', '#ffb0a0'); } },
-    acc() { return clamp(s.lit / NM.v.goal - s.wrong * .05 - s.missed * .04, 0, 1); },
-    hud() { return { right: '🏮 ' + s.lit + '/' + NM.v.goal }; },
-    timeUp() { nmEnd(g.acc(), 'What a festival!'); },
-    draw(c, W, H) {
-      const v = NM.v, G = geo(W, H), t = s.t;
-      for (const l of s.L) { const p = lp(G, l); lantern(c, p.x + (l.wob > 0 ? Math.sin(t * 50) * 4 : 0), p.y, G.r, COLS[l.c], l.lit, t, l.ph); }
-      drawCat(c, G.port ? 50 : 40, G.bar.y0 - 8, (G.port ? .42 : .3) * G.k, s.cats[0], { t, mood: 'happy', pawUp: 1, tailAmp: .5, noShadow: true });
-      G.bar.btns.forEach((b, j) => wkBtn(c, b, '🕯 ' + NAMES[j], COLS[j], { on: s.sel === j }));
-    },
-    plan(win) {
-      if (!s || s.fin > 0) return wkF(.1); const G = geo(NM.w, NM.h), v = NM.v; if (!win && s.wrong >= 6) return wkF(60);
-      const L = s.L.filter(l => !l.lit && l.y > .06 && l.y < .95 && !(v.shift && !l.sh && l.y > .36)).sort((a, b) => b.y - a.y); const l = L[0]; if (!l) return wkF(.05);
-      const want = win ? l.c : (l.c + 1) % v.n; if (s.sel !== want) { const b = G.bar.btns[want]; return wkTap(b.x + b.w / 2, b.y + b.h / 2, 30); }
-      const p = lp(G, l); return wkTap(p.x, p.y - G.ah * l.sp * .05, 30);
-    },
-    state() { return { lit: s.lit, wrong: s.wrong, missed: s.missed }; }
+    cafe: 'tokyo', short: 'Lanterns', icon: '🏮', title: 'Lantern Match', wname: 'Lantern Match', sub: 'Tap the lanterns that match the wish card', dur: 55, action: '', go: 'Make a wish!', vars: VARS,
+    ticket: 'Lantern Match!', done: 'Every wish lantern caught!',
+    help: 'Lanterns of different colours and patterns float up from the river. The cat\'s wish card shows the one it wants: tap ONLY the lanterns that match both colour and pattern before they drift away!',
+    help2: 'Wrong taps are strikes.',
+    init() { s = { t: 0, L: [], n: 0, got: 0, missed: 0, spT: .3, fin: 0, fly: [], cats: wgCats('tokyo', 1), wish: null, flip: 0, chT: NM.v.change || 0, cheer: 0 }; s.wish = pickWish(); NM.msg = 'Tap the lanterns that match the wish card!'; },
+    tick(dt) { const v = NM.v, G = geo(NM.w, NM.h); s.t += dt; s.cheer = Math.max(0, s.cheer - dt); s.flip = Math.max(0, s.flip - dt);
+      for (const f of s.fly) f.t += dt; s.fly = s.fly.filter(f => f.t < .8);
+      if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'Every wish lantern caught!'); return; }
+      if (v.change) { s.chT -= dt; if (s.chT <= 0) { s.chT = v.change; let w; do { w = pickWish(); } while (w.ci === s.wish.ci && w.pi === s.wish.pi); s.wish = w; s.flip = .6; Sfx.tone(700, .08, 'triangle', .04, 900); NM.msg = 'New wish! Look at the card.'; } }
+      s.spT -= dt; if (s.spT <= 0) { s.spT = v.every * nmRand(.8, 1.2) / (1 + NM.lvl * .2); spawn(G); }
+      for (const l of s.L) { l.t += dt; if (l.hit) { l.hit += dt; continue; } if (l.bad) l.bad = Math.max(0, l.bad - dt); l.y += l.vy * dt; if (l.y < G.fy + 30 * G.ls && !l.gone) { l.gone = 1; if (isMatch(l, s.wish)) { s.missed++; NM.msg = 'A wish lantern drifted away!'; } } }
+      s.L = s.L.filter(l => !l.gone && !(l.hit > .5)); },
+    down(x, y) { if (s.fin > 0) return; const G = geo(NM.w, NM.h); let best = null, bd = 1e9; for (const l of s.L) { if (l.hit) continue; const [lx, ly] = lanternXY(l), d = Math.hypot(x - lx, (y - ly) * .85); if (d < 30 * G.ls && d < bd) { bd = d; best = l; } } if (!best) return;
+      const [lx, ly] = lanternXY(best);
+      if (isMatch(best, s.wish)) { best.hit = .001; s.got++; s.cheer = .6; Sfx.good(); nmBurst(lx, ly, ['#ffe27a', COLS[best.ci].c, '#ffffff'], 8, true); nmPop(lx, ly - 34 * G.ls, 'Wish caught!', '#ffe27a'); s.fly.push({ x: lx, y: ly, ci: best.ci, pi: best.pi, t: 0 }); if (s.got >= NM.v.goal) { s.fin = .9; NM.msg = 'Every wish lantern caught!'; } else NM.msg = s.got + '/' + NM.v.goal + ' wishes!'; }
+      else { best.bad = .5; Sfx.bad(); nmPop(lx, ly - 34 * G.ls, 'Not my wish!', '#ffb0a0'); NM.msg = 'Match the colour AND the pattern!'; wkStrike(lx, ly); } },
+    acc() { const v = NM.v; return clamp(s.got / v.goal * .9 + (s.got >= v.goal ? .1 : 0) - s.missed * .03 - (NM.strikes || 0) * .05, 0, 1); },
+    hud() { return { right: '🏮 ' + s.got + '/' + NM.v.goal }; },
+    timeUp() { nmEnd(g.acc(), s.got >= NM.v.goal ? 'Every wish lantern caught!' : 'The festival winds down'); },
+    bg(c, W, H) { const G = geo(W, H); nmGrad(c, 0, 0, W, H, [[0, '#1e1a46'], [.6, '#3a2a62'], [1, '#5a3a6a']]);
+      c.fillStyle = '#fff3c8'; for (let i = 0; i < 40; i++) { circ(c, (i * 97.3) % W, (i * 53.1) % (H * .7), (i % 3) * .5 + .6); c.fill(); }
+      c.fillStyle = '#fff2c0'; circ(c, W * .82, H * .16, 22 * G.k); c.fill(); c.fillStyle = '#e8d8a0'; circ(c, W * .82 + 7 * G.k, H * .16 - 4 * G.k, 5 * G.k); c.fill();
+      c.fillStyle = '#2a2040'; c.beginPath(); c.moveTo(0, H * .78); for (let x = 0; x <= W; x += 40) c.lineTo(x, H * .78 - (Math.sin(x * .02) * 18 + 22) * G.k); c.lineTo(W, H); c.lineTo(0, H); c.closePath(); c.fill();
+      c.fillStyle = '#3a2a4a'; for (let i = 0; i < 4; i++) { const px = W * (.12 + i * .26), ph = 46 * G.k; c.fillRect(px - 2, H * .78 - ph, 4, ph); c.beginPath(); c.moveTo(px - 18 * G.k, H * .78 - ph); c.lineTo(px, H * .78 - ph - 12 * G.k); c.lineTo(px + 18 * G.k, H * .78 - ph); c.fill(); }
+      nmGrad(c, 0, H * .84, W, H * .16, [[0, '#2a3a6a'], [1, '#1a2a50']]); c.strokeStyle = 'rgba(255,230,170,.35)'; c.lineWidth = 2; for (let i = 0; i < 8; i++) { const yy = H * .86 + i * 7; c.beginPath(); c.moveTo((i * 61) % W, yy); c.lineTo((i * 61) % W + 40, yy); c.stroke(); } },
+    draw(c, W, H) { const v = NM.v, G = geo(W, H), t = s.t;
+      for (const l of s.L) { const [x, y] = lanternXY(l); let sc = G.ls; if (l.hit) { sc *= 1 + l.hit * .6; c.globalAlpha = Math.max(0, 1 - l.hit * 2); } const sh = l.bad ? Math.sin(l.bad * 50) * 4 : 0; drawLantern(c, x + sh, y, sc, COLS[l.ci].c, PATS[l.pi], t, l.ph); c.globalAlpha = 1;
+        if (l.bad) { c.strokeStyle = '#e0484e'; c.lineWidth = 4; c.beginPath(); c.moveTo(x - 12, y - 12); c.lineTo(x + 12, y + 12); c.moveTo(x + 12, y - 12); c.lineTo(x - 12, y + 12); c.stroke(); } }
+      for (const f of s.fly) { const p = f.t / .8, x = (f.x + (G.catX - f.x) * p), y = (f.y + (G.catY - 50 * G.k - f.y) * p) - Math.sin(p * Math.PI) * 40; drawLantern(c, x, y, G.ls * (1 - p * .55), COLS[f.ci].c, PATS[f.pi], t, 0); }
+      drawCat(c, G.catX, G.catY, (G.port ? .46 : .44) * G.k, s.cats[0], { t, mood: s.cheer > 0 ? 'happy' : 'normal', pawUp: s.cheer > 0 ? 1 : 0, noShadow: true, outfit: 'sakura', lookX: -.4 });
+      /* wish card: its own panel (top strip in portrait, left column in landscape) */
+      const cd = G.card, fl = s.flip > 0 ? Math.abs(Math.cos((1 - s.flip / .6) * Math.PI)) : 1; c.save(); c.translate(cd.x + cd.w / 2, cd.y + cd.h / 2); c.scale(1, Math.max(.05, fl)); c.translate(-cd.x - cd.w / 2, -cd.y - cd.h / 2);
+      wkCard(c, cd.x, cd.y, cd.w, cd.h, '#fff6e6', '#c9a27a'); const w = s.wish, C = COLS[w.ci];
+      if (G.port) { nmText(c, 'Wish card', cd.x + 12, cd.y + 16, 13, '#8a4a3a', 'left'); drawLantern(c, cd.x + cd.w * .5, cd.y + cd.h * .56, cd.h / 80, C.c, PATS[w.pi], t, 0); nmText(c, C.n + ' · ' + PATS[w.pi], cd.x + cd.w - 12, cd.y + cd.h * .58, 14, '#5a3a3a', 'right'); }
+      else { nmText(c, 'Wish card', cd.x + cd.w / 2, cd.y + 18, 13, '#8a4a3a', 'center'); drawLantern(c, cd.x + cd.w / 2, cd.y + cd.h * .42, Math.min(cd.w / 60, cd.h / 140), C.c, PATS[w.pi], t, 0); nmText(c, C.n, cd.x + cd.w / 2, cd.y + cd.h * .72, 15, '#5a3a3a', 'center'); nmText(c, PATS[w.pi], cd.x + cd.w / 2, cd.y + cd.h * .72 + 20, 14, '#7a5a4a', 'center'); }
+      c.restore(); },
+    plan(win) { if (!s || s.fin > 0) return wkF(.1); const G = geo(NM.w, NM.h); if (!win) { const l = s.L.find(q => !q.hit && !isMatch(q, s.wish) && q.y < G.fy + G.fh - 30); if (l) { const [x, y] = lanternXY(l); return wkTap(x, y + l.vy * .06, 120); } return wkF(.2); }
+      const l = s.L.filter(q => !q.hit && isMatch(q, s.wish) && q.y < G.fy + G.fh - 20 && q.y > G.fy + 60 * G.ls).sort((a, b) => a.y - b.y)[0]; if (!l) return wkF(.1);
+      const [x, y] = lanternXY(l); return wkTap(x, y + l.vy * .08, 40); },
+    shot() { const G = geo(NM.w, NM.h); s.L = []; for (let i = 0; i < 9; i++) { spawn(G); const l = s.L[s.L.length - 1]; l.y = G.fy + 60 + (i / 9) * (G.fh - 100); l.t = i; } s.L[2].ci = s.wish.ci; s.L[2].pi = s.wish.pi; s.L[5].bad = .3; },
+    state() { return { got: s.got, goal: NM.v.goal, missed: s.missed, n: s.L.length, strikes: NM.strikes || 0 }; }
   };
   return g;
 })());
@@ -15961,7 +16014,9 @@ wgAdd('forest_owl', (() => {
   const VARS = [
     { name: 'Night Chorus', d: 0, desc: 'The owls hoot a tune. Tap them in the same order! Each round the tune grows by one hoot.', n: 4, start: 3, goal: 5, gap: .66, swap: false },
     { name: 'Speedy Hoots', d: 0, desc: 'Five owls and a quicker beat. Listen closely and echo the whole tune back!', n: 5, start: 3, goal: 5, gap: .46, swap: false },
-    { name: 'Branch Shuffle', d: 0, desc: 'After every tune two owls swap branches. Follow the owl by its colour, not by where it sat!', n: 4, start: 3, goal: 5, gap: .6, swap: true }
+    { name: 'Branch Shuffle', d: 0, desc: 'After every tune two owls swap branches. Follow the owl by its colour, not by where it sat!', n: 4, start: 3, goal: 5, gap: .6, swap: true },
+    { name: 'Speedy Shuffle', d: 0, desc: 'Five owls hoot quickly, then two swap branches. Follow the colours!', n: 5, start: 3, goal: 5, gap: .5, swap: true },
+    { name: 'Big Chorus', d: 0, desc: 'Five owls and the tune starts at four hoots.', n: 5, start: 4, goal: 5, gap: .6, swap: false }
   ];
   let s = null;
   function geo(W, H) {
@@ -16067,7 +16122,7 @@ wgAdd('forest_owl', (() => {
       if (best < 0 || bd > 48 * G.os) return; hoot(best, true);
       if (best === s.seq[s.pos]) { s.owls[best].ok = 1; s.pos++; if (s.pos >= s.seq.length) { s.rounds++; s.cheer = 1.2; Sfx.good(); const [ox, oy] = owlXY(best); nmBurst(ox, oy - 40, ['#ffe27a', '#ffffff', OWLS[best].body], 9, true); nmPop(NM.w / 2, 70, 'Round ' + s.rounds + ' echoed!', '#ffe27a');
           if (s.rounds >= NM.v.goal) { s.fin = .9; NM.msg = 'The whole forest is hooting along!'; return; } s.seq.push(Math.floor(Math.random() * NM.v.n)); s.phase = 'next'; s.st = 0; NM.msg = 'Lovely! The tune gets longer…'; } }
-      else { s.mistakes++; s.oops = 1; Sfx.bad(); for (const o of s.owls) o.wing = .8; const [ox, oy] = owlXY(best); nmPop(ox, oy - 80 * G.os, 'Wrong owl!', '#ffb0a0'); NM.msg = 'Feathers ruffled! Listen again…'; startShow(1.0); }
+      else { s.mistakes++; s.oops = 1; Sfx.bad(); wkStrike(); for (const o of s.owls) o.wing = .8; const [ox, oy] = owlXY(best); nmPop(ox, oy - 80 * G.os, 'Wrong owl!', '#ffb0a0'); NM.msg = 'Feathers ruffled! Listen again…'; startShow(1.0); }
     },
     acc() { const v = NM.v; return clamp((s.rounds / v.goal) * .9 + (s.rounds >= v.goal ? .1 : 0) - s.mistakes * .07, 0, 1); },
     hud() { return { right: '🦉 ' + s.rounds + '/' + NM.v.goal }; },
@@ -16159,7 +16214,7 @@ wgAdd('forest_acorn', (() => {
     move(x, y) { if (s.drag) { s.drag.x = x; s.drag.y = y; } },
     up(x, y) { const d = s.drag; if (!d) return; s.drag = null; const G = geo(NM.w, NM.h), a = s.slots[d.i]; if (!a) return; let hi = -1, bd = 1e9; s.holes.forEach((h, i) => { const p = holePos(G, i), dd = Math.hypot(x - p.x, y - p.y); if (dd < p.r * 1.9 && dd < bd) { bd = dd; hi = i; } }); if (hi < 0) return;
       const h = s.holes[hi], p = holePos(G, hi); if (match(a, h)) { s.slots[d.i] = null; s.stashed++; s.left--; h.fill++; h.pop = .4; Sfx.good(); nmBurst(p.x, p.y, ['#d8944a', '#ffffff'], 6); nmPop(p.x, p.y - p.r - 10, 'Stashed!', '#ffffff'); refill(); }
-      else { s.wrong++; Sfx.bad(); const want = (h.c >= 0 ? CN[h.c] + ' ' : '') + (h.s >= 0 ? SH[h.s] + ' ' : ''); nmPop(p.x, p.y - p.r - 10, 'This hole wants ' + want + 'acorns!', '#ffb0a0'); } },
+      else { s.wrong++; Sfx.bad(); wkStrike(p.x, p.y); const want = (h.c >= 0 ? CN[h.c] + ' ' : '') + (h.s >= 0 ? SH[h.s] + ' ' : ''); nmPop(p.x, p.y - p.r - 10, 'This hole wants ' + want + 'acorns!', '#ffb0a0'); } },
     acc() { return clamp(s.stashed / s.total - s.wrong * .04, 0, 1); },
     hud() { return { right: '🌰 ' + s.stashed + '/' + s.total }; },
     timeUp() { nmEnd(g.acc(), 'The squirrel got the rest'); },
@@ -16227,7 +16282,7 @@ wgAdd('forest_leaf', (() => {
           else { p.fake = .5; for (let q = 0; q < 3; q++) s.fl.push({ x: p.px, y: p.py - G.ph * .8, vx: nmRand(60, 120), vy: nmRand(-40, -10), t: 0, c: LEAF[q] }); Sfx.tone(180, .2, 'sine', .015, 140); } }
         for (const w of s.swaps) if (pt < w.t && s.tt >= w.t) { const A = s.piles[w.a], B = s.piles[w.b]; [A.slot, B.slot] = [B.slot, A.slot]; Sfx.tone(220, .1, 'triangle', .03, 180); }
         if (s.tt >= s.tEnd) { s.ph = 'pick'; NM.msg = 'Which pile? Tap it!'; } }
-      else if (s.ph === 'dive') { s.dive.t += dt; if (s.dive.t >= .5 && !s.dive.done) { s.dive.done = 1; const ok = s.pick === s.mouse; s.piles[s.pick].open = 1; if (ok) { s.ok++; Sfx.good(); nmPop(s.piles[s.pick].px, s.piles[s.pick].py - G.ph * 2, 'Got it!', '#ffffff'); } else { s.piles[s.mouse].open = 1; Sfx.bad(); nmPop(s.piles[s.pick].px, s.piles[s.pick].py - G.ph * 2, 'Just leaves!', '#ffb0a0'); } }
+      else if (s.ph === 'dive') { s.dive.t += dt; if (s.dive.t >= .5 && !s.dive.done) { s.dive.done = 1; const ok = s.pick === s.mouse; s.piles[s.pick].open = 1; if (ok) { s.ok++; Sfx.good(); nmPop(s.piles[s.pick].px, s.piles[s.pick].py - G.ph * 2, 'Got it!', '#ffffff'); } else { s.piles[s.mouse].open = 1; Sfx.bad(); wkStrike(); nmPop(s.piles[s.pick].px, s.piles[s.pick].py - G.ph * 2, 'Just leaves!', '#ffb0a0'); } }
         if (s.dive.t > 1.6) { s.rd++; if (s.rd >= v.R) { s.fin = .6; if (s.ok >= v.R - 1) Sfx.mgWin ? Sfx.mgWin() : Sfx.good(); } else newRound(); } }
     },
     down(x, y) { if (s.ph !== 'pick' || s.fin > 0) return; const G = geo(NM.w, NM.h); const i = s.piles.findIndex(p => Math.abs(x - p.px) < G.pw * .55 && y > p.py - G.ph * 1.5 && y < p.py + G.ph * .5); if (i < 0) return; s.pick = i; s.ph = 'dive'; s.dive = { t: 0, x0: G.cx, y0: G.cyy }; Sfx.tone(400, .2, 'sine', .04, 200); },
@@ -16297,7 +16352,7 @@ wgAdd('forest_river', (() => {
   function itemArt(c, it, z) { if (it.kind === 'fish') fishArt(c, it.x, it.y, .62 * z * it.sz, it.rot, it.col); else if (it.kind === 'crab') crabArt(c, it.x, it.y, .55 * z, it.rot * .4, s.t); else octoArt(c, it.x, it.y, .6 * z, it.rot, s.t); }
   function land(it, G) { const all = catSpots(G), sp = all.filter(q => q.sd === it.side).sort((a, b) => Math.abs(a.x - it.x) - Math.abs(b.x - it.x))[0] || all[0], ci = all.indexOf(sp), cat = s.cm[ci] || s.cm[0]; it.gone = 1;
     if (it.kind !== 'fish') { s.hp--; s.bads++; cat.mood = 'angry'; cat.t = 1.4; cat.say = 'Hey!'; Sfx.bad(); nmPop(sp.x, G.ledgeY - 70 * G.z, '-1 ❤', '#ff8a8a'); NM.msg = 'Let crabs and octopus splash back in!'; if (s.hp <= 0) { s.fin = .9; NM.msg = 'The cats went home grumpy…'; } return; }
-    if (NM.v.picky && want(it.side) !== it.col) { cat.mood = 'nervous'; cat.t = 1.2; cat.say = 'Not that one!'; s.wrong++; Sfx.tone(220, .14, 'sine', .04, 160); NM.msg = 'Left cats want ORANGE, right cats want BLUE'; return; }
+    if (NM.v.picky && want(it.side) !== it.col) { cat.mood = 'nervous'; cat.t = 1.2; cat.say = 'Not that one!'; s.wrong++; wkStrike(); Sfx.tone(220, .14, 'sine', .04, 160); NM.msg = 'Left cats want ORANGE, right cats want BLUE'; return; }
     s.fed++; cat.mood = 'eat'; cat.t = 1.1; cat.say = 'Yum! +1'; Sfx.good(); nmBurst(sp.x, G.ledgeY - 20 * G.z, ['#ff9ec0', '#ffffff', '#ffd56a'], 6);
     if (s.fed >= NM.v.goal) { s.fin = 1; NM.msg = 'Every cat is full!'; Sfx.mgWin ? Sfx.mgWin() : 0; } else NM.msg = 'Fed ' + s.fed + '/' + NM.v.goal; }
   const g = {
@@ -16392,7 +16447,9 @@ wgAdd('egypt_slide', (() => {
   const VARS = [
     { name: 'Temple Door', d: 0, desc: 'Slide the stone blocks along their grooves to free the golden scarab through the temple door!', goal: 3, blocks: [5, 7], min: [3, 6], timer: 0, longs: .25 },
     { name: 'Heavy Stones', d: 0, desc: 'Long heavy stones block the way. Plan a few moves ahead to slide the scarab out!', goal: 3, blocks: [7, 9], min: [5, 9], timer: 0, longs: .5 },
-    { name: 'Sand Timer', d: 0, desc: 'Every puzzle has an hourglass. Free the scarab before the sand runs out, or the stones shuffle!', goal: 3, blocks: [6, 8], min: [4, 7], timer: 20, longs: .3 }
+    { name: 'Sand Timer', d: 0, desc: 'Every puzzle has an hourglass. Free the scarab before the sand runs out, or the stones shuffle!', goal: 3, blocks: [6, 8], min: [4, 7], timer: 20, longs: .3 },
+    { name: 'Heavy Hourglass', d: 0, desc: 'Heavy stones AND a sand timer. Plan quickly!', goal: 3, blocks: [7, 9], min: [5, 9], timer: 26, longs: .5 },
+    { name: 'Quick Doors', d: 0, desc: 'Four small, quick puzzles in a row.', goal: 4, blocks: [5, 6], min: [3, 5], timer: 0, longs: .2 }
   ];
   let s = null;
   const GLY = ['eye', 'ankh', 'bird', 'reed', 'wave', 'sun'];
@@ -16802,7 +16859,7 @@ wgAdd('egypt_sphinx', (() => {
       if (s.fb > 0) { s.fb -= dt; if (s.fb <= 0) { s.rd++; if (s.rd >= v.R) { s.fin = .8; if (s.ok >= v.R - 1) Sfx.mgWin ? Sfx.mgWin() : Sfx.good(); } else riddle(); } return; }
       s.rt -= dt; if (s.rt <= 0) { s.fb = 1.1; s.pick = -2; Sfx.bad(); nmPop(NM.w / 2, NM.h * .4, 'Out of time!', '#ffb0a0'); } },
     down(x, y) { if (s.fb > 0 || s.fin > 0) return; const G = geo(NM.w, NM.h), j = G.bar.btns.findIndex(b => wkIn(b, x, y, 3)); if (j < 0) return; s.pick = j; s.fb = 1.1; const ok = eq(s.cur.opts[j], s.cur.ans);
-      if (ok) { s.ok++; Sfx.good(); nmPop(G.tx + G.tw / 2, G.ty + 10, 'Wise cat!', '#ffffff'); nmBurst(G.tx + G.tw / 2, G.ty + G.th / 2, ['#ffd36a', '#2a6ab0'], 8, true); } else { Sfx.bad(); nmPop(G.tx + G.tw / 2, G.ty + 10, 'Not quite!', '#ffb0a0'); } },
+      if (ok) { s.ok++; Sfx.good(); nmPop(G.tx + G.tw / 2, G.ty + 10, 'Wise cat!', '#ffffff'); nmBurst(G.tx + G.tw / 2, G.ty + G.th / 2, ['#ffd36a', '#2a6ab0'], 8, true); } else { Sfx.bad(); wkStrike(); nmPop(G.tx + G.tw / 2, G.ty + 10, 'Not quite!', '#ffb0a0'); } },
     acc() { return clamp(s.ok / NM.v.R, 0, 1); },
     hud() { return { right: '🦁 ' + Math.min(s.rd + 1, NM.v.R) + '/' + NM.v.R }; },
     timeUp() { nmEnd(g.acc(), 'The sphinx naps'); },
@@ -16832,7 +16889,9 @@ wgAdd('neon_rhythm', (() => {
   const VARS = [
     { name: 'Synth Groove', d: 0, desc: 'Tap each lane as its note lands on the pad. Keep the groove going for the DJ cat!', bpm: 100, chords: 0, glitch: 0, len: 30 },
     { name: 'Double Drop', d: 0, desc: 'The beat drops with double notes: tap both lanes at once when they land!', bpm: 106, chords: .3, glitch: 0, len: 30 },
-    { name: 'Glitch Mode', d: 0, desc: 'Glitchy notes hop to another lane halfway down. Watch for the zigzag!', bpm: 100, chords: 0, glitch: .3, len: 30 }
+    { name: 'Glitch Mode', d: 0, desc: 'Glitchy notes hop to another lane halfway down. Watch for the zigzag!', bpm: 100, chords: 0, glitch: .3, len: 30 },
+    { name: 'Glitch Drop', d: 0, desc: 'Double notes AND glitchy lane-hoppers.', bpm: 104, chords: .25, glitch: .25, len: 30 },
+    { name: 'Turbo Groove', d: 0, desc: 'A much faster beat. Keep up!', bpm: 124, chords: .1, glitch: 0, len: 30 }
   ];
   let s = null;
   function geo(W, H) {
@@ -16929,7 +16988,9 @@ wgAdd('neon_drone', (() => {
   const VARS = [
     { name: 'Night Route', d: 0, desc: 'Drag left and right to steer the drone up the alley. Dodge the signs and fly past a waving cat to drop its parcel!', goal: 7, spd: 120, wind: 0, pigeons: 0 },
     { name: 'Rainy Rush', d: 0, desc: 'Gusty rain pushes the drone sideways. The arrows show which way the wind blows!', goal: 7, spd: 125, wind: 1, pigeons: 0 },
-    { name: 'Pigeon Patrol', d: 0, desc: 'Robo-pigeons flap across the alley. Weave between them to make every delivery!', goal: 8, spd: 125, wind: 0, pigeons: 1 }
+    { name: 'Pigeon Patrol', d: 0, desc: 'Robo-pigeons flap across the alley. Weave between them to make every delivery!', goal: 8, spd: 125, wind: 0, pigeons: 1 },
+    { name: 'Stormy Pigeons', d: 0, desc: 'Gusty rain AND flapping pigeons in the alley.', goal: 8, spd: 128, wind: 1, pigeons: 1 },
+    { name: 'Express Lane', d: 0, desc: 'Express delivery: the alley scrolls much faster, 9 parcels!', goal: 9, spd: 150, wind: 0, pigeons: 0 }
   ];
   let s = null;
   function geo(W, H) {
@@ -17226,7 +17287,7 @@ wgAdd('neon_taxi', (() => {
     shot() { s.cx = 3.2; s.cy = 3.0; s.swx = 0; s.swy = 0; const p = s.pl.filter(q => !q.gone && isTop(q)).sort((a, b) => Math.hypot(a.x - 3.2, a.y - 3) - Math.hypot(b.x - 3.2, b.y - 3))[0]; if (p) { p.held = 1; s.held = p; s.grip = 1; s.z = ZTOP * .7; s.ph = 'up'; } s.fly = { p: s.pl.find(q => !q.gone && q !== p) || p, t: .45 }; },
     state() { return { got: s.got, wrong: s.wrong, slips: s.slips, tries: s.tries, ph: s.ph, cx: +s.cx.toFixed(2), cy: +s.cy.toFixed(2), wx: s.want ? +s.want.x.toFixed(2) : null, wy: s.want ? +s.want.y.toFixed(2) : null, n: s.pl.filter(p => !p.gone).length, clk: Math.round(NM.clock) }; }
   };
-  function score(p) { const v = NM.v; const ok = p === s.want; s.lastOk = ok; if (ok) { s.got++; Sfx.coin ? Sfx.coin() : Sfx.good(); } else { s.wrong++; Sfx.bad(); }
+  function score(p) { const v = NM.v; const ok = p === s.want; s.lastOk = ok; if (ok) { s.got++; Sfx.coin ? Sfx.coin() : Sfx.good(); } else { s.wrong++; Sfx.bad(); wkStrike(); }
     if (s.got >= v.req) { s.fin = 1.1; Sfx.mgWin ? Sfx.mgWin() : Sfx.good(); NM.msg = 'Jackpot!'; return; } fillPile(true); if (ok || !s.want || s.want.gone) newReq(); }
   return g;
 })());
@@ -17297,7 +17358,9 @@ wgAdd('space_hop', (() => {
   const VARS = [
     { name: 'Easy Orbit', d: 0, desc: 'The cat runs around its planet. Tap to launch straight out and land on the next planet!', goal: 8, r: [40, 52], spin: 1.5, alt: false, rocks: 0 },
     { name: 'Spinning Moons', d: 0, desc: 'Smaller moons that spin faster, and every other one spins the other way!', goal: 8, r: [30, 40], spin: 2.1, alt: true, rocks: 0 },
-    { name: 'Asteroid Belt', d: 0, desc: 'Drifting asteroids cross the gaps. Wait for a clear path before you jump!', goal: 8, r: [36, 48], spin: 1.7, alt: false, rocks: 1 }
+    { name: 'Asteroid Belt', d: 0, desc: 'Drifting asteroids cross the gaps. Wait for a clear path before you jump!', goal: 8, r: [36, 48], spin: 1.7, alt: false, rocks: 1 },
+    { name: 'Rocky Moons', d: 0, desc: 'Small spinning moons AND drifting asteroids.', goal: 8, r: [30, 40], spin: 2.0, alt: true, rocks: 1 },
+    { name: 'Giant Planets', d: 0, desc: 'Big slow planets, but asteroids cross the long gaps.', goal: 9, r: [50, 62], spin: 1.1, alt: false, rocks: 1 }
   ];
   let s = null;
   function geo(W, H) { const port = W / H < 1.2; return port ? { port, W, H, k: clamp(Math.min(W / 300, H / 560), 1, 1.45), gap: clamp(H * .3, 150, 250) } : { port, W, H, k: clamp(H / 300, .75, 1), gap: clamp(W * .3, 170, 230) }; }
@@ -17397,7 +17460,9 @@ wgAdd('space_star', (() => {
   const VARS = [
     { name: 'Numbered Stars', d: 0, desc: 'Drag from star to star in number order to draw the constellation!', goal: 4, mem: 0, drift: 0, shoot: 0 },
     { name: 'Memory Sky', d: 0, desc: 'Watch the constellation draw itself, then the numbers fade. Trace it from memory!', goal: 4, mem: 1, drift: 0, shoot: 0 },
-    { name: 'Shooting Stars', d: 0, desc: 'The stars drift around the sky. Sweep through shooting stars for bonus wishes!', goal: 4, mem: 0, drift: 1, shoot: 1 }
+    { name: 'Shooting Stars', d: 0, desc: 'The stars drift around the sky. Sweep through shooting stars for bonus wishes!', goal: 4, mem: 0, drift: 1, shoot: 1 },
+    { name: 'Drifting Memory', d: 0, desc: 'The numbers fade AND the stars drift. Trace from memory!', goal: 4, mem: 1, drift: 1, shoot: 0 },
+    { name: 'Wishing Night', d: 0, desc: 'Five constellations, with shooting stars to sweep for wishes.', goal: 5, mem: 0, drift: 0, shoot: 1 }
   ];
   let s = null;
   function geo(W, H) { const port = W / H < 1.2; const k = port ? clamp(Math.min(W / 300, H / 560), 1, 1.5) : clamp(H / 280, .8, 1.05);
@@ -17417,7 +17482,7 @@ wgAdd('space_star', (() => {
     if (i < 0 || s.complete > 0 || s.show > 0) { s.lastBad = i < 0 ? -1 : s.lastBad; return; }
     if (i === s.cn) { s.cn++; s.lastBad = -1; s.wrong = 0; const [sx, sy] = sp(s.st[i]); Sfx.tone(440 + s.cn * 55, .12, 'triangle', .05, 660 + s.cn * 55); nmBurst(sx, sy, ['#ffe27a', '#ffffff'], 6, true);
       if (s.cn >= s.st.length) finishRound(); else NM.msg = (NM.v.mem ? 'Next star…' : 'Now star ' + (s.cn + 1) + '!'); return; }
-    if (i < s.cn || i === s.lastBad || s.hd > 15 * geo(NM.w, NM.h).k) return; s.lastBad = i; s.miss++; s.wrong++; s.shake = .4; Sfx.bad(); const [sx, sy] = sp(s.st[i]); nmPop(sx, sy - 18, 'Not that one!', '#ffb0a0'); if (s.wrong >= 2) s.hint = 2.5; NM.msg = NM.v.mem ? 'Hmm… which star came next?' : 'Look for star ' + (s.cn + 1);
+    if (i < s.cn || i === s.lastBad || s.hd > 15 * geo(NM.w, NM.h).k) return; s.lastBad = i; s.miss++; s.wrong++; wkStrike(); s.shake = .4; Sfx.bad(); const [sx, sy] = sp(s.st[i]); nmPop(sx, sy - 18, 'Not that one!', '#ffb0a0'); if (s.wrong >= 2) s.hint = 2.5; NM.msg = NM.v.mem ? 'Hmm… which star came next?' : 'Look for star ' + (s.cn + 1);
   }
   function finishRound() { const G = geo(NM.w, NM.h); s.done++; s.complete = 1.6; s.pen = null; s.cheer = 1.6; Sfx.mgWin ? Sfx.mgWin() : Sfx.good(); nmPop(G.sky.x + G.sky.w / 2, G.sky.y + 16, s.sh.name + '!', '#ffe27a'); s.st.forEach(st => { const [x, y] = sp(st); nmBurst(x, y, ['#ffe27a', '#bfe0ff'], 4, true); }); NM.msg = s.sh.name + ' is shining!'; }
   const g = {
@@ -18042,13 +18107,127 @@ wgAdd('space_rescue', (() => {
   return g;
 })());
 
+/* ---------- Space · SPACE SLINGSHOT (replaces Zero-G Snack Catch): pull back, launch the cat, let gravity bend the path, grab each planet's orbiting snack ---------- */
+wgAdd('space', (() => {
+  const PCOL = ['#e07a5a', '#5aa0d8', '#8ac06a', '#c58ad8', '#e8c060', '#6ac0b8'];
+  const SNACK = ['fish', 'cookie', 'donut', 'fish', 'cookie', 'donut'];
+  const VARS = [
+    { name: 'First Flight', d: 0, desc: 'Drag back from the cat and let go to launch. Each planet\'s gravity bends your path — grab the snack orbiting every planet!', np: 3, move: 0, rocks: 0, hole: 0, launches: 0 },
+    { name: 'Planet Hopping', d: 0, desc: 'Five planets, five snacks. Hop from world to world!', np: 5, move: 0, rocks: 0, hole: 0, launches: 0 },
+    { name: 'Drifting Worlds', d: 0, desc: 'The planets drift around their orbits — lead your shot!', np: 4, move: 1, rocks: 0, hole: 0, launches: 0 },
+    { name: 'Asteroid Alley', d: 0, desc: 'Tumbling asteroids cross the sky. A bonk sends the cat back home!', np: 4, move: 0, rocks: 4, hole: 0, launches: 0 },
+    { name: 'Black Hole', d: 0, desc: 'A black hole pulls on everything — and only 8 launches! Use its pull, don\'t fall in.', np: 3, move: 0, rocks: 0, hole: 1, launches: 8 }
+  ];
+  let s = null;
+  const geo = (W, H) => { const G = wkGeo(W, H), m = Math.min(W, H - G.top); return Object.assign(G, { u: clamp(m / 360, .6, 1.5), ax: 6, ay: G.top + 4, aw: W - 12, ah: H - G.top - 10 }); };
+  function planetAt(p, t) { if (!p.mv) return [p.x, p.y]; const a = t * p.mv + p.ph; return [p.cx + Math.cos(a) * p.ox, p.cy + Math.sin(a) * p.oy]; }
+  function snackAt(p, t) { const [x, y] = planetAt(p, t), a = t * p.sw + p.sa; return [x + Math.cos(a) * p.orb, y + Math.sin(a) * p.orb]; }
+  function rockAt(r, t, G) { const L = G.aw + 80; let x = ((r.x0 + r.vx * t) % L + L) % L - 40 + G.ax; return [x, r.y + Math.sin(t * r.w + r.ph) * 14 * G.u]; }
+  function build(G) { const v = NM.v, u = G.u, P = [];
+    const home = { x: G.port ? G.W * .5 : G.ax + 46 * u, y: G.port ? G.ay + G.ah - 42 * u : G.ay + G.ah * .5, r: 26 * u, home: 1, col: '#b89a7a', mv: 0 }; P.push(home);
+    let guard = 0; while (P.length < v.np + 1 && guard++ < 4000) { const r = nmRand(19, 27) * u, orb = r * 1.95 + 10 * u, mvp = v.move && guard < 3000;
+      const ox = mvp ? nmRand(14, 30) * u : 0, oy = mvp ? nmRand(14, 30) * u : 0, pad = orb + 8 * u + Math.max(ox, oy);
+      const x = nmRand(G.ax + pad, G.ax + G.aw - pad), y = nmRand(G.ay + pad + 18 * u, G.ay + G.ah - pad); if (isNaN(x) || isNaN(y)) continue;
+      if (P.some(q => Math.hypot(q.x - x, q.y - y) < (q.orb || q.r * 2) + orb + 18 * u + Math.max(ox, oy) * 2)) continue;
+      if (v.hole && Math.hypot(x - G.ax - G.aw / 2, y - G.ay - G.ah * .5) < orb + 60 * u) continue;
+      P.push({ x, y, cx: x, cy: y, ox, oy, mv: mvp ? nmRand(.35, .6) * (Math.random() < .5 ? -1 : 1) : 0, ph: Math.random() * 6, r, orb, sw: nmRand(.7, 1.1) * (Math.random() < .5 ? -1 : 1), sa: Math.random() * 6, col: PCOL[P.length % PCOL.length], ring: Math.random() < .35, got: 0, sk: SNACK[P.length % 6], seed: Math.random() * 99 }); }
+    return P; }
+  function gm(p, u) { return (p.hole ? 4.2 : 1) * 760 * u * Math.pow(p.r / u, 2); }
+  /* one physics step shared by the game and the bot's look-ahead */
+  function step(c, t, dt, G) { let ax = 0, ay = 0; for (const p of s.P) { const [px, py] = planetAt(p, t), dx = px - c.x, dy = py - c.y, d2 = dx * dx + dy * dy + 30, d = Math.sqrt(d2), f = gm(p, G.u) / d2; ax += f * dx / d; ay += f * dy / d; }
+    if (s.hole) { const h = s.hole, dx = h.x - c.x, dy = h.y - c.y, d2 = dx * dx + dy * dy + 30, d = Math.sqrt(d2), f = gm(h, G.u) / d2; ax += f * dx / d; ay += f * dy / d; }
+    c.vx += ax * dt; c.vy += ay * dt; const sp = Math.hypot(c.vx, c.vy), mx = 620 * G.u; if (sp > mx) { c.vx *= mx / sp; c.vy *= mx / sp; } c.x += c.vx * dt; c.y += c.vy * dt;
+    for (const p of s.P) { const [px, py] = planetAt(p, t + dt); if (Math.hypot(c.x - px, c.y - py) < p.r + 7 * G.u && p !== c.from) return { land: p, a: Math.atan2(c.y - py, c.x - px) }; }
+    if (c.from) { const [px, py] = planetAt(c.from, t + dt); if (Math.hypot(c.x - px, c.y - py) > c.from.r + 14 * G.u) c.from = null; else if (Math.hypot(c.x - px, c.y - py) < c.from.r + 4 * G.u && c.age > .25) return { land: c.from, a: Math.atan2(c.y - py, c.x - px) }; }
+    if (s.hole && Math.hypot(c.x - s.hole.x, c.y - s.hole.y) < 15 * G.u) return { hole: 1 };
+    for (const r of s.R) { const [rx, ry] = rockAt(r, t + dt, G); if (Math.hypot(c.x - rx, c.y - ry) < r.r + 9 * G.u) return { rock: r }; }
+    const m = 70 * G.u; if (c.x < G.ax - m || c.x > G.ax + G.aw + m || c.y < G.ay - m || c.y > G.ay + G.ah + m) return { lost: 1 };
+    return null; }
+  const snackHit = (c, t, G) => s.P.find(p => !p.home && !p.got && (() => { const [x, y] = snackAt(p, t); return Math.hypot(c.x - x, c.y - y) < 17 * G.u; })());
+  function seat(G) { const p = s.on, [px, py] = planetAt(p, s.t); return [px + Math.cos(s.sa) * (p.r + 2), py + Math.sin(s.sa) * (p.r + 2)]; }
+  const POW = 4.6;
+  function launch(vx, vy) { const G = geo(NM.w, NM.h), [x, y] = seat(G); s.c = { x, y, vx, vy, from: s.on, age: 0 }; s.last = s.on; s.lastA = s.sa; s.on = null; s.used++; s.trail = []; Sfx.tone(320, .12, 'triangle', .05, 760); NM.msg = 'Wheee!'; }
+  function home(msg) { s.c = null; s.on = s.last; s.sa = s.lastA; s.lost++; s.oops = .8; NM.msg = msg; Sfx.bad(); outOfLaunches(); }
+  function outOfLaunches() { const v = NM.v; if (v.launches && s.used >= v.launches && !s.c && s.got < s.need) { s.fin = .9; s.endMsg = 'Out of launches!'; } }
+  function drawSnack(c, x, y, k, u, t) { c.save(); c.translate(x, y); c.scale(u, u); c.rotate(Math.sin(t * 2) * .3); c.lineWidth = 1.6; c.strokeStyle = '#4a3030';
+    if (k === 'fish') { c.fillStyle = '#f2a04a'; c.beginPath(); c.ellipse(-2, 0, 9, 5.5, 0, 0, Math.PI * 2); c.moveTo(6, 0); c.lineTo(13, -6); c.lineTo(13, 6); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#ffd08a'; ell(c, -4, -1.5, 4, 2); c.fill(); c.fillStyle = '#2a1a1a'; circ(c, -7, -1, 1.3); c.fill(); }
+    else if (k === 'cookie') { c.fillStyle = '#d8a060'; circ(c, 0, 0, 8.5); c.fill(); c.stroke(); c.fillStyle = '#6a3a20'; for (const [a, b] of [[-3, -3], [3, -1], [-1, 3], [4, 4]]) { circ(c, a, b, 1.6); c.fill(); } }
+    else { c.fillStyle = '#e8a868'; circ(c, 0, 0, 9); c.fill(); c.stroke(); c.fillStyle = '#f07aa8'; circ(c, 0, -.5, 7); c.fill(); c.fillStyle = '#2a1430'; circ(c, 0, 0, 2.8); c.fill(); c.stroke(); }
+    c.restore(); }
+  function drawPlanet(c, p, x, y, u, t) { const r = p.r; c.save(); c.lineWidth = 2.2; c.strokeStyle = '#2a2040';
+    if (p.ring) { c.strokeStyle = wkShade(p.col, .35); c.lineWidth = 3.5 * u; c.beginPath(); c.ellipse(x, y, r * 1.55, r * .42, -.3, Math.PI, Math.PI * 2); c.stroke(); }
+    c.fillStyle = p.col; c.strokeStyle = '#2a2040'; c.lineWidth = 2.2; circ(c, x, y, r); c.fill(); c.stroke();
+    c.save(); circ(c, x, y, r - 1); c.clip(); c.fillStyle = wkShade(p.col, -.28); circ(c, x + r * .45, y + r * .35, r * .95); c.fill(); c.fillStyle = p.col; circ(c, x - r * .12, y - r * .1, r * .78); c.globalAlpha = .7; c.fill(); c.globalAlpha = 1;
+    c.fillStyle = wkShade(p.col, .32); ell(c, x - r * .38, y - r * .4, r * .32, r * .2); c.fill();
+    c.fillStyle = wkShade(p.col, -.18); const sd = p.seed || 3; for (let i = 0; i < 3; i++) { circ(c, x + Math.cos(sd + i * 2.1) * r * .5, y + Math.sin(sd * 1.7 + i * 2.1) * r * .45, r * (.12 + (i % 2) * .07)); c.fill(); }
+    if (p.home) { c.fillStyle = '#7a9a5a'; ell(c, x - r * .2, y - r * .2, r * .5, r * .3); c.fill(); } c.restore();
+    if (p.ring) { c.strokeStyle = wkShade(p.col, .35); c.lineWidth = 3.5 * u; c.beginPath(); c.ellipse(x, y, r * 1.55, r * .42, -.3, 0, Math.PI); c.stroke(); }
+    if (!p.home && !p.got) { c.strokeStyle = 'rgba(255,240,200,.28)'; c.lineWidth = 1.5; c.setLineDash([4, 6]); circ(c, x, y, p.orb); c.stroke(); c.setLineDash([]); }
+    if (p.got) { c.fillStyle = '#ffe27a'; c.strokeStyle = '#7a5a20'; c.lineWidth = 1.4; nmStarP(c, x, y - r - 9 * u, 6 * u, 0); c.fill(); c.stroke(); }
+    c.restore(); }
+  function spaceCat(c, x, y, ang, sc, cat, o) { c.save(); c.translate(x, y); c.rotate(ang); drawCat(c, 0, 0, sc, cat, o); const hr = 28 * sc / .3; c.strokeStyle = 'rgba(220,240,255,.75)'; c.lineWidth = 2; c.beginPath(); c.arc(0, -hr * .95, hr * .62, 0, Math.PI * 2); c.stroke(); c.strokeStyle = 'rgba(255,255,255,.6)'; c.beginPath(); c.arc(0, -hr * .95, hr * .5, 3.6, 4.3); c.stroke(); c.restore(); }
+  const g = {
+    cafe: 'space', short: 'Slingshot', icon: '🪐', title: 'Space Slingshot', wname: 'Space Slingshot', sub: 'Slingshot the cat between planets to grab the orbiting snacks', dur: 60, action: '', go: 'Pull back and launch!', vars: VARS,
+    ticket: 'Space Slingshot!', done: 'Every snack grabbed!',
+    help: 'Drag back from the cat and let go to launch it, like a slingshot. Every planet\'s gravity bends the path. Fly through the snack orbiting each planet to grab it. Land on any planet to launch again!',
+    init() { const v = NM.v, G = geo(NM.w, NM.h); s = { t: 0, P: [], R: [], hole: null, on: null, sa: 0, c: null, used: 0, got: 0, lost: 0, need: v.np, fin: 0, oops: 0, cheer: 0, drag: null, trail: [], cats: wgCats('space', 1), last: null, lastA: 0, endMsg: '', W: NM.w, H: NM.h };
+      s.P = build(G); s.need = s.P.length - 1; s.on = s.P[0]; s.sa = G.port ? -Math.PI / 2 : 0; s.last = s.on; s.lastA = s.sa;
+      if (v.hole) s.hole = { x: G.ax + G.aw * .5, y: G.ay + G.ah * (G.port ? .45 : .5), r: 18 * G.u, hole: 1 };
+      for (let i = 0; i < v.rocks; i++) s.R.push({ x0: Math.random() * G.aw, vx: nmRand(30, 55) * G.u * (i % 2 ? -1 : 1), y: G.ay + G.ah * (.18 + .64 * (i + .5) / v.rocks), r: nmRand(8, 12) * G.u, w: nmRand(.6, 1.2), ph: Math.random() * 6, spin: nmRand(-2, 2) });
+      NM.msg = 'Drag back from the cat, then let go!'; },
+    tick(dt) { const G = geo(NM.w, NM.h); if (NM.w !== s.W || NM.h !== s.H) { const sx = NM.w / s.W, sy = NM.h / s.H; for (const p of s.P) { p.x *= sx; p.cx *= sx; p.y *= sy; p.cy *= sy; } if (s.hole) { s.hole.x *= sx; s.hole.y *= sy; } if (s.c) { s.c.x *= sx; s.c.y *= sy; } s.W = NM.w; s.H = NM.h; }
+      s.oops = Math.max(0, s.oops - dt); s.cheer = Math.max(0, s.cheer - dt);
+      if (s.fin > 0) { s.t += dt; s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), s.endMsg || 'Every snack grabbed!'); return; }
+      const n = 6, h = dt / n; for (let i = 0; i < n; i++) { s.t += h; const c = s.c; if (!c) continue; c.age += h; const r = step(c, s.t - h, h, G);
+        const sn = snackHit(c, s.t, G); if (sn) { sn.got = 1; s.got++; s.cheer = .7; Sfx.good(); const [x, y] = snackAt(sn, s.t); nmBurst(x, y, ['#ffe27a', '#f2a04a', '#fff'], 9, true); nmPop(x, y - 18, 'Yum!', '#ffe27a'); NM.msg = s.got + '/' + s.need + ' snacks!'; if (s.got >= s.need) { s.fin = 1; s.endMsg = 'Every snack grabbed!'; } }
+        if (r) { if (r.land) { s.c = null; s.on = r.land; s.sa = r.a; Sfx.tone(180, .08, 'sine', .05, 120); nmBurst(c.x, c.y, ['#d8c8b0', '#fff'], 5); if (s.got < s.need) { NM.msg = 'Landed! Launch again.'; outOfLaunches(); } }
+          else if (r.hole) home('Gulp! The black hole spat the cat back home.'); else if (r.rock) { nmPop(c.x, c.y - 16, 'Bonk!', '#ffb0a0'); home('Bonk! Back to the last planet.'); } else home('Lost in space! Back to the last planet.'); break; } }
+      if (s.c) { s.trail.push([s.c.x, s.c.y]); if (s.trail.length > 26) s.trail.shift(); } },
+    down(x, y) { if (!s.on || s.fin > 0) return; const G = geo(NM.w, NM.h), [cx, cy] = seat(G); if (Math.hypot(x - cx, y - cy) < 70 * G.u) s.drag = { x0: cx, y0: cy, x, y }; },
+    move(x, y) { if (s.drag) { s.drag.x = x; s.drag.y = y; } },
+    up(x, y) { const d = s.drag; if (!d) return; s.drag = null; const dx = d.x0 - x, dy = d.y0 - y, L = Math.hypot(dx, dy), G = geo(NM.w, NM.h); if (L < 12) { NM.msg = 'Pull further back to launch!'; return; } const mL = 125 * G.u, f = Math.min(1, mL / L); launch(dx * f * POW, dy * f * POW); },
+    acc() { return clamp(s.got / s.need * .88 + (s.got >= s.need ? .12 : 0) - s.lost * .025, 0, 1); },
+    hud() { const v = NM.v; return { right: '🐟 ' + s.got + '/' + s.need + (v.launches ? '  🚀 ' + Math.max(0, v.launches - s.used) : '') }; },
+    timeUp() { nmEnd(g.acc(), s.got >= s.need ? 'Every snack grabbed!' : 'Mission over'); },
+    bg(c, W, H) { nmGrad(c, 0, 0, W, H, [[0, '#141a3a'], [.55, '#252a5a'], [1, '#3a2a5a']]);
+      for (let i = 0; i < 70; i++) { c.fillStyle = i % 5 ? '#e8ecff' : '#ffe8a8'; circ(c, (i * 131.7) % W, (i * 71.3) % H, (i % 4) * .4 + .5); c.fill(); }
+      c.fillStyle = 'rgba(160,120,200,.16)'; ell(c, W * .25, H * .3, W * .3, H * .1); c.fill(); c.fillStyle = 'rgba(120,160,220,.12)'; ell(c, W * .75, H * .72, W * .28, H * .12); c.fill(); },
+    draw(c, W, H) { const G = geo(W, H), u = G.u, t = s.t, cat = s.cats[0];
+      if (s.hole) { const h = s.hole; c.save(); c.translate(h.x, h.y); for (let i = 4; i >= 0; i--) { c.save(); c.rotate(t * (1.2 - i * .15) + i); c.scale(1, .45); c.fillStyle = ['#3a1a4a', '#6a2a6a', '#b0503a', '#e08a3a', '#f0c060'][i]; c.beginPath(); c.arc(0, 0, h.r * (1.1 + i * .38), 0, Math.PI * 2); c.fill(); c.restore(); } c.fillStyle = '#05030a'; circ(c, 0, 0, h.r * .95); c.fill(); c.strokeStyle = '#f0c060'; c.lineWidth = 1.5; c.stroke(); c.restore(); }
+      for (const p of s.P) { const [x, y] = planetAt(p, t); drawPlanet(c, p, x, y, u, t); if (!p.home && !p.got) { const [sx, sy] = snackAt(p, t); drawSnack(c, sx, sy, p.sk, u, t); } }
+      for (const r of s.R) { const [x, y] = rockAt(r, t, G); c.save(); c.translate(x, y); c.rotate(t * r.spin); c.fillStyle = '#8a8090'; c.strokeStyle = '#3a3040'; c.lineWidth = 2; c.beginPath(); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, rr2 = r.r * (.8 + ((i * 37) % 5) / 12); i ? c.lineTo(Math.cos(a) * rr2, Math.sin(a) * rr2) : c.moveTo(Math.cos(a) * rr2, Math.sin(a) * rr2); } c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#6a6070'; circ(c, r.r * .25, r.r * .1, r.r * .25); c.fill(); c.fillStyle = '#aaa0b0'; circ(c, -r.r * .3, -r.r * .3, r.r * .18); c.fill(); c.restore(); }
+      if (s.trail.length > 1) { for (let i = 0; i < s.trail.length; i++) { c.fillStyle = 'rgba(255,230,180,' + (i / s.trail.length * .55) + ')'; circ(c, s.trail[i][0], s.trail[i][1], 1.2 + i / s.trail.length * 2.4); c.fill(); } }
+      const sc = .3 * u;
+      if (s.on) { const [x, y] = seat(G); let ang = s.sa + Math.PI / 2;
+        if (s.drag) { const d = s.drag, dx = d.x0 - d.x, dy = d.y0 - d.y, L = Math.hypot(dx, dy), f = Math.min(1, 125 * u / Math.max(1, L));
+          c.strokeStyle = '#d8a060'; c.lineWidth = 3; c.beginPath(); c.moveTo(x, y); c.lineTo(x - dx * f, y - dy * f); c.stroke(); c.fillStyle = '#c8604a'; circ(c, x - dx * f, y - dy * f, 6); c.fill();
+          const sim = { x, y, vx: dx * f * POW, vy: dy * f * POW, from: s.on, age: 0 }; for (let i = 0; i < 40; i++) { if (step(sim, t + i / 60, 1 / 60, G)) break; if (i % 4 === 0) { c.fillStyle = 'rgba(255,255,255,' + (.75 - i / 60) + ')'; circ(c, sim.x, sim.y, 2.4); c.fill(); } } }
+        spaceCat(c, x, y, ang, sc, cat, { t, mood: s.oops > 0 ? 'sad' : s.cheer > 0 ? 'happy' : 'normal', noShadow: true }); }
+      if (s.c) { const a = Math.atan2(s.c.vy, s.c.vx) + Math.PI / 2; spaceCat(c, s.c.x, s.c.y + 10 * u, a, sc, cat, { t, mood: 'happy', noShadow: true, loaf: false }); } },
+    /* bot: search launch angles/powers with the real physics and pick the earliest snack grab */
+    plan(win) { if (!s || s.fin > 0) return wkF(.1); if (s.c) return wkF(.08); if (!win) return wkF(60); if (!s.on) return wkF(.05);
+      const G = geo(NM.w, NM.h), [x, y] = seat(G), lat = .07; let best = null;
+      for (let ai = 0; ai < 48; ai++) for (let pi = 1; pi <= 8; pi++) { const a = ai / 48 * Math.PI * 2, L = pi / 8 * 120 * G.u, ex = x - Math.cos(a) * L, ey = y - Math.sin(a) * L; if (ex < 4 || ex > NM.w - 4 || ey < 4 || ey > NM.h - 4) continue;
+        const sim = { x, y, vx: Math.cos(a) * L * POW, vy: Math.sin(a) * L * POW, from: s.on, age: 0 }; let T = s.t + lat, sc = null;
+        for (let i = 0; i < 200; i++) { const r = step(sim, T, 1 / 60, G); sim.age += 1 / 60; T += 1 / 60; const sn = snackHit(sim, T, G); if (sn) { sc = { k: i, ex, ey, safe: 1 }; break; } if (r) { if (r.land && r.land !== s.on) sc = { k: 400 + i - (s.P.filter(p => !p.got && !p.home).some(p => Math.hypot(p.x - r.land.x, p.y - r.land.y) < 160 * G.u) ? 100 : 0), ex, ey }; break; } }
+        if (sc && (!best || sc.k < best.k)) best = sc; }
+      if (!best) return { type: 'drag', pts: [[x, y], [x, y + 40 * G.u]], stepMs: 8 };
+      return { type: 'drag', pts: [[x, y], [(x + best.ex) / 2, (y + best.ey) / 2], [best.ex, best.ey]], stepMs: 8 }; },
+    shot(m) { const G = geo(NM.w, NM.h); if (m === 'fly') { const [x, y] = seat(G); s.drag = { x0: x, y0: y, x: x - 50 * G.u, y: y + 60 * G.u }; } else if (m === 'air') { const [x, y] = seat(G); launch(160 * G.u, -260 * G.u); for (let i = 0; i < 30; i++) g.tick(1 / 60); } },
+    state() { return { got: s.got, need: s.need, used: s.used, lost: s.lost, on: !!s.on, fly: !!s.c }; }
+  };
+  return g;
+})());
+
 /* ---------- Diner · Pancake Flip ---------- */
 wgAdd('diner_pancake', (() => {
   const KINDS = { plain: { n: 'Plain', rate: 1, dot: null }, blue: { n: 'Blueberry', rate: .72, dot: '#5a62c8' }, choc: { n: 'Choc-chip', rate: 1.45, dot: '#5a3a26' } };
   const VARS = [
     { name: 'Short Stack', d: 0, desc: 'Two pans. Tap a pancake to flip it when it turns golden, then tap again to serve it!', goal: 7, pans: 2, rate: .32, mixed: 0 },
     { name: 'Busy Griddle', d: 0, desc: 'Three pans at once, and they cook faster. Keep an eye on every one!', goal: 9, pans: 3, rate: .4, mixed: 0 },
-    { name: 'Mixed Batter', d: 0, desc: 'Blueberry pancakes cook slowly, choc-chip ones cook fast. Watch the colour, not the clock!', goal: 8, pans: 3, rate: .34, mixed: 1 }
+    { name: 'Mixed Batter', d: 0, desc: 'Blueberry pancakes cook slowly, choc-chip ones cook fast. Watch the colour, not the clock!', goal: 8, pans: 3, rate: .34, mixed: 1 },
+    { name: 'Mixed Rush', d: 0, desc: 'Three pans of mixed batter, cooking fast!', goal: 9, pans: 3, rate: .44, mixed: 1 },
+    { name: 'Slow & Steady', d: 0, desc: 'Two pans of mixed batter. Read each pancake colour carefully.', goal: 7, pans: 2, rate: .27, mixed: 1 }
   ];
   const PERF = [.64, .82], OK = [.5, .93];
   let s = null;
@@ -18147,7 +18326,9 @@ wgAdd('diner_skate', (() => {
   const VARS = [
     { name: 'Lunch Rush', d: 0, desc: 'Skate the shakes to every table! Tap JUMP over cones and DUCK under hanging signs.', goal: 8, sp: 230, mix: ['cone', 'cone', 'sign'] },
     { name: 'Wet Floor', d: 0, desc: 'Someone mopped! Leap the wide puddles and mop buckets, and the floor is faster.', goal: 8, sp: 255, mix: ['puddle', 'bucket', 'sign', 'cone'] },
-    { name: 'Double Trouble', d: 0, desc: 'Tall stacks of crates need a DOUBLE JUMP: tap JUMP again in the air!', goal: 8, sp: 240, mix: ['crates', 'cone', 'sign', 'crates'] }
+    { name: 'Double Trouble', d: 0, desc: 'Tall stacks of crates need a DOUBLE JUMP: tap JUMP again in the air!', goal: 8, sp: 240, mix: ['crates', 'cone', 'sign', 'crates'] },
+    { name: 'Obstacle Course', d: 0, desc: 'Cones, signs, puddles, buckets AND crates. Every move counts!', goal: 8, sp: 250, mix: ['cone', 'sign', 'puddle', 'bucket', 'crates'] },
+    { name: 'Turbo Skates', d: 0, desc: 'New turbo wheels: same cones and signs, much faster.', goal: 8, sp: 285, mix: ['cone', 'sign', 'cone'] }
   ];
   const OB = { cone: { w: 26, h: 32 }, bucket: { w: 34, h: 36 }, puddle: { w: 74, h: 6 }, crates: { w: 40, h: 70 }, sign: { w: 46, h: 0 } };
   let s = null;
@@ -18348,7 +18529,7 @@ wgAdd('diner_burger', (() => {
       else if (v.rush) { s.pat -= dt; if (s.pat <= 0) { s.total += s.ord.length - s.built.length; s.fb = 1.2; Sfx.bad(); nmPop(NM.w / 2, NM.h * .3, 'Too slow, customer left!', '#ffb0a0'); } } },
     down(x, y) { if (s.ph !== 'build' || s.fb > 0 || s.fin > 0) return; const G = geo(NM.w, NM.h), j = G.btns.findIndex(b => wkIn(b, x, y, 3)); if (j < 0) return; const want = s.ord[s.built.length], k = BTN[j];
       if (k === want) { s.built.push(k); s.ok++; s.total++; s.drop = 1; Sfx.tone(500 + s.built.length * 40, .05, 'triangle', .04); if (s.built.length === s.ord.length) { s.fb = 1.2; Sfx.good(); nmPop(G.px, G.plateY - 140, 'Order up!', '#ffffff'); nmBurst(G.px, G.plateY - 60, ['#ffd36a', '#e0484e', '#5fae4a'], 10, true); } }
-      else { s.mist++; s.oops = .5; s.oopsK = k; Sfx.bad(); nmPop(G.px, G.plateY - 120, 'Oops, not ' + ING[k].n + '!', '#ffb0a0'); } },
+      else { s.mist++; wkStrike(); s.oops = .5; s.oopsK = k; Sfx.bad(); nmPop(G.px, G.plateY - 120, 'Oops, not ' + ING[k].n + '!', '#ffb0a0'); } },
     acc() { const tot = NM.v.lens.reduce((a, b) => a + b + 1, 0); return clamp(s.ok / tot - s.mist * .05, 0, 1); },
     hud() { return { right: '🍔 ' + Math.min(s.rd + 1, NM.v.lens.length) + '/' + NM.v.lens.length }; },
     timeUp() { nmEnd(g.acc(), 'Kitchen closed'); },
@@ -18493,7 +18674,9 @@ wgAdd('paris_eiffel', (() => {
   const VARS = [
     { name: 'Sunny Climb', d: 0, desc: 'Tap left or right to climb that side of the tower. Dodge the iron beams sticking out!', goal: 24, cro: 0, gust: 0 },
     { name: 'Croissant Snacks', d: 0, desc: 'Croissants hang on the tower. Grab them for bonus points and extra energy!', goal: 24, cro: 1, gust: 0 },
-    { name: 'Gusty Wind', d: 0, desc: 'Gusts blow some beams to the other side just before you reach them. Watch for the wind arrows!', goal: 24, cro: 0, gust: 1 }
+    { name: 'Gusty Wind', d: 0, desc: 'Gusts blow some beams to the other side just before you reach them. Watch for the wind arrows!', goal: 24, cro: 0, gust: 1 },
+    { name: 'Windy Croissants', d: 0, desc: 'Grab croissants while gusts flip the beams.', goal: 24, cro: 1, gust: 1 },
+    { name: 'Tall Tower', d: 0, desc: 'A much longer climb to the very top.', goal: 34, cro: 0, gust: 0 }
   ];
   let s = null;
   function geo(W, H) { const port = W / H < 1.2; if (port) { const k = clamp(Math.min(W / 300, H / 560), 1, 1.55); return { port, W, H, k, ls: clamp(H / 9.5, 52, 96), cy: H * .7, cx: W / 2 }; } const k = clamp(H / 280, .78, 1.02); return { port, W, H, k, ls: clamp(H / 5.6, 40, 58), cy: H * .74, cx: W / 2 }; }
@@ -18611,7 +18794,7 @@ wgAdd('paris_mime', (() => {
       if (s.ph === 'show') { const pc = curShow(); s.st += dt; const nc = curShow(); if (nc >= 0 && nc !== pc) Sfx.tone(300 + nc * 70, .12, 'sine', .035); if (s.st > s.seq.length * (v.spd + .25)) { s.ph = 'copy'; NM.msg = v.rev ? 'Now copy it BACKWARDS!' : 'Your turn: copy the act!'; Sfx.tone(660, .08, 'triangle', .04); } } },
     down(x, y) { if (s.ph !== 'copy' || s.fb > 0 || s.fin > 0) return; const G = geo(NM.w, NM.h), j = G.bar.btns.findIndex(b => wkIn(b, x, y, 3)); if (j < 0) return; s.last = j; s.lastT = s.t;
       if (j === s.want[s.inp]) { s.inp++; s.ok++; Sfx.tone(300 + j * 70, .1, 'sine', .04); if (s.inp >= s.want.length) { s.tot += s.want.length; s.fb = 1.1; Sfx.good(); nmPop(G.mx, G.top + 40, 'Bravo!', '#ffffff'); nmBurst(G.mx, G.my - 100 * G.ms, ['#ffffff', '#e0484e', '#3f78d0'], 10, true); } }
-      else { s.tot += s.want.length; s.fb = 1.1; Sfx.bad(); nmPop(G.mx, G.top + 40, 'The mime frowns…', '#ffb0a0'); } },
+      else { s.tot += s.want.length; s.fb = 1.1; Sfx.bad(); wkStrike(); nmPop(G.mx, G.top + 40, 'The mime frowns…', '#ffb0a0'); } },
     acc() { return clamp(s.ok / NM.v.lens.reduce((a, b) => a + b, 0), 0, 1); },
     hud() { return { right: '🎭 ' + Math.min(s.rd + 1, NM.v.lens.length) + '/' + NM.v.lens.length }; },
     timeUp() { nmEnd(g.acc(), 'The curtain falls'); },
@@ -19077,6 +19260,30 @@ wgAdd('lodge_fish', (() => {
   function first(ln) { let b = null, bt = 1e9; for (const f of s.sw) { if (f.ln !== ln || f === s.hk) continue; const tt = (.5 - f.x) / f.dir; if (tt > -.02 && tt < bt) { bt = tt; b = f; } } return b; }
   return g;
 })());
+
+/* ---------- Global rule: 3 wrong inputs = out (right/wrong-input games) ---------- */
+const STRIKE_IDS = ['egypt', 'diner', 'forest', 'tokyo', 'lodge_cocoa', 'home_bird', 'home_boxfort', 'home_bath', 'beach_dive', 'tokyo_origami', 'tokyo_train', 'forest_owl', 'forest_acorn', 'forest_leaf', 'forest_river', 'egypt_sphinx', 'neon_taxi', 'space_star', 'diner_burger', 'paris_mime', 'tokyo_lantern'];
+function wkStrike(x, y) {
+  if (!NM.active || NM.phase !== 'play' || !NM.g || !NM.g.strikes) return false;
+  NM.strikes = (NM.strikes || 0) + 1; NM.strikeAt = NM.age;
+  try { Sfx.tone(180, .12, 'square', .03, 120); } catch (_) {}
+  if (NM.strikes >= 3) { const a = NM.g.acc ? NM.g.acc() : 0; nmEnd(Math.min(a, .35), 'Three strikes — out!'); return true; }
+  nmPop(x != null ? x : NM.w / 2, y != null ? y - 34 : NM.h * .3, '✗ Strike ' + NM.strikes + '/3', '#ffb0a0');
+  return false;
+}
+/* three small X marks in the HUD row, right of the timer pill (never over the play field) */
+function wkDrawStrikes(c) {
+  const n = NM.strikes || 0, fx = Math.max(0, .45 - (NM.age - (NM.strikeAt || -9))), x0 = 110;
+  nmPill(c, x0, 6, 62, 24);
+  for (let i = 0; i < 3; i++) { const on = i < n, x = x0 + 13 + i * 18, y = 18 + (on && i === n - 1 ? Math.sin(fx * 40) * fx * 6 : 0), r = 5.5;
+    c.lineCap = 'round'; c.strokeStyle = on ? '#5a1a1a' : 'rgba(122,90,104,.28)'; c.lineWidth = on ? 5 : 3; c.beginPath(); c.moveTo(x - r, y - r); c.lineTo(x + r, y + r); c.moveTo(x + r, y - r); c.lineTo(x - r, y + r); c.stroke();
+    if (on) { c.strokeStyle = '#e0484e'; c.lineWidth = 3; c.stroke(); } }
+}
+(function () {
+  for (const id of STRIKE_IDS) { const g = NG[id]; if (!g || g.strikes) continue; g.strikes = true; const i0 = g.init; g.init = function () { NM.strikes = 0; NM.strikeAt = -9; return i0.apply(this, arguments); };
+    g.help2 = (g.help2 ? g.help2 + ' ' : '') + 'Careful: 3 wrong picks and you are out!'; }
+  const r0 = nmRender; nmRender = function () { r0.apply(this, arguments); try { if (NM.active && NM.g && NM.g.strikes && NM.phase === 'play' && NM.ctx) wkDrawStrikes(NM.ctx); } catch (_) {} };
+})();
 
 /* ---------- debug: ?twist=<cafe>&g=<gameId>&var=N  ·  ?twist=<cafe>&wheel=1&tok=N ---------- */
 const wgDebug0 = ncDebug;
