@@ -15717,6 +15717,29 @@ wgAdd('tokyo_origami', (() => {
   const F = { top: { p: [0, 0], d: [1, 0], c: [0, -1] }, earL: { p: [-.68, 0], d: [.5, .866], c: [-1, 0] }, earR: { p: [.68, 0], d: [-.5, .866], c: [1, 0] }, chin: { p: [0, .62], d: [1, 0], c: [0, 1] },
     flopL: { p: [-.45, 0], d: [-1, 1], c: [-1, 0] }, flopR: { p: [.45, 0], d: [1, 1], c: [1, 0] }, chinB: { p: [0, .5], d: [1, 0], c: [0, 1] }, nose: { p: [0, .78], d: [1, 0], c: [0, 1] },
     earLs: { p: [-.78, 0], d: [.6, .8], c: [-1, 0] }, earRs: { p: [.78, 0], d: [-.6, .8], c: [1, 0] }, earLt: { p: [-.55, 0], d: [.3, .95], c: [-1, 0] }, earRt: { p: [.55, 0], d: [-.3, .95], c: [1, 0] }, earLf: { p: [-.6, 0], d: [.42, .9], c: [-1, 0] }, earRf: { p: [.6, 0], d: [-.42, .9], c: [1, 0] } };
+  const EXTRA = { tipT: { p: [0, -.55], d: [1, 0], c: [0, -1] }, tipB: { p: [0, .45], d: [1, 0], c: [0, 1] }, sideL: { p: [-.55, 0], d: [0, 1], c: [-1, 0] }, sideR: { p: [.55, 0], d: [0, -1], c: [1, 0] },
+    diagTL: { p: [-.3, -.3], d: [1, -1], c: [-.5, -.5] }, diagTR: { p: [.3, -.3], d: [1, 1], c: [.5, -.5] }, diagBL: { p: [-.3, .3], d: [1, 1], c: [-.5, .5] }, diagBR: { p: [.3, .3], d: [1, -1], c: [.5, .5] } };
+  for (const k in EXTRA) { F[k] = EXTRA[k]; F[k + 'M'] = { ...EXTRA[k], m: true }; }
+  F.flip = { flip: true };
+  const isFlip = k => k === 'flip', area = P => { let a = 0; for (let i = 0; i < P.length; i++) { const A = P[i], B = P[(i + 1) % P.length]; a += A[0] * B[1] - B[0] * A[1]; } return Math.abs(a) / 2; };
+  function applyStep(layers, k) { const f = F[k]; if (f.flip) return layers.map(L => ({ pts: L.pts.map(q => [-q[0], q[1]]).reverse(), back: !L.back })).reverse(); const r = fold(layers, f), mv = r.mv.map(L => ({ pts: L.pts.map(q => refl(q, f)), back: !L.back })); return f.m ? mv.reverse().concat(r.keep) : r.keep.concat(mv); }
+  function moveArea(layers, k) { const f = F[k]; if (f.flip) return 1; const r = fold(layers, f); let a = 0, b = 0; r.mv.forEach(L => a += area(L.pts)); r.keep.forEach(L => b += area(L.pts)); return b < .05 ? 0 : a; }
+  const SQ = () => [{ pts: [[0, -1], [1, 0], [0, 1], [-1, 0]], back: true }];
+  function makeSteps(m0, n, v) {
+    let best = null, bestBad = 99;
+    for (let tr = 0; tr < 260; tr++) {
+      const tpl = m0.steps.slice(); if (Math.random() < .5) [tpl[1], tpl[2]] = [tpl[2], tpl[1]];
+      const ks = Object.keys(EXTRA), ex = []; for (let i = 0; i < v.flips; i++) ex.push('flip');
+      while (tpl.length + ex.length < n) { const k = ks[Math.floor(Math.random() * ks.length)]; ex.push(Math.random() < v.mtn ? k + 'M' : k); }
+      const st = tpl.slice(); for (const e of ex) { const pos = 1 + Math.floor(Math.random() * (st.length - (isFlip(e) ? 1 : 0))); st.splice(Math.min(pos, st.length), 0, e); }
+      let L = SQ(), bad = 0, lastA = null;
+      for (let i = 0; i < st.length; i++) { const k = st[i]; if (isFlip(k) && (i === 0 || i === st.length - 1 || isFlip(st[i - 1]))) bad += 3; if (moveArea(L, k) < .03) bad++; if (!isFlip(k)) { const a = arrowOf(dirOf(F[k])); if (a === lastA) bad++; lastA = a; } L = applyStep(L, k); }
+      if (bad < bestBad) { best = st; bestBad = bad; if (!bad) break; }
+    }
+    return best;
+  }
+  function pickDecoy() { const v = NM.v; s.decoy = null; if (!v.decoy || !s.model || s.step >= s.model.steps.length) return; const k = s.model.steps[s.step]; if (isFlip(k)) return; const want = arrowOf(dirOf(F[k])), ks = Object.keys(F).filter(q => !isFlip(q) && arrowOf(dirOf(F[q])) !== want && moveArea(s.layers, q) > .03); if (ks.length) s.decoy = ks[Math.floor(Math.random() * ks.length)]; }
+  const stepLabel = k => isFlip(k) ? '⟲' : arrowOf(dirOf(F[k]));
   const MODELS = [
     { id: 'cat', name: 'Paper Cat', steps: ['top', 'earL', 'earR', 'chin'], col: '#f6a6b8', dot: '#ffffff' },
     { id: 'puppy', name: 'Paper Puppy', steps: ['top', 'flopL', 'flopR', 'chinB'], col: '#f7c46a', dot: '#fff4d0' },
@@ -15725,11 +15748,11 @@ wgAdd('tokyo_origami', (() => {
     { id: 'bunny', name: 'Paper Bunny', steps: ['top', 'earLt', 'earRt', 'chin'], col: '#c9b8ef', dot: '#ffffff' }
   ];
   const VARS = [
-    { name: 'Follow the Guide', d: 0, desc: 'Swipe across the paper in the direction of each step on the guide. Dashed lines show where to fold!', models: 3, memory: false, timer: 0, breeze: false, hint: true },
-    { name: 'Memory Folds', d: 0, desc: 'Study the steps, then the guide hides! Fold from memory. Tap the guide to peek (it costs 2 seconds).', models: 3, memory: true, timer: 0, breeze: false, hint: false },
-    { name: 'Breezy Speed Fold', d: 0, desc: 'A breeze wiggles the paper and every fold has a timer. Ear order changes, so read each step!', models: 4, memory: false, timer: 3.1, breeze: true, hint: false },
-    { name: 'Memory Rush', d: 0, desc: 'Fold from memory, and every fold has a timer!', models: 3, memory: true, timer: 3.6, breeze: false, hint: false },
-    { name: 'Windy Workshop', d: 0, desc: 'Four models with the guide shown, but a breeze keeps wiggling the paper.', models: 4, memory: false, timer: 0, breeze: true, hint: true }
+    { name: 'Follow the Guide', d: 0, desc: 'Five-fold models. Swipe across the paper in the direction of each step on the guide. Dashed lines show where to fold!', models: 3, steps: [5, 5], flips: 0, mtn: 0, memory: false, peek: 0, timer: 0, breeze: false, hint: true, decoy: false },
+    { name: 'Memory Folds', d: 0, desc: 'Six steps with a turn-over (⟲ = tap the paper to flip it). Study the steps, then the guide hides! Each model gives less time to study. Tap the guide to peek (-2 s).', models: 3, steps: [6, 6], flips: 1, mtn: 0, memory: true, peek: 3.4, timer: 0, breeze: false, hint: false, decoy: false },
+    { name: 'Breezy Speed Fold', d: 0, desc: 'Seven steps, timed folds and a breeze. Dotted rings mean a mountain fold (it tucks behind). A decoy fold line appears too, so trust the guide!', models: 3, steps: [7, 7], flips: 1, mtn: .35, memory: false, peek: 0, timer: 3.2, breeze: false, hint: false, decoy: true },
+    { name: 'Memory Rush', d: 0, desc: 'Eight or nine steps from memory, every fold timed, decoy lines and a short look at the guide!', models: 2, steps: [8, 9], flips: 1, mtn: .4, memory: true, peek: 4.2, timer: 3.6, breeze: false, hint: false, decoy: true },
+    { name: 'Windy Workshop', d: 0, desc: 'Master models with 10+ steps, two turn-overs, a gusty breeze, timed folds and decoy lines.', models: 2, steps: [10, 12], flips: 2, mtn: .45, memory: false, peek: 0, timer: 3.0, breeze: true, hint: true, decoy: true }
   ];
   let s = null;
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1]], nrm = v => { const l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l]; };
@@ -15747,11 +15770,11 @@ wgAdd('tokyo_origami', (() => {
     const gw = clamp(W * .26, 130, 230), guide = { x: 10, y: 38, w: gw, h: H - 48 }, tableY = H - 26, catW = clamp(W * .2, 100, 220), S = clamp(Math.min((W - gw - catW) * .3, (H - 46) * .38), 46, 150);
     return { port, W, H, guide, tableY, px: gw + 20 + (W - gw - catW - 20) / 2, py: 38 + (H - 38 - 20) / 2, S, catX: W - catW / 2 - 6, catY: H - 6, catS: clamp(Math.min(catW / 110, (H - 50) / 120), .7, 1.6), shelf: { x: W - catW - 4, y: 44, w: catW } };
   }
-  function toS(G, P) { const a = s.rot, ca = Math.cos(a), sa = Math.sin(a), x = P[0] * G.S, y = P[1] * G.S; return [G.px + s.dx + x * ca - y * sa, G.py + s.dy + x * sa + y * ca]; }
+  function toS(G, P) { const a = s.rot, ca = Math.cos(a), sa = Math.sin(a), x = P[0] * G.S * (s.fx == null ? 1 : s.fx), y = P[1] * G.S; return [G.px + s.dx + x * ca - y * sa, G.py + s.dy + x * sa + y * ca]; }
   function newModel() {
     const v = NM.v; let pool = MODELS.filter(m => m.id !== (s.model && s.model.id)); const m0 = pool[Math.floor(Math.random() * pool.length)]; const m = { ...m0, steps: m0.steps.slice() };
-    if (v.breeze && Math.random() < .5) { [m.steps[1], m.steps[2]] = [m.steps[2], m.steps[1]]; }
-    s.model = m; s.step = 0; s.layers = [{ pts: [[0, -1], [1, 0], [0, 1], [-1, 0]], back: true }]; s.anim = null; s.slide = 1; s.face = 0; s.peek = v.memory ? 2.8 : 0; s.stepT = v.timer ? Math.max(2.2, v.timer - NM.lvl * .4) : 0;
+    m.steps = makeSteps(m0, s.plan[s.made] || v.steps[0], v);
+    s.model = m; s.step = 0; s.layers = SQ(); s.fx = 1; s.anim = null; s.slide = 1; s.face = 0; s.peek = v.memory ? Math.max(1.4, v.peek - s.made * 1.1 - NM.lvl * .3) : 0; s.peek0 = s.peek; pickDecoy(); s.stepT = v.timer ? Math.max(2.2, v.timer - NM.lvl * .4) : 0;
   }
   function drawLayer(c, G, L, P, colF, colB, dot) {
     if (!P || P.length < 3) return; c.beginPath(); P.forEach((q, i) => { const [x, y] = toS(G, q); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.closePath();
@@ -15774,9 +15797,9 @@ wgAdd('tokyo_origami', (() => {
   const g = {
     cafe: 'tokyo', short: 'Origami', icon: '🦢', title: 'Origami Fold', wname: 'Origami Fold', sub: 'Copy the folding steps in order to make paper animals', dur: 48, action: '', go: 'Let\'s fold!', vars: VARS,
     ticket: 'Origami Fold!', done: 'Paper perfection!',
-    help: 'Read the fold guide. For each step, swipe across the paper in the arrow\'s direction to fold it. Finish all the steps to make a paper animal!',
-    help2: 'A wrong swipe crinkles the paper (no harm done) and costs points. Make as many paper animals as you can.',
-    init() { const v = NM.v; s = { t: 0, model: null, made: 0, folds: 0, mistakes: 0, timeouts: 0, rot: 0, dx: 0, dy: 0, shake: 0, cheer: 0, fin: 0, start: null, done: [], cat: themeCat('hanami') || wgCats('tokyo', 1)[0], peekUsed: 0, hintT: 0 }; newModel(); s.total = v.models * 4; NM.msg = v.memory ? 'Memorize the steps before the guide hides!' : 'Swipe across the paper the way the arrow points.'; },
+    help: 'Read the fold guide. For each step, swipe across the paper in the arrow\'s direction to fold it. ⟲ means tap the paper to turn it over; a dotted ring is a mountain fold. Watch out for decoy fold lines!',
+    help2: 'A wrong swipe or a timed-out fold is a strike.',
+    init() { const v = NM.v; s = { t: 0, model: null, made: 0, folds: 0, mistakes: 0, timeouts: 0, rot: 0, dx: 0, dy: 0, shake: 0, cheer: 0, fin: 0, start: null, done: [], cat: themeCat('hanami') || wgCats('tokyo', 1)[0], peekUsed: 0, hintT: 0 }; s.plan = []; for (let i = 0; i < v.models; i++) s.plan.push(v.steps[0] + Math.floor(Math.random() * (v.steps[1] - v.steps[0] + 1))); s.foldDone = 0; s.decoy = null; newModel(); s.total = s.plan.reduce((a, b) => a + b, 0); NM.msg = v.memory ? 'Memorize the steps before the guide hides!' : 'Swipe across the paper the way the arrow points.'; },
     bg(c, W, H) {
       const G = geo(W, H);
       nmGrad(c, 0, 0, W, H, [[0, '#f7efe0'], [1, '#efe2cc']]);
@@ -15801,10 +15824,10 @@ wgAdd('tokyo_origami', (() => {
       if (s.peek > 0) s.peek -= dt;
       if (s.slide > 0) { s.slide = Math.max(0, s.slide - dt / .45); s.dx += -s.slide * G.W * .8; }
       if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), s.made >= v.models ? 'Paper perfection!' : 'Lovely folding!'); return; }
-      if (s.anim) { s.anim.p += dt / .42; if (s.anim.p >= 1) { s.layers = s.anim.keep.concat(s.anim.mv.map(L => ({ pts: L.pts.map(q => refl(q, s.anim.f)), back: !L.back }))); s.anim = null; s.step++; if (v.timer) s.stepT = Math.max(2.2, v.timer - NM.lvl * .4 - s.made * .15);
+      if (s.anim) { s.anim.p += dt / (s.anim.flip ? .5 : .46); if (s.anim.flip) s.fx = Math.max(.04, Math.abs(Math.cos(Math.min(1, s.anim.p) * Math.PI))); if (s.anim.p >= 1) { s.layers = applyStep(s.layers, s.model.steps[s.step]); s.fx = 1; s.anim = null; s.step++; s.foldDone++; pickDecoy(); if (v.timer) s.stepT = Math.max(2.2, v.timer - NM.lvl * .4 - s.made * .15);
         if (s.step >= s.model.steps.length) { s.face = .001; s.made++; s.cheer = 1.4; Sfx.good(); nmBurst(G.px, G.py, [s.model.col, '#ffffff', '#ffd95a'], 12, true); nmPop(G.px, G.py - G.S * 1.1, s.model.name + '!', '#fff7a8'); NM.msg = s.made < v.models ? 'Beautiful! Next sheet coming...' : 'All done!'; } } return; }
       if (s.face > 0) { s.face += dt; if (s.face > 1.3) { s.done.push(s.model); if (s.made >= v.models) { s.fin = .6; return; } newModel(); NM.msg = v.memory ? 'New model: memorize the steps!' : 'Next model: ' + s.model.name + '!'; } return; }
-      if (v.timer && s.slide <= 0 && s.peek <= 0) { s.stepT -= dt; if (s.stepT <= 0) { s.mistakes++; s.timeouts++; s.shake = .4; s.stepT = Math.max(2.2, v.timer - NM.lvl * .4); Sfx.bad(); nmPop(G.px, G.py - G.S, 'Too slow!', '#ffb0a0'); NM.msg = 'Hurry: fold ' + arrowOf(dirOf(F[s.model.steps[s.step]])) + '!'; } }
+      if (v.timer && s.slide <= 0 && s.peek <= 0) { s.stepT -= dt; if (s.stepT <= 0) { s.mistakes++; s.timeouts++; s.shake = .4; s.stepT = Math.max(2.2, v.timer - NM.lvl * .4); Sfx.bad(); NM.msg = 'Too slow! Next fold: ' + stepLabel(s.model.steps[s.step]); if (wkStrike(G.px, G.tableY + 40)) return; } }
     },
     down(x, y) {
       const v = NM.v, G = geo(NM.w, NM.h); s.start = null; if (s.fin > 0 || s.anim || s.face > 0 || s.slide > 0) return;
@@ -15812,12 +15835,14 @@ wgAdd('tokyo_origami', (() => {
       s.start = [x, y];
     },
     up(x, y) {
-      const v = NM.v, G = geo(NM.w, NM.h); if (!s.start || s.anim || s.face > 0 || s.fin > 0) { s.start = null; return; } const dx = x - s.start[0], dy = y - s.start[1]; s.start = null; if (Math.hypot(dx, dy) < 26) { s.hintT = 1; return; }
-      const f = F[s.model.steps[s.step]], want = dirOf(f) + s.rot, got = Math.atan2(dy, dx); let da = Math.abs(((got - want) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI);
-      if (da < Math.PI / 5.2) { const r = fold(s.layers, f); s.anim = { p: 0, f, keep: r.keep, mv: r.mv }; s.folds++; Sfx.tone(520 + s.step * 90, .07, 'triangle', .05, 820); NM.msg = 'Fold ' + (s.step + 1) + '/' + s.model.steps.length + '!'; }
-      else { s.mistakes++; s.shake = .45; Sfx.bad(); wkStrike(); nmPop(G.px, G.py - G.S * 1.05, 'Wrong way!', '#ffb0a0'); NM.msg = 'Crinkle! This fold goes ' + arrowOf(dirOf(f)) + '.'; s.hintT = 1.2; }
+      const v = NM.v, G = geo(NM.w, NM.h); if (!s.start || s.anim || s.face > 0 || s.fin > 0) { s.start = null; return; } const dx = x - s.start[0], dy = y - s.start[1], tap = Math.hypot(dx, dy) < 26, onPaper = Math.hypot(x - G.px - s.dx, y - G.py) < G.S * 1.2; s.start = null; const key = s.model.steps[s.step];
+      if (isFlip(key)) { if (tap && onPaper) { s.anim = { p: 0, flip: true, keep: [], mv: [] }; s.folds++; Sfx.tone(380, .12, 'sine', .05, 640); NM.msg = 'Turn over! ' + (s.step + 1) + '/' + s.model.steps.length; return; } if (tap) { s.hintT = 1; return; } s.mistakes++; s.shake = .45; Sfx.bad(); NM.msg = 'Crinkle! This step is ⟲: tap the paper to turn it over.'; s.hintT = 1.2; wkStrike(G.px, G.tableY + 40); return; }
+      if (tap) { s.hintT = 1; return; }
+      const f = F[key], want = dirOf(f) + s.rot, got = Math.atan2(dy, dx); let da = Math.abs(((got - want) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI);
+      if (da < Math.PI / 5.2) { const r = fold(s.layers, f); s.anim = { p: 0, f, keep: r.keep, mv: r.mv, m: !!f.m }; s.folds++; if (f.m) Sfx.tone(330 + s.step * 40, .09, 'sine', .05, 220); else Sfx.tone(520 + s.step * 60, .07, 'triangle', .05, 820); NM.msg = 'Fold ' + (s.step + 1) + '/' + s.model.steps.length + '!'; }
+      else { s.mistakes++; s.shake = .45; Sfx.bad(); NM.msg = (s.decoy && arrowOf(got) === arrowOf(dirOf(F[s.decoy]) + s.rot) ? 'That was the decoy line! ' : 'Crinkle! ') + 'This fold goes ' + arrowOf(dirOf(f)) + '.'; s.hintT = 1.2; wkStrike(G.px, G.tableY + 40); }
     },
-    acc() { const v = NM.v, cur = s.face > 0 ? 0 : s.step; return clamp(((s.made * 4 + cur) / s.total) * .92 + (s.made >= v.models ? .08 : 0) - s.mistakes * .05, 0, 1); },
+    acc() { const v = NM.v; return clamp((s.foldDone / s.total) * .92 + (s.made >= v.models ? .08 : 0) - s.mistakes * .05, 0, 1); },
     hud() { return { right: '🦢 ' + s.made + '/' + NM.v.models }; },
     timeUp() { nmEnd(g.acc(), s.made >= NM.v.models ? 'Paper perfection!' : 'Lovely folding!'); },
     draw(c, W, H) {
@@ -15827,21 +15852,30 @@ wgAdd('tokyo_origami', (() => {
       const hidden = v.memory && s.peek <= 0 && s.face <= 0, n = m.steps.length;
       if (G.port) { nmText(c, m.name, gd.x + 12, gd.y + 14, 12, '#9a5a78', 'left'); if (v.memory) nmText(c, hidden ? 'tap to peek (-2s)' : 'memorize!', gd.x + gd.w - 10, gd.y + 14, 11, '#a58a96', 'right'); }
       else { nmText(c, m.name, gd.x + gd.w / 2, gd.y + 16, 13, '#9a5a78'); if (v.memory) nmText(c, hidden ? 'tap to peek (-2s)' : 'memorize!', gd.x + gd.w / 2, gd.y + gd.h - 12, 10, '#a58a96'); }
-      for (let i = 0; i < n; i++) { let cx, cy, r; if (G.port) { const sw = (gd.w - 20) / n; cx = gd.x + 10 + sw * (i + .5); cy = gd.y + 44; r = Math.min(17, sw * .3); } else { const sh = (gd.h - 48) / n; cx = gd.x + gd.w / 2; cy = gd.y + 34 + sh * (i + .5); r = Math.min(18, sh * .36); }
+      if (v.memory && !hidden && s.face <= 0 && s.peek0 > 0) { const k = clamp(s.peek / s.peek0, 0, 1); c.fillStyle = '#efe3e6'; rr(c, gd.x + 8, gd.y + gd.h - 6, gd.w - 16, 3, 1.5); c.fill(); c.fillStyle = '#e5708f'; rr(c, gd.x + 8, gd.y + gd.h - 6, (gd.w - 16) * k, 3, 1.5); c.fill(); }
+      const rows = G.port ? (n > 7 ? 2 : 1) : 1, cols2 = !G.port && (gd.h - 48) / n < 26 ? 2 : 1;
+      for (let i = 0; i < n; i++) { let cx, cy, r; if (G.port) { const per = Math.ceil(n / rows), row = Math.floor(i / per), col = i % per, sw = (gd.w - 20) / per; cx = gd.x + 10 + sw * (col + .5); cy = rows > 1 ? gd.y + 32 + row * 22 : gd.y + 44; r = Math.min(rows > 1 ? 9.5 : 17, sw * .3); } else { const per = Math.ceil(n / cols2), col = Math.floor(i / per), row = i % per, sh = (gd.h - 48) / per; cx = gd.x + gd.w * (cols2 > 1 ? (col ? .72 : .28) : .5); cy = gd.y + 34 + sh * (row + .5); r = Math.min(18, sh * .36); }
         const cur = i === s.step && s.face <= 0, done = i < s.step || s.face > 0; c.fillStyle = done ? '#dff0d8' : cur ? '#ffe3ea' : '#f4ece2'; c.strokeStyle = done ? '#7fb08a' : cur ? '#e5708f' : '#d3c2b4'; c.lineWidth = cur ? 3 : 2; circ(c, cx, cy, r); c.fill(); c.stroke();
-        const label = hidden && !done ? '?' : done ? '✓' : arrowOf(dirOf(F[m.steps[i]])); nmText(c, label, cx, cy + 1, r * 1.15, done ? '#4f8a5e' : '#7a4a5a');
-        nmText(c, String(i + 1), cx - r * .95, cy - r * .9, 10, '#a58a96'); }
+        const sk = F[m.steps[i]]; if (sk.m && !(hidden && !done)) { c.save(); c.setLineDash([2, 3]); c.strokeStyle = '#6a5acd'; c.lineWidth = 2; circ(c, cx, cy, r + 3); c.stroke(); c.restore(); } const label = hidden && !done ? '?' : done ? '✓' : stepLabel(m.steps[i]); nmText(c, label, cx, cy + 1, r * 1.15, done ? '#4f8a5e' : '#7a4a5a');
+        nmText(c, String(i + 1), rows > 1 ? cx - r - 6 : cx - r * .95, rows > 1 ? cy : cy - r * .9, rows > 1 ? 8 : 10, '#a58a96'); }
       if (v.timer && s.face <= 0 && s.slide <= 0) { const k = clamp(s.stepT / v.timer, 0, 1), bw = Math.min(180, W * .4), bx = G.px - bw / 2, by = G.py + G.S * 1.22; if (by < G.tableY + 30) { rr(c, bx, by, bw, 9, 4); c.fillStyle = '#efe3e6'; c.fill(); rr(c, bx, by, bw * k, 9, 4); c.fillStyle = k < .35 ? '#e5708f' : '#8fc79a'; c.fill(); } }
       // paper
       wgShadow(c, G.px + s.dx, G.py + G.S * .95, G.S * .9, G.S * .12, .14);
       const colB = mix(m.col, '#ffffff', .7);
-      if (s.anim) { const p = clamp(s.anim.p, 0, 1), e = p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2; for (const L of s.anim.keep) drawLayer(c, G, L, L.pts, m.col, colB, m.dot);
-        for (const L of s.anim.mv) { const P = L.pts.map(q => { const r2 = refl(q, s.anim.f); return [q[0] + (r2[0] - q[0]) * e, q[1] + (r2[1] - q[1]) * e]; }); drawLayer(c, G, { back: e > .5 ? !L.back : L.back }, P, m.col, colB, m.dot); } }
+      if (s.anim && s.anim.flip) { for (const L of s.anim.p < .5 ? s.layers : applyStep(s.layers, 'flip')) drawLayer(c, G, L, L.pts, m.col, colB, m.dot); }
+      else if (s.anim) { const p = clamp(s.anim.p, 0, 1), e = p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2, lift = Math.sin(e * Math.PI), mvP = s.anim.mv.map(L => L.pts.map(q => { const r2 = refl(q, s.anim.f); return [q[0] + (r2[0] - q[0]) * e, q[1] + (r2[1] - q[1]) * e]; }));
+        const drawMv = () => s.anim.mv.forEach((L, i) => { const P = mvP[i]; if (!s.anim.m) { c.save(); c.translate(lift * 8, lift * 10); c.globalAlpha = .18 * lift; c.beginPath(); P.forEach((q, j) => { const [x, y] = toS(G, q); j ? c.lineTo(x, y) : c.moveTo(x, y); }); c.closePath(); c.fillStyle = '#3a2a24'; c.fill(); c.restore(); }
+          drawLayer(c, G, { back: e > .5 ? !L.back : L.back }, P, s.anim.m && e > .5 ? mix(m.col, '#3a2a24', .25) : m.col, s.anim.m && e > .5 ? mix(colB, '#3a2a24', .2) : colB, m.dot); });
+        if (s.anim.m && e > .5) { drawMv(); for (const L of s.anim.keep) drawLayer(c, G, L, L.pts, m.col, colB, m.dot); } else { for (const L of s.anim.keep) drawLayer(c, G, L, L.pts, m.col, colB, m.dot); drawMv(); }
+        const f = s.anim.f, d = nrm(f.d), A = toS(G, [f.p[0] - d[0] * 1.3, f.p[1] - d[1] * 1.3]), B = toS(G, [f.p[0] + d[0] * 1.3, f.p[1] + d[1] * 1.3]); c.save(); c.globalAlpha = .5 * (1 - e); c.strokeStyle = '#ffffff'; c.lineWidth = 3; c.beginPath(); c.moveTo(...A); c.lineTo(...B); c.stroke(); c.restore(); }
       else for (const L of s.layers) drawLayer(c, G, L, L.pts, m.col, colB, m.dot);
       drawFace(c, G, m, s.face, t);
-      // fold-line hint
-      if (!s.anim && s.face <= 0 && s.slide <= 0 && (v.hint || s.hintT > 0)) { const f = F[m.steps[s.step]], d = nrm(f.d), A = toS(G, [f.p[0] - d[0] * 1.3, f.p[1] - d[1] * 1.3]), B = toS(G, [f.p[0] + d[0] * 1.3, f.p[1] + d[1] * 1.3]); c.strokeStyle = '#7a4a5a'; c.lineWidth = 2.5; c.setLineDash([7, 6]); c.beginPath(); c.moveTo(...A); c.lineTo(...B); c.stroke(); c.setLineDash([]);
-        const cc = toS(G, f.c), a = dirOf(f) + s.rot, k = (t * 1.2) % 1, L2 = G.S * .55; c.save(); c.globalAlpha = 1 - k; c.translate(cc[0] + Math.cos(a) * L2 * k, cc[1] + Math.sin(a) * L2 * k); c.rotate(a); c.fillStyle = '#e5708f'; c.beginPath(); c.moveTo(14, 0); c.lineTo(-6, -10); c.lineTo(-6, 10); c.closePath(); c.fill(); c.restore(); }
+      // fold-line hint (+ a decoy line on harder variants)
+      if (!s.anim && s.face <= 0 && s.slide <= 0 && (v.hint || v.decoy || s.hintT > 0)) { const key = m.steps[s.step];
+        if (isFlip(key)) { const k = (t * 1.2) % 1; c.save(); c.translate(G.px + s.dx, G.py); c.strokeStyle = '#e5708f'; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.arc(0, 0, G.S * .45, -Math.PI * .9, -Math.PI * .9 + Math.PI * 1.5 * k); c.stroke(); c.restore(); nmText(c, 'tap to turn over', G.px + s.dx, G.py + G.S * 1.12, 12, '#7a4a5a'); }
+        const lines = []; if (!isFlip(key) && (v.hint || s.hintT > 0 || v.decoy)) lines.push(key); if (s.decoy && v.decoy) lines.push(s.decoy); if (s.decoy && (s.step + s.made) % 2) lines.reverse();
+        for (const lk of lines) { const f = F[lk], d = nrm(f.d), A = toS(G, [f.p[0] - d[0] * 1.3, f.p[1] - d[1] * 1.3]), B = toS(G, [f.p[0] + d[0] * 1.3, f.p[1] + d[1] * 1.3]); c.strokeStyle = '#7a4a5a'; c.lineWidth = 2.5; c.setLineDash(f.m ? [9, 4, 2, 4] : [7, 6]); c.beginPath(); c.moveTo(...A); c.lineTo(...B); c.stroke(); c.setLineDash([]);
+          const cc = toS(G, f.c), a = dirOf(f) + s.rot, k = (t * 1.2) % 1, L2 = G.S * .55; c.save(); c.globalAlpha = 1 - k; c.translate(cc[0] + Math.cos(a) * L2 * k, cc[1] + Math.sin(a) * L2 * k); c.rotate(a); c.fillStyle = '#e5708f'; c.beginPath(); c.moveTo(14, 0); c.lineTo(-6, -10); c.lineTo(-6, 10); c.closePath(); c.fill(); c.restore(); } }
       // finished animals on the shelf
       const S2 = G.shelf; s.done.slice(-6).forEach((dm, i) => miniModel(c, S2.x + 18 + i * Math.min(34, (S2.w - 20) / 6), S2.y + 16, 11, dm));
       drawCat(c, G.catX, G.catY, G.catS, s.cat, { t, mood: s.shake > 0 ? 'nervous' : s.cheer > 0 ? 'happy' : 'focus', noShadow: true, pawUp: s.cheer > 0 ? Math.sin(t * 14) * .5 + .5 : 0, tailAmp: s.cheer > 0 ? .6 : .2, lookX: G.port ? -.7 : -.8, breath: Math.sin(t * 2) * .03 });
@@ -15850,11 +15884,12 @@ wgAdd('tokyo_origami', (() => {
       const v = NM.v, G = geo(NM.w, NM.h); if (!s || s.fin > 0) return { type: 'wait', ms: 80 };
       if (s.anim || s.face > 0 || s.slide > 0) return { type: 'ff', s: .1 };
       if (v.memory && s.peek > 0 && win) return { type: 'ff', s: Math.min(.5, s.peek + .05) };
-      const f = F[s.model.steps[s.step]]; let a = dirOf(f) + s.rot; if (!win) { if (s.mistakes >= 4 || s.t > 10) return { type: 'ff', s: 60 }; a += Math.PI * .75; }
+      const key = s.model.steps[s.step]; if (isFlip(key) && win) return { type: 'tap', x: G.px + s.dx, y: G.py };
+      const f = isFlip(key) ? F.top : F[key]; let a = dirOf(f) + s.rot; if (!win) { if (s.mistakes >= 4 || s.t > 10) return { type: 'ff', s: 60 }; a += Math.PI * .75; }
       const L = Math.min(G.S * .7, 70), cx = G.px + s.dx * .2, cy = G.py, pts = []; for (let i = 0; i <= 8; i++) { const k = -1 + i / 4; pts.push([cx + Math.cos(a) * L * k, cy + Math.sin(a) * L * k]); }
       return { type: 'drag', pts, stepMs: 10 };
     },
-    state() { return { made: s.made, models: NM.v.models, step: s.step, folds: s.folds, mistakes: s.mistakes, timeouts: s.timeouts, model: s.model && s.model.id }; }
+    state() { return { made: s.made, steps: s.model && s.model.steps.length, foldDone: s.foldDone, total: s.total, models: NM.v.models, step: s.step, folds: s.folds, mistakes: s.mistakes, timeouts: s.timeouts, model: s.model && s.model.id }; }
   };
   return g;
 })());
