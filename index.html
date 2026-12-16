@@ -15561,12 +15561,17 @@ wgAdd('tokyo_ramen', (() => {
       t += b; i++; }
     return out;
   }
+  // layout: the cat scene gets its own area; the note track + tap pad sit BELOW it (portrait) or to the RIGHT (landscape)
   function geo(W, H) {
-    const port = W / H < 1.2, th = port ? 62 : clamp(H * .2, 46, 64), ty = 38, hitX = port ? 62 : 74;
-    const sceneY = ty + th + 8, sc = port ? clamp(Math.min(W / 185, (H - sceneY) / 250), .9, 2.4) : clamp((H - sceneY) / 150, .7, 1.6);
-    return { port, W, H, th, ty, hitX, sceneY, sc, counterY: H - (port ? clamp(H * .2, 50, 150) : 36 * sc), bowlX: port ? W / 2 : W * .5 };
+    const port = W / H < 1.2;
+    if (port) { const padH = clamp(H * .3, 150, 250), th = 60, ty = H - padH, sceneB = ty - 8, sw = W, sc = clamp(Math.min(W / 175, (sceneB - 50) / 158), .9, 2.7), counterY = sceneB - 20 * sc;
+      return { port, W, H, th, ty, tx0: 8, tx1: W - 8, hitX: 62, sceneY: 38, sceneB, sw, sc, counterY, bowlX: W / 2, pad: { x: 8, y: ty + th + 8, w: W - 16, h: H - ty - th - 16 } }; }
+    const sw = Math.round(W * .56), th = clamp(H * .19, 46, 60), ty = 40, sc = clamp(Math.min(sw / 190, (H - 46) / 156), .7, 1.9), counterY = H - 20 * sc;
+    return { port, W, H, th, ty, tx0: sw + 8, tx1: W - 8, hitX: sw + 62, sceneY: 38, sceneB: H, sw, sc, counterY, bowlX: sw / 2, pad: { x: sw + 8, y: ty + th + 8, w: W - sw - 16, h: H - ty - th - 16 } };
   }
-  function nx(G, n) { const sp = (G.W - G.hitX - 20) / NM.v.lead; return G.hitX + (n.t - s.t) * sp; }
+  const PADC = () => { const G = geo(NM.w, NM.h); return { x: G.pad.x + G.pad.w / 2, y: G.pad.y + G.pad.h / 2 }; };
+  const inPlay = (G, x, y) => G.port ? y >= G.ty - 10 : x >= G.sw;
+  function nx(G, n) { const sp = (G.tx1 - G.hitX - 12) / NM.v.lead; return G.hitX + (n.t - s.t) * sp; }
   function judge(n, sc, txt, col) { n.done = true; n.score = sc; const G = geo(NM.w, NM.h); if (sc > 0) { s.bounce = .45; s.clack = .22; s.wig = s.combo >= 4 ? .8 : s.wig; s.combo++; s.best = Math.max(s.best, s.combo); s.slurp = .4; s.ring = .3; Sfx.tone(380 + Math.min(12, s.combo) * 40, .08, 'sine', .06, 760); nmPop(G.hitX, G.ty - 2 + G.th + 14, txt, col); nmBurst(G.hitX, G.ty + G.th / 2, ['#ffe27a', '#fff4d0', '#f4a8c4'], 4, true); } }
   function splash(G, big) { s.splashes++; s.combo = 0; s.splashT = .6; Sfx.tone(180, .12, 'triangle', .05, 120); const bx = G.bowlX, by = G.counterY - 46 * G.sc; for (let i = 0; i < (big ? 12 : 6); i++) s.drops.push({ x: bx + nmRand(-30, 30) * G.sc, y: by, vx: nmRand(-180, 180), vy: nmRand(-320, -140), t: 0 }); if (s.splats.length < 14) s.splats.push({ x: bx + nmRand(-120, 120) * G.sc, y: G.counterY + nmRand(6, 26), r: nmRand(5, 10) }); s.face = Math.min(6, s.face + 1); }
   const g = {
@@ -15576,7 +15581,7 @@ wgAdd('tokyo_ramen', (() => {
     help2: 'Off-beat taps and missed swirls make the broth splash (silly, no cat is hurt). A long combo makes the best tip.',
     init() { s = { t: 0, notes: chart(), combo: 0, best: 0, slurp: 0, ring: 0, splashT: 0, splashes: 0, strays: 0, steamHits: 0, drops: [], splats: [], face: 0, holding: null, fin: 0, beatT: 0, steamFx: [], cat: themeCat('kenji') || wgCats('tokyo', 1)[0] }; s.real = s.notes.filter(n => n.type !== 'steam').length; NM.msg = 'Tap when the noodle swirl hits the ring!'; },
     bg(c, W, H) {
-      const G = geo(W, H);
+      const G = geo(W, H), FW = W; W = G.sw; c.save(); c.beginPath(); c.rect(0, 0, G.sw, G.sceneB); c.clip();
       nmGrad(c, 0, 0, W, H, [[0, '#7a4a32'], [1, '#5e3826']]); c.strokeStyle = 'rgba(40,20,10,.25)'; c.lineWidth = 2; for (let x = 0; x < W; x += 36) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, G.counterY); c.stroke(); }
       // noren curtain
       const nh = Math.min(70, G.sceneY + 30); c.fillStyle = '#2f4f8a'; for (let i = 0; i < 5; i++) { const x0 = i * W / 5 + 3; rr(c, x0, -6, W / 5 - 6, nh, 6); c.fill(); }
@@ -15584,27 +15589,29 @@ wgAdd('tokyo_ramen', (() => {
       // lanterns
       for (const lx of [W * .12, W * .88]) { const ly = G.sceneY + 34 * G.sc; c.strokeStyle = '#3a2418'; c.lineWidth = 2; c.beginPath(); c.moveTo(lx, nh - 4); c.lineTo(lx, ly - 26 * G.sc); c.stroke(); c.fillStyle = '#e8504a'; c.strokeStyle = '#9a2e2a'; ell(c, lx, ly, 20 * G.sc, 26 * G.sc); c.fill(); c.stroke(); c.fillStyle = '#3a2418'; rr(c, lx - 12 * G.sc, ly - 30 * G.sc, 24 * G.sc, 6 * G.sc, 2); c.fill(); rr(c, lx - 12 * G.sc, ly + 24 * G.sc, 24 * G.sc, 6 * G.sc, 2); c.fill(); c.strokeStyle = 'rgba(120,30,30,.6)'; for (let k = -1; k <= 1; k++) { c.beginPath(); c.ellipse(lx, ly, 20 * G.sc * (1 - Math.abs(k) * .45), 26 * G.sc, 0, 0, Math.PI * 2); c.stroke(); } }
       // shelf with bowls + bottles
-      const shY = G.counterY - (G.port ? 170 : 120) * G.sc; if (shY > G.sceneY + 10) { c.fillStyle = '#a7774e'; c.strokeStyle = '#5e3826'; rr(c, W * .22, shY, W * .56, 8, 3); c.fill(); c.stroke(); for (let i = 0; i < 4; i++) { const bx = W * .28 + i * W * .14; c.fillStyle = i % 2 ? '#f4f0e6' : '#e8d8c0'; c.strokeStyle = '#8a6a50'; c.beginPath(); c.moveTo(bx - 16, shY - 14); c.quadraticCurveTo(bx, shY + 4, bx + 16, shY - 14); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#c8344a'; c.fillRect(bx - 10, shY - 10, 20, 2); } }
+      const shY = G.counterY - (G.port ? 150 : 128) * G.sc; if (shY > G.sceneY + 10) { c.fillStyle = '#a7774e'; c.strokeStyle = '#5e3826'; rr(c, W * .22, shY, W * .56, 8, 3); c.fill(); c.stroke(); for (let i = 0; i < 4; i++) { const bx = W * .28 + i * W * .14; c.fillStyle = i % 2 ? '#f4f0e6' : '#e8d8c0'; c.strokeStyle = '#8a6a50'; c.beginPath(); c.moveTo(bx - 16, shY - 14); c.quadraticCurveTo(bx, shY + 4, bx + 16, shY - 14); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#c8344a'; c.fillRect(bx - 10, shY - 10, 20, 2); } }
       // menu boards hanging on the wall
-      { const mw = G.port ? W * .2 : W * .1, mh = mw * 1.5, my0 = (G.port ? G.sceneY + 10 : G.sceneY + 4); const items = [['#f2c860', 'Shoyu'], ['#e8504a', 'Spicy'], ['#f4efe0', 'Tonkotsu'], ['#7aa85a', 'Miso']];
-        const xs = G.port ? [W * .06, W * .74] : [W * .03, W * .14, W * .76, W * .87];
-        xs.forEach((mx, i) => { if (my0 + mh > G.counterY - 40) return; const it = items[i % 4]; c.fillStyle = '#e9d2a8'; c.strokeStyle = '#6a4024'; c.lineWidth = 2.5; rr(c, mx, my0, mw, mh, 5); c.fill(); c.stroke();
+      { const mw = Math.min(W > 420 ? W * .1 : W * .2, 40 * G.sc), mh = mw * 1.5, my0 = (G.port ? G.sceneY + 10 : G.sceneY + 4); const items = [['#f2c860', 'Shoyu'], ['#e8504a', 'Spicy'], ['#f4efe0', 'Tonkotsu'], ['#7aa85a', 'Miso']];
+        const xs = W > 420 ? [W * .03, W * .14, W * .76, W * .87] : [W * .05, W * .75];
+        xs.forEach((mx, i) => { if (my0 + mh > G.counterY - 40 || (mx + mw > G.bowlX - 50 * G.sc && mx < G.bowlX + 50 * G.sc)) return; const it = items[i % 4]; c.fillStyle = '#e9d2a8'; c.strokeStyle = '#6a4024'; c.lineWidth = 2.5; rr(c, mx, my0, mw, mh, 5); c.fill(); c.stroke();
           c.strokeStyle = '#6a4024'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(mx + mw * .5, my0); c.lineTo(mx + mw * .5, my0 - 10); c.stroke();
           const bcx = mx + mw / 2, bcy = my0 + mh * .38, br = mw * .3; c.fillStyle = it[0]; ell(c, bcx, bcy - br * .2, br, br * .3); c.fill(); c.fillStyle = '#c84a3a'; c.beginPath(); c.moveTo(bcx - br, bcy - br * .2); c.quadraticCurveTo(bcx, bcy + br * .9, bcx + br, bcy - br * .2); c.fill();
           nmText(c, it[1], bcx, my0 + mh * .74, Math.max(8, Math.min(12, mw * .2)), '#5a3020', 'center'); nmText(c, '¥' + (780 + i * 60), bcx, my0 + mh * .9, Math.max(7, Math.min(10, mw * .17)), '#9a2e2a', 'center'); }); }
       // big steaming stock pot on the back stove
-      { const px = G.port ? W * .84 : W * .66, py = G.counterY - 2, pr = (G.port ? 30 : 26) * Math.min(1.4, G.sc); if (!G.port || W > 300) { c.fillStyle = '#4a3a34'; rr(c, px - pr * 1.2, py - 6, pr * 2.4, 8, 3); c.fill();
+      { const px = W * .84, py = G.counterY - 2, pr = (G.port ? 30 : 26) * Math.min(1.4, G.sc); if (!G.port || W > 300) { c.fillStyle = '#4a3a34'; rr(c, px - pr * 1.2, py - 6, pr * 2.4, 8, 3); c.fill();
           c.fillStyle = '#9aa2ac'; c.strokeStyle = '#4e545c'; c.lineWidth = 2.5; rr(c, px - pr, py - pr * 1.6, pr * 2, pr * 1.6, 6); c.fill(); c.stroke(); c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(px - pr * .8, py - pr * 1.45, pr * .25, pr * 1.2);
           c.fillStyle = '#6e7680'; for (const sd of [-1, 1]) { rr(c, px + sd * pr - (sd > 0 ? 0 : 8), py - pr * 1.3, 8, 6, 2); c.fill(); }
           const lid = Math.abs(Math.sin((s ? s.potT || 0 : 0) * 7)) * 4; c.fillStyle = '#b8c0c8'; c.strokeStyle = '#4e545c'; ell(c, px, py - pr * 1.6 - lid, pr * 1.05, pr * .22); c.fill(); c.stroke(); c.fillStyle = '#4e545c'; circ(c, px, py - pr * 1.82 - lid, 4); c.fill(); } }
       // counter
-      nmGrad(c, 0, G.counterY, W, H - G.counterY, [[0, '#d9a878'], [1, '#b98058']]); c.fillStyle = '#e7c49e'; c.fillRect(0, G.counterY, W, 6); c.strokeStyle = 'rgba(120,80,50,.3)'; c.lineWidth = 1.5; for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(0, G.counterY + 14 + i * 14); c.bezierCurveTo(W * .3, G.counterY + 10 + i * 14, W * .7, G.counterY + 20 + i * 14, W, G.counterY + 12 + i * 14); c.stroke(); }
+      nmGrad(c, 0, G.counterY, W, G.sceneB - G.counterY, [[0, '#d9a878'], [1, '#b98058']]); c.fillStyle = '#e7c49e'; c.fillRect(0, G.counterY, W, 6); c.strokeStyle = 'rgba(120,80,50,.3)'; c.lineWidth = 1.5; for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(0, G.counterY + 14 + i * 14); c.bezierCurveTo(W * .3, G.counterY + 10 + i * 14, W * .7, G.counterY + 20 + i * 14, W, G.counterY + 12 + i * 14); c.stroke(); }
       // condiments
-      const cx0 = G.port ? W * .1 : W * .18, cy0 = G.counterY + 4; c.fillStyle = '#3a2418'; rr(c, cx0 - 8, cy0 - 30, 16, 30, 4); c.fill(); c.fillStyle = '#e8504a'; rr(c, cx0 - 6, cy0 - 38, 12, 8, 3); c.fill(); c.fillStyle = '#f4f0e6'; rr(c, cx0 + 14, cy0 - 22, 14, 22, 4); c.fill(); c.strokeStyle = '#8a6a50'; c.stroke();
+      const cx0 = W * .1, cy0 = G.counterY + 4; c.fillStyle = '#3a2418'; rr(c, cx0 - 8, cy0 - 30, 16, 30, 4); c.fill(); c.fillStyle = '#e8504a'; rr(c, cx0 - 6, cy0 - 38, 12, 8, 3); c.fill(); c.fillStyle = '#f4f0e6'; rr(c, cx0 + 14, cy0 - 22, 14, 22, 4); c.fill(); c.strokeStyle = '#8a6a50'; c.stroke();
       c.strokeStyle = '#c9a46a'; c.lineWidth = 3; c.beginPath(); c.moveTo(W - cx0 - 20, cy0 - 4); c.lineTo(W - cx0 + 24, cy0 - 12); c.moveTo(W - cx0 - 20, cy0 + 2); c.lineTo(W - cx0 + 24, cy0 - 4); c.stroke();
-      // track board
-      c.fillStyle = 'rgba(255,247,236,.94)'; c.strokeStyle = '#c99c86'; c.lineWidth = 3; rr(c, 8, G.ty, W - 16, G.th, G.th / 2); c.fill(); c.stroke();
-      c.strokeStyle = 'rgba(200,160,130,.45)'; c.lineWidth = 2; c.setLineDash([6, 8]); c.beginPath(); c.moveTo(G.hitX + 30, G.ty + G.th / 2); c.lineTo(W - 20, G.ty + G.th / 2); c.stroke(); c.setLineDash([]);
+      c.restore(); W = FW;
+      // play panel (below / right of the scene): wooden board with the note track and the tap pad
+      const px0 = G.port ? 0 : G.sw, py0 = G.port ? G.sceneB : 0; nmGrad(c, px0, py0, W - px0, H - py0, [[0, '#4a2c1e'], [1, '#3a2016']]); c.fillStyle = '#7a4a32'; if (G.port) c.fillRect(0, G.sceneB - 2, W, 5); else c.fillRect(G.sw - 2, 0, 5, H);
+      c.fillStyle = 'rgba(255,247,236,.94)'; c.strokeStyle = '#c99c86'; c.lineWidth = 3; rr(c, G.tx0, G.ty, G.tx1 - G.tx0, G.th, G.th / 2); c.fill(); c.stroke();
+      c.strokeStyle = 'rgba(200,160,130,.45)'; c.lineWidth = 2; c.setLineDash([6, 8]); c.beginPath(); c.moveTo(G.hitX + 30, G.ty + G.th / 2); c.lineTo(G.tx1 - 12, G.ty + G.th / 2); c.stroke(); c.setLineDash([]);
     },
     tick(dt) {
       const v = NM.v, G = geo(NM.w, NM.h); s.t += dt; s.slurp = Math.max(0, s.slurp - dt); s.bounce = Math.max(0, (s.bounce || 0) - dt); s.clack = Math.max(0, (s.clack || 0) - dt); s.fog = Math.max(0, (s.fog || 0) - dt); s.wig = Math.max(0, (s.wig || 0) - dt); s.potT = (s.potT || 0) + dt; s.ring = Math.max(0, s.ring - dt); s.splashT = Math.max(0, s.splashT - dt);
@@ -15618,7 +15625,7 @@ wgAdd('tokyo_ramen', (() => {
       const last = s.notes[s.notes.length - 1]; if (s.fin <= 0 && last && s.t > last.t + (last.len || 0) + .6) s.fin = .8; if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), s.splashes ? 'Slurp-tastic!' : 'Perfect slurps!'); }
     },
     down(x, y) {
-      const G = geo(NM.w, NM.h); if (s.fin > 0) return;
+      const G = geo(NM.w, NM.h); if (s.fin > 0) return; if (!inPlay(G, x, y)) { NM.msg = G.port ? 'Tap the pad below the cat!' : 'Tap the pad on the right!'; return; }
       const cand = s.notes.filter(n => !n.done && !n.held).map(n => ({ n, d: Math.abs(n.t - s.t) })).filter(o => o.d < .2).sort((a, b) => a.d - b.d);
       const real = cand.find(o => o.n.type !== 'steam'), steam = cand.find(o => o.n.type === 'steam');
       if (steam && (!real || steam.d < real.d)) { steam.n.done = true; s.steamHits++; s.fog = 2.2; splash(G, true); s.steamFx.push({ x: G.hitX, y: G.ty + G.th / 2, t: 0 }); nmPop(G.hitX + 24, G.ty + G.th + 14, 'Just steam!', '#ffb0a0'); NM.msg = 'That was a steam puff. Skip those!'; return; }
@@ -15633,10 +15640,15 @@ wgAdd('tokyo_ramen', (() => {
     timeUp() { nmEnd(g.acc(), 'Slurp-tastic!'); },
     draw(c, W, H) {
       const v = NM.v, G = geo(W, H), t = s.t, sc = G.sc;
+      // tap pad
+      { const P = G.pad, pr = s.ring > 0 ? s.ring / .3 : 0, hold = !!s.holding, dn = (pr * 4 + (hold ? 4 : 0)); c.fillStyle = '#2a160e'; rr(c, P.x, P.y + 5, P.w, P.h - 5, 18); c.fill(); c.fillStyle = hold ? '#ffd98a' : pr > 0 ? '#ffe9b8' : '#f6dcb4'; c.strokeStyle = '#a8743a'; c.lineWidth = 3; rr(c, P.x, P.y + dn, P.w, P.h - 5, 18); c.fill(); c.stroke();
+        c.strokeStyle = 'rgba(168,116,58,.35)'; c.lineWidth = 2; rr(c, P.x + 8, P.y + 8 + dn, P.w - 16, P.h - 21, 13); c.stroke();
+        const cxp = P.x + P.w / 2, cyp = P.y + dn + (P.h - 5) / 2, fs = clamp(Math.min(P.w / 13, P.h / 4), 12, 30); c.save(); c.translate(cxp - fs * 3.6, cyp); c.rotate(-.5 - pr * .2); c.strokeStyle = '#a7774e'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(-fs * .2, -fs); c.lineTo(fs * .1, fs); c.moveTo(fs * .3, -fs); c.lineTo(fs * .25, fs); c.stroke(); c.restore();
+        nmText(c, hold ? 'HOLD…' : 'TAP to slurp!', cxp + fs * .4, cyp - fs * .35, fs, '#7a3a2a', 'center'); nmText(c, 'hold for long noodles · skip ✕ steam', cxp + fs * .4, cyp + fs * .7, Math.max(9, Math.min(fs * .5, P.w / 21)), '#a8743a', 'center'); }
       // track notes
-      const my = G.ty + G.th / 2; c.save(); rr(c, 10, G.ty + 2, W - 20, G.th - 4, G.th / 2); c.clip();
-      for (const n of s.notes) { if (n.done && !(n.type === 'hold' && n.held)) continue; const x = nx(G, n); if (x > W + 40) break; const r = G.th * .33;
-        if (n.type === 'hold') { const x2 = G.hitX + (n.t + n.len - s.t) * (G.W - G.hitX - 20) / v.lead, x1 = n.held ? G.hitX : x; c.fillStyle = '#ffe9a8'; c.strokeStyle = '#d6a440'; c.lineWidth = 3; rr(c, x1 - r * .5, my - r * .55, Math.max(4, x2 - x1 + r), r * 1.1, r * .55); c.fill(); c.stroke(); c.strokeStyle = '#f2c860'; c.lineWidth = 3; c.beginPath(); for (let xx = x1; xx < x2; xx += 10) { c.moveTo(xx, my - 4); c.quadraticCurveTo(xx + 5, my + 6, xx + 10, my - 4); } c.stroke(); if (!n.held) { c.fillStyle = '#fff'; c.strokeStyle = '#d6a440'; circ(c, x, my, r); c.fill(); c.stroke(); nmText(c, 'HOLD', x, my, 9, '#a8742a'); } continue; }
+      const my = G.ty + G.th / 2; c.save(); rr(c, G.tx0 + 2, G.ty + 2, G.tx1 - G.tx0 - 4, G.th - 4, G.th / 2); c.clip();
+      for (const n of s.notes) { if (n.done && !(n.type === 'hold' && n.held)) continue; const x = nx(G, n); if (x > G.tx1 + 40) break; const r = G.th * .33;
+        if (n.type === 'hold') { const x2 = G.hitX + (n.t + n.len - s.t) * (G.tx1 - G.hitX - 12) / v.lead, x1 = n.held ? G.hitX : x; c.fillStyle = '#ffe9a8'; c.strokeStyle = '#d6a440'; c.lineWidth = 3; rr(c, x1 - r * .5, my - r * .55, Math.max(4, x2 - x1 + r), r * 1.1, r * .55); c.fill(); c.stroke(); c.strokeStyle = '#f2c860'; c.lineWidth = 3; c.beginPath(); for (let xx = x1; xx < x2; xx += 10) { c.moveTo(xx, my - 4); c.quadraticCurveTo(xx + 5, my + 6, xx + 10, my - 4); } c.stroke(); if (!n.held) { c.fillStyle = '#fff'; c.strokeStyle = '#d6a440'; circ(c, x, my, r); c.fill(); c.stroke(); nmText(c, 'HOLD', x, my, 9, '#a8742a'); } continue; }
         if (n.type === 'steam') { c.fillStyle = '#eef0f4'; c.strokeStyle = '#a9b0bc'; c.lineWidth = 2; for (const [a, b2, rr2] of [[-8, 2, 10], [6, -2, 12], [0, -10, 9]]) { circ(c, x + a, my + b2, rr2 * r / 16); c.fill(); c.stroke(); } c.fillStyle = '#8a8f9c'; nmText(c, '✕', x, my, 12, '#8a8f9c'); continue; }
         c.fillStyle = '#ffffff'; c.strokeStyle = '#d6a440'; c.lineWidth = 3; circ(c, x, my, r); c.fill(); c.stroke(); c.strokeStyle = '#f2c860'; c.lineWidth = 3; c.beginPath(); for (let k = 0; k < 18; k++) { const a = k * .7, rr2 = 2 + k * .55 * r / 16; k ? c.lineTo(x + Math.cos(a) * rr2, my + Math.sin(a) * rr2) : c.moveTo(x, my); } c.stroke(); if (n.dbl) { c.fillStyle = '#e5708f'; circ(c, x + r * .8, my - r * .8, 4); c.fill(); } }
       c.restore();
@@ -15670,7 +15682,8 @@ wgAdd('tokyo_ramen', (() => {
       const cl = s.clack > 0 ? Math.sin((s.clack / .22) * Math.PI * 3) * .18 : 0; c.save(); c.translate(bx + 40 * sc, cy - 88 * sc); c.strokeStyle = '#a7774e'; c.lineWidth = 3.5 * sc; c.lineCap = 'round';
       for (const sd of [-1, 1]) { c.save(); c.rotate(sd * cl * .5); c.beginPath(); c.moveTo(sd * 3 * sc, 0); c.lineTo(-32 * sc + sd * 3 * sc, (mouthY + 12 * sc) - (cy - 88 * sc)); c.stroke(); c.restore(); } c.restore();
       if (s.clack > .12) nmText(c, 'clack!', bx + 58 * sc, cy - 96 * sc, 10, '#fff1d0', 'center', '#7a3a2a');
-      // bowl with detailed toppings that bounce (squash and stretch) on every hit
+      // bowl with detailed toppings that bounce (squash and stretch) on every hit (drawn a bit smaller so the cat stays visible)
+      c.save(); c.translate(bx, bt); c.scale(.8, .8); c.translate(-bx, -bt);
       c.fillStyle = '#c87a4a'; ell(c, bx, bt, bw, 13 * sc); c.fill(); c.fillStyle = '#e8a86a'; ell(c, bx, bt + 1, bw - 6 * sc, 9 * sc); c.fill(); c.fillStyle = 'rgba(255,220,150,.5)'; ell(c, bx - 20 * sc, bt - 1, 18 * sc, 3 * sc); c.fill();
       const left = 1 - s.notes.filter(n => n.done && n.score > 0).length / Math.max(1, s.real); c.strokeStyle = '#f2c860'; c.lineWidth = 3 * sc; for (let i = 0; i < 6; i++) { c.beginPath(); c.arc(bx - 30 * sc + i * 12 * sc, bt + 2, 7 * sc * (.4 + .6 * left), Math.PI * 1.1, Math.PI * 1.9 + Math.sin(t * 3 + i) * .1); c.stroke(); }
       const bo = s.bounce > 0 ? Math.sin((s.bounce / .45) * Math.PI) : 0, tp = (x, y, ph, fn) => { const b2 = bo * Math.max(0, Math.sin(ph * 2 + 1)), sq = 1 + b2 * .22; c.save(); c.translate(x, y - b2 * 10 * sc); c.scale(1 / sq, sq); fn(); c.restore(); };
@@ -15687,7 +15700,7 @@ wgAdd('tokyo_ramen', (() => {
       c.fillStyle = '#e8504a'; c.strokeStyle = '#9a2e2a'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(bx - bw, bt); c.quadraticCurveTo(bx - bw, bt + 54 * sc, bx, bt + 56 * sc); c.quadraticCurveTo(bx + bw, bt + 54 * sc, bx + bw, bt); c.closePath(); c.fill(); c.stroke();
       c.fillStyle = 'rgba(120,20,20,.22)'; c.beginPath(); c.moveTo(bx + bw * .3, bt + 4 * sc); c.quadraticCurveTo(bx + bw, bt + 8 * sc, bx + bw * .5, bt + 46 * sc); c.quadraticCurveTo(bx + bw * .7, bt + 20 * sc, bx + bw * .3, bt + 4 * sc); c.fill();
       c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.beginPath(); for (let i = 0; i < 6; i++) { const xx = bx - bw * .7 + i * bw * .28; c.moveTo(xx, bt + 18 * sc); c.lineTo(xx + 6 * sc, bt + 24 * sc); c.lineTo(xx + 12 * sc, bt + 18 * sc); } c.stroke();
-      c.fillStyle = '#9a2e2a'; rr(c, bx - 24 * sc, bt + 52 * sc, 48 * sc, 8 * sc, 3); c.fill();
+      c.fillStyle = '#9a2e2a'; rr(c, bx - 24 * sc, bt + 52 * sc, 48 * sc, 8 * sc, 3); c.fill(); c.restore();
       // curling steam ribbons
       c.lineCap = 'round'; for (let i = 0; i < 4; i++) { const sx = bx - 42 * sc + i * 28 * sc, k = (t * .5 + i * .27) % 1; c.globalAlpha = (1 - k) * .75; c.strokeStyle = '#ffffff'; c.lineWidth = (3.5 - k * 2) * Math.max(1, sc * .8); c.beginPath(); for (let j = 0; j <= 10; j++) { const u = j / 10, yy = bt - 8 - (k * 46 + u * 26) * sc, xx = sx + Math.sin(u * 6 + t * 2 + i) * 7 * sc * (0.4 + u); j ? c.lineTo(xx, yy) : c.moveTo(xx, yy); } c.stroke(); } c.globalAlpha = 1;
       for (const sp of s.splats) { c.fillStyle = 'rgba(190,120,60,.6)'; ell(c, sp.x, sp.y, sp.r, sp.r * .5); c.fill(); }
@@ -15696,13 +15709,13 @@ wgAdd('tokyo_ramen', (() => {
     },
     plan(win) {
       const v = NM.v; if (!s || s.fin > 0) return { type: 'wait', ms: 80 };
-      if (!win) { if (s.t > 9) return { type: 'ff', s: 60 }; return { type: 'tap', x: NM.w / 2, y: NM.h / 2, after: 420 }; }
+      if (!win) { if (s.t > 9) return { type: 'ff', s: 60 }; return { type: 'tap', x: PADC().x, y: PADC().y, after: 420 }; }
       if (s.holding) return { type: 'wait', ms: 30 };
       const n = s.notes.find(n => !n.done && n.type !== 'steam'); if (!n) return { type: 'ff', s: .3 };
       const dt = n.t - s.t; if (dt > .3) return { type: 'ff', s: Math.floor((dt - .2) / .05) * .05 };
       if (dt > .035) return { type: 'wait', ms: Math.max(5, Math.round((dt - .03) * 1000)) };
-      if (n.type === 'hold') { const N = 10, st = Math.round(n.len * 1000 / N) + 6, pts = []; for (let i = 0; i <= N; i++) pts.push([NM.w / 2, NM.h * .6]); return { type: 'drag', pts, stepMs: st }; }
-      return { type: 'tap', x: NM.w / 2, y: NM.h * .6, after: 10 };
+      if (n.type === 'hold') { const N = 10, st = Math.round(n.len * 1000 / N) + 6, pts = []; for (let i = 0; i <= N; i++) pts.push([PADC().x, PADC().y]); return { type: 'drag', pts, stepMs: st }; }
+      return { type: 'tap', x: PADC().x, y: PADC().y, after: 10 };
     },
     fx(o) { Object.assign(s, o); },
     state() { return { notes: s.real, hit: s.notes.filter(n => n.score > 0).length, splashes: s.splashes, strays: s.strays, steam: s.steamHits, best: s.best }; }
@@ -18767,8 +18780,8 @@ wgAdd('paris_eiffel', (() => {
     { name: 'Morning Climb', d: 0, desc: 'Tap LEFT or RIGHT to climb that side. Dodge iron beams, watch the sliding beams, and grab croissants to refill your stamina!', goal: 26, drain: .075, cro: .32, ext: .14, pig: .1, item: 0, gust: 0 },
     { name: 'Pigeon Patrol', d: 0, desc: 'Pigeons perch and flash a "!" before they swoop across a side. Be on the other side when they dive!', goal: 28, drain: .085, cro: .3, ext: .16, pig: .32, item: 0, gust: 0 },
     { name: 'Tourist Drops', d: 0, desc: 'Tourists keep dropping hats, baguettes and cameras from above. Watch the shadows at the top of the screen!', goal: 30, drain: .09, cro: .28, ext: .2, pig: .16, item: .38, gust: 0 },
-    { name: 'Gusty Girders', d: 0, desc: 'Wind gusts flip beams to the other side just before you reach them, and more beams slide in and out.', goal: 32, drain: .095, cro: .27, ext: .3, pig: .22, item: .24, gust: 1 },
-    { name: 'Summit Storm', d: 0, desc: 'The full climb to the flag: everything at once, faster the higher you get, and croissants are scarce.', goal: 40, drain: .1, cro: .24, ext: .32, pig: .3, item: .34, gust: 1 }
+    { name: 'Gusty Girders', d: 0, desc: 'Wind gusts flip beams to the other side just before you reach them, and more beams slide in and out.', goal: 32, drain: .09, cro: .28, ext: .3, pig: .22, item: .24, gust: 1 },
+    { name: 'Summit Storm', d: 0, desc: 'The full climb to the flag: everything at once, faster the higher you get, and croissants are scarce.', goal: 40, drain: .085, cro: .3, ext: .32, pig: .3, item: .34, gust: 1 }
   ];
   const ITEMS = [['hat', '#3a3a4a'], ['baguette', '#e0a860'], ['camera', '#4a4a56'], ['beret', '#c83a48'], ['icecream', '#f6c0d0']];
   let s = null; const HOP = .3;
@@ -18784,15 +18797,15 @@ wgAdd('paris_eiffel', (() => {
   function hit(why) { const G = geo(NM.w, NM.h); if (s.inv > 0 || s.fin > 0) return; s.strk++; s.stun = .75; s.inv = 1.3; s.dizzy = 1.1; s.shake = .35; s.bounce = .45; s.cur = Math.max(0, s.cur - 1); Sfx.bad(); NM.msg = why + ' Bounced back down!'; wkStrike(G.cx, NM.h - 40); }
   function climb(side) { const v = NM.v, G = geo(NM.w, NM.h); if (s.fin > 0 || s.stun > 0 || s.hop > .04) return; const n = lvl(s.cur + 1); s.side = side;
     if (blocked(s.cur + 1, side, s.t)) { hit(n.b === side ? 'Bonk! Iron beam.' : 'Clang! That beam slid out.'); return; }
-    s.cur++; s.hop = HOP; s.paw ^= 1; s.stam = Math.max(0, s.stam - .016); Sfx.tone(360 + (s.cur % 8) * 45, .05, 'triangle', .035, 480 + (s.cur % 8) * 45);
-    if (n.cro && n.cro === side) { n.cro = ''; s.cros++; s.stam = Math.min(1, s.stam + .4); s.munch = .5; Sfx.coin(); NM.msg = 'Croissant! Stamina refilled 🥐'; }
+    s.cur++; s.hop = HOP; s.paw ^= 1; s.stam = Math.max(0, s.stam - .012); Sfx.tone(360 + (s.cur % 8) * 45, .05, 'triangle', .035, 480 + (s.cur % 8) * 45);
+    if (n.cro && n.cro === side) { n.cro = ''; s.cros++; s.stam = Math.min(1, s.stam + .42); s.munch = .5; Sfx.coin(); NM.msg = 'Croissant! Stamina refilled 🥐'; }
     const nn = lvl(s.cur + 1); if (nn.gust && !nn.swapped) { nn.swapped = 1; nn.b = nn.b === 'L' ? 'R' : 'L'; s.puff = { i: s.cur + 1, t: .6, to: nn.b }; Sfx.rustle ? Sfx.rustle() : Sfx.tone(200, .2, 'sine', .03, 120); if (nn.cro === nn.b) nn.cro = ''; NM.msg = 'Gust! The beam swung over!'; }
     if (s.cur % 8 === 0 && s.cur < v.goal) NM.msg = Math.round(s.cur * 300 / v.goal) + ' m up… keep going!';
     if (s.cur >= v.goal) { s.fin = 1.6; s.cheer = 2.2; Sfx.mgWin ? Sfx.mgWin() : Sfx.good(); nmBurst(G.cx, G.cy - 60, ['#ffe27a', '#e0484e', '#3f78d0', '#ffffff'], 18, true); NM.msg = 'Bravo! The very top of the tower!'; } }
   function spawn(dt) { const v = NM.v, sp = 1 + hk() * .9;
-    if (v.pig && s.cur > 1 && s.cur < v.goal - 1) { s.pigT -= dt * sp; if (s.pigT <= 0) { s.pigT = nmRand(.75, 1.25) / v.pig; const side = Math.random() < .6 ? s.side : (s.side === 'L' ? 'R' : 'L'); s.pigs.push({ side, lv: s.cur + (Math.random() < .5 ? 0 : 1), warn: Math.max(.6, 1.05 - hk() * .4), sw: 0 }); Sfx.tone(900, .05, 'square', .02, 1200); } }
+    if (v.pig && s.cur > 1 && s.cur < v.goal - 1) { s.pigT -= dt * sp; if (s.pigT <= 0) { s.pigT = nmRand(.75, 1.25) / v.pig; const side = Math.random() < .6 ? s.side : (s.side === 'L' ? 'R' : 'L'); s.pigs.push({ side, lv: s.cur + (Math.random() < .5 ? 0 : 1), warn: Math.max(.7, 1.1 - hk() * .4), sw: 0 }); Sfx.tone(900, .05, 'square', .02, 1200); } }
     if (v.item && s.cur > 1 && s.cur < v.goal - 2) { s.itemT -= dt * sp; if (s.itemT <= 0) { s.itemT = nmRand(.75, 1.25) / v.item; const side = Math.random() < .6 ? s.side : (s.side === 'L' ? 'R' : 'L'), it = ITEMS[Math.floor(Math.random() * ITEMS.length)]; s.items.push({ side, lv: s.cur + 7.5, sp: (5 + hk() * 2.5), kind: it[0], col: it[1], rot: Math.random() * 6, warn: .55 }); } } }
-  function pigHits(p, side, cur) { return p.side === side && p.sw > 0 && p.sw < .5 && (cur === p.lv || cur === p.lv + 1); }
+  function pigHits(p, side, cur) { return p.side === side && p.sw > 0 && p.sw < .5 && cur === p.lv; }
   function itemHits(it, side, cur) { return it.warn <= 0 && it.side === side && Math.abs(it.lv - cur) < .5; }
   // ---- drawing helpers ----
   function drawItem(c, kind, col, sz) {
@@ -18884,7 +18897,7 @@ wgAdd('paris_eiffel', (() => {
       if (s.dizzy > 0) for (let q = 0; q < 4; q++) { const a = t * 7 + q * 1.57; nmText(c, '★', cx + Math.cos(a) * 22 * k, cyy - 112 * cs + Math.sin(a) * 7 * k, 13 * k, '#ffd36a', 'center', '#8a6420'); }
       if (s.stam < .25 && s.stun <= 0) wgDrop(c, cx - sd * 20 * k, cyy - 100 * cs + ((t * 30) % 12), 3 * k, '#bfe6ff', '#6aa8d8');
       // ---- pigeons (perch + "!" warning, then swoop across the side lane) ----
-      for (const p of s.pigs) { const psd = p.side === 'L' ? -1 : 1, yb = (Y(p.lv) + Y(p.lv + 1)) / 2, edge = psd < 0 ? 22 * k : W - 22 * k;
+      for (const p of s.pigs) { const psd = p.side === 'L' ? -1 : 1, yb = Y(p.lv) - ls * .35, edge = psd < 0 ? 22 * k : W - 22 * k;
         if (p.warn > 0) { const bob = Math.sin(t * 10) * 2; drawPigeon(c, edge, yb + bob, 10 * k, Math.abs(Math.sin(t * 16)) * .3, -psd, 0); const blinkW = Math.floor(t * 8) % 2; c.fillStyle = blinkW ? '#e0484e' : '#ffffff'; c.strokeStyle = '#7a1a1a'; c.lineWidth = 2; circ(c, edge, yb - 26 * k, 10 * k); c.fill(); c.stroke(); nmText(c, '!', edge, yb - 25 * k, 14 * k, blinkW ? '#ffffff' : '#e0484e', 'center');
           c.strokeStyle = 'rgba(224,72,78,.55)'; c.lineWidth = 2; c.setLineDash([5, 5]); c.beginPath(); c.moveTo(edge, yb); c.quadraticCurveTo((edge + G.cx + psd * hw(G, p.lv)) / 2, Y(p.lv) + 6, G.cx + psd * (hw(G, p.lv) - 10 * k), yb - 4); c.stroke(); c.setLineDash([]); }
         else { const u = clamp(p.sw / .8, 0, 1), tx = G.cx + psd * (hw(G, p.lv) - 10 * k), x = edge + (tx - edge) * u * 1.25, y = yb + Math.sin(u * Math.PI) * 18 * k; drawPigeon(c, x, y, 11 * k, Math.abs(Math.sin(t * 30)), -psd, .8); if (u < .6) { c.fillStyle = 'rgba(200,200,210,.7)'; for (let q = 0; q < 3; q++) { circ(c, x + psd * (14 + q * 10) * k, y - q * 3, 2.5 * k); c.fill(); } } } }
@@ -18905,7 +18918,7 @@ wgAdd('paris_eiffel', (() => {
       const Lp = { x: NM.w * .2, y: NM.h * .6 }, Rp = { x: NM.w * .8, y: NM.h * .6 }, cur = s.cur;
       if (!win) { if (s.t > 14) return F(60); const n = lvl(cur + 1), bad = n.b || (n.ext && n.ext.side) || (Math.random() < .5 ? 'L' : 'R'); const p = bad === 'L' ? Lp : Rp; return { type: 'tap', x: p.x, y: p.y, after: 90 }; }
       const danger = (side, lv) => { for (let dt = 0; dt <= .45; dt += .09) { const tt = s.t + dt; if (lv > cur && lvl(lv).ext && lvl(lv).ext.side === side && dt < .1 && extOut(lvl(lv), tt) > .2) return 1; if (dt < .1 && lv > cur && lvl(lv).b === side) return 1;
-          for (const p of s.pigs) { const sw = p.warn > dt ? 0 : p.sw + (dt - Math.max(0, p.warn)); if (p.side === side && sw > -.05 && sw < .55 && (lv === p.lv || lv === p.lv + 1) && (p.warn < dt + .05)) return 1; }
+          for (const p of s.pigs) { const sw = p.warn > dt ? 0 : p.sw + (dt - Math.max(0, p.warn)); if (p.side === side && sw > -.05 && sw < .55 && lv === p.lv && (p.warn < dt + .05)) return 1; }
           for (const it of s.items) { const ly = it.lv - it.sp * Math.max(0, dt - Math.max(0, it.warn)); if (it.side === side && Math.abs(ly - lv) < .75) return 1; } } return 0; };
       const stay = danger(s.side, cur), opts = ['L', 'R'].filter(sd => !danger(sd, cur + 1)).sort((a, b) => ((lvl(cur + 1).cro === b) - (lvl(cur + 1).cro === a)) || ((b === s.side) - (a === s.side)));
       if (!opts.length) { if (!stay) return F(.05); const other = s.side === 'L' ? 'R' : 'L'; if (!danger(other, cur)) { /* can't climb, but a pigeon/item is coming: still climb the less risky side */ } const pick = blocked(cur + 1, other, s.t) ? s.side : other; const p = pick === 'L' ? Lp : Rp; return { type: 'tap', x: p.x, y: p.y, after: 60 }; }
