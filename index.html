@@ -18555,116 +18555,111 @@ wgAdd('diner_burger', (() => {
   return g;
 })());
 
-/* ---------- Paris · Painting Copy ---------- */
+/* ---------- Paris · Painting Copy: pixel-art cat scenes + 10-colour palette that shuffles every few seconds (reuses the Dec 9 pixel-copy mockup palette/layout) ---------- */
 wgAdd('paris_paint', (() => {
-  const PAL = { r: '#e0484e', y: '#f6cf3e', b: '#3f78d0', w: '#fbf8f0', g: '#5ab05a', p: '#9a5ac8', o: '#f28a32', k: '#f4a6c4', n: '#8a5a3a' };
-  const NAMES = { r: 'Red', y: 'Yellow', b: 'Blue', w: 'White', g: 'Green', p: 'Purple', o: 'Orange', k: 'Pink', n: 'Brown' };
-  const MIXES = { ry: 'o', yr: 'o', yb: 'g', by: 'g', rb: 'p', br: 'p', rw: 'k', wr: 'k' };
+  const INK = '#3a2a38';
+  const KEYS = ['.', 'k', 'o', 'g', 'c', 'p', 'w', 't', 'b', 'y'];
+  const COL = { '.': '#bfe3f2', k: '#3a2a38', o: '#e8944a', g: '#4aa86a', c: '#fff0d0', p: '#f08aa0', w: '#ffffff', t: '#a0602e', b: '#5a9ae0', y: '#f2c84a' };
+  const NAMES = { '.': 'Sky', k: 'Ink', o: 'Orange', g: 'Green', c: 'Cream', p: 'Pink', w: 'White', t: 'Tea', b: 'Blue', y: 'Sun' };
+  const DARK = { k: 1, t: 1, b: 1, g: 1 };
   const ART = {
-    3: [{ n: 'Tricolore', g: ['bwr', 'bwr', 'bwr'] }, { n: 'Sunny Hill', g: ['byb', 'bbb', 'ggg'] }, { n: 'Cherries', g: ['wgw', 'rwr', 'rwr'] }],
-    4: [{ n: 'Sailboat', g: ['bwbb', 'bwwb', 'nnnn', 'bbbb'] }, { n: 'Tulip', g: ['wrrw', 'wrrw', 'wgww', 'gggg'] }, { n: 'Sunset', g: ['yyyy', 'rryy', 'rrrr', 'bbbb'] }],
-    5: [{ n: 'Heart', g: ['wrwrw', 'rrrrr', 'rrrrr', 'wrrrw', 'wwrww'] }, { n: 'Eiffel', g: ['bbnbb', 'bbnbb', 'bnnnb', 'bnbnb', 'ggggg'] }]
+    face: { n: 'Cat Face', g: ["..o....o..", ".ooo..ooo.", ".oooooooo.", "oooooooooo", "owwkoowwko", "owkkoowkko", "oocooppcoo", ".ooccccco.", "..oooooo..", "...oooo..."] },
+    teacup: { n: 'Cat in a Teacup', g: ["..k....k..", ".kok..kok.", ".kooooook.", ".kogkoogk.", ".koocpcok.", ".kcccccck.", "kwttttttwk", "kbbbbbbbbk", ".kbwwbbbk.", "..kkkkkk.."] },
+    fish: { n: 'Cat with a Fish', g: ["..k....k...", ".kok..kok..", ".kooooook..", ".kogkoogk..", ".koocpcok..", "..koooook..", "..kocccok..", "..kocccok.o", "..kocccokbb", "...kk..kk.o", "...obbbbbo."] },
+    box: { n: 'Cat in a Box', g: ["...........", "..o.....o..", "..oo...oo..", "..ooo.ooo..", "..oog.ogo..", "..oocpcoo..", "ttttttttttt", "tbbbbbbbbbt", "ttbbttbbttt", "tbbbbbbbbbt", ".ttttttttt."] },
+    yarn: { n: 'Cat with Yarn', g: ["..k....k....", ".kok..kok...", ".kooooook...", ".kogkoogk...", ".koocpcok...", "..koooook...", "..kocccok...", "..kocccok.pp", "..kocccokppk", "...kk..kkppk", ".......pppp.", "..........p."] },
+    moon: { n: 'Sleeping Cat on the Moon', g: [".......yyy..", ".....yyyyy..", "....yyyyk...", "...yyyk.k...", "..yyyookooky", ".yyyoooooooy", ".yykocococoy", "yykoooooooyy", ".yyoooooooy.", "..yyyyyyyy..", "...yyyyyy...", ".....yyy...."] },
   };
-  const ARTM = { 3: [{ n: 'Orange Grove', g: ['ogo', 'ggg', 'yby'] }, { n: 'Plum Sky', g: ['ppp', 'kyk', 'ggg'] }], 4: [{ n: 'Lavender', g: ['pkpk', 'pppp', 'gggg', 'gogo'] }, { n: 'Pink Flamingo', g: ['bbkb', 'bkkb', 'bbkb', 'ggog'] }, { n: 'Macarons', g: ['kkoo', 'wwww', 'ggpp', 'wwww'] }] };
   const VARS = [
-    { name: 'Copy the Master', d: 0, desc: 'Pick a paint, then tap the squares to copy the famous painting onto your easel!', goal: 4, sizes: [3, 4, 4, 5], mem: 0, mix: 0 },
-    { name: 'Memory Gallery', d: 0, desc: 'Study the painting before the curtain closes. Tap the curtain to peek (it costs points)!', goal: 4, sizes: [3, 3, 4, 4], mem: 1, mix: 0 },
-    { name: 'Colour Mixing', d: 0, desc: 'Only red, yellow, blue and white! Tap two paints quickly to mix orange, green, purple or pink.', goal: 4, sizes: [3, 3, 4, 4], mem: 0, mix: 1 }
+    { name: 'Pixel Kittens', d: 0, desc: 'Copy little 10×10 pixel cat pictures. The 10 colours shuffle places every 3.5 seconds.', goal: 2, pool: ['face', 'teacup'], shuf: 3.5 },
+    { name: 'Fish & Boxes', d: 0, desc: 'Bigger 11×11 scenes: a cat with a fish and a cat in a box. Shuffle every 3 seconds.', goal: 3, pool: ['fish', 'box', 'teacup'], shuf: 3 },
+    { name: 'Yarn & Moon', d: 0, desc: 'Detailed 12×12 scenes with more colours. Shuffle every 3 seconds.', goal: 3, pool: ['yarn', 'moon', 'fish'], shuf: 3 },
+    { name: 'Speedy Palette', d: 0, desc: 'All the scenes, and the colours shuffle every 2 seconds!', goal: 4, pool: ['face', 'fish', 'box', 'yarn', 'moon', 'teacup'], shuf: 2 },
+    { name: 'Master Pixelist', d: 0, desc: 'Five big scenes, a shuffle every 1.5 seconds, and only 80 seconds!', goal: 5, pool: ['moon', 'yarn', 'box', 'fish', 'teacup'], shuf: 1.5, dur: 80 }
   ];
   let s = null;
-  function palette() { return NM.v.mix ? ['r', 'y', 'b', 'w'] : null; }
-  function geo(W, H) { const port = W / H < .9, n = s ? s.n : 3, pal = s ? s.pal : [];
-    if (port) { const k = clamp(Math.min(W / 300, H / 600), 1, 1.6), ref = Math.min(W * .42, H * .24), cv = Math.min(W * .64, H * .34), ry = 62, cy = ry + ref + 40 * k, py = Math.min(H - 70 * k, cy + cv + 46 * k), pr = clamp(Math.min((W - 40) / pal.length / 2.4, 30 * k), 16, 40);
-      return { port, W, H, k, ref: { x: W * .08, y: ry, s: ref }, cv: { x: (W - cv) / 2, y: cy, s: cv }, pal: pal.map((c, i) => ({ c, x: W / 2 + (i - (pal.length - 1) / 2) * pr * 2.4, y: py, r: pr })), cat: [W * .82, ry + ref * .95], curtain: { x: W * .08, y: ry, s: ref } }; }
-    const k = clamp(H / 280, .8, 1.05), ref = Math.min(W * .22, H * .5), cv = Math.min(H - 62, W * .38), cvx = W * .04 + ref + 36, pr = clamp(Math.min((H - 70) / Math.ceil(pal.length / 2) / 2.5, (W - cvx - cv - 40) / 5.2), 13, 26), px0 = cvx + cv + 22;
-    return { port, W, H, k, ref: { x: W * .04, y: 48, s: ref }, cv: { x: cvx, y: 44, s: cv }, pal: pal.map((c, i) => ({ c, x: px0 + (i % 2) * pr * 2.5 + pr, y: 52 + pr + Math.floor(i / 2) * pr * 2.5, r: pr })), cat: [W * .04 + ref * .5, H - 8], curtain: { x: W * .04, y: 48, s: ref } }; }
-  function newRound() { const v = NM.v, n = v.sizes[Math.min(s.done, v.sizes.length - 1)], pool = (v.mix ? ARTM : ART)[n] || ART[n]; let a; do { a = pool[Math.floor(Math.random() * pool.length)]; } while (pool.length > 1 && a.n === s.lastArt); s.lastArt = a.n;
-    s.n = n; s.art = a; s.tgt = a.g.map(r => r.split('')); s.cells = s.tgt.map(r => r.map(() => '_')); s.bad = new Set();
-    const used = [...new Set(a.g.join(''))]; s.pal = v.mix ? palette() : nmShuffle(used.concat(['r', 'y', 'b', 'g', 'w', 'p', 'n'].filter(c => !used.includes(c)).slice(0, Math.max(0, 6 - used.length))));
-    s.brush = s.pal[0]; s.dish = null; s.show = v.mem ? 2.8 + n * .7 : 0; s.peek = 0; s.complete = 0; NM.msg = v.mem ? 'Remember the painting…' : 'Pick a paint, then tap the squares!'; }
-  function cellAt(x, y) { const G = geo(NM.w, NM.h), c = G.cv, cs = c.s / s.n; if (x < c.x || y < c.y || x > c.x + c.s || y > c.y + c.s) return null; return [Math.floor((y - c.y) / cs), Math.floor((x - c.x) / cs)]; }
-  function paint(rc) { if (!rc || s.complete > 0 || s.show > 0) return; const [r, q] = rc; if (r >= s.n || q >= s.n || s.cells[r][q] === s.brush) return; s.cells[r][q] = s.brush; const G = geo(NM.w, NM.h), cs = G.cv.s / s.n, x = G.cv.x + (q + .5) * cs, y = G.cv.y + (r + .5) * cs;
-    if (s.brush === s.tgt[r][q]) { Sfx.tone(520 + (r * s.n + q) * 15, .06, 'triangle', .04); s.splat.push({ x, y, t: 0, c: PAL[s.brush] }); }
-    else { const key = r + ',' + q + s.brush; if (!s.bad.has(key)) { s.bad.add(key); s.miss++; Sfx.bad(); s.oops = .8; nmPop(x, y - 10, 'Hmm, not quite!', '#ffb0a0'); } }
-    if (s.cells.every((row, i) => row.every((c, j) => c === s.tgt[i][j]))) { s.done++; s.complete = 1.6; s.cheer = 1.6; Sfx.mgWin ? Sfx.mgWin() : Sfx.good(); nmPop(G.cv.x + G.cv.s / 2, G.cv.y - 14, '“' + s.art.name + '” — magnifique!', '#ffe27a'); nmBurst(G.cv.x + G.cv.s / 2, G.cv.y + G.cv.s / 2, ['#ffe27a', '#e0484e', '#3f78d0', '#ffffff'], 14, true); NM.msg = s.done + '/' + NM.v.goal + ' masterpieces'; } }
-  function pick(cl) { const v = NM.v; if (v.mix && s.dish && s.dish.c !== cl && s.dish.t > 0 && MIXES[s.dish.c + cl]) { const m = MIXES[s.dish.c + cl]; s.brush = m; s.dish = null; Sfx.tone(660, .12, 'triangle', .05, 990); const G = geo(NM.w, NM.h); nmPop(G.pal[0].x + (G.pal[G.pal.length - 1].x - G.pal[0].x) / 2, G.pal[0].y - G.pal[0].r - 24, NAMES[m] + '!', PAL[m]); return; }
-    s.brush = cl; s.dish = v.mix ? { c: cl, t: 1.1 } : null; Sfx.click(); }
+  const SH = .45;
+  function geo(W, H) { const G = wkGeo(W, H), n = s ? s.n : 10, port = W / H < 1.2;
+    if (port) { const top = G.top + 4, ts = clamp(Math.min(W * .27, H * .15), 60, 120), pw = (W - 20 - 4 * 6) / 5, sw = clamp(pw, 30, 62), palH = sw * 2 + 6 + 10;
+      const py = H - palH - 8, cs = Math.floor(Math.min((W - 56) / n, (py - 14 - (top + ts + 22)) / n)), cs2 = Math.max(cs, 12);
+      return Object.assign(G, { port, n, ts, tx: 14, ty: top, cs: cs2, ex: (W - cs2 * n) / 2, ey: top + ts + 22 + Math.max(0, (py - 14 - (top + ts + 22) - cs2 * n) * .35), sw, gap: 6, pal: (i) => [10 + (i % 5) * (sw + 6) + sw / 2, py + 6 + Math.floor(i / 5) * (sw + 6) + sw / 2], py, palH, ring: [W - 26, top + ts * .45] , ringR: 15 }); }
+    const top = G.top + 6, ts = clamp(Math.min(H * .5, W * .2), 60, 170), ph = H - top - 8, sw = clamp((ph - 4 * 5) / 5, 22, 50);
+    const cs = Math.floor(Math.min((H - top - 16) / n, (W - ts - 3 * sw - 90) / n)), palX = W - (2 * sw + 6) - 12;
+    return Object.assign(G, { port, n, ts, tx: 14, ty: top + 4, cs, ex: ts + 40 + Math.max(0, (palX - 40 - (ts + 40) - cs * n) / 2), ey: top + Math.max(0, (H - top - cs * n - 6) / 2), sw, gap: 5, pal: (i) => [palX + (i % 2) * (sw + 5) + sw / 2, top + 4 + Math.floor(i / 2) * (sw + 5) + sw / 2], palX, ring: [palX - 26, top + ph * .5], ringR: 14 }); }
+  function shuffle() { const old = s.order.slice(); let o; let guard = 0; do { o = nmShuffle(KEYS.slice()); guard++; } while (guard < 20 && o.filter((k, i) => k === old[i]).length > 2); s.prev = old; s.order = o; s.anim = SH; Sfx.tone(520, .06, 'triangle', .03, 700); }
+  function newRound() { const v = NM.v; let a; do { a = v.pool[Math.floor(Math.random() * v.pool.length)]; } while (v.pool.length > 1 && a === s.lastArt); s.lastArt = a;
+    const A = ART[a]; s.art = A; s.n = A.g.length; s.tgt = A.g.map(r => r.split('')); s.cells = s.tgt.map(r => r.map(() => null)); s.bad = {}; s.complete = 0; NM.msg = 'Copy “' + A.n + '”: pick a colour, then tap the squares!'; }
+  function slotPos(G, order, key) { const i = order.indexOf(key); return G.pal(i); }
+  function swatchAt(x, y) { const G = geo(NM.w, NM.h); for (const k of KEYS) { const [sx, sy] = slotPos(G, s.order, k); if (Math.abs(x - sx) <= G.sw / 2 + 2 && Math.abs(y - sy) <= G.sw / 2 + 2) return k; } return null; }
+  function cellAt(x, y) { const G = geo(NM.w, NM.h), cs = G.cs; if (x < G.ex || y < G.ey || x >= G.ex + cs * s.n || y >= G.ey + cs * s.n) return null; return [Math.floor((y - G.ey) / cs), Math.floor((x - G.ex) / cs)]; }
+  function paint(rc) { if (!rc || s.complete > 0 || s.fin > 0) return; const [r, q] = rc, G = geo(NM.w, NM.h), cs = G.cs, x = G.ex + (q + .5) * cs, y = G.ey + (r + .5) * cs, key = r + ',' + q;
+    if (s.cells[r][q] === s.sel) return;
+    if (s.sel === s.tgt[r][q]) { s.cells[r][q] = s.sel; delete s.bad[key]; Sfx.tone(520 + (r * s.n + q) * 6, .05, 'triangle', .035); }
+    else { s.cells[r][q] = s.sel; if (!s.bad[key]) { s.bad[key] = 1; s.miss++; Sfx.bad(); s.oops = .8; NM.msg = 'Wrong colour! That’s a strike.'; wkStrike(x, y - 6); if ((NM.strikes || 0) >= 3) return; } }
+    if (s.cells.every((row, i) => row.every((c, j) => c === s.tgt[i][j]))) { s.done++; s.complete = 1.5; s.cheer = 1.5; Sfx.mgWin ? Sfx.mgWin() : Sfx.good(); nmPop(G.ex + cs * s.n / 2, G.ey - 6, '“' + s.art.n + '” — magnifique!', '#ffe27a'); nmBurst(G.ex + cs * s.n / 2, G.ey + cs * s.n / 2, ['#ffe27a', '#e0484e', '#3f78d0', '#ffffff'], 14, true); NM.msg = s.done + '/' + NM.v.goal + ' pictures copied'; } }
+  function drawGrid(c, x0, y0, cs, grid, player) { const n = s.n;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const v = player ? s.cells[i][j] : s.tgt[i][j], X = x0 + j * cs, Y = y0 + i * cs;
+      if (player && v == null) { c.fillStyle = (i + j) % 2 ? '#f6ead8' : '#efe0c8'; c.fillRect(X, Y, cs, cs); }
+      else { c.fillStyle = COL[v]; c.fillRect(X, Y, cs, cs); }
+      if (grid) { c.strokeStyle = 'rgba(58,42,56,.28)'; c.lineWidth = 1; c.strokeRect(X + .5, Y + .5, cs - 1, cs - 1); }
+      if (player && s.bad[i + ',' + j]) { c.strokeStyle = '#e0484e'; c.lineWidth = Math.max(2, cs * .1); c.beginPath(); c.moveTo(X + cs * .28, Y + cs * .28); c.lineTo(X + cs * .72, Y + cs * .72); c.moveTo(X + cs * .72, Y + cs * .28); c.lineTo(X + cs * .28, Y + cs * .72); c.stroke(); } }
+    c.strokeStyle = INK; c.lineWidth = 2; c.strokeRect(x0, y0, cs * n, cs * n); }
+  function swatch(c, x, y, sw, key, sel) { c.fillStyle = 'rgba(58,42,56,.3)'; rr(c, x - sw / 2 + 2, y - sw / 2 + 3, sw, sw, sw * .22); c.fill();
+    c.fillStyle = COL[key]; rr(c, x - sw / 2, y - sw / 2, sw, sw, sw * .22); c.fill(); c.strokeStyle = INK; c.lineWidth = sel ? 4 : 2.2; c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.32)'; rr(c, x - sw / 2 + 4, y - sw / 2 + 4, sw - 8, sw * .2, 5); c.fill();
+    if (sel) { c.strokeStyle = '#ffffff'; c.lineWidth = 3; rr(c, x - sw / 2 - 3, y - sw / 2 - 3, sw + 6, sw + 6, sw * .26); c.stroke(); c.strokeStyle = '#e0484e'; c.lineWidth = 2.5; rr(c, x - sw / 2 - 6, y - sw / 2 - 6, sw + 12, sw + 12, sw * .3); c.stroke(); }
+    if (sw >= 30) nmText(c, NAMES[key], x, y + sw / 2 - 8, Math.min(11, sw * .22), DARK[key] ? '#fff' : INK, 'center'); }
+  function ring(c, x, y, r, frac, label) { c.fillStyle = '#fff8ee'; circ(c, x, y, r + 3); c.fill(); c.strokeStyle = INK; c.lineWidth = 2; c.stroke();
+    c.strokeStyle = '#e8d8c0'; c.lineWidth = 5; circ(c, x, y, r - 2); c.stroke(); c.strokeStyle = '#e0784e'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.arc(x, y, r - 2, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(frac, 0, 1)); c.stroke(); nmText(c, label, x, y + 1, r * .8, INK, 'center'); }
   const g = {
-    cafe: 'paris', short: 'Paint Copy', icon: '🎨', title: 'Painting Copy', wname: 'Painting Copy', sub: 'Copy the masterpiece square by square', dur: 75, action: '', go: 'Allons-y!', vars: VARS,
+    cafe: 'paris', short: 'Paint Copy', icon: '🎨', title: 'Painting Copy', wname: 'Painting Copy', sub: 'Copy the pixel-art cat scene square by square', dur: 90, action: '', go: 'Allons-y!', vars: VARS,
     ticket: 'Painting Copy!', done: 'A true artiste!',
-    help: 'Look at the famous painting in the gold frame. Tap a paint pot to pick a colour, then tap (or drag over) the squares on your easel to copy the painting exactly.',
-    help2: 'Wrong colours cost points, but you can paint over them. Copy 4 paintings for 3 stars.',
-    init() { s = { t: 0, done: 0, miss: 0, peeks: 0, cheer: 0, oops: 0, splat: [], fin: 0, cats: wgCats('paris', 3), lastArt: '' }; newRound(); },
-    bg(c, W, H) {
-      const G = (() => { const port = W / H < .9; return { port }; })();
-      nmGrad(c, 0, 0, W, H, [[0, '#f7ecdc'], [1, '#ecd8c0']]); c.fillStyle = 'rgba(200,170,140,.25)'; for (let x = 0; x < W; x += 34) c.fillRect(x, 0, 2, H * .8);
-      // floorboards
-      const fy = G.port ? H * .84 : H * .86; c.fillStyle = '#c99a6a'; c.fillRect(0, fy, W, H - fy); c.strokeStyle = '#a87a4e'; c.lineWidth = 2; for (let x = 0; x < W; x += 60) { c.beginPath(); c.moveTo(x, fy); c.lineTo(x - 30, H); c.stroke(); }
-      // window with Eiffel view
-      const wx = G.port ? W * .6 : W * .3, wy = G.port ? 52 : 40, ww = G.port ? W * .34 : W * .14, wh = G.port ? H * .16 : H * .3; if (!G.port) { /* landscape: small window above palette */ }
-      if (G.port) {
-      c.fillStyle = '#bfe0f2'; rr(c, wx, wy, ww, wh, 6); c.fill(); c.fillStyle = '#7a6a8a'; c.beginPath(); c.moveTo(wx + ww * .5, wy + wh * .15); c.lineTo(wx + ww * .66, wy + wh); c.lineTo(wx + ww * .34, wy + wh); c.fill(); c.fillStyle = '#bfe0f2'; c.beginPath(); c.moveTo(wx + ww * .5, wy + wh * .72); c.lineTo(wx + ww * .58, wy + wh); c.lineTo(wx + ww * .42, wy + wh); c.fill();
-      c.strokeStyle = '#ffffff'; c.lineWidth = 5; rr(c, wx, wy, ww, wh, 6); c.stroke(); c.lineWidth = 3; c.beginPath(); c.moveTo(wx + ww / 2, wy); c.lineTo(wx + ww / 2, wy + wh); c.moveTo(wx, wy + wh / 2); c.lineTo(wx + ww, wy + wh / 2); c.stroke();
-      c.fillStyle = '#c94a5a'; c.fillRect(wx - 10, wy - 6, 12, wh + 12); c.fillRect(wx + ww - 2, wy - 6, 12, wh + 12); }
-      else { for (const [x, y, w, h, col] of [[W * .78, 30, W * .08, H * .16, '#9fc8e8'], [W * .9, 40, W * .06, H * .2, '#f4a6c4']]) { c.fillStyle = '#8a6420'; c.fillRect(x - 4, y - 4, w + 8, h + 8); c.fillStyle = col; c.fillRect(x, y, w, h); } }
-      // plant + stool
-      const px = G.port ? W * .08 : W * .03, py = fy; c.fillStyle = '#c96a4a'; rr(c, px, py - 34, 34, 34, 5); c.fill(); c.fillStyle = '#5ab05a'; for (const [dx, dy, r] of [[8, -44, 13], [26, -48, 12], [17, -60, 12]]) { circ(c, px + dx, py + dy, r); c.fill(); }
-    },
-    tick(dt) {
-      const v = NM.v; s.t += dt; s.cheer = Math.max(0, s.cheer - dt); s.oops = Math.max(0, s.oops - dt); s.peek = Math.max(0, s.peek - dt); if (s.dish) { s.dish.t -= dt; if (s.dish.t <= 0) s.dish = null; }
-      for (const p of s.splat) p.t += dt; s.splat = s.splat.filter(p => p.t < .4);
+    help: 'Look at the pixel cat scene in the gold frame. Tap a colour in the palette, then tap (or drag over) the squares on your canvas to copy it exactly. The 10 colours shuffle to new spots — the ring counts down to the next shuffle, and your chosen colour stays chosen.',
+    help2: 'A wrong colour is a strike (paint over it to fix it).',
+    init() { const v = NM.v; s = { t: 0, done: 0, miss: 0, cheer: 0, oops: 0, fin: 0, cats: wgCats('paris', 2), lastArt: '', order: nmShuffle(KEYS.slice()), prev: null, anim: 0, shT: v.shuf, sel: '.', drag: 0, bad: {} }; if (v.dur) NM.clock = v.dur; newRound(); s.sel = s.tgt[0][0]; },
+    bg(c, W, H) { nmGrad(c, 0, 0, W, H, [[0, '#f7ecdc'], [1, '#ecd8c0']]); c.fillStyle = 'rgba(200,170,140,.22)'; for (let x = 0; x < W; x += 34) c.fillRect(x, 0, 2, H * .9);
+      const fy = H * .9; c.fillStyle = '#c99a6a'; c.fillRect(0, fy, W, H - fy); c.strokeStyle = '#a87a4e'; c.lineWidth = 2; for (let x = 0; x < W; x += 60) { c.beginPath(); c.moveTo(x, fy); c.lineTo(x - 30, H); c.stroke(); } },
+    tick(dt) { const v = NM.v; s.t += dt; s.cheer = Math.max(0, s.cheer - dt); s.oops = Math.max(0, s.oops - dt);
       if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'The gallery is full!'); return; }
-      if (s.show > 0) { s.show -= dt; if (s.show <= 0) { Sfx.rustle ? Sfx.rustle() : Sfx.click(); NM.msg = 'Curtain closed! Paint it from memory.'; } }
-      if (s.complete > 0) { s.complete -= dt; if (s.complete <= 0) { if (s.done >= v.goal) s.fin = .5; else newRound(); } }
-    },
-    down(x, y) { if (s.fin > 0) return; const G = geo(NM.w, NM.h);
-      for (const p of G.pal) if (nmDist(x, y, p.x, p.y) < p.r * 1.25) { pick(p.c); return; }
-      const cu = G.curtain; if (NM.v.mem && s.show <= 0 && s.complete <= 0 && x > cu.x && x < cu.x + cu.s && y > cu.y && y < cu.y + cu.s) { if (s.peek <= 0) { s.peeks++; s.peek = 1.3; Sfx.rustle ? Sfx.rustle() : Sfx.click(); NM.msg = 'Peeking… (costs a little)'; } return; }
-      s.drag = 1; paint(cellAt(x, y)); },
+      if (s.anim > 0) s.anim = Math.max(0, s.anim - dt);
+      s.shT -= dt; if (s.shT <= 0) { s.shT += v.shuf; shuffle(); }
+      if (s.complete > 0) { s.complete -= dt; if (s.complete <= 0) { if (s.done >= v.goal) s.fin = .5; else newRound(); } } },
+    down(x, y) { if (s.fin > 0 || s.complete > 0) return; const k = swatchAt(x, y); if (k) { s.sel = k; Sfx.click(); return; } s.drag = 1; paint(cellAt(x, y)); },
     move(x, y) { if (s.drag) paint(cellAt(x, y)); },
     up() { s.drag = 0; },
-    acc() { return clamp(s.done / NM.v.goal * .9 + (s.done >= NM.v.goal ? .1 : 0) - s.miss * .02 - s.peeks * .04, 0, 1); },
+    acc() { const v = NM.v; return clamp(s.done / v.goal * .9 + (s.done >= v.goal ? .1 : 0) - s.miss * .02 - (NM.strikes || 0) * .05, 0, 1); },
     hud() { return { right: '🎨 ' + s.done + '/' + NM.v.goal }; },
     timeUp() { nmEnd(g.acc(), s.done >= NM.v.goal ? 'The gallery is full!' : 'Such lovely brushwork'); },
-    draw(c, W, H) {
-      const G = geo(W, H), t = s.t, n = s.n;
-      // reference painting in gold frame
-      const R = G.ref, rc = R.s / n; c.fillStyle = '#d4a443'; rr(c, R.x - 10, R.y - 10, R.s + 20, R.s + 20, 6); c.fill(); c.strokeStyle = '#8a6420'; c.lineWidth = 2; rr(c, R.x - 10, R.y - 10, R.s + 20, R.s + 20, 6); c.stroke(); rr(c, R.x - 4, R.y - 4, R.s + 8, R.s + 8, 3); c.stroke();
-      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { c.fillStyle = PAL[s.tgt[i][j]]; c.fillRect(R.x + j * rc, R.y + i * rc, rc + .5, rc + .5); }
-      const hide = NM.v.mem && s.show <= 0 && s.complete <= 0 && s.peek <= 0; if (hide || (NM.v.mem && s.show > 0 && s.show < .5)) { const k = hide ? 1 : 1 - s.show / .5; for (const sd of [0, 1]) { const w = R.s / 2 * k; c.fillStyle = '#b02a3a'; c.fillRect(sd ? R.x + R.s - w : R.x, R.y, w, R.s); c.strokeStyle = '#7a1a26'; c.lineWidth = 2; for (let f = 1; f < 4; f++) { const fx = sd ? R.x + R.s - w * f / 4 : R.x + w * f / 4; c.beginPath(); c.moveTo(fx, R.y); c.lineTo(fx, R.y + R.s); c.stroke(); } } if (hide) nmText(c, 'tap to peek', R.x + R.s / 2, R.y + R.s / 2, 12 * G.k, '#ffe9c8', 'center', '#5a1a20'); }
-      if (NM.v.mem && s.show > 0) { nmPill(c, R.x + R.s / 2 - 26, R.y + R.s + 12, 52, 20, '#fff3d0', '#d4a443'); nmText(c, Math.ceil(s.show) + 's', R.x + R.s / 2, R.y + R.s + 22, 12, '#8a6420', 'center'); }
-      nmText(c, '“' + s.art.n + '”', R.x + R.s / 2, R.y + R.s + (NM.v.mem && s.show > 0 ? 44 : 22), 12 * Math.min(G.k, 1.3), '#6a4a2a', 'center');
-      // easel + canvas
-      const C = G.cv, cc = C.s / n; c.strokeStyle = '#8a5a3a'; c.lineWidth = 8; c.beginPath(); c.moveTo(C.x + C.s * .2, C.y + C.s + 4); c.lineTo(C.x + C.s * .05, Math.min(H - 4, C.y + C.s + 60 * G.k)); c.moveTo(C.x + C.s * .8, C.y + C.s + 4); c.lineTo(C.x + C.s * .95, Math.min(H - 4, C.y + C.s + 60 * G.k)); c.moveTo(C.x + C.s * .5, C.y - 16); c.lineTo(C.x + C.s * .5, C.y); c.stroke(); c.fillStyle = '#a87a4e'; c.fillRect(C.x - 8, C.y + C.s, C.s + 16, 9);
-      c.fillStyle = '#fbf3e0'; c.fillRect(C.x, C.y, C.s, C.s);
-      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const v = s.cells[i][j]; if (v !== '_') { c.fillStyle = PAL[v]; c.fillRect(C.x + j * cc, C.y + i * cc, cc + .5, cc + .5); } }
-      c.strokeStyle = 'rgba(120,90,60,.35)'; c.lineWidth = 1; for (let i = 1; i < n; i++) { c.beginPath(); c.moveTo(C.x + i * cc, C.y); c.lineTo(C.x + i * cc, C.y + C.s); c.moveTo(C.x, C.y + i * cc); c.lineTo(C.x + C.s, C.y + i * cc); c.stroke(); }
-      for (const k of s.bad) { const [rq, br] = k.split(/(?=[a-z])/), [i, j] = rq.split(',').map(Number); if (s.cells[i][j] !== s.tgt[i][j] && s.cells[i][j] === br) { c.strokeStyle = 'rgba(200,40,40,.7)'; c.lineWidth = 2; c.strokeRect(C.x + j * cc + 3, C.y + i * cc + 3, cc - 6, cc - 6); } }
-      c.strokeStyle = '#8a5a3a'; c.lineWidth = 3; c.strokeRect(C.x, C.y, C.s, C.s);
-      for (const p of s.splat) { c.fillStyle = p.c; c.globalAlpha = 1 - p.t / .4; for (let k = 0; k < 5; k++) { circ(c, p.x + Math.cos(k * 1.3) * cc * .45 * (p.t / .4 + .3), p.y + Math.sin(k * 1.3) * cc * .45 * (p.t / .4 + .3), 3); c.fill(); } c.globalAlpha = 1; }
-      if (s.complete > 0) { c.strokeStyle = '#d4a443'; c.lineWidth = 6; c.strokeRect(C.x - 6, C.y - 6, C.s + 12, C.s + 12); }
-      // palette
-      const PP = G.pal; if (PP.length) { const x0 = Math.min(...PP.map(p => p.x)) - PP[0].r * 1.4, x1 = Math.max(...PP.map(p => p.x)) + PP[0].r * 1.4, y0 = Math.min(...PP.map(p => p.y)) - PP[0].r * 1.4, y1 = Math.max(...PP.map(p => p.y)) + PP[0].r * 1.4; c.fillStyle = '#e8c89a'; c.strokeStyle = '#a87a4e'; c.lineWidth = 2; rr(c, x0, y0, x1 - x0, y1 - y0, 20); c.fill(); c.stroke(); }
-      for (const p of PP) { const sel = s.brush === p.c, dish = s.dish && s.dish.c === p.c; c.fillStyle = PAL[p.c]; c.strokeStyle = sel ? '#2a2430' : 'rgba(90,60,40,.6)'; c.lineWidth = sel ? 4 : 2; circ(c, p.x, p.y, p.r * (sel ? 1.12 : 1)); c.fill(); c.stroke(); if (dish) { c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.setLineDash([4, 4]); circ(c, p.x, p.y, p.r * 1.35); c.stroke(); c.setLineDash([]); } }
-      if (NM.v.mix || !PP.some(p => p.c === s.brush)) { const bx = G.port ? G.cv.x + G.cv.s + 16 : PP[0].x - PP[0].r, by = G.port ? G.cv.y + G.cv.s * .85 : H - 26; nmText(c, 'Brush:', bx + (G.port ? 0 : -6), by, 11, '#6a4a2a', G.port ? 'left' : 'left'); c.fillStyle = PAL[s.brush]; c.strokeStyle = '#2a2430'; c.lineWidth = 2; circ(c, bx + (G.port ? 18 : 52), by + (G.port ? 22 : 0), 10); c.fill(); c.stroke(); }
-      // painter cat with beret
-      const [cx, cy] = G.cat, cs = G.port ? .55 * G.k : clamp((H - (G.ref.y + G.ref.s + 34)) / 120, .3, .5); drawCat(c, cx, cy, cs, s.cats[0], { t, mood: s.cheer > 0 ? 'happy' : s.oops > 0 ? 'nervous' : 'normal', pawUp: s.drag ? 1 : 0, tailAmp: .6 });
-      c.strokeStyle = '#8a5a3a'; c.lineWidth = 3; c.beginPath(); c.moveTo(cx - 30 * cs, cy - 70 * cs); c.lineTo(cx - 60 * cs, cy - 110 * cs); c.stroke(); c.fillStyle = PAL[s.brush]; circ(c, cx - 62 * cs, cy - 113 * cs, 5); c.fill();
-      if (G.port) { drawCat(c, W * .14, H - 14, cs * .8, s.cats[1], { t: t + 1, mood: s.cheer > 0 ? 'happy' : 'normal', tailAmp: .4 }); drawCat(c, W * .86, H - 14, cs * .8, s.cats[2], { t: t + 2, mood: s.cheer > 0 ? 'happy' : 'sleepy', tailAmp: .4 }); }
-    },
-    plan(win) {
-      const F = x => x < .05 ? { type: 'wait', ms: 15 } : { type: 'ff', s: x };
-      if (!s || s.fin > 0 || s.complete > 0 || s.show > 0) return F(s ? Math.min(.5, Math.max(s.show, s.complete) + .02) : .1);
-      const G = geo(NM.w, NM.h), C = G.cv, cc = C.s / s.n, cellPt = (i, j) => [C.x + (j + .5) * cc, C.y + (i + .5) * cc], potPt = cl => { const p = G.pal.find(q => q.c === cl); return p ? [p.x, p.y] : null; };
-      if (!win) { if (s.miss >= 10 || s.t > 14) return F(90); const i = Math.floor(Math.random() * s.n), j = Math.floor(Math.random() * s.n), wrong = G.pal.find(p => p.c !== s.tgt[i][j]); if (wrong && s.brush !== wrong.c) { const [x, y] = [wrong.x, wrong.y]; return { type: 'tap', x, y, after: 30 }; } const [x, y] = cellPt(i, j); return { type: 'tap', x, y, after: 30 }; }
-      let need = null; for (let i = 0; i < s.n && !need; i++) for (let j = 0; j < s.n; j++) if (s.cells[i][j] !== s.tgt[i][j] && s.tgt[i][j] === s.brush) { need = [i, j]; break; }
-      if (need) { const [x, y] = cellPt(...need); return { type: 'tap', x, y, after: 25 }; }
-      let col = null; for (let i = 0; i < s.n && !col; i++) for (let j = 0; j < s.n; j++) if (s.cells[i][j] !== s.tgt[i][j]) { col = s.tgt[i][j]; break; } if (!col) return F(.1);
-      const direct = potPt(col); if (direct) { if (NM.v.mix && s.dish && s.dish.c !== col && MIXES[s.dish.c + col]) return F(s.dish.t + .05); return { type: 'tap', x: direct[0], y: direct[1], after: 25 }; }
-      const pair = Object.keys(MIXES).find(k => MIXES[k] === col); if (s.dish && s.dish.c === pair[0] && s.dish.t > .3) { const p = potPt(pair[1]); return { type: 'tap', x: p[0], y: p[1], after: 25 }; }
-      if (s.dish && s.dish.t > 0 && MIXES[s.dish.c + pair[0]]) return F(s.dish.t + .05); const p = potPt(pair[0]); return { type: 'tap', x: p[0], y: p[1], after: 25 };
-    },
-    state() { return { done: s.done, goal: NM.v.goal, miss: s.miss, peeks: s.peeks, n: s.n, art: s.art.n, brush: s.brush }; }
+    draw(c, W, H) { const G = geo(W, H), t = s.t, n = s.n, v = NM.v;
+      /* target in gold frame */
+      const ts = G.ts / n; c.fillStyle = '#e0b44a'; rr(c, G.tx - 8, G.ty - 8, G.ts + 16, G.ts + 16, 8); c.fill(); c.strokeStyle = INK; c.lineWidth = 2.4; c.stroke();
+      drawGrid(c, G.tx, G.ty, ts, false, false);
+      nmText(c, '“' + s.art.n + '”', G.tx + G.ts / 2, G.ty + G.ts + 16, G.port ? 11 : 10, '#6a4a2a', 'center');
+      /* countdown ring */
+      ring(c, G.ring[0], G.ring[1], G.ringR, s.shT / v.shuf, String(Math.max(1, Math.ceil(s.shT))));
+      /* canvas */
+      const cs = G.cs, cw = cs * n; c.fillStyle = '#b8814e'; rr(c, G.ex - 10, G.ey - 10, cw + 20, cw + 20, 10); c.fill(); c.strokeStyle = INK; c.lineWidth = 3; c.stroke();
+      drawGrid(c, G.ex, G.ey, cs, true, true);
+      if (s.complete > 0) { c.strokeStyle = '#d4a443'; c.lineWidth = 5; c.strokeRect(G.ex - 5, G.ey - 5, cw + 10, cw + 10); }
+      /* palette tray */
+      const P = []; for (let i = 0; i < 10; i++) P.push(G.pal(i)); const x0 = Math.min(...P.map(p => p[0])) - G.sw / 2 - 6, x1 = Math.max(...P.map(p => p[0])) + G.sw / 2 + 6, y0 = Math.min(...P.map(p => p[1])) - G.sw / 2 - 6, y1 = Math.max(...P.map(p => p[1])) + G.sw / 2 + 6;
+      if (G.port) { c.fillStyle = '#e8c89a'; c.strokeStyle = '#a87a4e'; c.lineWidth = 2; rr(c, 4, y0, W - 8, y1 - y0, 16); c.fill(); c.stroke(); }
+      else { c.fillStyle = '#e8c89a'; c.strokeStyle = '#a87a4e'; c.lineWidth = 2; rr(c, x0, y0, x1 - x0, y1 - y0, 16); c.fill(); c.stroke(); }
+      const e = s.anim > 0 ? 1 - Math.pow(1 - (1 - s.anim / SH), 3) : 1;
+      const order = KEYS.slice().sort((a, b) => (a === s.sel) - (b === s.sel));
+      for (const k of order) { let [sx, sy] = slotPos(G, s.order, k); if (s.anim > 0 && s.prev) { const [px, py] = slotPos(G, s.prev, k); sx = px + (sx - px) * e; sy = py + (sy - py) * e; } swatch(c, sx, sy, G.sw * .92, k, k === s.sel); }
+      /* painter cat */
+      if (G.port && G.tx + G.ts + 70 < W - 50) { const cx = G.tx + G.ts + (W - 50 - G.tx - G.ts) * .35 + 30, cy = G.ty + G.ts; drawCat(c, cx, cy + 6, clamp(G.ts / 110, .45, .8), s.cats[0], { t, mood: s.cheer > 0 ? 'happy' : s.oops > 0 ? 'nervous' : 'normal', outfit: 'beret', pawUp: s.drag ? 1 : 0, tailAmp: .6 }); }
+      else if (!G.port) { const cy = H - 4, space = G.ey + cw - (G.ty + G.ts + 20); if (space > 70) drawCat(c, G.tx + G.ts / 2, cy, clamp(space / 150, .3, .55), s.cats[0], { t, mood: s.cheer > 0 ? 'happy' : s.oops > 0 ? 'nervous' : 'normal', outfit: 'beret', tailAmp: .6 }); } },
+    plan(win) { const F = x => x < .05 ? { type: 'wait', ms: 15 } : { type: 'ff', s: x }; if (!s || s.fin > 0 || s.complete > 0) return F(.1);
+      const G = geo(NM.w, NM.h), cs = G.cs;
+      if (!win) { const cells = []; for (let i = 0; i < s.n; i++) for (let j = 0; j < s.n; j++) if (s.cells[i][j] === null) cells.push([i, j]); if (!cells.length) return F(.1); const [i, j] = cells[Math.floor(Math.random() * cells.length)]; const wrong = KEYS.filter(k => k !== s.tgt[i][j]); const k = wrong[Math.floor(Math.random() * wrong.length)];
+        if (s.sel !== k) { const [x, y] = slotPos(G, s.order, k); return wkTap(x, y, 25); } return wkTap(G.ex + (j + .5) * cs, G.ey + (i + .5) * cs, 25); }
+      let need = null, any = null; for (let i = 0; i < s.n; i++) for (let j = 0; j < s.n; j++) if (s.cells[i][j] !== s.tgt[i][j]) { if (!any) any = [i, j]; if (!need && s.tgt[i][j] === s.sel) need = [i, j]; }
+      if (need) return wkTap(G.ex + (need[1] + .5) * cs, G.ey + (need[0] + .5) * cs, 18);
+      if (!any) return F(.1); const k = s.tgt[any[0]][any[1]]; const [x, y] = slotPos(G, s.order, k); return wkTap(x, y, 20); },
+    shot(m) { const n = s.n; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (i < n * .55 || (i === Math.floor(n * .55) && j < n * .4)) s.cells[i][j] = s.tgt[i][j]; if (m === 'bad') { s.cells[n - 3][2] = 'p' === s.tgt[n - 3][2] ? 'b' : 'p'; s.bad[(n - 3) + ',2'] = 1; s.cells[n - 3][3] = 'k' === s.tgt[n - 3][3] ? 'y' : 'k'; s.bad[(n - 3) + ',3'] = 1; NM.strikes = 2; } if (m === 'shuffle') { shuffle(); s.anim = SH * .5; } },
+    state() { let ok = 0; for (let i = 0; i < s.n; i++) for (let j = 0; j < s.n; j++) if (s.cells[i][j] === s.tgt[i][j]) ok++; return { done: s.done, goal: NM.v.goal, n: s.n, art: s.art.n, ok, miss: s.miss, sel: s.sel, strikes: NM.strikes || 0, shT: +s.shT.toFixed(2) }; }
   };
   return g;
 })());
@@ -19262,7 +19257,7 @@ wgAdd('lodge_fish', (() => {
 })());
 
 /* ---------- Global rule: 3 wrong inputs = out (right/wrong-input games) ---------- */
-const STRIKE_IDS = ['egypt', 'diner', 'forest', 'tokyo', 'lodge_cocoa', 'home_bird', 'home_boxfort', 'home_bath', 'beach_dive', 'tokyo_origami', 'tokyo_train', 'forest_owl', 'forest_acorn', 'forest_leaf', 'forest_river', 'egypt_sphinx', 'neon_taxi', 'space_star', 'diner_burger', 'paris_mime', 'tokyo_lantern'];
+const STRIKE_IDS = ['egypt', 'diner', 'forest', 'tokyo', 'lodge_cocoa', 'home_bird', 'home_boxfort', 'home_bath', 'beach_dive', 'tokyo_origami', 'tokyo_train', 'forest_owl', 'forest_acorn', 'forest_leaf', 'forest_river', 'egypt_sphinx', 'neon_taxi', 'space_star', 'diner_burger', 'paris_mime', 'tokyo_lantern', 'paris_paint'];
 function wkStrike(x, y) {
   if (!NM.active || NM.phase !== 'play' || !NM.g || !NM.g.strikes) return false;
   NM.strikes = (NM.strikes || 0) + 1; NM.strikeAt = NM.age;
