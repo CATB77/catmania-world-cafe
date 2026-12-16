@@ -18845,10 +18845,10 @@ wgAdd('paris_waiter', (() => {
     { name: 'Busy Bistro', d: 0, desc: 'Customers scoot their chairs out and bump you! Watch for the "!" and steady the tower.', sizes: [6, 7, 8, 10, 12], dist: .3, walk: .2, bumps: 1 },
     { name: 'Cobblestone Terrace', d: 0, desc: 'Bumpy cobblestones jiggle the tower with every step.', sizes: [6, 7, 8, 10, 12], dist: .6, walk: .19 },
     { name: 'Windy Terrace', d: 0, desc: 'Gusts of wind push the tall towers. The arrow shows which way!', sizes: [6, 7, 8, 10, 12], dist: .3, walk: .19, wind: 1 },
-    { name: 'Tall Orders', d: 0, desc: 'The hungriest customers ever: sky-high towers of food for all five tables!', sizes: [9, 11, 12, 14, 16], dist: .34, walk: .2 }
+    { name: 'Tall Orders', d: 0, desc: 'The hungriest customers ever: sky-high towers of food for all five tables!', sizes: [8, 9, 11, 12, 14], dist: .32, walk: .2 }
   ];
   let s = null;
-  function newOrder() { s.lostNow = 0; const v = NM.v, n = v.sizes[s.done]; s.items = Array.from({ length: n }, (_, i) => i === 0 ? 'plates' : POOL[Math.floor(Math.random() * (POOL.length - 1))]); s.x = 0; s.wx = 0; s.a = 0; s.w = 0; s.pc = s.items.map(() => ({ o: 0, v: 0, ln: 0, lw: 0 })); s.order0 = n; s.bias = (Math.random() < .5 ? -1 : 1) * nmRand(.28, .45);   /* each order leans a little one way, so doing nothing eventually topples */ s.tbl = s.tord[s.done]; s.ph = 'walk'; s.bmp = v.bumps ? { at: nmRand(.25, .6), done: 0, warn: 0 } : null; }
+  function newOrder() { s.lostNow = 0; const v = NM.v, n = v.sizes[s.done]; s.items = Array.from({ length: n }, (_, i) => i === 0 ? 'plates' : POOL[Math.floor(Math.random() * (POOL.length - 1))]); s.x = 0; s.wx = 0; s.a = 0; s.w = 0; s.pc = s.items.map(() => ({ o: 0, v: 0, ln: 0, lw: 0 })); s.stepN = -1; s.order0 = n; s.bias = (Math.random() < .5 ? -1 : 1) * nmRand(.28, .45);   /* each order leans a little one way, so doing nothing eventually topples */ s.tbl = s.tord[s.done]; s.ph = 'walk'; s.bmp = v.bumps ? { at: nmRand(.25, .6), done: 0, warn: 0 } : null; }
   function geo(W, H) { const G = wkGeo(W, H), bar = wkBar(G, 2, 2), fy = bar.y0 - (G.port ? 14 : 6), k = G.port ? clamp((fy - G.top) / 420, .7, 1.6) : clamp((fy - G.top) / 230, .55, 1.05);
     const magR = G.port ? clamp(28 * Math.min(k, 1.15), 22, 34) : clamp(Math.min(H * .12, W * .07), 16, 24);
     const mag = { R: magR, x: clamp(G.port ? 52 * Math.min(k, 1.2) : magR + 8, magR + 4, W * .3), y: clamp(G.top + magR + (G.port ? 2 : 0), 32 + magR, fy - magR - 8) };
@@ -18883,7 +18883,8 @@ wgAdd('paris_waiter', (() => {
   /* v2 balance: the tray itself is lightly self-righting (breathing room); the challenge is the per-item stack.
      Each stacked piece has its own offset o (item-scale px), velocity v, lean ln (rad, relative to the piece below) and lw. */
   const TIP = .55;                                   // tray tilt that spills (was .42)
-  const PHYS = { tallK: 4.6, traySpring: 1.2, trayDamp: 1.6, K: 26, C: 5.5, g: 34, KL: 48, CL: 7, gL: 16, inert: 9, inertL: .35, lev: .5, slip: 11, lmax: .5 };
+  const SOFT = { cake: 1, pie: 1, soup: 1, shake: 1 };   /* soft / wobbly items jiggle extra */
+  const PHYS = { tallK: 4.6, traySpring: 1.2, trayDamp: 1.6, K: 23, C: 4.0, g: 34, KL: 42, CL: 5.4, /* jiggle: softer springs + lower damping so each item keeps oscillating */ gL: 16, inert: 9, inertL: .35, lev: .5, slip: 11, lmax: .5 };
   const CTL = { tap: .16, hold: 1.0 };               // was tap .42 / hold 2.4  → gentler left/right
   const DEAD = .10;                                  // forgiving dead zone: small wobble under 10% of the limit is left alone
   function wob() { let m = Math.abs(s.a) / TIP; if (s.pc) for (const p of s.pc) m = Math.max(m, Math.abs(p.o) / PHYS.slip, Math.abs(p.ln) / PHYS.lmax); return m; }
@@ -19051,7 +19052,7 @@ wgAdd('paris_waiter', (() => {
     if (s.ph !== 'spill') {
       c.save(); c.translate(tx, ty); c.rotate(a); c.fillStyle = '#c8c8d8'; ell(c, 0, 0, tw, 4 * k); c.fill(); c.strokeStyle = '#7a7a8a'; c.lineWidth = 2; c.stroke(); c.fillStyle = '#e8e8f0'; ell(c, -8 * k, -1.5 * k, 14 * k, 1.6 * k); c.fill();
       // per-item stack: each piece carries its own offset and lean relative to the piece below
-      s.items.forEach((it, i) => { const p = s.pc[i] || { o: 0, ln: 0 }; c.translate(p.o * sc, 0); c.rotate(p.ln); itemDraw(c, it, -2 * k, sc); c.translate(0, -IH[it] * sc * .84); });
+      s.items.forEach((it, i) => { const p = s.pc[i] || { o: 0, ln: 0, v: 0, lw: 0 }; c.translate(p.o * sc, 0); c.rotate(p.ln); const amp = (SOFT[it] ? .02 : .011) * (1 + .12 * i), sq = clamp((p.v * .6 + p.lw * 6) * amp, -.22, .22); c.save(); c.translate(0, -1 * sc); c.scale(1 + sq, 1 - sq); c.translate(0, 1 * sc); itemDraw(c, it, -2 * k, sc); c.restore(); c.translate(0, -IH[it] * sc * .84); });
       c.restore();
       paw(c, left.x, left.y, 3.9 * k, a - .4, L); paw(c, right.x, right.y, 3.9 * k, a + .4, L);
     }
@@ -19109,6 +19110,7 @@ wgAdd('paris_waiter', (() => {
       const w0 = s.w;
       s.w += ((-PHYS.traySpring + PHYS.tallK * towerFrac()) * Math.sin(s.a) + d * .7) * dt; s.w *= 1 - PHYS.trayDamp * dt; s.a += s.w * dt;
       const dw = s.w - w0;                                   // change of tray angular velocity = tray "acceleration" felt by the stack
+      s.stepPh = (s.stepPh || 0) + dt * 8; if (Math.floor(s.stepPh / Math.PI) !== s.stepN) { s.stepN = Math.floor(s.stepPh / Math.PI); if (s.pc) for (let i = 0; i < s.pc.length; i++) { const p = s.pc[i], j = nmRand(-1, 1) * (.3 + .1 * i) * (SOFT[s.items[i]] ? 1.5 : 1); p.v += j; p.lw += j * .05; } }   /* small random jostle from each step */
       stepStack(dt, dw);
       if (Math.abs(s.a) > TIP) { doSpill(G, 0); return; }
       for (let i = s.pc.length - 1; i >= 0; i--) { const p = s.pc[i]; if (Math.abs(p.o) > PHYS.slip || Math.abs(p.ln) > PHYS.lmax) { if (i === 0 || (s.lostNow || 0) + 1 > Math.floor(s.order0 / 2)) { doSpill(G, i === 0 ? 0 : i); return; } dropOne(G, i); break; } }
