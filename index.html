@@ -14694,11 +14694,11 @@ wgAdd('home_boxfort', (() => {
 wgAdd('home_yarn', (() => {
   const COLS = ['#e0484e', '#3f78d0', '#f2a33a', '#5fb85a', '#b06ad8'];
   const VARS = [
-    { name: 'Loose Knot', d: 0, desc: 'Grab the loose end and trace it along the yarn to wind it into a ball. Stay ahead of the kitten!', n: 2, len: 150, turn: 1, cat: 220, cats: 1 },
-    { name: 'Long Strands', d: 0, desc: 'Three long, winding strands. Keep your finger on the yarn through every loop!', n: 3, len: 215, turn: 1.1, cat: 256, cats: 1 },
-    { name: 'Zoomies', d: 0, desc: 'The kitten has the zoomies and runs much faster after your yarn ball!', n: 3, len: 175, turn: 1.1, cat: 391, cats: 1 },
-    { name: 'Two Kittens', d: 0, desc: 'Two kittens chase your yarn ball, and the knot has extra crossings!', n: 3, len: 195, turn: 1.55, cat: 282, cats: 2 },
-    { name: 'Rolling Knot', d: 0, desc: 'The whole knot rolls around the rug while you trace it!', n: 3, len: 185, turn: 1.25, cat: 290, cats: 1, roll: 1 }
+    { name: 'Loose Knot', d: 0, desc: 'Grab the loose end and trace it along the yarn to wind it into a ball. Stay ahead of the kitten!', n: 2, len: 150, turn: 1, cat: 176, cats: 1 },
+    { name: 'Long Strands', d: 0, desc: 'Three long, winding strands. Keep your finger on the yarn through every loop!', n: 3, len: 215, turn: 1.1, cat: 205, cats: 1 },
+    { name: 'Zoomies', d: 0, desc: 'The kitten has the zoomies and runs much faster after your yarn ball!', n: 3, len: 175, turn: 1.1, cat: 313, cats: 1 },
+    { name: 'Two Kittens', d: 0, desc: 'Two kittens chase your yarn ball, and the knot has extra crossings!', n: 3, len: 195, turn: 1.55, cat: 226, cats: 2 },
+    { name: 'Rolling Knot', d: 0, desc: 'The whole knot rolls around the rug while you trace it!', n: 3, len: 185, turn: 1.25, cat: 232, cats: 1, roll: 1 }
   ];
   let s = null;
   function geo(W, H) { const G = wkGeo(W, H); const r = { x: G.port ? 26 : W * .1, y: G.top + 24 * G.k, w: G.port ? W - 52 : W * .8, h: H - G.top - 24 * G.k - (G.port ? 40 : 18) * G.k }; return Object.assign(G, { r }); }
@@ -18885,13 +18885,27 @@ wgAdd('paris_eiffel', (() => {
           c.save(); c.translate(x, yy); c.rotate(Math.sin(t * 2 + i) * .15); c.fillStyle = '#e8a64a'; c.strokeStyle = '#8a5420'; c.lineWidth = 1.5; for (let q = -2; q <= 2; q++) { ell(c, q * 4.5 * k, Math.abs(q) * 1.8 * k, (7 - Math.abs(q) * 1.4) * k, (6 - Math.abs(q)) * k); c.fill(); c.stroke(); } c.fillStyle = 'rgba(255,240,200,.6)'; ell(c, -2 * k, -3 * k, 4 * k, 1.6 * k); c.fill(); c.restore(); } }
       if (s.puff) { const y = Y(s.puff.i), sd = s.puff.to === 'L' ? -1 : 1; c.fillStyle = 'rgba(255,255,255,' + (s.puff.t / .6 * .8) + ')'; for (let q = 0; q < 4; q++) { circ(c, G.cx - sd * (hw(G, s.puff.i) + 30 + q * 18) * k * (1.4 - s.puff.t), y - 6 + Math.sin(q) * 6, 10 * k); c.fill(); } c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 2; for (let q = 0; q < 4; q++) { const yy = y - 30 + q * 14, xx = (1 - s.puff.t / .6) * W; c.beginPath(); c.moveTo(sd > 0 ? xx - 60 : W - xx + 60, yy); c.lineTo(sd > 0 ? xx : W - xx, yy); c.stroke(); } }
       // ---- climbing cat: paw over paw ----
-      const sd = s.side === 'L' ? -1 : 1, hp = s.hop > 0 ? s.hop / HOP : 0, bo = s.bounce > 0 ? Math.sin(s.bounce / .45 * Math.PI) * 16 * k : 0, cs = .5 * k * (G.port ? 1.1 : .9), cx = G.cx + sd * (hw(G, s.cur) + 8 * k), cyy = Y(s.cur) - Math.sin(hp * Math.PI) * 10 * k - bo + 4 * k;
+      const sd = s.side === 'L' ? -1 : 1, cx0 = sd * 36 * (.5 * k * (G.port ? 1.1 : .9)) * ((catLook(s.cat).big) || 1), hp = s.hop > 0 ? s.hop / HOP : 0, bo = s.bounce > 0 ? Math.sin(s.bounce / .45 * Math.PI) * 16 * k : 0, cs = .5 * k * (G.port ? 1.1 : .9), cx = G.cx + sd * hw(G, s.cur) + cx0, cyy = Y(s.cur) - Math.sin(hp * Math.PI) * 10 * k - bo + 4 * k;
       const blink = s.inv > 0 && s.stun <= 0 && Math.floor(t * 14) % 2;
       c.save(); if (blink) c.globalAlpha = .55; c.translate(cx, cyy); c.scale(-sd, 1); if (s.dizzy > 0) c.rotate(Math.sin(t * 24) * .14 * Math.min(1, s.dizzy));
       drawCat(c, 0, 0, cs, s.cat, { t, mood: s.stun > 0 ? 'struggle' : s.cheer > 0 ? 'happy' : s.munch > 0 ? 'eat' : s.stam < .25 ? 'nervous' : 'normal', pawUp: 0, tailAmp: .9, noShadow: true, headRot: -.08 });
-      // arms reaching to the lattice: one paw high, one low, swapping each step
-      const Lk = catLook(s.cat), up = s.paw ? 1 - hp : hp, sh = [-6 * cs, -62 * cs], gx = 34 * cs;
-      for (const which of [0, 1]) { const high = which === 0 ? up : 1 - up, py = -(48 + 58 * high) * cs, px = gx - 4 * cs * which; c.strokeStyle = Lk.stroke; c.lineWidth = 13 * cs + 2; c.lineCap = 'round'; c.beginPath(); c.moveTo(sh[0], sh[1] + which * 6 * cs); c.quadraticCurveTo(px * .5, (sh[1] + py) / 2 - 10 * cs, px, py); c.stroke(); c.strokeStyle = Lk.body; c.lineWidth = 13 * cs - 1; c.stroke(); c.fillStyle = Lk.chest; c.strokeStyle = Lk.stroke; c.lineWidth = 1.6; ell(c, px + 2 * cs, py, 8 * cs, 7 * cs); c.fill(); c.stroke(); }
+      /* paw-over-paw arms in front of the body: rooted at the shoulders on the chest (below the chin), reaching out to the lattice leg.
+         The cat stands far enough out that the leg is clear of the head, so the arms never cross the face. */
+      const Lk = catLook(s.cat), kB = cs * (Lk.big || 1), up = s.paw ? 1 - hp : hp, legX = 36 * kB, wob = s.dizzy > 0 ? Math.sin(t * 18) * 1.6 * kB : 0;
+      const arms = [];
+      for (const which of [0, 1]) { const high = which === 0 ? up : 1 - up, far = which === 1;
+        const S0 = [(far ? 7 : 13) * kB, (far ? -36 : -39) * kB];
+        const P = [legX + (far ? -1 : 1.5) * kB - (s.stun > 0 ? 5 * kB : 0), -(46 + 40 * high) * kB + (s.stun > 0 ? 12 * kB : 0) + (far ? 0 : wob)];
+        const E = [(S0[0] + P[0]) / 2 + (far ? -1 : 3) * kB, (S0[1] + P[1]) / 2 + 4 * kB];
+        arms.push({ S0, P, E, far }); }
+      arms.sort((a, b) => (b.far ? 1 : 0) - (a.far ? 1 : 0));
+      c.lineCap = 'round'; c.lineJoin = 'round';
+      for (const A of arms) { const { S0, P, E } = A;
+        const path = () => { c.beginPath(); c.moveTo(S0[0], S0[1]); c.quadraticCurveTo(E[0], E[1], P[0], P[1]); };
+        c.strokeStyle = Lk.stroke; c.lineWidth = 9.5 * kB; path(); c.stroke();
+        c.strokeStyle = A.far ? mix(Lk.body, Lk.stroke, .16) : Lk.body; c.lineWidth = 6.8 * kB; path(); c.stroke();
+        c.fillStyle = A.far ? mix(Lk.chest, Lk.stroke, .12) : Lk.chest; c.strokeStyle = Lk.stroke; c.lineWidth = 1.5; ell(c, P[0], P[1], 6 * kB, 5.2 * kB); c.fill(); c.stroke();
+        c.lineWidth = 1; c.beginPath(); c.moveTo(P[0] - 1.5 * kB, P[1] - 4.4 * kB); c.lineTo(P[0] - 1.1 * kB, P[1] - 1.4 * kB); c.moveTo(P[0] + 1.7 * kB, P[1] - 4.4 * kB); c.lineTo(P[0] + 1.3 * kB, P[1] - 1.4 * kB); c.stroke(); }
       if (s.munch > 0) { c.save(); c.translate(14 * cs, -64 * cs); c.fillStyle = '#e8a64a'; c.strokeStyle = '#8a5420'; c.lineWidth = 1.2; ell(c, 0, 0, 9 * cs, 6 * cs); c.fill(); c.stroke(); c.restore(); }
       c.restore();
       if (s.dizzy > 0) for (let q = 0; q < 4; q++) { const a = t * 7 + q * 1.57; nmText(c, '★', cx + Math.cos(a) * 22 * k, cyy - 112 * cs + Math.sin(a) * 7 * k, 13 * k, '#ffd36a', 'center', '#8a6420'); }
@@ -19382,8 +19396,13 @@ wgAdd('lodge_slalom', (() => {
       if (!s.air) { const gg = segAt(s.x), prevX = s.x; s.x += spd * dt; s.hop = Math.max(0, s.hop - dt); s.duck = Math.max(0, s.duck - dt);
         /* launch at the lip */
         const lipSeg = s.segs.find(q => prevX < q.lip && s.x >= q.lip && !q.jumped);
-        if (lipSeg && s.crash <= 0) { lipSeg.jumped = 1; const a = Math.atan(SK), vy = Math.sqrt(2 * G0 * lipSeg.apex); s.air = lipSeg; s.vx = spd * .92; s.vy = vy; s.y = lipSeg.lipY; s.rot = a; s.trick = null; s.queue = []; s.peakH = 0; s.hop = 0; s.duck = 0; Sfx.tone(300, .14, 'triangle', .04, 760); NM.msg = 'Big air! Do tricks!'; }
-        else { if (lipSeg) lipSeg.jumped = 1; s.y = ground(s.x); if (!s.hop) s.rot += wrap(slope(s.x) - s.rot) * Math.min(1, dt * 14); if (s.x > gg.end - 5 && gg.i === s.segs.length - 1 && !s.air) {} }
+        if (lipSeg) { lipSeg.jumped = 1; lipSeg.launched = 1; s.crash = 0; /* always launch at the lip, even while still tumbling from a wipe-out */
+          const ang = Math.atan(SK), vy = Math.sqrt(2 * G0 * lipSeg.apex); s.air = lipSeg; s.vx = spd * .92; s.vy = vy; s.y = lipSeg.lipY; s.rot = ang; s.trick = null; s.queue = []; s.peakH = 0; s.hop = 0; s.duck = 0; Sfx.tone(300, .14, 'triangle', .04, 760); NM.msg = 'Big air! Do tricks!'; }
+        else { s.y = ground(s.x); if (!s.hop) s.rot += wrap(slope(s.x) - s.rot) * Math.min(1, dt * 14);
+          /* safety net: a lip that was crossed without launching (e.g. a very large frame step) still launches while the cat is just past it */
+          const missed = s.segs.find(q => q.jumped && !q.launched && s.x >= q.lip && s.x < q.lip + 60);
+          if (missed) { missed.launched = 1; s.crash = 0; const vy = Math.sqrt(2 * G0 * missed.apex); s.air = missed; s.vx = spd * .92; s.vy = vy; s.y = Math.max(s.y, missed.lipY); s.trick = null; s.queue = []; s.peakH = 0; NM.msg = 'Big air! Do tricks!'; } }
+
         /* obstacles */
         for (const o of s.obs) if (!o.hit && !o.ok && s.x > o.x - 26 && s.x < o.x + 80) { const hopH = s.hop > 0 ? Math.sin((1 - s.hop / HOP) * Math.PI) * 70 : 0;
           const clear = o.duck ? s.duck > 0 : ((s.hop > 0 && hopH > 12) || s.duck > 0 && o.kind === 'penguin');
