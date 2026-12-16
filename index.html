@@ -16600,6 +16600,21 @@ wgAdd('egypt_mummy', (() => {
   const SPT = .9; /* one full turn of the turntable */
   /* back of the head for the turned-away view: fur covers the face, ears stay */
   function backHead(c, x, y, sc, cat) { const L = catLook(cat), k = sc * L.big, R = L.headR; c.save(); c.translate(x, y); c.scale(k, k); c.fillStyle = L.body; c.strokeStyle = L.stroke || '#2a2026'; c.lineWidth = 1.8; ell(c, 0, -72, R * .98, R * .9); c.fill(); c.stroke(); c.fillStyle = 'rgba(60,40,30,.16)'; ell(c, 0, -72 + R * .38, R * .8, R * .42); c.fill(); c.strokeStyle = 'rgba(60,40,30,.35)'; c.lineWidth = 1.4; for (const d of [-.3, 0, .3]) { c.beginPath(); c.moveTo(d * R, -72 - R * .7); c.quadraticCurveTo(d * R * 1.3, -72 - R * .3, d * R * .9, -72); c.stroke(); } c.restore(); }
+  /* cat silhouette (body, head, ears, legs, tail) in mummy draw coords — used to clip bandages so they hug the outline */
+  function silPath(c, cx, cy, cs, cat, tailSide, shrink) { const L = catLook(cat), k = cs * L.big * shrink;
+    const E = (x, y, rx, ry) => { c.moveTo(cx + (x + rx) * k, cy + y * k); c.ellipse(cx + x * k, cy + y * k, rx * k, ry * k, 0, 0, Math.PI * 2); };
+    c.beginPath();
+    E(0, -L.bodyRY, L.bodyRX + 1, L.bodyRY + 1);
+    E(0, -72, L.headR * (L.chubby ? 1.1 : 1) + 1, L.headR * .92 + 1);
+    for (const sd of [-1, 1]) { const bx1 = sd * L.headR * .92, by1 = -72 - L.headR * .25, bx2 = sd * L.headR * .18, by2 = -72 - L.headR * .86, tx = sd * (L.headR * .8 + (L.earSpread || 0)), ty = -72 - L.headR - L.ear * .75;
+      c.moveTo(cx + bx1 * k, cy + by1 * k); c.lineTo(cx + tx * k, cy + ty * k); c.lineTo(cx + bx2 * k, cy + by2 * k); c.closePath(); }
+    for (const sd of [-1, 1]) { c.rect(cx + (sd * 10 - 5.5) * k, cy - 21 * k, 11 * k, 22 * k); }
+    /* tail curling out to the right */
+    { const hw2 = (L.hairless ? 5 : (L.fluffy ? (L.tufts ? 16 : 13) : 8)) / 2 + 1.5, P = u => { const m = 1 - u; return [18 + 3 * m * m * u * 28 + 3 * m * u * u * 34 + u * u * u * 20, -10 + 3 * m * m * u * -2 + 3 * m * u * u * -30 + u * u * u * -48]; };
+      const L1 = [], L2 = []; for (let i = 0; i <= 12; i++) { const u = i / 12, [x, y] = P(u), [x2, y2] = P(Math.min(1, u + .01)), [x0, y0] = P(Math.max(0, u - .01)), dx = x2 - x0, dy = y2 - y0, d = Math.hypot(dx, dy) || 1, nx = -dy / d, ny = dx / d; L1.push([x + nx * hw2, y + ny * hw2]); L2.push([x - nx * hw2, y - ny * hw2]); }
+      c.moveTo(cx + L1[0][0] * k, cy + L1[0][1] * k); for (const [x, y] of L1) c.lineTo(cx + x * k, cy + y * k); for (const [x, y] of L2.reverse()) c.lineTo(cx + x * k, cy + y * k); c.closePath(); }
+    const ts = tailSide || 1; c.moveTo(cx + ts * 26 * k, cy - 4 * k); c.quadraticCurveTo(cx + ts * 52 * k, cy - 6 * k, cx + ts * 54 * k, cy - 34 * k); c.lineTo(cx + ts * 46 * k, cy - 34 * k); c.quadraticCurveTo(cx + ts * 44 * k, cy - 14 * k, cx + ts * 26 * k, cy - 14 * k); c.closePath();
+  }
   const LIN = '#f3e9d2', LIN2 = '#e8dcbe', INK = '#4a3424';
   function bandStep(G) { return .82 / (NM.v.bands - 1) * 112 * G.cs; }
   /* SPIN buttons sit below / beside the turntable, never over the cat */
@@ -16705,17 +16720,22 @@ wgAdd('egypt_mummy', (() => {
       /* the turntable really turns the cat: x-squash through side view to the back and round to the front again */
       const spP = sp ? clamp(sp.t / SPT, 0, 1) : 0, ang = sp ? spP * spP * (3 - 2 * spP) * Math.PI * 2 * sp.dir : 0, csx = Math.cos(ang), back = csx < 0;
       c.save(); c.translate(cx, 0); c.scale(Math.max(.16, Math.abs(csx)), 1); c.translate(-cx, 0);
+      const tight = 1 - .035 * Math.min(1, s.wraps.length / Math.max(1, v.bands));   /* the outline shrinks a little as layers tighten */
+      c.save(); c.translate(cx, cy); c.scale(tight, tight); c.translate(-cx, -cy);
       drawCat(c, cx, cy, G.cs, s.cat, { headDx: Math.sin(ang) * 9, lookX: Math.sin(ang), t, mood: wrapped ? 'bliss' : s.oops > 0 ? 'nervous' : s.band >= v.bands - 2 ? 'happy' : 'normal', noShadow: true, tailAmp: wrapped ? .1 : .35, earsFlat: s.oops > 0, breath: Math.sin(t * 2) * .03, shakeX: s.oops > 0 ? Math.sin(t * 40) * 2 : 0 });
       if (back) backHead(c, cx, cy, G.cs, s.cat);
       /* bandages: bottom first so each higher wrap overlaps the one below (spiral) */
-      const th = bandStep(G) * 1.12, k = Math.max(1, G.cs * .6);
-      for (const w of s.wraps) { const y = bandY(G, w.i) + w.off * G.cs * .5, hw = halfW(G, w.i) + 4 * G.cs, tl = (w.i % 2 ? .1 : -.08) + w.slope * .5; c.save(); c.globalAlpha = .2; strip(c, cx, y + th * .22, hw, tl, th, '#3a2614', k); c.restore(); strip(c, cx, y, hw, tl, th, w.i % 3 === 1 ? LIN2 : LIN, k); }
-      if (s.lz) { const lz = s.lz, y = bandY(G, lz.i) + lz.off * G.cs * .5, hw = halfW(G, lz.i) + 4 * G.cs, tl = (lz.i % 2 ? .1 : -.08) + lz.slope * .5, p = sp && !sp.idle ? clamp(sp.t / SPT, 0, 1) : 0, sd = lz.side;
+      c.restore();
+      const th = bandStep(G) * 1.6, k = Math.max(1, G.cs * .6);   /* thinner strips */
+      c.save(); silPath(c, cx, cy, G.cs, s.cat, 1, tight); c.clip();   /* bandages hug the silhouette: nothing floats past the outline */
+      for (const w of s.wraps) { const y = bandY(G, w.i) + w.off * G.cs * .5, hw = halfW(G, w.i) + 1 * G.cs, tl = (w.i % 2 ? .1 : -.08) + w.slope * .5; c.save(); c.globalAlpha = .2; strip(c, cx, y + th * .22, hw, tl, th, '#3a2614', k); c.restore(); strip(c, cx, y, hw, tl, th, w.i % 3 === 1 ? LIN2 : LIN, k); c.save(); c.globalAlpha = .28; c.fillStyle = '#6e4824'; c.fillRect(cx - 70 * G.cs, y + th * .5 - 1.2 * G.cs, 140 * G.cs, 2.2 * G.cs); c.restore(); }
+      if (s.lz) { const lz = s.lz, y = bandY(G, lz.i) + lz.off * G.cs * .5, hw = halfW(G, lz.i) + 1 * G.cs, tl = (lz.i % 2 ? .1 : -.08) + lz.slope * .5, p = sp && !sp.idle ? clamp(sp.t / SPT, 0, 1) : 0, sd = lz.side;
         strip(c, cx, y, hw, tl, th, LIN, k);
         if (p < .45) tail(c, cx + sd * hw * .97, y + tl * hw * sd + th * .05, sd, th * .62, hw * .62 * (1 - p / .45) + 2, s.t, k);
         else { const q2 = (p - .45) / .55, a = -sd, b = -sd + sd * 2 * q2; strip(c, cx, y - th * .18, hw, tl, th * .8, LIN2, k, Math.min(a, b), Math.max(a, b)); } }
       if (sp) { c.strokeStyle = 'rgba(90,60,30,.45)'; c.lineWidth = 3 * k; c.lineCap = 'round'; const hw0 = 48 * G.cs; for (const sd of [-1, 1]) for (let q = 0; q < 3; q++) { const yy = cy - (22 + q * 26) * G.cs; c.beginPath(); if (sd > 0) c.arc(cx + hw0, yy, 10 * G.cs, -.9, .9); else c.arc(cx - hw0, yy, 10 * G.cs, Math.PI - .9, Math.PI + .9); c.stroke(); } }
       if (!back && (wrapped || s.band >= v.bands - 1)) { const fy = cy - 80 * G.cs; for (const sd of [-1, 1]) { c.fillStyle = '#fff'; circ(c, cx + sd * 11 * G.cs, fy, 6 * G.cs); c.fill(); c.fillStyle = '#2a2026'; circ(c, cx + sd * 11 * G.cs + 1, fy + 1, 3.6 * G.cs); c.fill(); c.fillStyle = '#fff'; circ(c, cx + sd * 11 * G.cs - 1, fy - 1.5, 1.4 * G.cs); c.fill(); } }
+      c.restore();
       c.restore();
       // scarabs
       for (const sc of s.scs) { const sx = cx + sc.f * halfW(G, sc.bi) * .6, sy = bandY(G, sc.bi) - (sc.gone ? sc.gone * 120 : 0), k = Math.max(1, G.cs * .7); c.save(); c.translate(sx, sy); c.rotate(sc.gone ? sc.gone * 12 : Math.sin(t * 20) * .15); c.globalAlpha = sc.gone ? 1 - sc.gone / .6 : 1; c.fillStyle = '#2f6a8a'; c.strokeStyle = '#173a4a'; c.lineWidth = 1.6; ell(c, 0, 0, 9 * k, 7 * k); c.fill(); c.stroke(); circ(c, 9 * k, 0, 3.5 * k); c.fill(); c.beginPath(); c.moveTo(-9 * k, 0); c.lineTo(6 * k, 0); c.stroke(); for (const sd of [-1, 1]) for (let j = -1; j <= 1; j++) { c.beginPath(); c.moveTo(j * 4 * k, sd * 6 * k); c.lineTo(j * 5 * k + Math.sin(t * 30 + j) * 2, sd * 10 * k); c.stroke(); } c.restore(); }
@@ -19264,8 +19284,8 @@ wgAdd('lodge_fish', (() => {
     { name: 'Calm Pond', d: 0, desc: 'Tap to cast. When the bobber dips, hold to reel — but let go when the tension needle reaches the red!', goal: 4, band: [.32, .84], tug: .8, boots: 0, crab: 0, crack: 0, lanes: 3 },
     { name: 'Busy Pond', d: 0, desc: 'Stronger fish tug harder. Keep the needle in the green band.', goal: 5, band: [.34, .8], tug: 1, boots: 0, crab: 0, crack: 0, lanes: 3 },
     { name: 'Boot Bay', d: 0, desc: 'Old boots snag the hook and crabs steal the bait — reeling one in is a wrong catch!', goal: 5, band: [.34, .78], tug: 1.05, boots: 1, crab: 1, crack: 0, lanes: 3 },
-    { name: 'Cracking Ice', d: 0, desc: 'Cracks spread across the ice. A snapped line or a wrong catch is a strike.', goal: 5, band: [.36, .76], tug: 1.15, boots: 1, crab: 1, crack: 1, lanes: 4 },
-    { name: 'Golden Depths', d: 0, desc: 'Big Golden Pike dart and pull hard, the safe band is narrow, and the ice keeps cracking.', goal: 6, band: [.4, .72], tug: 1.3, boots: 1, crab: 1, crack: 1, lanes: 4, big: 1 }
+    { name: 'Cracking Ice', d: 0, desc: 'Cracks spread across the ice. A snapped line or a wrong catch is a strike.', goal: 4, band: [.36, .76], tug: 1.15, boots: 1, crab: 1, crack: 1, lanes: 4 },
+    { name: 'Golden Depths', d: 0, desc: 'Big Golden Pike dart and pull hard, the safe band is narrow, and the ice keeps cracking.', goal: 4, band: [.4, .72], tug: 1.3, boots: 1, crab: 1, crack: 1, lanes: 4, big: 1 }
   ];
   let s = null;
   function geo(W, H) { const G = wkGeo(W, H), port = W / H < 1.2; const iy = port ? G.top + (H - G.top) * .27 : G.top + (H - G.top) * .3; const ox = port ? W * .52 : W * .46;
@@ -19288,7 +19308,7 @@ wgAdd('lodge_fish', (() => {
       if (v.crack) { s.crackT -= dt; if (s.crackT <= 0) { s.crackT = nmRand(4, 7); s.cracks.push({ x: nmRand(.05, .95), y: nmRand(.1, .9), a: Math.random() * 3, t: 0, len: nmRand(.08, .18) }); Sfx.tone(900, .05, 'square', .015, 400); } for (const c of s.cracks) c.t += dt; s.cracks = s.cracks.filter(c => c.t < 9); }
       if (s.flop) { s.flop.t += dt; if (s.flop.t > 2.2) s.flop = null; }
       if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'Fish supper for everyone!'); return; }
-      if (s.ph === 'cast') { s.pt -= dt; if (s.pt <= 0) { s.ph = 'wait'; s.pt = nmRand(1.2, 2.8); s.ripples.push({ t: 0 }); } }
+      if (s.ph === 'cast') { s.pt -= dt; if (s.pt <= 0) { s.ph = 'wait'; s.pt = nmRand(.9, 2.0); s.ripples.push({ t: 0 }); } }
       else if (s.ph === 'wait') { s.pt -= dt; if (s.pt <= 0) { /* choose what bites */
           const pool = s.fish.filter(f => f.kind === 'fish'); let pick = pool[Math.floor(Math.random() * pool.length)];
           const hz = s.fish.filter(f => f.kind !== 'fish'); if (hz.length && Math.random() < .28) pick = hz[Math.floor(Math.random() * hz.length)];
@@ -19297,8 +19317,8 @@ wgAdd('lodge_fish', (() => {
       else if (s.ph === 'fight') { const F = s.bite.kind === 'fish' ? FISH[s.bite.f] : { pull: .6 };
         s.tugT -= dt; if (s.tugT <= 0) { s.tugT = nmRand(.5, 1.1) / v.tug; s.tug = Math.random() < .6 ? 1 : 0; s.dart = s.tug ? nmRand(.5, 1) : 0; }
         const pull = F.pull * v.tug; s.tapReel = Math.max(0, (s.tapReel || 0) - dt); const reeling = s.hold || s.tapReel > 0;
-        if (reeling) { s.tens += (.42 + (s.tug ? .55 * pull : .1)) * dt; s.prog += dt * (.34 - (s.tug ? .08 : 0)); }
-        else { s.tens -= (.38 + (s.tug ? .05 : .12)) * dt; s.prog -= dt * (s.tug ? .1 : .04) * pull; }
+        if (reeling) { s.tens += (.42 + (s.tug ? .55 * pull : .1)) * dt; s.prog += dt * (.52 - (s.tug ? .1 : 0)); }
+        else { s.tens -= (.38 + (s.tug ? .05 : .12)) * dt; s.prog -= dt * (s.tug ? .07 : .025) * pull; }
         s.tens = clamp(s.tens, 0, 1.05); s.prog = clamp(s.prog, 0, 1);
         const [lo, hi] = v.band;
         if (s.tens >= 1) { s.ph = 'snap'; s.pt = 1.2; s.hold = 0; s.ripples.push({ t: 0 }); strike('Snap! The line broke!', G.ox, G.iy + 20); s.bite = null; return; }
@@ -19312,7 +19332,7 @@ wgAdd('lodge_fish', (() => {
     down(x, y) { if (s.fin > 0) return; const G = geo(NM.w, NM.h);
       if (s.ph === 'idle') { s.ph = 'cast'; s.pt = .7; s.cast = 1; Sfx.tone(380, .1, 'triangle', .03, 600); NM.msg = 'Cast!'; return; }
       if (s.ph === 'bite') { const b = s.bite; s.ph = 'fight'; s.tens = (v0 => (v0[0] + v0[1]) / 2)(NM.v.band); s.prog = .12; s.slack = 0; s.tugT = .6; s.tug = 0; s.hold = 1; Sfx.tone(520, .1, 'sine', .05); NM.msg = b.kind === 'fish' ? 'Hooked! Hold to reel, keep tension green.' : 'Something heavy… hold to reel it up.'; return; }
-      if (s.ph === 'fight') { s.hold = 1; s.tapReel = .32; return; } },
+      if (s.ph === 'fight') { s.hold = 1; s.tapReel = .16; return; } },
     up() { s.hold = 0; },
     acc() { const v = NM.v; return clamp(s.caught / v.goal - (NM.strikes || 0) * .03, 0, 1); },
     hud() { return { right: '🐟 ' + s.caught + '/' + NM.v.goal }; },
@@ -19351,6 +19371,7 @@ wgAdd('lodge_fish', (() => {
         if (s.ph === 'fight' && s.bite) { const dY = G.iy + 30 * k + (1 - s.prog) * (H - G.iy - 60 * k); c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(bx, G.iy + 10); c.lineTo(G.ox, dY); c.stroke(); c.save(); c.translate(G.ox + Math.sin(t * 9) * 6 * k * (s.tug ? 1 : .3), dY); c.rotate(s.tug ? Math.sin(t * 14) * .3 : 0); c.globalAlpha = .9; if (s.bite.kind === 'fish') drawFish(c, s.bite.f, k, t, s.tug); else { c.fillStyle = s.bite.kind === 'boot' ? '#5a3e2e' : '#d8503a'; rr(c, -12 * k, -12 * k, 24 * k, 22 * k, 5); c.fill(); } c.restore(); }
         else if (['cast', 'wait', 'bite'].includes(s.ph)) { c.fillStyle = '#e0484e'; c.beginPath(); c.arc(bx, G.iy + 6 + bobDip, 6.5 * k, Math.PI, 0); c.fill(); c.fillStyle = '#ffffff'; c.beginPath(); c.arc(bx, G.iy + 6 + bobDip, 6.5 * k, 0, Math.PI); c.fill(); c.strokeStyle = '#5a2a2a'; c.lineWidth = 1.4; circ(c, bx, G.iy + 6 + bobDip, 6.5 * k); c.stroke(); c.fillStyle = '#e0484e'; c.fillRect(bx - 1.2, G.iy - 2 + bobDip, 2.4, 8 * k); }
       }
+      if (s.ph === 'bite' && s.bite) { const b = s.bite; c.save(); c.globalAlpha = .8; c.translate(G.ox + Math.sin(t * 10) * 3 * k, G.iy + 34 * k); if (b.kind === 'fish') drawFish(c, b.f, k * .9, t, true); else if (b.kind === 'boot') { c.fillStyle = '#5a3e2e'; rr(c, -8 * k, -16 * k, 11 * k, 18 * k, 3); c.fill(); rr(c, -8 * k, -2 * k, 24 * k, 8 * k, 3); c.fill(); } else { c.fillStyle = '#d8503a'; ell(c, 0, 0, 12 * k, 7 * k); c.fill(); c.strokeStyle = '#8a2a1a'; c.lineWidth = 2; for (const sd of [-1, 1]) for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(sd * 9 * k, (i - 1) * 4 * k); c.lineTo(sd * 17 * k, (i - 1) * 6 * k + Math.sin(t * 12) * 2); c.stroke(); } } c.restore(); }
       /* caught flopping on the ice */
       if (s.flop) { const f = s.flop, p = f.t, fx0 = G.ox + 62 * k, fy0 = G.iy + 4 - Math.abs(Math.sin(p * 9)) * 14 * k * Math.max(0, 1 - p / 2); c.save(); c.translate(fx0, fy0); c.rotate(Math.sin(p * 12) * .5); if (f.kind === 'fish') drawFish(c, f.f, k, t, true); else { c.fillStyle = f.kind === 'boot' ? '#5a3e2e' : '#d8503a'; rr(c, -12 * k, -12 * k, 24 * k, 20 * k, 4); c.fill(); } c.restore(); }
       /* cat with rod: casting / reeling poses */
@@ -19378,8 +19399,8 @@ wgAdd('lodge_fish', (() => {
       const tip2 = s.ph === 'idle' ? 'Tap to cast' : s.ph === 'bite' ? 'Tap to hook!' : s.ph === 'fight' ? (reeling ? 'Reeling… let go if the needle nears red' : 'Hold (or tap) to reel!') : '';
       if (tip2) nmText(c, tip2, W / 2 - (G.port ? 0 : 10), H - 12, 13, '#ffffff', 'center', '#1f4f80'); },
     plan(win) { if (!s || s.fin > 0) return wkF(.1); const G = geo(NM.w, NM.h), cx = G.W / 2, cy = G.iy + 60;
-      if (s.ph === 'idle' || s.ph === 'bite') { if (!win && s.ph === 'bite' && s.bite && s.bite.kind === 'fish') return wkF(.2); if (!win && s.ph === 'bite') return wkTap(cx, cy, 30); return wkTap(cx, cy, 30); }
-      if (s.ph === 'fight') { const [lo, hi] = NM.v.band; if (!win) return { type: 'tap', x: cx, y: cy, hold: 4000 }; const mid = (lo + hi) / 2; if (s.tens < hi - .12 && !s.hold && !(s.tapReel > .05)) return wkTap(cx, cy, 20); return wkF(.03); }
+      if (s.ph === 'idle' || s.ph === 'bite') { if (s.ph === 'bite' && s.bite && ((s.bite.kind === 'fish') !== !!win)) return wkF(.2); return wkTap(cx, cy, 30); }
+      if (s.ph === 'fight') { const [lo, hi] = NM.v.band; if (!win) return { type: 'tap', x: cx, y: cy, hold: 4000 }; const mid = (lo + hi) / 2; if (s.tens < lo + (hi - lo) * .45 && !s.hold && !(s.tapReel > 0)) return wkTap(cx, cy, 20); return wkF(.03); }
       return wkF(.1); },
     shot(m) { if (m === 'fight') { s.ph = 'fight'; s.bite = s.fish.find(f => f.kind === 'fish'); s.bite.f = 2; s.tens = .6; s.prog = .45; s.tug = 1; s.hold = 1; } if (m === 'bite') { s.ph = 'bite'; s.pt = 5; s.bite = s.fish[0]; } if (m === 'got') { s.flop = { t: .3, f: 3, kind: 'fish' }; s.ph = 'got'; s.pt = 5; s.caught = 2; } },
     state() { return { ph: s.ph, caught: s.caught, goal: NM.v.goal, tens: +s.tens.toFixed(2), prog: +s.prog.toFixed(2), hold: s.hold, strikes: NM.strikes || 0, bite: s.bite && s.bite.kind }; }
