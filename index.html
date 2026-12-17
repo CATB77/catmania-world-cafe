@@ -14433,17 +14433,7 @@ const wkL = (a, b, t) => a + (b - a) * t;
       else if (kind === 'fish') { c.fillStyle = '#d8b668'; ell(c, 0, 0, 6, 2.6); c.fill(); c.beginPath(); c.moveTo(-5, 0); c.lineTo(-9, -3); c.lineTo(-9, 3); c.fill(); }
       c.restore(); } }
   const spacePropsB = deco(0.9, c => { const t = T();
-    /* greenhouse pods along the left wall: glass tubes with plants and a small water bubble */
-    for (const [g, hh] of [[1.25, 70], [2.0, 84], [2.75, 64]]) { const b = iso(g, 0.4);   /* right back wall, left of the shelf */ softShadow(c, b.x, b.y, 16, 6, .2);
-      c.fillStyle = '#8795b3'; rr(c, b.x - 13, b.y - 10, 26, 10, 3); c.fill();
-      c.fillStyle = 'rgba(190,225,250,.55)'; rr(c, b.x - 12, b.y - hh, 24, hh - 6, 11); c.fill(); c.strokeStyle = '#8fa7c8'; c.lineWidth = 2; c.stroke();
-      c.fillStyle = '#7a5a3a'; c.fillRect(b.x - 1.5, b.y - hh * .55, 3, hh * .5);
-      const sw = Math.sin(t * 1.2 + g) * 1.5; c.fillStyle = '#6eb076'; for (const [dx, dy, r] of [[-6, -.42, 6], [6, -.5, 6.5], [-3, -.66, 5.5], [4, -.74, 5]]) { ell(c, b.x + dx + sw * (dy < -.6 ? 1 : .5), b.y - hh + (hh * (1 + dy)) , r, r * .65); c.fill(); }
-      c.fillStyle = '#e0905c'; circ(c, b.x + 5, b.y - hh * .5, 2); c.fill(); c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(b.x - 8, b.y - hh + 8); c.lineTo(b.x - 8, b.y - 14); c.stroke(); }
-    /* cargo crates by the left wall, past the door side */
-    isoBox(c, 0.15, 7.0, .55, .55, 26, 0, '#d9ac59', '#bd9246', '#aa8139'); isoBox(c, 0.22, 7.07, .42, .42, 20, 26, '#e8edf7', '#aab6d0', '#8795b3');
-    const q = iso(10.22, 1.52, 30); c.fillStyle = '#6f84c1'; c.fillRect(q.x - 7, q.y - 4, 14, 3);
-    const r = iso(9.25, 2.1); robot(c, r.x, r.y, 1.2, t + 1, '#eab58f');
+    /* floor props removed (user note: background art only on back walls, windows and outside scenery) */
     floaters(c, [[5.2, 2.8, 100, 'crumb', 0], [6.4, 4.2, 116, 'donut', 2], [3.6, 5.6, 108, 'mug', 1], [7.8, 6.2, 112, 'crumb', 3], [4.8, 7.4, 120, 'fish', 4]], t);
   }, { locs: ['space'] });
   const P = LOC_BY.space.pal;
@@ -14553,17 +14543,11 @@ const wkL = (a, b, t) => a + (b - a) * t;
     const m = iso(gx + .47, gy + .6, 22); c.fillStyle = '#f4f1ea'; ell(c, m.x, m.y, 20, 10); c.fill(); c.strokeStyle = '#c9ced9'; c.lineWidth = 1.5; c.stroke();
   }
   const dinerPropsC = deco(0.9, c => { const t = T();
-    booth(c, .05, 5.35, '#7c6a80');
-    /* chrome counter stools along the front of the counter */
-    for (const [gx, gy] of [[2.85, 3.0], [2.85, 4.0], [2.85, 5.0]]) { const b = iso(gx, gy); c.fillStyle = '#b3b8c4'; c.fillRect(b.x - 2.5, b.y - 26, 5, 24); c.fillStyle = '#9aa0ae'; ell(c, b.x, b.y, 10, 3.6); c.fill();
-      c.fillStyle = '#8c6f78'; ell(c, b.x, b.y - 27, 12, 5.2); c.fill(); c.strokeStyle = '#d3d6de'; c.lineWidth = 1.6; c.beginPath(); c.ellipse(b.x, b.y - 27, 12, 5.2, 0, 0, Math.PI * 2); c.stroke(); }
     /* chrome band along the counter front edge */
     { const a = iso(2.5, 2.3, 30), b = iso(2.5, 5.9, 30); c.strokeStyle = '#c9cdd6'; c.lineWidth = 3; c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke(); }
     /* pie displays on the counter + milkshake machine at the right end */
     for (const gy of [3.0, 3.9]) { const p = iso(1.95, gy, 49); pieDome(c, p.x, p.y, 1.45); }
     const sm = iso(1.95, 5.15, 49); c.save(); c.translate(sm.x, sm.y); c.scale(1.2, 1.2); shakeMachine(c, 0, 0, t); c.restore();
-    /* second pie case by the right wall end */
-    const pc = iso(6.95, .55); pieDome(c, pc.x, pc.y, 1.5);
     /* hanging pendant lamps (flat painted, no glow) swaying slightly */
     for (const gx of [3.2, 6.4]) { const top = iso(gx, .0, 140), sw = Math.sin(t * .8 + gx) * 2; c.strokeStyle = '#6e7286'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(top.x, top.y - 10); c.lineTo(top.x + sw, top.y + 16); c.stroke();
       c.fillStyle = '#7c8094'; c.beginPath(); c.moveTo(top.x + sw - 12, top.y + 24); c.quadraticCurveTo(top.x + sw, top.y + 10, top.x + sw + 12, top.y + 24); c.closePath(); c.fill(); c.fillStyle = '#d8cfae'; ell(c, top.x + sw, top.y + 24, 11, 2.6); c.fill(); }
@@ -14648,21 +14632,7 @@ const wkL = (a, b, t) => a + (b - a) * t;
   function gasPumpSmall(c, x, y) { c.save(); c.translate(x, y); softShadow(c, 0, 1, 18, 6, .2);
     c.fillStyle = '#b5706e'; rr(c, -14, -62, 28, 62, 4); c.fill(); c.strokeStyle = OL; c.lineWidth = 1.3; c.stroke(); c.fillStyle = '#f1ead9'; rr(c, -10, -56, 20, 14, 2); c.fill(); c.fillStyle = '#4a4650'; c.fillRect(-7, -51, 14, 2); c.fillRect(-7, -47, 10, 2);
     c.fillStyle = '#8aa9a2'; rr(c, -10, -36, 20, 22, 2); c.fill(); c.strokeStyle = '#4a4650'; c.lineWidth = 2; c.beginPath(); c.moveTo(14, -50); c.quadraticCurveTo(24, -44, 20, -16); c.stroke(); c.fillStyle = '#4a4650'; c.fillRect(-16, -4, 32, 4); c.restore(); }
-  const dinerPropsD = deco(0.9, c => { const t = T();
-    booth(c, .05, 5.35, '#7fa3a6');
-    /* vinyl record wall on the left wall (between the door side and the front), records gently turning is skipped: one record spins on a tiny deck */
-    onLeftWall(c, 7.0, 126, () => { const labels = ['#b5706e', '#8aa9a2', '#c9a978', '#8f8aa6']; let k = 0;
-      for (let r = 0; r < 2; r++) for (let i = 0; i < 3; i++) { record(c, 14 + i * 26, 14 + r * 26, 11, labels[k++ % 4]); } });
-    /* record player on a shelf by the left wall end */
-    { const p = iso(.5, 4.35); c.fillStyle = '#a8825e'; rr(c, p.x - 20, p.y - 30, 40, 10, 2); c.fill(); c.fillStyle = '#8a6a4a'; c.fillRect(p.x - 20, p.y - 20, 40, 20);
-      c.save(); c.translate(p.x - 3, p.y - 31); c.scale(1, .45); c.rotate(t * 2.2); record(c, 0, 0, 13, '#b5706e'); c.restore(); c.strokeStyle = '#d3d6dc'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(p.x + 15, p.y - 38); c.lineTo(p.x + 6, p.y - 31); c.stroke(); }
-    /* gas pump by the right wall end + soda fountain on the counter */
-    const gp = iso(3.4, 9.3); c.save(); c.translate(gp.x, gp.y); c.scale(1.25, 1.25); gasPumpSmall(c, 0, 0); c.restore();
-    const sf = iso(1.95, 4.6, 49); c.save(); c.translate(sf.x, sf.y); c.scale(1.25, 1.25); sodaFountain(c, 0, 0, t); c.restore();
-    /* cactus pot near the door */
-    { const p = iso(.6, 5.9); softShadow(c, p.x, p.y, 14, 5, .2); c.fillStyle = '#b58f6e'; c.beginPath(); c.moveTo(p.x - 10, p.y - 16); c.lineTo(p.x + 10, p.y - 16); c.lineTo(p.x + 7, p.y); c.lineTo(p.x - 7, p.y); c.closePath(); c.fill();
-      c.lineCap = 'round'; c.strokeStyle = '#7f9a78'; c.lineWidth = 8; c.beginPath(); c.moveTo(p.x, p.y - 16); c.lineTo(p.x, p.y - 50); c.stroke(); c.lineWidth = 5; c.beginPath(); c.moveTo(p.x, p.y - 30); c.lineTo(p.x - 11, p.y - 30); c.lineTo(p.x - 11, p.y - 42); c.stroke(); }
-  }, { locs: ['diner'] });
+  /* sample D floor props (booth, record shelf, gas pump, cactus) removed: not used, and background art must not sit on the cafe floor */
 
   const D = LOC_BY.diner.pal, nc0 = ncOuter;
   if (S === 'dinerC') Object.assign(D, { floor: ['#ece6dc', '#8a8794'], slab: ['#6a6776', '#5c5968'], wallL: '#c3d6d4', wallR: '#dcd2d6', wainL: '#9a6e78', wainR: '#9a6e78', trim: '#7c5a64',
