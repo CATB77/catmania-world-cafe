@@ -13920,6 +13920,7 @@ global.TitleV3 = {
   }
 
   function TitleMusic() {}
+  window.TitleMusic = TitleMusic;
   TitleMusic.start = function () {
     if (musicStarted) return;
     if (typeof Music !== 'undefined' && Music.on === false) return;
@@ -14658,7 +14659,7 @@ const wkL = (a, b, t) => a + (b - a) * t;
   const W = window.WorldMusic = { loc: null, src: null, gain: null, bufs: new Map(), loading: null, playing: false, gesture: false,
     ctx: null, errors: [], log: [], url: loc => 'music/' + loc + '.mp3' };
 
-  function ctx() { try { Sfx.init(); } catch (e) {} const c = Sfx.ctx; if (c && !W.gain) { W.gain = c.createGain(); W.gain.gain.value = 0.0001; W.gain.connect(c.destination); } W.ctx = c; return c; }
+  function ctx() { try { Sfx.init(); } catch (e) {} const c = Sfx.ctx; if (c && !W.gain) { W.gain = c.createGain(); W.gain.gain.value = 0.0001; W.volGain = c.createGain(); W.volGain.gain.value = (window.MusicVol ? MusicVol.factor() : 1); W.gain.connect(W.volGain); W.volGain.connect(c.destination); } W.ctx = c; return c; }
   /* CAT-Games mini-games (gallery cards, Spin Wheel, Time Attack, Cat-athlon) run while the title screen is still "active":
      they used to have no music at all. Give them their cafe's world song while the mini-game is open. */
   function catGame() { try { return typeof NM !== 'undefined' && NM.active && document.body.classList.contains('ccGalPlay'); } catch (e) { return false; } }
@@ -15485,6 +15486,103 @@ wgAdd('home_bird', (() => {
   };
   return g;
 })());
+
+/* ===== Music volume: Off / Low / Medium / High (Christian, Dec 17) =====
+   Low 35% / Medium 65% / High 100% of the current music level. Applies to the world songs (cafe + CAT-Games mini-games) and the title tune.
+   Sound effects unchanged. Saved in localStorage 'ccb_variety_preview_music_vol'; migrates the old on/off key (on -> High, off -> Off).
+   Controls: the cafe Music button (top bar) and the pause-menu Music button open a small picker; the M key cycles. */
+(function () {
+  'use strict';
+  if (typeof Music === 'undefined') return;
+  const KEY = 'ccb_variety_preview_music_vol', OLD = 'ccb_variety_preview_music';
+  const LEVELS = ['off', 'low', 'med', 'high'], FACTOR = { off: 0, low: 0.35, med: 0.65, high: 1 }, LABEL = { off: 'Off', low: 'Low', med: 'Medium', high: 'High' };
+  const MV = window.MusicVol = { level: 'high' };
+  function load() {
+    let v = null; try { v = localStorage.getItem(KEY); } catch (e) {}
+    if (!LEVELS.includes(v)) { let old = null; try { old = localStorage.getItem(OLD); } catch (e) {} v = old === '0' ? 'off' : 'high'; try { localStorage.setItem(KEY, v); } catch (e) {} }
+    return v;
+  }
+  MV.level = load();
+  MV.factor = () => FACTOR[MV.level];
+  const TITLE_BASE = 0.09;
+  function applyTitle() { try { const tm = window.TitleMusic || (typeof TitleMusic !== 'undefined' ? TitleMusic : null); if (tm && tm.master && tm.master.gain) { const c = Sfx.ctx; tm.master.gain.cancelScheduledValues(c.currentTime); tm.master.gain.setTargetAtTime(Math.max(0.0001, TITLE_BASE * MV.factor()), c.currentTime, 0.08); } } catch (e) {} }
+  function syncMusicOn() {
+    const wantOn = MV.level !== 'off';
+    if (Music.on !== wantOn) { Music.on = wantOn; try { localStorage.setItem(OLD, wantOn ? '1' : '0'); } catch (e) {} if (wantOn) { try { Music.start(); } catch (e) {} } else { try { Music.stop(); } catch (e) {} } }
+    try { if (window.WorldMusic) WorldMusic.sync(); } catch (e) {} applyWorld();
+    applyTitle(); labels();
+  }
+  MV.set = function (lv) { if (!LEVELS.includes(lv)) return; MV.level = lv; try { localStorage.setItem(KEY, lv); } catch (e) {} syncMusicOn(); };
+  MV.next = function () { MV.set(LEVELS[(LEVELS.indexOf(MV.level) + 1) % LEVELS.length]); };
+
+  /* world songs: scale the output gain */
+  function applyWorld() { try { const W = window.WorldMusic; if (!W || !W.volGain || !W.ctx) return; const g = W.volGain.gain, f = MV.factor();
+      if (Math.abs(g.value - f) > 0.002) { g.cancelScheduledValues(W.ctx.currentTime); g.setTargetAtTime(f, W.ctx.currentTime, 0.05); } } catch (e) {} }
+  setInterval(applyWorld, 200);
+  /* title tune: scale its master when it starts */
+  setInterval(() => { try { const tm = window.TitleMusic; if (tm && tm.master && tm.master._mv !== MV.level) { tm.master._mv = MV.level; if (MV.level !== 'high') applyTitle(); } } catch (e) {} }, 400);
+
+  /* keep Music.on in sync if something else toggles it (e.g. track button turns music back on) */
+  const tg0 = Music.toggle; Music.toggle = function () { MV.set(Music.on ? 'off' : (MV.lastOn || 'high')); };
+  const st0 = Music.start;
+
+  /* ---------- UI ---------- */
+  const css = `
+#mvPick{position:fixed;z-index:10120;background:#fffaf4;border:3px solid #d8a2b2;border-radius:18px;padding:8px;box-shadow:0 4px 0 #e2b3a0;display:flex;flex-direction:column;gap:6px;font:800 15px 'Trebuchet MS',sans-serif;color:#7a3f52;min-width:150px}
+#mvPick.hidden{display:none!important}
+#mvPick .mvT{font-size:13px;text-align:center;color:#9a6a74}
+#mvPick button{border:3px solid #e2b3a0;background:#fff6ee;color:#7a3f52;border-radius:13px;font:800 16px 'Trebuchet MS',sans-serif;min-height:46px;padding:6px 14px;cursor:pointer;touch-action:manipulation;display:flex;align-items:center;justify-content:space-between;gap:10px}
+#mvPick button.on{background:#f3d3dc;border-color:#c2738f}
+#mvPick .mvBars{display:inline-flex;gap:2px;align-items:flex-end;height:16px}
+#mvPick .mvBars i{display:block;width:5px;background:#d9b3bf;border-radius:2px}
+#mvPick button.on .mvBars i.f{background:#b5567a}
+body.mob #btnMusic .mvLvl{position:absolute;right:2px;bottom:1px;font:900 10px 'Trebuchet MS',sans-serif;color:#c25b84;line-height:1}
+body:not(.mob) #btnMusic{font-size:14px}
+`;
+  let pick = null;
+  function buildPick() {
+    if (pick) return pick;
+    const s = document.createElement('style'); s.id = 'mvCss'; s.textContent = css; document.head.appendChild(s);
+    pick = document.createElement('div'); pick.id = 'mvPick'; pick.className = 'hidden'; pick.setAttribute('role', 'menu'); pick.setAttribute('aria-label', 'Music volume');
+    pick.innerHTML = '<div class="mvT">Music volume</div>' + LEVELS.map((lv, i) => `<button type="button" data-lv="${lv}" role="menuitemradio"><span>${lv === 'off' ? '🔇 ' : '♪ '}${LABEL[lv]}${lv !== 'off' ? ' · ' + Math.round(FACTOR[lv] * 100) + '%' : ''}</span><span class="mvBars">${[1, 2, 3].map(k => `<i class="${k <= i ? 'f' : ''}" style="height:${4 + k * 4}px"></i>`).join('')}</span></button>`).join('');
+    document.body.appendChild(pick);
+    pick.addEventListener('click', e => { const b = e.target.closest('button[data-lv]'); if (!b) return; e.stopPropagation(); if (b.dataset.lv !== 'off') MV.lastOn = b.dataset.lv; MV.set(b.dataset.lv); hide(); });
+    document.addEventListener('pointerdown', e => { if (pick.classList.contains('hidden')) return; if (pick.contains(e.target) || (anchor && anchor.contains(e.target))) return; hide(); }, true);
+    return pick;
+  }
+  let anchor = null;
+  function show(btn) {
+    buildPick(); anchor = btn; mark();
+    pick.classList.remove('hidden');
+    const r = btn.getBoundingClientRect(), pw = pick.offsetWidth, ph = pick.offsetHeight;
+    let left = Math.min(window.innerWidth - pw - 8, Math.max(8, r.right - pw)), top = r.bottom + 6;
+    if (top + ph > window.innerHeight - 6) top = Math.max(6, r.top - ph - 6);
+    pick.style.left = left + 'px'; pick.style.top = top + 'px';
+  }
+  function hide() { if (pick) pick.classList.add('hidden'); }
+  function mark() { if (!pick) return; pick.querySelectorAll('button[data-lv]').forEach(b => b.classList.toggle('on', b.dataset.lv === MV.level)); }
+  function labels() {
+    mark();
+    const bm = document.getElementById('btnMusic');
+    if (bm) { bm.classList.toggle('off', MV.level === 'off'); bm.title = 'Music volume: ' + LABEL[MV.level];
+      if (getComputedStyle(bm).fontSize === '0px') { let s = bm.querySelector('.mvLvl'); if (!s) { s = document.createElement('span'); s.className = 'mvLvl'; bm.appendChild(s); } s.textContent = MV.level === 'off' ? '' : { low: '1', med: '2', high: '3' }[MV.level]; }
+      else bm.textContent = 'Music: ' + LABEL[MV.level]; }
+    const pm = document.getElementById('pauseMusic'); if (pm) pm.textContent = 'Music: ' + LABEL[MV.level];
+  }
+  function wire() {
+    buildPick();
+    const bm = document.getElementById('btnMusic');
+    if (bm) bm.onclick = e => { e.stopPropagation(); try { Sfx.init(); } catch (x) {} if (pick && !pick.classList.contains('hidden') && anchor === bm) hide(); else show(bm); };
+    const pm = document.getElementById('pauseMusic');
+    if (pm) pm.onclick = e => { e.stopPropagation(); if (pick && !pick.classList.contains('hidden') && anchor === pm) hide(); else show(pm); };
+    /* if other code rewrites the labels (e.g. load), restore ours */
+    setInterval(() => { const b = document.getElementById('btnMusic'); if (b && getComputedStyle(b).fontSize !== '0px' && b.textContent !== 'Music: ' + LABEL[MV.level]) labels(); const q = document.getElementById('pauseMusic'); if (q && q.textContent !== 'Music: ' + LABEL[MV.level]) labels();
+      if (Music.on !== (MV.level !== 'off')) { /* external change (e.g. saved pref load) */ if (!Music.on && MV.level !== 'off') { MV.level = 'off'; } else if (Music.on && MV.level === 'off') { MV.level = MV.lastOn || 'high'; } try { localStorage.setItem(KEY, MV.level); } catch (e) {} labels(); } }, 700);
+    labels();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(wire, 0)); else setTimeout(wire, 0);
+  window.addEventListener('load', () => setTimeout(wire, 100));
+})();
 
 /* ---------- Home · Box Fort Hide & Seek ---------- */
 wgAdd('home_boxfort', (() => {
