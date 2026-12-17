@@ -6460,6 +6460,7 @@ const DRESS_ITEMS=[];
 const DRESS_THEMES={home:{day:1,name:'Home',color:'#a3bca4',tops:[['cardigan','Cozy cardigan'],['pawapron','Paw-print apron'],['cablevest','Cable-knit vest']],acc:[['beanie','Knit beanie','Hats'],['round','Round glasses','Face'],['softscarf','Soft scarf','Neck'],['coffeepin','Coffee pin','Extras']]},tokyo:{day:4,name:'Tokyo',color:'#bba4d0',tops:[['kimono','Kimono jacket'],['yukata','Sakura yukata'],['happi','Indigo happi coat']],acc:[['sakurapin','Sakura hairpin','Hats'],['catears','Cat-ear headband','Hats'],['fan','Folding fan','Extras'],['ribbon','Ribbon choker','Neck']]},beach:{day:7,name:'Beach',color:'#85bfb7',tops:[['hawaiian','Hawaiian shirt'],['linen','Linen overshirt'],['resort','Resort stripes']],acc:[['straw','Straw sun hat','Hats'],['shades','Sunglasses','Face'],['lei','Flower lei','Neck'],['sandals','Flip-flops','Extras']]},paris:{day:10,name:'Paris',color:'#8c9dbb',tops:[['mariniere','Striped mariniere'],['chic','Chic cardigan'],['bistro','Bistro apron']],acc:[['beret','Soft beret','Hats'],['redscarf','Red scarf','Neck'],['pearls','Pearl necklace','Neck'],['croissant','Pastry brooch','Extras']]},lodge:{day:13,name:'Lodge',color:'#a5b5a0',tops:[['chunky','Chunky sweater'],['puffer','Puffer vest'],['flannel','Flannel shirt']],acc:[['earmuffs','Fluffy earmuffs','Hats'],['mittens','Cozy mittens','Extras'],['plaid','Plaid scarf','Neck'],['snowhat','Snow beanie','Hats']]},forest:{day:25,name:'Forest',color:'#a3b788',tops:[['leafcloak','Leaf cloak'],['mossvest','Moss waistcoat'],['petaltunic','Petal tunic']],acc:[['flowercrown','Flower crown','Hats'],['wings','Fairy wings','Extras'],['mushroom','Mushroom cap','Hats'],['acorn','Acorn necklace','Neck']]}};
 for(const[theme,data]of Object.entries(DRESS_THEMES)){for(const[shape,name]of data.tops)DRESS_ITEMS.push({id:theme+'_'+shape,theme,shape,name,cat:'Tops',color:data.color});for(const[shape,name,cat]of data.acc)DRESS_ITEMS.push({id:theme+'_'+shape,theme,shape,name,cat,color:data.color});}
 const DRESS_BY=Object.fromEntries(DRESS_ITEMS.map(i=>[i.id,i]));
+Object.assign(DRESS_THEMES,{diner:{day:28,name:'Diner',color:'#b58a8c',tops:[],acc:[]},egypt:{day:19,name:'Egypt',color:'#c2a863',tops:[],acc:[]},space:{day:25,name:'Space',color:'#9aa6b0',tops:[],acc:[]},neon:{day:22,name:'Neon',color:'#8f8aa6',tops:[],acc:[]}});const BX_ACC={home:[['bigbow','Big hair bow','Hats'],['ovenmitts','Oven mitts','Extras'],['teacup','Teacup pin','Extras'],['heartapron','Heart apron','Tops'],['gingham','Gingham bandana','Neck']],tokyo:[['kitsune','Kitsune mask','Hats'],['hachimaki','Hachimaki headband','Hats'],['happicoat','Happi coat','Tops'],['maneki','Lucky cat charm','Neck'],['geta','Geta sandals','Extras']],beach:[['snorkel','Snorkel mask','Face'],['buckethat','Bucket hat','Hats'],['shellneck','Shell necklace','Neck'],['surfboard','Surfboard','Extras'],['lifevest','Life vest','Tops']],paris:[['berettop','Painter beret','Hats'],['stripescarf','Striped scarf','Neck'],['baguette','Baguette','Extras'],['chefcoat','Chef coat','Tops'],['pencilmust','Pencil moustache','Face']],diner:[['sodahat','Soda-jerk hat','Hats'],['skatelaces','Roller-skate charm','Neck'],['rollerskates','Roller skates','Extras'],['sodaglass','Soda glass','Extras'],['bowtie','Bow tie','Neck']],lodge:[['trapper','Trapper hat','Hats'],['snowgoggles','Snow goggles','Face'],['cocoamug','Cocoa mug','Extras'],['skiscarf','Knit scarf','Neck'],['skis','Skis','Extras']],egypt:[['nemes','Nemes headdress','Hats'],['ankh','Ankh necklace','Neck'],['usekh','Broad collar','Neck'],['wedjat','Eye of Horus paint','Face'],['crook','Pharaoh crook','Extras']],forest:[['leafcrown','Leaf crown','Hats'],['toadstool','Toadstool sprout','Hats'],['monarch','Butterfly wings','Extras'],['vinecharm','Vine charm','Neck'],['leafmask','Leaf mask','Face']],space:[['bubblehelm','Bubble helmet','Hats'],['jetpack','Jetpack','Extras'],['moonboots','Moon boots','Extras'],['alienband','Alien antennae','Hats'],['starpatch','Star badge','Neck']],neon:[['cybervisor','Cyber visor','Face'],['ledphones','LED headphones','Hats'],['circuit','Circuit choker','Neck'],['neonjacket','Neon jacket','Tops'],['datavisor','Data visor','Hats']]};for(const[theme,list]of Object.entries(BX_ACC))for(const[shape,name,cat]of list)DRESS_ITEMS.push({id:theme+'_'+shape,theme,shape,name,cat,color:DRESS_THEMES[theme].color});for(const i of DRESS_ITEMS)DRESS_BY[i.id]=i;
 const WD={active:false,theme:'home',category:'Tops',looks:{},wasPaused:false,icons:new Map()};
 try{const raw=localStorage.getItem('ccb_variety_preview_wardrobe_v1'),d=JSON.parse(raw||'{}');if(d&&d.looks&&typeof d.looks==='object'&&!Array.isArray(d.looks))for(const[id,look]of Object.entries(d.looks)){if(!BARISTAS.some(p=>p.id===id)||!look||typeof look!=='object'||Array.isArray(look))continue;WD.looks[id]={};for(const cat of DRESS_CATS)if(DRESS_BY[look[cat]]&&DRESS_BY[look[cat]].cat===cat)WD.looks[id][cat]=look[cat];}const clean=JSON.stringify({looks:WD.looks});if(raw&&raw!==clean)localStorage.setItem('ccb_variety_preview_wardrobe_v1',clean);}catch(e){try{localStorage.removeItem('ccb_variety_preview_wardrobe_v1');}catch(e2){}}
 function dressUnlocked(theme){if(theme==='home')return true;const sv=G.state==='title'||G.state==='picker'?loadSave():null;return(G.unlocked||[]).includes(theme)||!!(sv&&sv.unlocked&&sv.unlocked.includes(theme));}
@@ -15670,6 +15671,325 @@ wgAdd('home_boxfort', (() => {
   };
   return g;
 })());
+
+/* ===== Barista themed accessories (t292, Dec 17): +5 accessories per world, 50 total =====
+   Items are registered early by base_patches ('wardrobe 50 themed accessories') so saved looks survive the load-time check.
+   Drawing hooks into dressPaint / dressHands / dressFeet / dressLook. Painted shading only, no glow or shadows. */
+(function () {
+  if (typeof DRESS_THEMES === 'undefined' || typeof dressPaint !== 'function') return;
+  const NEW = {};
+  const reg = (theme, list) => { for (const [shape, cat] of list) NEW[shape] = { theme, cat }; };
+  reg('home', [['bigbow', 'Hats'], ['ovenmitts', 'Extras'], ['teacup', 'Extras'], ['heartapron', 'Tops'], ['gingham', 'Neck']]);
+  reg('tokyo', [['kitsune', 'Hats'], ['hachimaki', 'Hats'], ['happicoat', 'Tops'], ['maneki', 'Neck'], ['geta', 'Extras']]);
+  reg('beach', [['snorkel', 'Face'], ['buckethat', 'Hats'], ['shellneck', 'Neck'], ['surfboard', 'Extras'], ['lifevest', 'Tops']]);
+  reg('paris', [['berettop', 'Hats'], ['stripescarf', 'Neck'], ['baguette', 'Extras'], ['chefcoat', 'Tops'], ['pencilmust', 'Face']]);
+  reg('diner', [['sodahat', 'Hats'], ['skatelaces', 'Neck'], ['rollerskates', 'Extras'], ['sodaglass', 'Extras'], ['bowtie', 'Neck']]);
+  reg('lodge', [['trapper', 'Hats'], ['snowgoggles', 'Face'], ['cocoamug', 'Extras'], ['skiscarf', 'Neck'], ['skis', 'Extras']]);
+  reg('egypt', [['nemes', 'Hats'], ['ankh', 'Neck'], ['usekh', 'Neck'], ['wedjat', 'Face'], ['crook', 'Extras']]);
+  reg('forest', [['leafcrown', 'Hats'], ['toadstool', 'Hats'], ['monarch', 'Extras'], ['vinecharm', 'Neck'], ['leafmask', 'Face']]);
+  reg('space', [['bubblehelm', 'Hats'], ['jetpack', 'Extras'], ['moonboots', 'Extras'], ['alienband', 'Hats'], ['starpatch', 'Neck']]);
+  reg('neon', [['cybervisor', 'Face'], ['ledphones', 'Hats'], ['circuit', 'Neck'], ['neonjacket', 'Tops'], ['datavisor', 'Hats']]);
+  // order tabs by world order
+  const ORDER = ['home', 'tokyo', 'beach', 'paris', 'diner', 'lodge', 'egypt', 'forest', 'space', 'neon'];
+  const sorted = {}; for (const k of ORDER) if (DRESS_THEMES[k]) sorted[k] = DRESS_THEMES[k]; for (const k of Object.keys(DRESS_THEMES)) if (!sorted[k]) sorted[k] = DRESS_THEMES[k];
+  for (const k of Object.keys(DRESS_THEMES)) delete DRESS_THEMES[k]; Object.assign(DRESS_THEMES, sorted);
+  window.BX_NEW_ACCESSORIES = Object.keys(NEW);
+
+  const FULL = ['sodahat', 'trapper', 'nemes', 'bubblehelm', 'buckethat', 'berettop'];
+  const _look = dressLook;
+  dressLook = function (P, chosen) {
+    const p = _look(P, chosen);
+    const h = chosen.Hats && chosen.Hats.shape;
+    if (h && FULL.includes(h) && p !== P) { p.hat = 'wardrobe'; if (p.hairStyle === 'bun') p.hairStyle = 'pony'; if (p.hairStyle === 'curly') p.hairStyle = 'short'; if (p.hairStyle === 'v2TopBun') p.hairStyle = 'v2Under'; }
+    if (chosen.Face && NEW[chosen.Face.shape] && p !== P) { if (p.acc === 'glasses') p.acc = null; p.glasses = null; }
+    if (h === 'bubblehelm' && p !== P) { p.hat = null; }
+    if (chosen.Extras && ['rollerskates', 'moonboots', 'geta'].includes(chosen.Extras.shape) && p !== P) p.shoes = p.skin;
+    return p;
+  };
+
+  const INK = '#6f5b60';
+  function helpers(c) {
+    const box = (col, x, y, w, h, r = 2) => { c.fillStyle = col; rr(c, x, y, w, h, r); c.fill(); };
+    const oval = (col, x, y, rx, ry, rot = 0) => { c.fillStyle = col; ell(c, x, y, rx, ry, rot); c.fill(); };
+    const line = (col, w, pts) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.stroke(); };
+    const poly = (col, pts) => { c.fillStyle = col; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.closePath(); c.fill(); };
+    const outline = (col, w) => { c.strokeStyle = col; c.lineWidth = w; c.stroke(); };
+    const flower = (x, y, col, size = 2) => { for (let i = 0; i < 5; i++) oval(col, x + Math.cos(i * 1.257) * size, y + Math.sin(i * 1.257) * size, size * .75, size * .75); oval('#d9b36a', x, y, size * .55, size * .55); };
+    const star = (x, y, r, col) => { c.fillStyle = col; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr2 = i % 2 ? r * .45 : r; const px = x + Math.cos(a) * rr2, py = y + Math.sin(a) * rr2; i ? c.lineTo(px, py) : c.moveTo(px, py); } c.closePath(); c.fill(); };
+    return { box, oval, line, poly, outline, flower, star };
+  }
+  const shade = (col, k) => mix(col, '#4e3e46', k), lite = (col, k) => mix(col, '#fff6e8', k);
+
+  function torso(c, sh, H) { // new Tops
+    const { box, oval, line, poly, star } = H;
+    const base = { heartapron: '#d9b9b3', happicoat: '#6f7f9c', lifevest: '#d9a46f', chefcoat: '#ece6da', neonjacket: '#5f6278' }[sh];
+    const g = c.createLinearGradient(-15, -50, 15, -35); g.addColorStop(0, lite(base, .22)); g.addColorStop(1, shade(base, .14)); c.fillStyle = g; rr(c, -14.8, -63, 29.6, 43, 10); c.fill(); c.strokeStyle = 'rgba(111,91,96,.65)'; c.lineWidth = .85; c.stroke();
+    c.save(); rr(c, -14.8, -63, 29.6, 43, 10); c.clip();
+    if (sh === 'heartapron') { // cream bib, heart pocket
+      poly('#efe3cf', [[-11, -63], [3, -63], [8, -48], [-8, -48]]); box('#e6d2c8', -12, -49, 24, 29, 3);
+      c.fillStyle = '#c98a92'; c.beginPath(); c.moveTo(0, -29); c.bezierCurveTo(-7, -34, -5, -39, 0, -36); c.bezierCurveTo(5, -39, 7, -34, 0, -29); c.fill();
+      line('#efe3cf', 1.6, [[-5, -61], [-8, -50]]); line('#efe3cf', 1.6, [[5, -61], [8, -50]]);
+    }
+    if (sh === 'happicoat') { // indigo coat, cream collar lapels, white crest circles
+      poly('#e8dcc6', [[-12, -63], [0, -44], [12, -63], [7, -63], [0, -51], [-7, -63]]);
+      box('#e8dcc6', -14, -36, 28, 5, 1); for (const sd of [-1, 1]) { oval('#e8dcc6', sd * 9, -50, 3.3, 3.3); oval('#6f7f9c', sd * 9, -50, 1.6, 1.6); }
+    }
+    if (sh === 'lifevest') { // orange vest with cream straps and buckles
+      poly('#e9dcc0', [[-12, -63], [-4, -63], [-6, -21], [-13, -21]]); poly('#e9dcc0', [[4, -63], [12, -63], [13, -21], [6, -21]]);
+      box('#b9ad98', -14, -40, 28, 3, .5); box('#8f8778', -3, -41, 6, 5, 1); line(shade('#d9a46f', .3), .8, [[0, -55], [0, -21]]);
+    }
+    if (sh === 'chefcoat') { // double-breasted white coat, dark buttons, neckerchief
+      poly('#b8696f', [[-6, -63], [0, -57], [6, -63], [3, -63], [0, -59.5], [-3, -63]]);
+      for (const x of [-5, 5]) for (const y of [-51, -44, -37, -30]) oval('#5d5966', x, y, 1.25, 1.25);
+      line('#cfc6b8', .8, [[0, -56], [0, -21]]);
+    }
+    if (sh === 'neonjacket') { // muted jacket with painted (not glowing) stripe lines
+      poly('#4b4d61', [[-8, -63], [0, -50], [8, -63]]); line('#b58aa6', 1.3, [[-14, -46], [-6, -40]]); line('#86a8ad', 1.3, [[14, -46], [6, -40]]);
+      line('#b58aa6', 1.1, [[-14, -30], [14, -30]]); line('#86a8ad', .9, [[-14, -27], [14, -27]]); line('#c9c3cf', .8, [[0, -50], [0, -21]]);
+    }
+    c.restore();
+  }
+
+  function head(c, sh, f, H) {
+    const { box, oval, line, poly, flower, star } = H;
+    if (sh === 'bigbow') { // big bow on the side of the head
+      const x = -f * 10, y = -91; poly('#c98f9c', [[x, y], [x - 9, y - 6], [x - 9, y + 5]]); poly('#c98f9c', [[x, y], [x + 9, y - 6], [x + 9, y + 5]]);
+      poly(shade('#c98f9c', .18), [[x - 3, y + 1], [x - 6, y + 10], [x - 1, y + 8]]); poly(shade('#c98f9c', .18), [[x + 3, y + 1], [x + 6, y + 10], [x + 1, y + 8]]);
+      oval('#b27a88', x, y, 2.6, 3); line(lite('#c98f9c', .4), .8, [[x - 7, y - 3], [x - 3, y - 1]]);
+    }
+    if (sh === 'kitsune') { // fox mask tilted on the side of the head
+      c.save(); c.translate(-f * 11, -91); c.rotate(-f * .35);
+      poly('#efe6d6', [[-8, -2], [-9, -10], [-4, -5], [4, -5], [9, -10], [8, -2], [4, 6], [0, 9], [-4, 6]]);
+      poly('#b8696f', [[-8, -2], [-9, -10], [-4, -5]]); poly('#b8696f', [[8, -2], [9, -10], [4, -5]]);
+      line('#b8696f', 1, [[-6, 0], [-2, 1]]); line('#b8696f', 1, [[6, 0], [2, 1]]); oval('#4a3a40', -3.2, 1.5, 1, 1.3); oval('#4a3a40', 3.2, 1.5, 1, 1.3); oval('#4a3a40', 0, 6.5, 1.3, 1);
+      c.strokeStyle = INK; c.lineWidth = .7; c.beginPath(); c.moveTo(-8, -2); c.lineTo(-4, 6); c.lineTo(0, 9); c.lineTo(4, 6); c.lineTo(8, -2); c.stroke(); c.restore();
+    }
+    if (sh === 'hachimaki') { // white headband with a muted red sun, knot and tails on the side
+      box('#efe8da', -16.5, -89, 33, 6, 1.5); box(shade('#efe8da', .12), -16.5, -84.5, 33, 1.6, .5); oval('#b8696f', f * 1, -86, 2.6, 2.6);
+      const kx = -f * 15; oval('#efe8da', kx, -86, 2.6, 2.6); poly('#efe8da', [[kx, -86], [kx - f * 5, -80], [kx - f * 2, -79]]); poly('#e6dccb', [[kx, -85], [kx - f * 8, -84], [kx - f * 7, -81]]);
+    }
+    if (sh === 'buckethat') { // bucket hat with a band
+      c.fillStyle = '#c9b58f'; c.beginPath(); c.moveTo(-13, -88); c.quadraticCurveTo(-13, -104, 0, -104); c.quadraticCurveTo(13, -104, 13, -88); c.closePath(); c.fill();
+      oval('#bda87f', 0, -88, 21, 4.5); oval('#cdb991', 0, -89, 21, 3.6); box('#8fa7a3', -13.2, -93, 26.4, 4, 1);
+    }
+    if (sh === 'berettop') { // painter beret, tilted, with a small brush tucked in
+      c.fillStyle = '#6f7f9c'; c.beginPath(); ell(c, -1, -95, 19, 9.5, -.12); c.fill(); c.strokeStyle = INK; c.lineWidth = .7; c.stroke();
+      c.fillStyle = '#5f6e8a'; c.beginPath(); ell(c, -2, -90, 15.5, 3.2, -.05); c.fill();
+      oval('#55637d', 0, -104, 1.8, 1.4); line(lite('#6f7f9c', .35), 1, [[-13, -97], [-6, -100]]);
+      line('#b08f60', 1.4, [[11, -93], [17, -104]]); line('#8a7d8c', 1.8, [[16.2, -102.5], [18, -106]]); poly('#c98f9c', [[17.4, -105.5], [19.4, -109], [19.2, -105]]); }
+    if (sh === 'sodahat') { // soda-jerk paper hat: folded white cap with a stripe
+      poly('#f1ebdf', [[-14, -88], [-12, -99], [12, -99], [14, -88]]); poly('#e3dbcc', [[-12, -99], [-8, -103], [8, -103], [12, -99]]);
+      box('#b8696f', -13.6, -92.5, 27.2, 2.6, .4); line('#cfc6b6', .7, [[-6, -98], [-7, -89]]); line('#cfc6b6', .7, [[6, -98], [7, -89]]);
+      c.strokeStyle = INK; c.lineWidth = .6; c.beginPath(); c.moveTo(-14, -88); c.lineTo(-12, -99); c.lineTo(-8, -103); c.lineTo(8, -103); c.lineTo(12, -99); c.lineTo(14, -88); c.stroke();
+    }
+    if (sh === 'trapper') { // trapper hat with ear flaps
+      c.fillStyle = '#9c8a7e'; c.beginPath(); c.moveTo(-16, -86); c.bezierCurveTo(-18, -106, 18, -106, 16, -86); c.closePath(); c.fill();
+      for (const sd of [-1, 1]) { box('#b3a092', sd * 17 - 4, -88, 8, 15, 3); box('#cdbfae', sd * 17 - 2.6, -86, 5.2, 11, 2.4); }
+      box('#cdbfae', -16, -92, 32, 6, 2); oval('#b3a092', 0, -103, 3, 2.5);
+    }
+    if (sh === 'nemes') { // striped pharaoh headdress with side lappets
+      for (const sd of [-1, 1]) { poly('#c9ae6e', [[sd * 12, -90], [sd * 18, -86], [sd * 17, -62], [sd * 11, -63]]); for (let y = -82; y < -63; y += 4) line('#5f6f8c', 1.4, [[sd * 12.5, y], [sd * 17.3, y + .5]]); }
+      c.fillStyle = '#d3ba7c'; c.beginPath(); c.moveTo(-16, -84); c.bezierCurveTo(-18, -106, 18, -106, 16, -84); c.closePath(); c.fill();
+      c.save(); c.beginPath(); c.moveTo(-16, -84); c.bezierCurveTo(-18, -106, 18, -106, 16, -84); c.closePath(); c.clip(); for (let y = -102; y < -84; y += 4) box('#5f6f8c', -18, y, 36, 1.8, 0); c.restore();
+      box('#c9ae6e', -16.5, -89, 33, 4.5, 1); oval('#b8696f', 0, -87, 1.8, 1.8); line('#5f6f8c', .8, [[-2, -84.5], [0, -81], [2, -84.5]]);
+    }
+    if (sh === 'leafcrown') { // crown of leaves
+      line('#7f9168', 2, [[-17, -87], [-9, -92], [0, -93.5], [9, -92], [17, -87]]);
+      for (let j = 0; j < 7; j++) { const x = -15 + j * 5, y = -89 - Math.sin(j / 6 * Math.PI) * 5; c.fillStyle = j % 2 ? '#8ea374' : '#a3b386'; ell(c, x, y - 2, 2.4, 5, (j - 3) * .35); c.fill(); line('#6f8259', .5, [[x, y + 2], [x + (j - 3) * .8, y - 6]]); }
+    }
+    if (sh === 'toadstool') { // small toadstool perched on the head
+      box('#eadfc9', -2.5, -96, 5, 8, 1.5); c.fillStyle = '#b8696f'; c.beginPath(); c.moveTo(-9, -95); c.quadraticCurveTo(-7, -106, 0, -106); c.quadraticCurveTo(7, -106, 9, -95); c.quadraticCurveTo(0, -92.5, -9, -95); c.fill();
+      for (const [x, y, r] of [[-4, -98, 1.6], [1, -102, 1.8], [5, -97, 1.4]]) oval('#f1e6d2', x, y, r, r * .8);
+    }
+    if (sh === 'bubblehelm') { // clear bubble helmet with a collar ring and antenna (painted highlight, no glow)
+      c.fillStyle = 'rgba(196,214,216,.30)'; circ(c, 0, -78, 22); c.fill(); c.strokeStyle = '#8e9ea6'; c.lineWidth = 1.3; c.stroke();
+      c.strokeStyle = 'rgba(255,252,244,.75)'; c.lineWidth = 1.6; c.beginPath(); c.arc(0, -78, 18.5, Math.PI * 1.08, Math.PI * 1.38); c.stroke();
+      box('#a7a3ad', -13, -60, 26, 5, 2); box(lite('#a7a3ad', .25), -13, -60, 26, 1.6, .8);
+      line('#8e9ea6', 1, [[6, -99], [8, -106]]); oval('#b8696f', 8.3, -107, 1.8, 1.8);
+    }
+    if (sh === 'alienband') { // headband with two alien antennae
+      c.strokeStyle = '#9aa88f'; c.lineWidth = 2; c.beginPath(); c.arc(0, -78, 17.5, Math.PI * 1.12, Math.PI * 1.88); c.stroke();
+      for (const sd of [-1, 1]) { c.strokeStyle = '#9aa88f'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(sd * 7, -93); c.quadraticCurveTo(sd * 10, -101, sd * 13, -104); c.stroke(); oval('#a98fae', sd * 13.5, -105, 2.8, 2.8); oval(lite('#a98fae', .4), sd * 12.8, -106, 1, 1); }
+    }
+    if (sh === 'ledphones') { // over-ear headphones with painted LED strips on the cups
+      c.strokeStyle = '#5f5d6e'; c.lineWidth = 3; c.beginPath(); c.arc(0, -78, 18.5, Math.PI * 1.05, Math.PI * 1.95); c.stroke();
+      for (const sd of [-1, 1]) { box('#6d6a7c', sd * 17 - 3.5, -82, 7, 12, 3); box('#555364', sd * 17 - 2.2, -80.5, 4.4, 9, 2); line('#a98fae', 1, [[sd * 17, -79], [sd * 17, -73.5]]); oval('#86a8ad', sd * 17, -77.5, .9, .9); }
+    }
+    if (sh === 'datavisor') { // visor pushed up onto the forehead, painted tint band
+      c.strokeStyle = '#57556a'; c.lineWidth = 1.6; c.beginPath(); c.arc(0, -78, 16.5, Math.PI * 1.1, Math.PI * 1.9); c.stroke();
+      c.fillStyle = '#5d5a70'; rr(c, -14, -93.5, 28, 6.5, 2.6); c.fill();
+      c.save(); rr(c, -14, -93.5, 28, 6.5, 2.6); c.clip(); box('#a98fae', -14, -92.3, 28, 1.5, 0); box('#86a8ad', -14, -89.8, 28, 1.3, 0); c.restore();
+      line('rgba(255,252,244,.55)', .6, [[-10, -92.8], [-5, -93]]); }
+  }
+
+  function face(c, sh, f, H) {
+    const { box, oval, line, poly } = H, ex = f * 2;
+    if (sh === 'snorkel') { // dive mask + snorkel tube on the side
+      c.fillStyle = 'rgba(150,180,184,.42)'; rr(c, ex - 11.5, -79.5, 23, 9.5, 3.5); c.fill(); c.strokeStyle = '#6f8b92'; c.lineWidth = 1.3; c.stroke();
+      line('#6f8b92', 1.2, [[ex - 11.5, -76], [-15, -78]]); line('#6f8b92', 1.2, [[ex + 11.5, -76], [15, -78]]);
+      line('rgba(255,252,244,.7)', .7, [[ex - 8, -78], [ex - 4, -78.5]]);
+      const sx = f * 15.5; line('#c99a6a', 2.2, [[sx, -66], [sx, -92]]); c.strokeStyle = '#c99a6a'; c.lineWidth = 2.2; c.beginPath(); c.arc(sx - f * 2, -92, 2, Math.PI, Math.PI * 2); c.stroke();
+    }
+    if (sh === 'pencilmust') { // thin curled moustache
+      c.strokeStyle = '#4e3e3a'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(ex, -68.8); c.quadraticCurveTo(ex - 4, -70.2, ex - 7.5, -68.6); c.quadraticCurveTo(ex - 9, -68, ex - 8.6, -69.8); c.moveTo(ex, -68.8); c.quadraticCurveTo(ex + 4, -70.2, ex + 7.5, -68.6); c.quadraticCurveTo(ex + 9, -68, ex + 8.6, -69.8); c.stroke();
+    }
+    if (sh === 'snowgoggles') { // ski goggles pushed... worn over the eyes, wide strap
+      line('#8a7d8c', 3, [[-15, -76], [-13, -76.5]]); line('#8a7d8c', 3, [[15, -76], [13, -76.5]]);
+      c.fillStyle = '#b58a6a'; rr(c, ex - 11.5, -80, 23, 10, 4.5); c.fill();
+      c.fillStyle = 'rgba(120,130,150,.62)'; rr(c, ex - 9.8, -78.6, 19.6, 7.2, 3.2); c.fill();
+      line('rgba(255,252,244,.65)', .8, [[ex - 6, -76.8], [ex - 2, -77.6]]);
+    }
+    if (sh === 'wedjat') { // Eye of Horus face paint under one eye
+      const x = ex + 5.5; c.strokeStyle = '#4f5d78'; c.lineWidth = .9; c.beginPath(); c.moveTo(x - 4, -71.5); c.quadraticCurveTo(x, -73.8, x + 4, -71.5); c.stroke();
+      line('#4f5d78', .8, [[x - 4, -71.5], [x - 6, -70.8]]); line('#4f5d78', .8, [[x + 1, -70.6], [x + 1.5, -67.5]]); c.strokeStyle = '#4f5d78'; c.lineWidth = .8; c.beginPath(); c.moveTo(x + 2.5, -70.8); c.quadraticCurveTo(x + 4.5, -69, x + 3.5, -67.5); c.stroke();
+    }
+    if (sh === 'leafmask') { // leafy eye mask
+      for (const sd of [-1, 1]) { c.fillStyle = sd < 0 ? '#8ea374' : '#9caf80'; ell(c, ex + sd * 5.6, -75, 5.4, 3.6, sd * .15); c.fill(); }
+      oval('#7f9168', ex, -75.3, 1.8, 1.4); for (const sd of [-1, 1]) oval('#f3ecdc', ex + sd * 5.6, -75, 2.2, 1.8);
+      line('#7f9168', 1, [[ex - 11, -76], [-15, -78]]); line('#7f9168', 1, [[ex + 11, -76], [15, -78]]);
+    }
+    if (sh === 'cybervisor') { // wrap visor with painted tint bands
+      line('#57556a', 1.6, [[-15, -77.5], [-13, -76.5]]); line('#57556a', 1.6, [[15, -77.5], [13, -76.5]]);
+      c.fillStyle = '#5d5a70'; rr(c, ex - 12, -79, 24, 7.5, 3); c.fill();
+      c.save(); rr(c, ex - 12, -79, 24, 7.5, 3); c.clip(); box('rgba(168,140,166,.75)', ex - 12, -77.6, 24, 1.6, 0); box('rgba(134,168,173,.75)', ex - 12, -75, 24, 1.4, 0); c.restore();
+      line('rgba(255,252,244,.55)', .6, [[ex - 9, -78.2], [ex - 5, -78.4]]);
+    }
+  }
+
+  function neck(c, sh, f, H) {
+    const { box, oval, line, poly, star } = H;
+    if (sh === 'gingham') { // gingham bandana tied at the front
+      poly('#9fb0c2', [[-10, -63.5], [10, -63.5], [0, -49]]); c.strokeStyle = INK; c.lineWidth = .6; c.stroke();
+      c.save(); c.beginPath(); c.moveTo(-10, -63.5); c.lineTo(10, -63.5); c.lineTo(0, -49); c.closePath(); c.clip();
+      for (let i = -9; i <= 9; i += 3.5) line('rgba(245,240,230,.7)', 1, [[i, -64], [i, -49]]); for (let y = -62; y < -49; y += 3.5) line('rgba(245,240,230,.7)', 1, [[-10, y], [10, y]]); c.restore();
+      box('#8fa1b5', -10.5, -65, 21, 3.2, 1.2); oval('#7f92a6', 0, -62.6, 2.2, 1.8);
+    }
+    if (sh === 'maneki') { // lucky cat charm on a cord
+      c.strokeStyle = '#a8504f'; c.lineWidth = 1; c.beginPath(); c.arc(0, -62, 8.5, .1, Math.PI - .1); c.stroke();
+      oval('#f0e7d6', 0, -51, 4, 3.8); poly('#f0e7d6', [[-3.6, -53], [-4, -56.5], [-1.5, -54.5]]); poly('#f0e7d6', [[3.6, -53], [4, -56.5], [1.5, -54.5]]);
+      oval('#4a3a40', -1.5, -51.5, .55, .7); oval('#4a3a40', 1.5, -51.5, .55, .7); oval('#f0e7d6', 3.6, -53.5, 1.3, 1.8); box('#b8696f', -3, -48.5, 6, 1.4, .5);
+    }
+    if (sh === 'shellneck') { // cord with small shells
+      c.strokeStyle = '#b09a78'; c.lineWidth = .8; c.beginPath(); c.arc(0, -61, 9, 0, Math.PI); c.stroke();
+      for (let j = 0; j < 5; j++) { const a = .35 + j * (Math.PI - .7) / 4, x = Math.cos(a) * 9, y = -61 + Math.sin(a) * 9; c.fillStyle = j % 2 ? '#e6d3c4' : '#dcc2b8'; c.beginPath(); c.moveTo(x, y - 1.5); c.lineTo(x + 2.2, y + 2); c.lineTo(x - 2.2, y + 2); c.closePath(); c.fill(); }
+    }
+    if (sh === 'stripescarf') { // navy-and-cream striped scarf
+      box('#5f6f8c', -9, -63.5, 18, 6, 3); box('#5f6f8c', 1, -60, 6, 18, 2);
+      for (const y of [-61.5, -59]) line('#ece4d3', 1.1, [[-8, y], [8, y]]); for (const y of [-55, -50, -45]) line('#ece4d3', 1.1, [[1, y], [7, y]]);
+    }
+    if (sh === 'skatelaces') { // mini roller skate hanging on a cord
+      c.strokeStyle = '#8c7a70'; c.lineWidth = .8; c.beginPath(); c.arc(0, -62, 8.5, .1, Math.PI - .1); c.stroke();
+      box('#e8dcc8', -4.5, -53, 9, 3.5, 1); poly('#e8dcc8', [[-4.5, -53], [-4.5, -57.5], [-1, -57.5], [-0.5, -53]]); line('#b8696f', .6, [[-4, -55.5], [-1.2, -55.5]]);
+      oval('#6d6a72', -2.6, -48.6, 1.4, 1.4); oval('#6d6a72', 2.6, -48.6, 1.4, 1.4);
+    }
+    if (sh === 'bowtie') { // red bow tie
+      poly('#a8504f', [[0, -60], [-7, -63.5], [-7, -56.5]]); poly('#a8504f', [[0, -60], [7, -63.5], [7, -56.5]]); oval('#8e4141', 0, -60, 1.8, 2);
+    }
+    if (sh === 'skiscarf') { // chunky knit scarf, cream and muted blue stripes, fringed tail
+      box('#cfc3b0', -9.5, -64, 19, 6.5, 3); box('#cfc3b0', .5, -60, 7, 19, 2);
+      line('#7f93a8', 1.6, [[-8.5, -60.8], [8.5, -60.8]]); for (const y of [-56, -50, -44]) line('#7f93a8', 1.6, [[.5, y], [7.5, y]]);
+      for (const x of [1.5, 4, 6.5]) line('#cfc3b0', .8, [[x, -41], [x, -38.5]]);
+    }
+    if (sh === 'ankh') { // ankh pendant
+      c.strokeStyle = '#b39a5e'; c.lineWidth = .8; c.beginPath(); c.arc(0, -62, 8.5, .1, Math.PI - .1); c.stroke();
+      c.strokeStyle = '#c2a863'; c.lineWidth = 1.3; c.beginPath(); c.ellipse(0, -52.5, 2.1, 2.6, 0, 0, Math.PI * 2); c.stroke();
+      line('#c2a863', 1.4, [[0, -50], [0, -44.5]]); line('#c2a863', 1.4, [[-3, -49], [3, -49]]);
+    }
+    if (sh === 'usekh') { // broad collar of coloured rows
+      for (const [r, col] of [[12, '#5f7f8c'], [10, '#c2a863'], [8, '#a8655f']]) { c.strokeStyle = col; c.lineWidth = 1.8; c.beginPath(); c.arc(0, -62, r, .25, Math.PI - .25); c.stroke(); }
+    }
+    if (sh === 'vinecharm') { // vine cord with a small blossom
+      c.strokeStyle = '#7f9168'; c.lineWidth = 1.1; c.beginPath(); c.arc(0, -61.5, 9, 0, Math.PI); c.stroke();
+      for (const sd of [-1, 1]) { c.fillStyle = '#9caf80'; ell(c, sd * 6, -55.5, 2.2, 1.1, sd * .8); c.fill(); }
+      for (let i = 0; i < 5; i++) oval('#d8b4c4', Math.cos(i * 1.257) * 1.8, -50.5 + Math.sin(i * 1.257) * 1.8, 1.4, 1.4); oval('#d9b36a', 0, -50.5, 1, 1);
+    }
+    if (sh === 'starpatch') { // mission star badge on the chest
+      oval('#8e96a6', 0, -55, 5, 5); oval('#d8d1c0', 0, -55, 4, 4); star(0, -55, 3.2, '#a88c4e');
+    }
+    if (sh === 'circuit') { // choker with a small circuit-board pendant
+      line('#57556a', 2, [[-7, -61], [7, -61]]); box('#6f7f78', -3.5, -58.5, 7, 6, 1);
+      line('#b5a98a', .6, [[-2, -57], [0, -57], [0, -54.5]]); line('#b5a98a', .6, [[2, -56], [1, -56], [1, -54]]); oval('#a98fae', -2, -57, .7, .7); oval('#86a8ad', 2, -56, .7, .7);
+    }
+  }
+
+  function extra(c, sh, f, H) { // chest pins / held-in-front extras drawn on body layer front
+    const { box, oval, line, poly } = H;
+    if (sh === 'teacup') { // teacup pin
+      box('#efe6d6', 6.5, -41.5, 8, 6, 1.6); c.strokeStyle = INK; c.lineWidth = .6; c.stroke(); c.strokeStyle = '#b7a48f'; c.lineWidth = 1; c.beginPath(); c.arc(15.3, -38.6, 2.1, -Math.PI / 2, Math.PI / 2); c.stroke(); line('#c98f9c', 1.1, [[6.5, -39.4], [14.5, -39.4]]); c.strokeStyle = 'rgba(150,140,135,.6)'; c.lineWidth = .7; c.beginPath(); c.moveTo(9, -43); c.quadraticCurveTo(10.5, -44.5, 9.5, -46); c.moveTo(12, -43); c.quadraticCurveTo(13.5, -44.5, 12.5, -46); c.stroke();
+    }
+    if (sh === 'monarch') { // butterfly wings on the back (drawn in back layer instead)
+    }
+  }
+
+  function back(c, sh, H) {
+    const { box, oval, line, poly } = H;
+    if (sh === 'surfboard') { // surfboard strapped on the back, diagonal
+      c.save(); c.rotate(-.3); c.fillStyle = '#d8c7a6'; ell(c, 15, -44, 8, 31); c.fill(); c.strokeStyle = INK; c.lineWidth = .7; c.stroke();
+      line('#8fa7a3', 2.2, [[15, -72], [15, -16]]); line('#c99a8c', 1.2, [[11.5, -66], [11.5, -20]]); c.restore();
+    }
+    if (sh === 'monarch') { // butterfly wings
+      for (const sd of [-1, 1]) { c.fillStyle = '#c99a6a'; ell(c, sd * 21, -54, 12, 11, sd * .5); c.fill(); c.strokeStyle = '#6f5b50'; c.lineWidth = .9; c.stroke();
+        c.fillStyle = '#bd8d62'; ell(c, sd * 19, -38, 8.5, 8, -sd * .3); c.fill(); c.stroke();
+        for (const [dx, dy] of [[-4, -3], [4, 2], [0, 5]]) oval('#efe3cc', sd * (21 + dx), -54 + dy, 1.5, 1.5); }
+    }
+    if (sh === 'jetpack') { // twin tanks with nozzles
+      for (const sd of [-1, 1]) { box('#a7a3ad', sd * 17 - 4.5, -60, 9, 26, 4); box(lite('#a7a3ad', .3), sd * 17 - 3, -58, 2.2, 20, 1); box('#b8696f', sd * 17 - 4.5, -50, 9, 3, .5); poly('#7c7886', [[sd * 17 - 3.5, -34], [sd * 17 + 3.5, -34], [sd * 17 + 2.5, -29], [sd * 17 - 2.5, -29]]); }
+      box('#8e8a96', -13, -52, 26, 3, 1);
+    }
+    if (sh === 'skis') { // pair of skis crossed on the back
+      for (const sd of [-1, 1]) { c.save(); c.rotate(sd * .5); box(sd < 0 ? '#7f93a8' : '#8b9db0', -1.8, -76, 3.6, 58, 1.6); c.fillStyle = sd < 0 ? '#7f93a8' : '#8b9db0'; c.beginPath(); c.moveTo(-1.8, -74); c.quadraticCurveTo(0, -81, 1.8, -74); c.fill(); c.restore(); }
+    }
+  }
+
+  function hands(c, sh, hx, hy, sd, f, H) {
+    const { box, oval, line, poly } = H;
+    if (sh === 'ovenmitts') { for (const s2 of [sd]) { oval('#c98f9c', hx, hy, 5, 6.2); oval('#c98f9c', hx - sd * 3.2, hy - 1, 2.4, 3); box('#efe3cf', hx - 4.2, hy - 6.2, 8.4, 3, 1); } }
+    if (sh === 'baguette' && sd === f) { c.save(); c.translate(hx, hy); c.rotate(-.5 * f); oval('#c9a36e', 0, -8, 3.2, 15); for (let y = -18; y < 2; y += 5) line('#a8824f', .8, [[-2, y], [1.5, y - 2]]); c.restore(); }
+    if (sh === 'cocoamug' && sd === f) { box('#b58a8c', hx - 4.5, hy - 8, 9, 9, 1.5); c.strokeStyle = '#b58a8c'; c.lineWidth = 1.3; c.beginPath(); c.arc(hx + 5.2, hy - 3.5, 2.2, -Math.PI / 2, Math.PI / 2); c.stroke(); oval('#7a5644', hx, hy - 7.6, 3.8, 1.3); for (const dx of [-1.5, 1.5]) oval('#f1eadc', hx + dx, hy - 7.8, 1.1, .9); }
+    if (sh === 'crook' && sd === f) { line('#c2a863', 1.8, [[hx, hy + 8], [hx, hy - 22]]); c.strokeStyle = '#c2a863'; c.lineWidth = 1.8; c.beginPath(); c.arc(hx - f * 2.5, hy - 22, 2.6, -Math.PI * .1, Math.PI * 1.1, f < 0); c.stroke(); line('#5f6f8c', 1.8, [[hx - 1, hy - 6], [hx + 1, hy - 6]]); }
+    if (sh === 'sodaglass' && sd === f) { poly('#e9eef0', [[hx - 5, hy - 14], [hx + 5, hy - 14], [hx + 3.8, hy + 2], [hx - 3.8, hy + 2]]); c.strokeStyle = INK; c.lineWidth = .6; c.stroke(); poly('#c08f8a', [[hx - 4.5, hy - 10], [hx + 4.5, hy - 10], [hx + 3.8, hy + 1.4], [hx - 3.8, hy + 1.4]]); oval('#f3eee4', hx, hy - 14, 5.2, 2); oval('#f3eee4', hx + 1.5, hy - 15.4, 2.4, 1.6); line('#d8d2c4', 1.1, [[hx + 1.5, hy - 19], [hx + 2.5, hy - 10]]); oval('#b8696f', hx - 1.8, hy - 16, 1.9, 1.9); }
+  }
+
+  function feet(c, sh, f, y, H) {
+    const { box, oval, line } = H;
+    if (sh === 'geta') { box('#c9a97a', f * 2.5 - 6, y - 2.5, 12, 2.4, .6); box('#b08f60', f * 2.5 - 4.5, y, 1.8, 3, .3); box('#b08f60', f * 2.5 + 2.7, y, 1.8, 3, .3); line('#a8504f', 1, [[f * 2.5 - 3, y - 3.5], [f * 2.5, y - 2.5], [f * 2.5 + 3, y - 3.5]]); }
+    if (sh === 'rollerskates') { box('#e6dccb', f * 2.5 - 5.5, y - 4, 11, 5, 1.6); line('#b8696f', .7, [[f * 2.5 - 2, y - 3], [f * 2.5 + 1, y - 1.5]]); box('#8e8a96', f * 2.5 - 5.5, y + 1, 11, 1.2, .3); oval('#6d6a72', f * 2.5 - 3.5, y + 3.4, 1.8, 1.8); oval('#6d6a72', f * 2.5 + 3.5, y + 3.4, 1.8, 1.8); }
+    if (sh === 'moonboots') { box('#d9d5cc', f * 2.5 - 5.5, y - 7, 11, 9, 3); box('#a7a3ad', f * 2.5 - 6, y + .5, 12, 2.6, 1); line('#b8696f', .8, [[f * 2.5 - 4, y - 4], [f * 2.5 + 4, y - 4]]); }
+  }
+
+  const _paint = dressPaint;
+  dressPaint = function (c, chosen, layer, P, f = 1) {
+    _paint(c, chosen, layer, P, f);
+    const cat = layer === 'body' ? 'Tops' : layer === 'head' ? 'Hats' : layer === 'face' ? 'Face' : layer === 'neck' ? 'Neck' : 'Extras';
+    const item = chosen[cat]; if (!item || !NEW[item.shape]) return;
+    const sh = item.shape, H = helpers(c);
+    c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+    try {
+      if (layer === 'back') back(c, sh, H);
+      else if (layer === 'body') { if (cat === 'Tops') torso(c, sh, H); else extra(c, sh, f, H); }
+      else if (layer === 'head') head(c, sh, f, H);
+      else if (layer === 'face') face(c, sh, f, H);
+      else if (layer === 'neck') neck(c, sh, f, H);
+    } finally { c.restore(); }
+  };
+  const _hands = dressHands;
+  dressHands = function (c, chosen, hx, hy, sd, f) {
+    _hands(c, chosen, hx, hy, sd, f);
+    const a = chosen.Extras; if (!a || !NEW[a.shape]) return;
+    c.save(); c.lineCap = 'round'; c.lineJoin = 'round'; try { hands(c, a.shape, hx, hy, sd, f, helpers(c)); } finally { c.restore(); }
+  };
+  const _feet = dressFeet;
+  dressFeet = function (c, chosen, f, y) {
+    _feet(c, chosen, f, y);
+    const a = chosen.Extras; if (!a || !NEW[a.shape]) return;
+    c.save(); try { feet(c, a.shape, f, y, helpers(c)); } finally { c.restore(); }
+  };
+
+  // wardrobe tabs: keep 10 world tabs reachable by horizontal scroll on small screens
+  const st = document.createElement('style');
+  st.textContent = '#dressThemes button{flex:0 0 auto;min-width:64px}#dressThemes{scrollbar-width:thin;-webkit-overflow-scrolling:touch}';
+  document.head.appendChild(st);
+})();
 
 /* ---------- Home · Yarn Untangle (round 2: trace the strand, outrun the kitten) ---------- */
 wgAdd('home_yarn', (() => {
