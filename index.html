@@ -14644,6 +14644,97 @@ const wkL = (a, b, t) => a + (b - a) * t;
   if (typeof LAYERS !== 'undefined' && LAYERS && LAYERS.room) LAYERS.roomKey = null;
 })();
 
+/* ===== Per-world cafe songs (user's Suno tracks) =====
+   Each world's cafe plays its own mp3 from music/<loc>.mp3 on a seamless loop (WebAudio buffer, sample-accurate loop).
+   Only the current world's track is fetched/decoded; files are streamed from disk, not embedded in the HTML.
+   Respects the Music On/Off toggle (and the saved preference). Starts on the first tap (autoplay rules).
+   Mini-games / rhythm previews / mochi rhythm keep their own audio: the cafe song pauses while they play and resumes after.
+   The procedural cafe music (Music) stays silent while this is active; the title screen keeps its own title tune. */
+(function () {
+  if (typeof Music === 'undefined' || typeof G === 'undefined') return;
+  const SONGS = { home: 'Home', tokyo: 'Tokyo', beach: 'Surf Coaster Meow', paris: 'Paris', diner: 'Retro', lodge: 'Lofi Lodge',
+                  egypt: 'Meow Pop', forest: 'Forest', space: 'Space', neon: 'Neon' };
+  const VOL = 0.5, XF = 0.8;
+  const W = window.WorldMusic = { loc: null, src: null, gain: null, bufs: new Map(), loading: null, playing: false, gesture: false,
+    ctx: null, errors: [], log: [], url: loc => 'music/' + loc + '.mp3' };
+
+  function ctx() { try { Sfx.init(); } catch (e) {} const c = Sfx.ctx; if (c && !W.gain) { W.gain = c.createGain(); W.gain.gain.value = 0.0001; W.gain.connect(c.destination); } W.ctx = c; return c; }
+  function titleUp() { try { if (typeof CCTitle !== 'undefined' && (CCTitle.active || CCTitle.pending)) return true; } catch (e) {} return G.state === 'title'; }
+  function otherAudio() {
+    try { if (typeof VMusic !== 'undefined' && VMusic.source) return true; } catch (e) {}
+    try { if (typeof MP !== 'undefined' && MP.active && MP.source) return true; } catch (e) {}
+    return G.mode === 'minigame';
+  }
+  function want() { const loc = SONGS[G.loc] ? G.loc : 'home'; return loc; }
+  function shouldPlay() {
+    const c = W.ctx || (typeof Sfx !== 'undefined' && Sfx.ctx);
+    return !!Music.on && W.gesture && !titleUp() && !otherAudio() && !document.hidden && (!c || c.state === 'running');
+  }
+  function load(loc) {
+    if (W.bufs.has(loc)) return Promise.resolve(W.bufs.get(loc));
+    const c = ctx(); if (!c) return Promise.reject(new Error('no audio context'));
+    if (W.loading && W.loading.loc === loc) return W.loading.p;
+    const p = fetch(W.url(loc)).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + W.url(loc)); return r.arrayBuffer(); })
+      .then(ab => new Promise((res, rej) => { const q = c.decodeAudioData(ab, res, rej); if (q && q.then) q.then(res, rej); }))
+      .then(b => { W.bufs.clear(); W.bufs.set(loc, b); return b; })
+      .catch(e => { W.errors.push(String(e && e.message || e)); throw e; });
+    W.loading = { loc, p }; p.finally(() => { if (W.loading && W.loading.p === p) W.loading = null; }).catch(() => {});
+    return p;
+  }
+  function fadeTo(v, t) { const c = W.ctx; if (!c || !W.gain) return; const g = W.gain.gain; try { g.cancelScheduledValues(c.currentTime); g.setValueAtTime(Math.max(0.0001, g.value), c.currentTime); g.linearRampToValueAtTime(Math.max(0.0001, v), c.currentTime + t); } catch (e) {} }
+  function stopSrc(t) {
+    const s = W.src; if (!s) return; W.src = null; const c = W.ctx;
+    try { const sg = s._g; sg.gain.cancelScheduledValues(c.currentTime); sg.gain.setValueAtTime(sg.gain.value, c.currentTime); sg.gain.linearRampToValueAtTime(0.0001, c.currentTime + t); s.stop(c.currentTime + t + 0.02); } catch (e) { try { s.stop(); } catch (e2) {} }
+  }
+  function startSrc(buf, loc, offset) {
+    const c = W.ctx, s = c.createBufferSource(), sg = c.createGain();
+    s.buffer = buf; s.loop = true; s._g = sg; sg.connect(W.gain);
+    sg.gain.setValueAtTime(W.src ? 0.0001 : 1, c.currentTime); if (W.src) sg.gain.linearRampToValueAtTime(1, c.currentTime + XF);
+    s.connect(sg); s.start(0, offset || 0);
+    stopSrc(XF); W.src = s; W.loc = loc; W.playing = true;
+    W.log.push({ loc, file: W.url(loc), t: Math.round(performance.now()) }); if (W.log.length > 40) W.log.shift();
+  }
+  W.offsets = {};
+  function pause() {   /* pause keeps the position so the song continues where it left off */
+    if (!W.src) { W.playing = false; return; }
+    if (W.loc && W.ctx) W.offsets[W.loc] = ((W.ctx.currentTime - (W.srcAt || W.ctx.currentTime)) + (W.srcOff || 0));
+    stopSrc(0.25); W.playing = false;
+  }
+  let busy = false;
+  W.sync = function () {
+    try {
+      ctx();
+      const loc = want();
+      if (!shouldPlay()) { if (W.src) pause(); label(); return; }
+      if (W.src && W.loc === loc) { W.playing = true; const tgt = G.paused ? VOL * 0.25 : VOL; if (Math.abs(W.gain.gain.value - tgt) > 0.01 && !busy) fadeTo(tgt, 0.4); label(); return; }
+      if (busy) return;
+      busy = true;
+      load(loc).then(buf => {
+        busy = false;
+        if (!shouldPlay() || want() !== loc) return;
+        fadeTo(G.paused ? VOL * 0.25 : VOL, 0.5);
+        const off = W.offsets[loc] ? (W.offsets[loc] % buf.duration) : 0;
+        startSrc(buf, loc, off); W.srcAt = W.ctx.currentTime; W.srcOff = off;
+        label();
+      }).catch(() => { busy = false; });
+    } catch (e) { busy = false; W.errors.push(String(e && e.message || e)); }
+  };
+  function label() {
+    const b = document.getElementById('btnTrack'); if (!b) return;
+    const txt = '\u266B ' + (SONGS[want()] || ''); if (b._wm !== txt) { b._wm = txt; b.innerHTML = '&#9835; ' + (SONGS[want()] || ''); b.title = 'Cafe song: ' + (SONGS[want()] || ''); b.dataset.song = want(); }
+  }
+  /* keep the procedural cafe music silent; Music.start/stop still drive the cafe-song state through the poller */
+  const st0 = Music.start; Music.start = function () { if (this.timer) { clearInterval(this.timer); this.timer = null; } W.sync(); };
+  const sp0 = Music.stop; Music.stop = function () { const r = sp0.call(this); return r; };
+  Music.tick = function () {};
+  try { if (Music.timer) { clearInterval(Music.timer); Music.timer = null; } } catch (e) {}
+
+  const gesture = () => { W.gesture = true; try { const c = ctx(); if (c && c.state !== 'running') c.resume().catch(() => {}); } catch (e) {} setTimeout(W.sync, 30); };
+  ['pointerdown', 'touchstart', 'mousedown', 'keydown'].forEach(ev => document.addEventListener(ev, gesture, { capture: true, passive: true }));
+  document.addEventListener('visibilitychange', () => setTimeout(W.sync, 50));
+  setInterval(W.sync, 350);
+})();
+
 /* ---------- Home · Cat Bath Bubbles (round 2: multi-step spa orders, foam hairstyles) ---------- */
 wgAdd('home_bath', (() => {
   const TOOLS = [{ k: 'spray', e: '🚿', n: 'Spray', col: '#3f8ad0' }, { k: 'shampoo', e: '🧴', n: 'Shampoo', col: '#d05a9a' }, { k: 'scrub', e: '🧽', n: 'Scrub', col: '#d0a03a' }, { k: 'style', e: '💇', n: 'Style', col: '#8a6ad8' }, { k: 'bubbles', e: '🫧', n: 'Bubbles', col: '#4ab0c8' }, { k: 'rinse', e: '💧', n: 'Rinse', col: '#4aa86a' }];
