@@ -14354,6 +14354,105 @@ function wkTimerPie(c, x, y, r, f, col = '#f2c94c') { c.fillStyle = 'rgba(0,0,0,
 function wkFit(ax, ay, aw, ah, ww, wh) { const sc = Math.min(aw / ww, ah / wh), ox = ax + (aw - ww * sc) / 2, oy = ay + (ah - wh * sc) / 2; return { sc, ox, oy, X: x => ox + x * sc, Y: y => oy + y * sc, ix: x => (x - ox) / sc, iy: y => (y - oy) / sc }; }
 const wkL = (a, b, t) => a + (b - a) * t;
 
+/* ===== Space Station background: sample B "station greenhouse" (picked by the user, t280) =====
+   Always on for the Space Station world, no ?bgs needed. Colours softened (saturation ~68%) so cats, guests and orders stand out. Painted cartoon style, no glow / lighting.
+   Outside: station hull ring with solar wings, cargo ship, Earth limb. Walls: quilted panels with module stripes.
+   Windows: ringed planet, asteroids, comet. Props: greenhouse pods, crates, helper robot, drifting zero-g snacks. */
+(function () {
+  const T = () => G.time || 0;
+  const onLeftWall = (c, g, z, fn) => { const p = iso(0, g, z); c.save(); c.translate(p.x, p.y); c.transform(1, -0.5, 0, 1, 0, 0); fn(); c.restore(); };
+  const quad = (c, pts, col) => { poly(c, pts); c.fillStyle = col; c.fill(); };
+  const wallQuad = (side, g0, g1, z0, z1) => [wallPt(side, g0, z0), wallPt(side, g1, z0), wallPt(side, g1, z1), wallPt(side, g0, z1)];
+  const star4 = (c, x, y, r, col) => { c.fillStyle = col; c.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 - Math.PI / 2, k = i % 2 ? r * .42 : r; c.lineTo(x + Math.cos(a) * k, y + Math.sin(a) * k); } c.closePath(); c.fill(); };
+  const OL = 'rgba(60,45,60,.55)';
+
+  function spaceOuterB(c) {   /* the station seen from outside: hull ring, solar wings, Earth limb along the bottom */
+    const R = (n => () => (n = (n * 16807) % 2147483647) / 2147483647)(777);
+    skyFill(c, 0, 0, W, H, '#10183c', '#243066');
+    for (let i = 0; i < 130; i++) { const x = R() * W, y = R() * H * .9; c.fillStyle = '#fff'; if (R() > .92) star4(c, x, y, 3 + R() * 2, '#fff'); else { circ(c, x, y, .7 + R() * 1.5); c.fill(); } }
+    /* nebula band: flat painted patches (no glow) */
+    c.fillStyle = 'rgba(120,90,190,.28)'; ell(c, 980, 90, 260, 50); c.fill(); c.fillStyle = 'rgba(90,130,210,.22)'; ell(c, 300, 80, 220, 40); c.fill();
+    /* Earth limb along the bottom */
+    c.save(); circ(c, 640, 1330, 640); c.clip(); c.fillStyle = '#5788c0'; c.fillRect(0, 600, W, 200);
+    c.fillStyle = '#6eb076'; for (const [x, y, rx, ry] of [[180, 700, 120, 26], [520, 690, 150, 30], [900, 705, 130, 28], [1180, 690, 90, 22]]) { ell(c, x, y, rx, ry); c.fill(); }
+    c.fillStyle = '#e9eef8'; for (const [x, y, rx] of [[340, 680, 60], [760, 676, 80], [1060, 684, 50]]) { ell(c, x, y, rx, 9); c.fill(); }
+    c.restore(); c.strokeStyle = '#c9e0f5'; c.lineWidth = 4; c.beginPath(); c.arc(640, 1330, 640, -Math.PI * .8, -Math.PI * .2); c.stroke();
+    /* station hull ring top-left with modules and solar wings */
+    c.save(); c.translate(262, 104); c.scale(.62, .62); c.strokeStyle = '#aab6d0'; c.lineWidth = 22; circ(c, 0, 0, 70); c.stroke(); c.strokeStyle = '#dfe6f4'; c.lineWidth = 14; circ(c, 0, 0, 70); c.stroke();
+    c.strokeStyle = '#8795b3'; c.lineWidth = 2; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; c.beginPath(); c.moveTo(Math.cos(a) * 62, Math.sin(a) * 62); c.lineTo(Math.cos(a) * 78, Math.sin(a) * 78); c.stroke(); }
+    c.fillStyle = '#c3cde0'; circ(c, 0, 0, 22); c.fill(); c.fillStyle = '#6f84c1'; circ(c, 0, 0, 12); c.fill();
+    for (const sx of [-1, 1]) { c.fillStyle = '#4f67a4'; c.fillRect(sx > 0 ? 90 : -190, -16, 100, 32); c.strokeStyle = '#9fc1ff'; c.lineWidth = 1; for (let x = 0; x < 100; x += 12) { c.beginPath(); c.moveTo((sx > 0 ? 90 : -190) + x, -16); c.lineTo((sx > 0 ? 90 : -190) + x, 16); c.stroke(); } c.strokeStyle = '#aab6d0'; c.lineWidth = 5; c.beginPath(); c.moveTo(sx * 70, 0); c.lineTo(sx * 90, 0); c.stroke(); }
+    c.restore();
+    /* cargo ship top-right */
+    c.save(); c.translate(1040, 104); c.scale(.8, .8); c.rotate(-.15); c.fillStyle = '#e8edf7'; rr(c, -50, -16, 90, 32, 14); c.fill(); c.strokeStyle = '#8795b3'; c.lineWidth = 2; c.stroke(); c.fillStyle = '#6f84c1'; rr(c, 10, -10, 22, 20, 6); c.fill(); c.fillStyle = '#e0905c'; c.beginPath(); c.moveTo(-50, -10); c.lineTo(-70, 0); c.lineTo(-50, 10); c.fill(); c.fillStyle = '#d9ac59'; c.fillRect(-30, -22, 26, 6); c.fillRect(-30, 16, 26, 6); c.restore();
+    const rock = (x, y, r) => { c.fillStyle = '#8d8798'; c.beginPath(); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, k = r * (.8 + .25 * hashU(i + x)); c.lineTo(x + Math.cos(a) * k, y + Math.sin(a) * k); } c.closePath(); c.fill(); c.fillStyle = '#a8a2b4'; circ(c, x - r * .25, y - r * .2, r * .2); c.fill(); };
+    rock(1090, 250, 20); rock(190, 260, 16);
+  }
+  function spaceWallsB(c) {   /* padded quilted panels, coloured module stripes */
+    c.save();
+    for (const side of ['L', 'R']) {
+      c.strokeStyle = 'rgba(80,100,140,.32)'; c.lineWidth = 1.3; c.beginPath(); for (let g = .8; g < GRID; g += .8) wallLine(c, side, g, 16, g, WALLH - 2); for (let z = 40; z < WALLH; z += 24) wallLine(c, side, 0, z, GRID, z); c.stroke();
+      c.fillStyle = 'rgba(255,255,255,.35)'; for (let g = .4; g < GRID; g += .8) for (let z = 52; z < WALLH; z += 24) { const p = wallPt(side, g, z); circ(c, p.x, p.y, 1.4); c.fill(); }
+      for (let g = 0; g < GRID; g += 0.5) { quad(c, wallQuad(side, g, g + .5, 4, 14), Math.floor(g / .5) % 2 ? '#6f84c1' : '#e8edf7'); }
+      quad(c, wallQuad(side, 0, GRID, 14, 17), '#e0905c');
+    }
+    c.restore();
+  }
+  function spaceViewB(c, x0, y0, x1, y1) {   /* ringed planet, asteroids, a comet */
+    const w = x1 - x0, h = y1 - y0;
+    skyFill(c, x0, y0, x1, y1, '#1a1440', '#34286a');
+    c.fillStyle = '#fff'; for (let i = 0; i < 20; i++) { circ(c, x0 + w * hashU(i + 13), y0 + h * hashU(i + 19), .7 + hashU(i + 2)); c.fill(); }
+    const px = x0 + w * .5, py = y0 + h * .55, pr = h * .3; c.save(); c.translate(px, py); c.rotate(-.3);
+    c.strokeStyle = '#e2cfa4'; c.lineWidth = h * .07; c.beginPath(); c.ellipse(0, 0, pr * 1.9, pr * .5, 0, 0, Math.PI * 2); c.stroke();
+    c.fillStyle = '#d6b58a'; circ(c, 0, 0, pr); c.fill(); c.save(); circ(c, 0, 0, pr); c.clip(); c.fillStyle = '#bd956d'; c.fillRect(-pr, -pr * .3, pr * 2, pr * .2); c.fillRect(-pr, pr * .25, pr * 2, pr * .18); c.restore();
+    c.strokeStyle = '#f0e0b8'; c.lineWidth = h * .05; c.beginPath(); c.ellipse(0, 0, pr * 1.9, pr * .5, 0, .1, Math.PI - .1); c.stroke(); c.restore();
+    c.fillStyle = '#9a94a6'; for (const [u, v, r] of [[.12, .25, .05], [.86, .78, .06], [.9, .2, .035]]) { circ(c, x0 + w * u, y0 + h * v, h * r); c.fill(); }
+    c.strokeStyle = '#cfe0ff'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x0 + w * .05, y0 + h * .85); c.lineTo(x0 + w * .25, y0 + h * .7); c.stroke(); c.fillStyle = '#fff'; circ(c, x0 + w * .26, y0 + h * .69, h * .035); c.fill();
+  }
+  function spaceArtB(c) {
+    onRightWall(c, 1.25, 124, () => { c.fillStyle = '#e8edf7'; rr(c, 2, 2, 48, 46, 4); c.fill(); c.strokeStyle = '#8795b3'; c.lineWidth = 2; c.stroke(); c.fillStyle = '#6f84c1'; c.font = 'bold 7px ' + FONT; c.textAlign = 'center'; c.fillText('ORBIT MAP', 26, 12);
+      c.strokeStyle = '#8fa7c8'; c.lineWidth = 1; for (const r of [6, 11, 16]) { c.beginPath(); c.ellipse(26, 30, r * 1.3, r * .7, 0, 0, Math.PI * 2); c.stroke(); } c.fillStyle = '#d9ac59'; circ(c, 26, 30, 3.5); c.fill(); c.fillStyle = '#e0905c'; circ(c, 38, 27, 2.2); c.fill(); c.fillStyle = '#5788c0'; circ(c, 14, 34, 2.6); c.fill(); });
+    onRightWall(c, 10.0, 116, () => { c.fillStyle = '#fff8e6'; rr(c, -2, -2, 40, 30, 3); c.fill(); c.fillStyle = '#d06870'; c.fillRect(-2, -2, 40, 7); c.fillStyle = '#6f84c1'; c.font = 'bold 6px ' + FONT; c.textAlign = 'center'; c.fillText('ZERO-G', 18, 14); c.fillText('SNACKS', 18, 22); });
+  }
+  /* live props */
+  function robot(c, x, y, s, t, col) {   /* little helper robot, bobbing, antenna blinking by colour swap */
+    const b = Math.sin(t * 2) * 2 * s; c.save(); c.translate(x, y + b); c.scale(s, s);
+    c.fillStyle = '#6f82a8'; rr(c, -16, -6, 32, 8, 4); c.fill(); c.fillStyle = '#3a4460'; circ(c, -10, 1, 3.5); c.fill(); circ(c, 10, 1, 3.5); c.fill();
+    c.fillStyle = col; rr(c, -15, -36, 30, 31, 7); c.fill(); c.strokeStyle = OL; c.lineWidth = 1.5; c.stroke();
+    c.fillStyle = '#0f1830'; rr(c, -10, -31, 20, 13, 4); c.fill(); c.fillStyle = '#9fe0ff'; circ(c, -4, -24, 2.6); c.fill(); circ(c, 4, -24, 2.6); c.fill();
+    c.fillStyle = '#72c08f'; rr(c, -8, -14, 16, 5, 2); c.fill();
+    c.strokeStyle = col; c.lineWidth = 4; c.beginPath(); c.moveTo(-15, -28); c.lineTo(-22, -20 + Math.sin(t * 3) * 3); c.moveTo(15, -28); c.lineTo(22, -22); c.stroke();
+    c.strokeStyle = '#8795b3'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -36); c.lineTo(0, -45); c.stroke(); c.fillStyle = Math.sin(t * 4) > 0 ? '#e57474' : '#8a3a3a'; circ(c, 0, -47, 3); c.fill();
+    c.restore();
+  }
+  function floaters(c, items, t) {   /* drifting crumbs / snacks / mugs in zero-g */
+    for (const [gx, gy, z, kind, ph] of items) { const p = iso(gx, gy, z + Math.sin(t * .9 + ph) * 6); c.save(); c.translate(p.x, p.y); c.rotate(Math.sin(t * .6 + ph) * .5); c.scale(1.6, 1.6);
+      if (kind === 'mug') { c.fillStyle = '#f7fbff'; rr(c, -6, -6, 12, 11, 2); c.fill(); c.strokeStyle = OL; c.lineWidth = 1.2; c.stroke(); c.strokeStyle = '#f7fbff'; c.lineWidth = 2; c.beginPath(); c.arc(7, -1, 3.2, -1.3, 1.3); c.stroke(); c.fillStyle = '#8a5a3e'; ell(c, 0, -5.5, 5, 1.8); c.fill(); }
+      else if (kind === 'donut') { c.fillStyle = '#d4a87e'; circ(c, 0, 0, 6); c.fill(); c.fillStyle = '#e4a8bc'; circ(c, 0, 0, 5); c.fill(); c.fillStyle = '#dfe6f4'; circ(c, 0, 0, 2); c.fill(); }
+      else if (kind === 'crumb') { c.fillStyle = '#d9a066'; circ(c, 0, 0, 2.2); c.fill(); }
+      else if (kind === 'fish') { c.fillStyle = '#d8b668'; ell(c, 0, 0, 6, 2.6); c.fill(); c.beginPath(); c.moveTo(-5, 0); c.lineTo(-9, -3); c.lineTo(-9, 3); c.fill(); }
+      c.restore(); } }
+  const spacePropsB = deco(0.9, c => { const t = T();
+    /* greenhouse pods along the left wall: glass tubes with plants and a small water bubble */
+    for (const [g, hh] of [[1.25, 70], [2.0, 84], [2.75, 64]]) { const b = iso(g, 0.4);   /* right back wall, left of the shelf */ softShadow(c, b.x, b.y, 16, 6, .2);
+      c.fillStyle = '#8795b3'; rr(c, b.x - 13, b.y - 10, 26, 10, 3); c.fill();
+      c.fillStyle = 'rgba(190,225,250,.55)'; rr(c, b.x - 12, b.y - hh, 24, hh - 6, 11); c.fill(); c.strokeStyle = '#8fa7c8'; c.lineWidth = 2; c.stroke();
+      c.fillStyle = '#7a5a3a'; c.fillRect(b.x - 1.5, b.y - hh * .55, 3, hh * .5);
+      const sw = Math.sin(t * 1.2 + g) * 1.5; c.fillStyle = '#6eb076'; for (const [dx, dy, r] of [[-6, -.42, 6], [6, -.5, 6.5], [-3, -.66, 5.5], [4, -.74, 5]]) { ell(c, b.x + dx + sw * (dy < -.6 ? 1 : .5), b.y - hh + (hh * (1 + dy)) , r, r * .65); c.fill(); }
+      c.fillStyle = '#e0905c'; circ(c, b.x + 5, b.y - hh * .5, 2); c.fill(); c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(b.x - 8, b.y - hh + 8); c.lineTo(b.x - 8, b.y - 14); c.stroke(); }
+    /* cargo crates by the left wall, past the door side */
+    isoBox(c, 0.15, 7.0, .55, .55, 26, 0, '#d9ac59', '#bd9246', '#aa8139'); isoBox(c, 0.22, 7.07, .42, .42, 20, 26, '#e8edf7', '#aab6d0', '#8795b3');
+    const q = iso(10.22, 1.52, 30); c.fillStyle = '#6f84c1'; c.fillRect(q.x - 7, q.y - 4, 14, 3);
+    const r = iso(9.25, 2.1); robot(c, r.x, r.y, 1.2, t + 1, '#eab58f');
+    floaters(c, [[5.2, 2.8, 100, 'crumb', 0], [6.4, 4.2, 116, 'donut', 2], [3.6, 5.6, 108, 'mug', 1], [7.8, 6.2, 112, 'crumb', 3], [4.8, 7.4, 120, 'fish', 4]], t);
+  }, { locs: ['space'] });
+  const P = LOC_BY.space.pal;
+  P.walls = spaceWallsB; P.art = spaceArtB; P.view = spaceViewB;
+  const nc0 = ncOuter;
+  ncOuter = function (c, id) { if (id === 'space') return spaceOuterB(c); return nc0(c, id); };
+  if (typeof LAYERS !== 'undefined' && LAYERS && LAYERS.room) LAYERS.roomKey = null;
+})();
+
 /* ---------- Home · Cat Bath Bubbles (round 2: multi-step spa orders, foam hairstyles) ---------- */
 wgAdd('home_bath', (() => {
   const TOOLS = [{ k: 'spray', e: '🚿', n: 'Spray', col: '#3f8ad0' }, { k: 'shampoo', e: '🧴', n: 'Shampoo', col: '#d05a9a' }, { k: 'scrub', e: '🧽', n: 'Scrub', col: '#d0a03a' }, { k: 'style', e: '💇', n: 'Style', col: '#8a6ad8' }, { k: 'bubbles', e: '🫧', n: 'Bubbles', col: '#4ab0c8' }, { k: 'rinse', e: '💧', n: 'Rinse', col: '#4aa86a' }];
