@@ -14659,13 +14659,17 @@ const wkL = (a, b, t) => a + (b - a) * t;
     ctx: null, errors: [], log: [], url: loc => 'music/' + loc + '.mp3' };
 
   function ctx() { try { Sfx.init(); } catch (e) {} const c = Sfx.ctx; if (c && !W.gain) { W.gain = c.createGain(); W.gain.gain.value = 0.0001; W.gain.connect(c.destination); } W.ctx = c; return c; }
-  function titleUp() { try { if (typeof CCTitle !== 'undefined' && (CCTitle.active || CCTitle.pending)) return true; } catch (e) {} return G.state === 'title'; }
+  /* CAT-Games mini-games (gallery cards, Spin Wheel, Time Attack, Cat-athlon) run while the title screen is still "active":
+     they used to have no music at all. Give them their cafe's world song while the mini-game is open. */
+  function catGame() { try { return typeof NM !== 'undefined' && NM.active && document.body.classList.contains('ccGalPlay'); } catch (e) { return false; } }
+  function titleUp() { if (catGame()) return false; try { if (typeof CCTitle !== 'undefined' && (CCTitle.active || CCTitle.pending)) return true; } catch (e) {} return G.state === 'title'; }
   function otherAudio() {
     try { if (typeof VMusic !== 'undefined' && VMusic.source) return true; } catch (e) {}
     try { if (typeof MP !== 'undefined' && MP.active && MP.source) return true; } catch (e) {}
     return G.mode === 'minigame';
   }
-  function want() { const loc = SONGS[G.loc] ? G.loc : 'home'; return loc; }
+  function want() { if (catGame()) { try { const g = NM.g || {}, loc = g.cafe || NM.id; if (SONGS[loc]) return loc; } catch (e) {} }
+    const loc = SONGS[G.loc] ? G.loc : 'home'; return loc; }
   function shouldPlay() {
     const c = W.ctx || (typeof Sfx !== 'undefined' && Sfx.ctx);
     return !!Music.on && W.gesture && !titleUp() && !otherAudio() && !document.hidden && (!c || c.state === 'running');
