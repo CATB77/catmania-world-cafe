@@ -15488,101 +15488,299 @@ wgAdd('home_bird', (() => {
   return g;
 })());
 
-/* ===== Music volume: Off / Low / Medium / High (Christian, Dec 17) =====
-   Low 35% / Medium 65% / High 100% of the current music level. Applies to the world songs (cafe + CAT-Games mini-games) and the title tune.
-   Sound effects unchanged. Saved in localStorage 'ccb_variety_preview_music_vol'; migrates the old on/off key (on -> High, off -> Off).
-   Controls: the cafe Music button (top bar) and the pause-menu Music button open a small picker; the M key cycles. */
+/* ===== Music volume: Off / Low / Medium / High =====
+   Low 35% / Medium 65% / High 100% of the current music level.
+   Applies to world songs (cafe + CAT-Games mini-games) and the title tune.
+   Sound effects unchanged. Saved in localStorage 'ccb_variety_preview_music_vol'.
+   Visible on: Main Menu / Title, Barista & Second sub-menus, Cafe HUD on ALL screen sizes,
+   Pause menu, CAT-Games hub, Spin Wheel, and Mini-game HUD (outside play area). */
 (function () {
   'use strict';
   if (typeof Music === 'undefined') return;
   const KEY = 'ccb_variety_preview_music_vol', OLD = 'ccb_variety_preview_music';
-  const LEVELS = ['off', 'low', 'med', 'high'], FACTOR = { off: 0, low: 0.35, med: 0.65, high: 1 }, LABEL = { off: 'Off', low: 'Low', med: 'Medium', high: 'High' };
+  const LEVELS = ['off', 'low', 'med', 'high'];
+  const FACTOR = { off: 0, low: 0.35, med: 0.65, high: 1 };
+  const LABEL = { off: 'Off', low: 'Low', med: 'Medium', high: 'High' };
+  const SHORT = { off: 'Off', low: 'Low', med: 'Med', high: 'High' };
   const MV = window.MusicVol = { level: 'high' };
+
   function load() {
     let v = null; try { v = localStorage.getItem(KEY); } catch (e) {}
-    if (!LEVELS.includes(v)) { let old = null; try { old = localStorage.getItem(OLD); } catch (e) {} v = old === '0' ? 'off' : 'high'; try { localStorage.setItem(KEY, v); } catch (e) {} }
+    if (!LEVELS.includes(v)) {
+      let old = null; try { old = localStorage.getItem(OLD); } catch (e) {}
+      v = old === '0' ? 'off' : 'high';
+      try { localStorage.setItem(KEY, v); } catch (e) {}
+    }
     return v;
   }
   MV.level = load();
   MV.factor = () => FACTOR[MV.level];
+  MV.shortLabel = () => (MV.level === 'off' ? '🔇 Off' : '🎵 ' + SHORT[MV.level]);
+  MV.fullLabel = () => (MV.level === 'off' ? '🔇 Music: Off' : '🎵 Music: ' + LABEL[MV.level]);
+
   const TITLE_BASE = 0.09;
-  function applyTitle() { try { const tm = window.TitleMusic || (typeof TitleMusic !== 'undefined' ? TitleMusic : null); if (tm && tm.master && tm.master.gain) { const c = Sfx.ctx; tm.master.gain.cancelScheduledValues(c.currentTime); tm.master.gain.setTargetAtTime(Math.max(0.0001, TITLE_BASE * MV.factor()), c.currentTime, 0.08); } } catch (e) {} }
+  function applyTitle() {
+    try {
+      const tm = window.TitleMusic || (typeof TitleMusic !== 'undefined' ? TitleMusic : null);
+      if (tm && tm.master && tm.master.gain && Sfx && Sfx.ctx) {
+        const c = Sfx.ctx;
+        tm.master.gain.cancelScheduledValues(c.currentTime);
+        tm.master.gain.setTargetAtTime(Math.max(0.0001, TITLE_BASE * MV.factor()), c.currentTime, 0.08);
+      }
+    } catch (e) {}
+  }
+  function applyWorld() {
+    try {
+      const W = window.WorldMusic;
+      if (!W || !W.volGain || !W.ctx) return;
+      const g = W.volGain.gain, f = MV.factor();
+      if (Math.abs(g.value - f) > 0.002) {
+        g.cancelScheduledValues(W.ctx.currentTime);
+        g.setTargetAtTime(f, W.ctx.currentTime, 0.05);
+      }
+    } catch (e) {}
+  }
   function syncMusicOn() {
     const wantOn = MV.level !== 'off';
-    if (Music.on !== wantOn) { Music.on = wantOn; try { localStorage.setItem(OLD, wantOn ? '1' : '0'); } catch (e) {} if (wantOn) { try { Music.start(); } catch (e) {} } else { try { Music.stop(); } catch (e) {} } }
-    try { if (window.WorldMusic) WorldMusic.sync(); } catch (e) {} applyWorld();
-    applyTitle(); labels();
+    if (Music.on !== wantOn) {
+      Music.on = wantOn;
+      try { localStorage.setItem(OLD, wantOn ? '1' : '0'); } catch (e) {}
+      if (wantOn) { try { Music.start(); } catch (e) {} } else { try { Music.stop(); } catch (e) {} }
+    }
+    try { if (window.WorldMusic) WorldMusic.sync(); } catch (e) {}
+    applyWorld();
+    applyTitle();
+    labels();
   }
-  MV.set = function (lv) { if (!LEVELS.includes(lv)) return; MV.level = lv; try { localStorage.setItem(KEY, lv); } catch (e) {} syncMusicOn(); };
+  MV.set = function (lv) {
+    if (!LEVELS.includes(lv)) return;
+    if (lv !== 'off') MV.lastOn = lv;
+    MV.level = lv;
+    try { localStorage.setItem(KEY, lv); } catch (e) {}
+    syncMusicOn();
+  };
   MV.next = function () { MV.set(LEVELS[(LEVELS.indexOf(MV.level) + 1) % LEVELS.length]); };
 
-  /* world songs: scale the output gain */
-  function applyWorld() { try { const W = window.WorldMusic; if (!W || !W.volGain || !W.ctx) return; const g = W.volGain.gain, f = MV.factor();
-      if (Math.abs(g.value - f) > 0.002) { g.cancelScheduledValues(W.ctx.currentTime); g.setTargetAtTime(f, W.ctx.currentTime, 0.05); } } catch (e) {} }
   setInterval(applyWorld, 200);
-  /* title tune: scale its master when it starts */
-  setInterval(() => { try { const tm = window.TitleMusic; if (tm && tm.master && tm.master._mv !== MV.level) { tm.master._mv = MV.level; if (MV.level !== 'high') applyTitle(); } } catch (e) {} }, 400);
+  setInterval(() => {
+    try {
+      const tm = window.TitleMusic;
+      if (tm && tm.master && tm.master._mv !== MV.level) {
+        tm.master._mv = MV.level;
+        if (MV.level !== 'high') applyTitle();
+      }
+    } catch (e) {}
+  }, 400);
 
-  /* keep Music.on in sync if something else toggles it (e.g. track button turns music back on) */
-  const tg0 = Music.toggle; Music.toggle = function () { MV.set(Music.on ? 'off' : (MV.lastOn || 'high')); };
-  const st0 = Music.start;
+  Music.toggle = function () { MV.set(Music.on ? 'off' : (MV.lastOn || 'high')); };
 
-  /* ---------- UI ---------- */
+  /* ---------- Always-Visible Cartoon UI ---------- */
   const css = `
-#mvPick{position:fixed;z-index:10120;background:#fffaf4;border:3px solid #d8a2b2;border-radius:18px;padding:8px;box-shadow:0 4px 0 #e2b3a0;display:flex;flex-direction:column;gap:6px;font:800 15px 'Trebuchet MS',sans-serif;color:#7a3f52;min-width:150px}
+#mvPick{position:fixed;z-index:10450;background:#fffaf4;border:3px solid #d8a2b2;border-radius:18px;padding:8px;box-shadow:0 4px 0 #e2b3a0;display:flex;flex-direction:column;gap:6px;font:800 15px 'Trebuchet MS',sans-serif;color:#7a3f52;min-width:162px}
 #mvPick.hidden{display:none!important}
 #mvPick .mvT{font-size:13px;text-align:center;color:#9a6a74}
-#mvPick button{border:3px solid #e2b3a0;background:#fff6ee;color:#7a3f52;border-radius:13px;font:800 16px 'Trebuchet MS',sans-serif;min-height:46px;padding:6px 14px;cursor:pointer;touch-action:manipulation;display:flex;align-items:center;justify-content:space-between;gap:10px}
+#mvPick button{border:3px solid #e2b3a0;background:#fff6ee;color:#7a3f52;border-radius:13px;font:800 15px 'Trebuchet MS',sans-serif;min-height:44px;padding:6px 12px;cursor:pointer;touch-action:manipulation;display:flex;align-items:center;justify-content:space-between;gap:10px}
 #mvPick button.on{background:#f3d3dc;border-color:#c2738f}
 #mvPick .mvBars{display:inline-flex;gap:2px;align-items:flex-end;height:16px}
 #mvPick .mvBars i{display:block;width:5px;background:#d9b3bf;border-radius:2px}
 #mvPick button.on .mvBars i.f{background:#b5567a}
-body.mob #btnMusic .mvLvl{position:absolute;right:2px;bottom:1px;font:900 10px 'Trebuchet MS',sans-serif;color:#c25b84;line-height:1}
-body:not(.mob) #btnMusic{font-size:14px}
+
+/* Unified cartoon Volume pill button */
+.mvBtn{border:2.5px solid #d8a2b2;background:#fffaf4;color:#7a3f52;border-radius:999px;font:800 13px 'Trebuchet MS',sans-serif;padding:5px 11px;min-height:36px;cursor:pointer;touch-action:manipulation;display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;box-shadow:0 2px 0 #e2b3a0;line-height:1;flex-shrink:0}
+.mvBtn:active{transform:translateY(1px)}
+.mvBtn.off{background:#f4ece8;color:#9a7882;border-color:#cbb5bd}
+
+/* Keep Cafe #btnMusic ALWAYS visible on ALL viewports (never display:none!) */
+body #btnMusic,
+body.vPortrait #btnMusic,
+body.mob #btnMusic,
+body.mob.clCafe #btnMusic{
+  display:inline-flex!important;align-items:center;justify-content:center;
+  font:800 13px 'Trebuchet MS',sans-serif!important;
+  background:#fffaf4!important;background-image:none!important;
+  color:#7a3f52!important;border:2.5px solid #d8a2b2!important;border-radius:999px!important;
+  padding:0 10px!important;white-space:nowrap!important;box-shadow:0 2px 0 #e2b3a0;
+  z-index:63!important;width:auto!important;min-width:74px!important;
+}
+body #btnMusic.off,body.mob #btnMusic.off{background:#f4ece8!important;color:#9a7882!important;border-color:#cbb5bd!important}
+body:not(.mob) #btnMusic{right:118px;top:9px;height:36px}
+/* Mobile cafe portrait: sit neatly left of #btnPause, never overlapping #vDock or #barista */
+body.mob.clCafe #btnMusic{position:absolute!important;top:53px!important;right:58px!important;height:47px!important;min-width:72px!important;padding:0 8px!important;font-size:12px!important}
+body.mob.clCafe #vDock{right:136px!important}
+/* Mobile non-clCafe fallback */
+body.mob:not(.clCafe) #btnMusic{position:absolute!important;top:4px!important;right:56px!important;height:38px!important;min-width:68px!important;padding:0 8px!important;font-size:12px!important}
+/* Mobile cafe landscape */
+@media(orientation:landscape) and (max-height:550px){
+  body.mob.clCafe #btnMusic{top:3px!important;right:58px!important;height:44px!important;min-width:70px!important;padding:0 8px!important;font-size:12px!important}
+  body.mob.clCafe #vDock{right:134px!important}
+}
+
+/* Opening Title screen top-right corner bar */
+#ccTitleTopBar{position:absolute;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));z-index:20;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+@media(max-height:460px){#ccTitleTopBar{top:6px;right:8px;gap:6px}#ccTitleTopBar .mvBtn{min-height:32px;padding:4px 9px;font-size:12px}}
+
+/* Second menu (#title) top-right bar */
+#mfTitleTopBar{position:absolute;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));z-index:25;display:flex;align-items:center;gap:8px}
+
+/* Mini-game HUD volume button (outside play area, inside header / footer) */
+#v-nm .mvBtn{min-height:30px;padding:3px 9px;font-size:12px;border-width:2px;box-shadow:0 2px 0 #e2b3a0}
+#nmFootVol{display:none}
+@media(orientation:landscape) and (max-height:540px){
+  body.mob #nmFootVol{display:inline-flex!important}
+}
 `;
-  let pick = null;
+
+  let pick = null, anchor = null;
   function buildPick() {
     if (pick) return pick;
-    const s = document.createElement('style'); s.id = 'mvCss'; s.textContent = css; document.head.appendChild(s);
-    pick = document.createElement('div'); pick.id = 'mvPick'; pick.className = 'hidden'; pick.setAttribute('role', 'menu'); pick.setAttribute('aria-label', 'Music volume');
-    pick.innerHTML = '<div class="mvT">Music volume</div>' + LEVELS.map((lv, i) => `<button type="button" data-lv="${lv}" role="menuitemradio"><span>${lv === 'off' ? '🔇 ' : '♪ '}${LABEL[lv]}${lv !== 'off' ? ' · ' + Math.round(FACTOR[lv] * 100) + '%' : ''}</span><span class="mvBars">${[1, 2, 3].map(k => `<i class="${k <= i ? 'f' : ''}" style="height:${4 + k * 4}px"></i>`).join('')}</span></button>`).join('');
+    if (!document.getElementById('mvCss')) {
+      const s = document.createElement('style'); s.id = 'mvCss'; s.textContent = css; document.head.appendChild(s);
+    }
+    pick = document.createElement('div');
+    pick.id = 'mvPick';
+    pick.className = 'hidden';
+    pick.setAttribute('role', 'menu');
+    pick.setAttribute('aria-label', 'Music volume');
+    pick.innerHTML = '<div class="mvT">🎵 Music Volume</div>' + LEVELS.map((lv, i) =>
+      `<button type="button" data-lv="${lv}" role="menuitemradio"><span>${lv === 'off' ? '🔇 ' : '♪ '}${LABEL[lv]}${lv !== 'off' ? ' · ' + Math.round(FACTOR[lv] * 100) + '%' : ''}</span><span class="mvBars">${[1, 2, 3].map(k => `<i class="${k <= i ? 'f' : ''}" style="height:${4 + k * 4}px"></i>`).join('')}</span></button>`
+    ).join('');
     document.body.appendChild(pick);
-    pick.addEventListener('click', e => { const b = e.target.closest('button[data-lv]'); if (!b) return; e.stopPropagation(); if (b.dataset.lv !== 'off') MV.lastOn = b.dataset.lv; MV.set(b.dataset.lv); hide(); });
-    document.addEventListener('pointerdown', e => { if (pick.classList.contains('hidden')) return; if (pick.contains(e.target) || (anchor && anchor.contains(e.target))) return; hide(); }, true);
+    pick.addEventListener('click', e => {
+      const b = e.target.closest('button[data-lv]');
+      if (!b) return;
+      e.stopPropagation();
+      MV.set(b.dataset.lv);
+      hide();
+    });
+    document.addEventListener('pointerdown', e => {
+      if (pick.classList.contains('hidden')) return;
+      if (pick.contains(e.target) || (anchor && anchor.contains(e.target))) return;
+      hide();
+    }, true);
     return pick;
   }
-  let anchor = null;
+
   function show(btn) {
     buildPick(); anchor = btn; mark();
     pick.classList.remove('hidden');
-    const r = btn.getBoundingClientRect(), pw = pick.offsetWidth, ph = pick.offsetHeight;
-    let left = Math.min(window.innerWidth - pw - 8, Math.max(8, r.right - pw)), top = r.bottom + 6;
+    const r = btn.getBoundingClientRect(), pw = pick.offsetWidth || 168, ph = pick.offsetHeight || 220;
+    let left = Math.min(window.innerWidth - pw - 8, Math.max(8, r.right - pw));
+    let top = r.bottom + 6;
     if (top + ph > window.innerHeight - 6) top = Math.max(6, r.top - ph - 6);
-    pick.style.left = left + 'px'; pick.style.top = top + 'px';
+    pick.style.left = left + 'px';
+    pick.style.top = top + 'px';
   }
   function hide() { if (pick) pick.classList.add('hidden'); }
   function mark() { if (!pick) return; pick.querySelectorAll('button[data-lv]').forEach(b => b.classList.toggle('on', b.dataset.lv === MV.level)); }
+
+  function toggleFor(btn, e) {
+    if (e) e.stopPropagation();
+    try { if (typeof Sfx !== 'undefined') Sfx.init(); } catch (x) {}
+    if (pick && !pick.classList.contains('hidden') && anchor === btn) hide();
+    else show(btn);
+  }
+  MV.openPicker = show;
+
+  function makeVolBtn(id) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mvBtn';
+    if (id) b.id = id;
+    b.setAttribute('aria-label', 'Music volume');
+    b.onclick = e => toggleFor(b, e);
+    return b;
+  }
+
+  function ensureButtons() {
+    /* 1. Opening Title screen (#ccTitle) */
+    const ccTitle = document.getElementById('ccTitle');
+    if (ccTitle) {
+      let bar = document.getElementById('ccTitleTopBar');
+      if (!bar) { bar = document.createElement('div'); bar.id = 'ccTitleTopBar'; ccTitle.appendChild(bar); }
+      if (!document.getElementById('mvTitleBtn')) bar.appendChild(makeVolBtn('mvTitleBtn'));
+    }
+    /* 2. Barista / Wardrobe sub-menu (#mfBaristaBar inside #picker) */
+    const barBar = document.getElementById('mfBaristaBar');
+    if (barBar && !document.getElementById('mvPickerBtn')) {
+      barBar.appendChild(makeVolBtn('mvPickerBtn'));
+    }
+    /* 3. Second Menu (#title) */
+    const titleEl = document.getElementById('title');
+    if (titleEl) {
+      let bar = document.getElementById('mfTitleTopBar');
+      if (!bar) { bar = document.createElement('div'); bar.id = 'mfTitleTopBar'; titleEl.appendChild(bar); }
+      if (!document.getElementById('mvMenu2Btn')) bar.appendChild(makeVolBtn('mvMenu2Btn'));
+    }
+    /* 4. CAT-Games hub (#ccGal header) */
+    const galHdr = document.querySelector('#ccGal header');
+    if (galHdr && !document.getElementById('mvGalBtn')) {
+      galHdr.appendChild(makeVolBtn('mvGalBtn'));
+    }
+    /* 5. CAT-Games Spin Wheel (#cgWheel header) */
+    const whHdr = document.querySelector('#cgWheel header');
+    if (whHdr && !document.getElementById('mvWheelBtn')) {
+      whHdr.appendChild(makeVolBtn('mvWheelBtn'));
+    }
+    /* 6. Mini-game HUD (#v-nm header + footer for landscape phones) */
+    const nmHd = document.querySelector('#v-nm header');
+    if (nmHd && !document.getElementById('mvNmBtn')) {
+      const closeBtn = nmHd.querySelector('#nmPause');
+      const b = makeVolBtn('mvNmBtn');
+      if (closeBtn) nmHd.insertBefore(b, closeBtn);
+      else nmHd.appendChild(b);
+    }
+    const nmFt = document.querySelector('#v-nm footer.mpFooter');
+    if (nmFt && !document.getElementById('nmFootVol')) {
+      const b = makeVolBtn('nmFootVol');
+      const p2 = nmFt.querySelector('#nmPause2');
+      if (p2) nmFt.insertBefore(b, p2);
+      else nmFt.appendChild(b);
+    }
+  }
+
   function labels() {
     mark();
+    const short = MV.shortLabel(), full = MV.fullLabel(), isOff = MV.level === 'off';
     const bm = document.getElementById('btnMusic');
-    if (bm) { bm.classList.toggle('off', MV.level === 'off'); bm.title = 'Music volume: ' + LABEL[MV.level];
-      if (getComputedStyle(bm).fontSize === '0px') { let s = bm.querySelector('.mvLvl'); if (!s) { s = document.createElement('span'); s.className = 'mvLvl'; bm.appendChild(s); } s.textContent = MV.level === 'off' ? '' : { low: '1', med: '2', high: '3' }[MV.level]; }
-      else bm.textContent = 'Music: ' + LABEL[MV.level]; }
-    const pm = document.getElementById('pauseMusic'); if (pm) pm.textContent = 'Music: ' + LABEL[MV.level];
+    if (bm) {
+      bm.classList.toggle('off', isOff);
+      bm.title = full;
+      if (bm.textContent !== short) bm.textContent = short;
+    }
+    const pm = document.getElementById('pauseMusic');
+    if (pm) pm.textContent = full;
+    document.querySelectorAll('.mvBtn').forEach(b => {
+      b.classList.toggle('off', isOff);
+      b.title = full;
+      if (b.textContent !== short) b.textContent = short;
+    });
+    /* Hide cafe #btnMusic while on title/picker overlays so only the overlay's own pill shows */
+    
   }
+
   function wire() {
     buildPick();
+    ensureButtons();
     const bm = document.getElementById('btnMusic');
-    if (bm) bm.onclick = e => { e.stopPropagation(); try { Sfx.init(); } catch (x) {} if (pick && !pick.classList.contains('hidden') && anchor === bm) hide(); else show(bm); };
+    if (bm) bm.onclick = e => toggleFor(bm, e);
     const pm = document.getElementById('pauseMusic');
-    if (pm) pm.onclick = e => { e.stopPropagation(); if (pick && !pick.classList.contains('hidden') && anchor === pm) hide(); else show(pm); };
-    /* if other code rewrites the labels (e.g. load), restore ours */
-    setInterval(() => { const b = document.getElementById('btnMusic'); if (b && getComputedStyle(b).fontSize !== '0px' && b.textContent !== 'Music: ' + LABEL[MV.level]) labels(); const q = document.getElementById('pauseMusic'); if (q && q.textContent !== 'Music: ' + LABEL[MV.level]) labels();
-      if (Music.on !== (MV.level !== 'off')) { /* external change (e.g. saved pref load) */ if (!Music.on && MV.level !== 'off') { MV.level = 'off'; } else if (Music.on && MV.level === 'off') { MV.level = MV.lastOn || 'high'; } try { localStorage.setItem(KEY, MV.level); } catch (e) {} labels(); } }, 700);
+    if (pm) pm.onclick = e => toggleFor(pm, e);
     labels();
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(wire, 0)); else setTimeout(wire, 0);
-  window.addEventListener('load', () => setTimeout(wire, 100));
+
+  setInterval(() => {
+    ensureButtons();
+    if (Music.on !== (MV.level !== 'off')) {
+      if (!Music.on && MV.level !== 'off') MV.level = 'off';
+      else if (Music.on && MV.level === 'off') MV.level = MV.lastOn || 'high';
+      try { localStorage.setItem(KEY, MV.level); } catch (e) {}
+    }
+    labels();
+  }, 500);
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(wire, 0));
+  else setTimeout(wire, 0);
+  window.addEventListener('load', () => setTimeout(wire, 120));
 })();
 
 /* ---------- Home · Box Fort Hide & Seek ---------- */
@@ -16077,6 +16275,1153 @@ wgAdd('home_yarn', (() => {
   };
   return g;
 })());
+
+/* ===== Mini-Game SFX Engine Audit & Reliability Fix =====
+   1. Auto-initializes & resumes AudioContext on user gesture and inside Sfx methods.
+   2. Hardens WebAudio ramp parameters (freq/dur/vol/attack clamping) to prevent silent drops or throws.
+   3. Calibrates mini-game SFX gain during active mini-games so old 0.015-0.05 tones are clearly audible
+      over the mastered MP3 world songs without clipping or touching MusicVol.
+   4. Guarantees audible start, tap fallback, strike, and win/lose feedback across all 50 mini-games. */
+(function () {
+  'use strict';
+  if (typeof Sfx === 'undefined') return;
+
+  Sfx._stats = { calls: 0, lastAt: 0, byMethod: {} };
+  function noteCall(name) {
+    Sfx._stats.calls++;
+    Sfx._stats.lastAt = performance.now();
+    Sfx._stats.byMethod[name] = (Sfx._stats.byMethod[name] || 0) + 1;
+  }
+
+  function ensureCtx() {
+    if (Sfx.muted) return null;
+    if (!Sfx.ctx) {
+      try { Sfx.init(); } catch (e) {}
+    }
+    if (!Sfx.ctx) return null;
+    if (Sfx.ctx.state === 'suspended') {
+      try { Sfx.ctx.resume().catch(() => {}); } catch (e) {}
+    }
+    return Sfx.ctx;
+  }
+
+  /* Resume AudioContext reliably on any user interaction */
+  const unlock = () => {
+    try {
+      if (!Sfx.ctx) Sfx.init();
+      if (Sfx.ctx && Sfx.ctx.state === 'suspended') Sfx.ctx.resume().catch(() => {});
+    } catch (e) {}
+  };
+  ['pointerdown', 'touchstart', 'keydown'].forEach(ev =>
+    window.addEventListener(ev, unlock, { capture: true, passive: true })
+  );
+
+  function inMiniGame() {
+    return typeof NM !== 'undefined' && NM && NM.active;
+  }
+  function scaleToneVol(v) {
+    const raw = Math.max(0.001, Number(v) || 0.12);
+    if (!inMiniGame()) return Math.min(0.45, raw);
+    return Math.min(0.36, Math.max(0.09, raw * 2.6));
+  }
+  function scaleNoiseVol(v) {
+    const raw = Math.max(0.001, Number(v) || 0.08);
+    if (!inMiniGame()) return Math.min(0.35, raw);
+    return Math.min(0.28, Math.max(0.07, raw * 2.4));
+  }
+
+  const _origTone = Sfx.tone;
+  const _origNz = Sfx.nz;
+  const _origNoise = Sfx.noise;
+  const _origMeow = Sfx.meowNote;
+
+  Sfx.tone = function (f, dur = 0.12, type = 'sine', vol = 0.12, slide = null, delay = 0) {
+    const c = ensureCtx();
+    if (!c) return;
+    noteCall('tone');
+    const freq = Math.max(30, Math.min(12000, Number(f) || 440));
+    const d = Math.max(0.022, Number(dur) || 0.12);
+    const v = scaleToneVol(vol);
+    const sl = (slide && Number(slide) > 0) ? Math.max(30, Math.min(12000, Number(slide))) : null;
+    const dl = Math.max(0, Number(delay) || 0);
+    const t = c.currentTime + dl;
+    const att = Math.min(0.012, d * 0.35);
+    try {
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(freq, t);
+      if (sl) o.frequency.exponentialRampToValueAtTime(sl, t + d);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(v, t + att);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(c.destination);
+      o.start(t); o.stop(t + d + 0.03);
+      if (typeof _sfxTrack === 'function') _sfxTrack(o, g);
+    } catch (e) {
+      try { if (_origTone) _origTone.call(Sfx, freq, d, type, v, sl, dl); } catch (_) {}
+    }
+  };
+
+  function playNoise(dur, vol, hp) {
+    const c = ensureCtx();
+    if (!c) return;
+    const d = Math.max(0.025, Number(dur) || 0.1);
+    const v = scaleNoiseVol(vol);
+    const freq = Math.max(60, Math.min(16000, Number(hp) || 1200));
+    try {
+      const len = Math.max(64, Math.floor(c.sampleRate * d));
+      const b = c.createBuffer(1, len, c.sampleRate);
+      const ch = b.getChannelData(0);
+      for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      const s = c.createBufferSource(); s.buffer = b;
+      const fl = c.createBiquadFilter(); fl.type = 'highpass'; fl.frequency.value = freq;
+      const g = c.createGain();
+      g.gain.setValueAtTime(v, c.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + d);
+      s.connect(fl); fl.connect(g); g.connect(c.destination);
+      s.start(); s.stop(c.currentTime + d + 0.03);
+      if (typeof _sfxTrack === 'function') _sfxTrack(s, g);
+    } catch (e) {
+      try { if (_origNoise) _origNoise.call(Sfx, d, v, freq); } catch (_) {}
+    }
+  }
+
+  Sfx.nz = function (dur = 0.1, vol = 0.08, hp = 1200) {
+    noteCall('nz');
+    playNoise(dur, vol, hp);
+  };
+  Sfx.noise = function (dur = 0.1, vol = 0.08, hp = 1200) {
+    noteCall('noise');
+    playNoise(dur, vol, hp);
+  };
+  if (typeof _origMeow === 'function') {
+    Sfx.meowNote = function (f, dur, delay, vol) {
+      const c = ensureCtx();
+      if (!c) return;
+      noteCall('meowNote');
+      const v = scaleToneVol(vol == null ? 0.09 : vol);
+      return _origMeow.call(Sfx, f, dur, delay, v);
+    };
+  }
+
+  /* Guarantee Sfx.init + crisp start cue on nmStart */
+  if (typeof nmStart === 'function') {
+    const _nmStart0 = nmStart;
+    nmStart = function (id, done) {
+      unlock();
+      const r = _nmStart0.apply(this, arguments);
+      try { Sfx.pop(); } catch (e) {}
+      return r;
+    };
+  }
+
+  /* Gentle tap feedback fallback for any mini-game tap that didn't emit an SFX */
+  function wireCanvasTapFallback() {
+    const cv = document.getElementById('nmCanvas');
+    if (!cv || cv._sfxTapWired) return;
+    cv._sfxTapWired = true;
+    let beforeCalls = 0;
+    cv.addEventListener('pointerdown', () => {
+      unlock();
+      beforeCalls = Sfx._stats.calls;
+      setTimeout(() => {
+        if (typeof NM !== 'undefined' && NM.active && NM.phase === 'play' && Sfx._stats.calls === beforeCalls) {
+          Sfx.tone(540, 0.045, 'triangle', 0.045, 660);
+        }
+      }, 0);
+    }, true);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireCanvasTapFallback);
+  else wireCanvasTapFallback();
+  window.addEventListener('load', wireCanvasTapFallback);
+})();
+
+/* ===== CAT-MANIA Score System, Scoreboard, Name Entry & Online Sharing =====
+   - Numeric scores for all 50 mini-games, Cafe (Overall + per-world), Time Attack, and Cat-athlon.
+   - Persistent Player Name (editable in Scoreboard header & inline on finish screens).
+   - Top 10 local scoreboard per game/mode in localStorage ('ccb_scoreboard_v1').
+   - Online sharing via canonical URL https://catb77.github.io/catmania-world-cafe/?sb=<base64url>,
+     auto-opening a Shared Scoreboard side-by-side comparison modal on load, plus Native Share,
+     Copy Link, Share to X, and cartoon PNG Score Card download (no shadowBlur). */
+(function () {
+  'use strict';
+
+  const STORE_KEY = 'ccb_scoreboard_v1';
+  const NAME_KEY = 'ccb_player_name';
+  const CANONICAL_URL = 'https://catb77.github.io/catmania-world-cafe/';
+  const MAX_ENTRIES = 10;
+
+  const WORLD_ICONS = { home:'☕', tokyo:'🌸', beach:'🏖️', paris:'🥐', lodge:'🏔️', forest:'🌲', egypt:'🏺', neon:'🌃', space:'🚀', diner:'🍔' };
+  const WORLD_META = (typeof LOCS !== 'undefined' && Array.isArray(LOCS) && LOCS.length)
+    ? LOCS.map(l => ({ id: l.id, icon: WORLD_ICONS[l.id] || '🐾', name: l.name || l.short || l.id }))
+    : [
+        { id: 'home', icon: '☕', name: 'Home Cafe' },
+        { id: 'tokyo', icon: '🌸', name: 'Tokyo Rooftop' },
+        { id: 'beach', icon: '🏖️', name: 'Beach Shack' },
+        { id: 'paris', icon: '🥐', name: 'Parisian Bistro' },
+        { id: 'lodge', icon: '🏔️', name: 'Snowy Mountain Lodge' },
+        { id: 'forest', icon: '🌲', name: 'Enchanted Forest' },
+        { id: 'egypt', icon: '🏺', name: 'Egyptian Oasis' },
+        { id: 'neon', icon: '🌃', name: 'Neon Night Market' },
+        { id: 'space', icon: '🚀', name: 'Space Station' },
+        { id: 'diner', icon: '🍔', name: 'Retro Diner' }
+      ];
+  const WORLD_BY_ID = Object.fromEntries(WORLD_META.map(w => [w.id, w]));
+
+  function todayStr() {
+    const d = new Date();
+    const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, '0'), day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+  function cleanName(n) {
+    const s = String(n || '').replace(/[\r\n\t<>]/g, '').trim().slice(0, 18);
+    return s || 'Player';
+  }
+  function escHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  function fmtNum(n) {
+    return Math.round(Number(n) || 0).toLocaleString('en-US');
+  }
+
+  function loadName() {
+    try { return cleanName(localStorage.getItem(NAME_KEY) || ''); } catch (e) { return 'Player'; }
+  }
+  function saveName(n) {
+    const c = cleanName(n);
+    try { localStorage.setItem(NAME_KEY, c); } catch (e) {}
+    return c;
+  }
+
+  function emptyStore() {
+    return { v: 1, cafe: [], cafeByLoc: {}, modes: { ta: [], ca: [] }, games: {} };
+  }
+  function loadStore() {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      if (!raw) return emptyStore();
+      const d = JSON.parse(raw);
+      if (!d || typeof d !== 'object') return emptyStore();
+      d.cafe = Array.isArray(d.cafe) ? d.cafe : [];
+      d.cafeByLoc = d.cafeByLoc && typeof d.cafeByLoc === 'object' ? d.cafeByLoc : {};
+      d.modes = d.modes && typeof d.modes === 'object' ? d.modes : { ta: [], ca: [] };
+      d.modes.ta = Array.isArray(d.modes.ta) ? d.modes.ta : [];
+      d.modes.ca = Array.isArray(d.modes.ca) ? d.modes.ca : [];
+      d.games = d.games && typeof d.games === 'object' ? d.games : {};
+      return d;
+    } catch (e) { return emptyStore(); }
+  }
+  function saveStore(d) {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(d)); } catch (e) {}
+  }
+
+  function pushTop(list, entry) {
+    const prevBest = list.length ? (list[0].score || 0) : 0;
+    const isNewBest = entry.score > prevBest && entry.score > 0;
+    list.push(entry);
+    list.sort((a, b) => (b.score - a.score) || ((b.ts || 0) - (a.ts || 0)));
+    if (list.length > MAX_ENTRIES) list.length = MAX_ENTRIES;
+    return { isNewBest, prevBest };
+  }
+
+  function allGamesList() {
+    if (typeof NG === 'undefined') return [];
+    const seen = new Set(), out = [];
+    if (typeof WG_ALL !== 'undefined' && Array.isArray(WG_ALL)) {
+      WG_ALL.forEach(g => {
+        if (!g || !g.id || seen.has(g.id)) return;
+        seen.add(g.id);
+        const ng = NG[g.id] || {}; out.push({ id: g.id, name: ng.title || g.title || g.name || g.id, icon: ng.icon || g.icon || '🎮', loc: ng.cafe || g.cafe || g.loc || 'home' });
+      });
+    }
+    Object.keys(NG).forEach(id => {
+      if (seen.has(id)) return;
+      seen.add(id);
+      const g = NG[id] || {};
+      const loc = WORLD_BY_ID[id] ? id : (id.split('_')[0] && WORLD_BY_ID[id.split('_')[0]] ? id.split('_')[0] : 'home');
+      out.push({ id, name: g.title || g.name || id, icon: g.icon || '🎮', loc: g.cafe || loc });
+    });
+    return out;
+  }
+
+  /* Track last posted entry refs so inline name editing immediately updates the just-posted run */
+  let lastPostedRefs = [];
+
+  const SB = window.CatScoreboard = {
+    getName: loadName,
+    setName(n, updateLast) {
+      const c = saveName(n);
+      if (updateLast && lastPostedRefs.length) {
+        const d = loadStore();
+        lastPostedRefs.forEach(ref => {
+          const arr = ref.kind === 'cafe' ? d.cafe
+            : ref.kind === 'cafeLoc' ? (d.cafeByLoc[ref.key] || [])
+            : ref.kind === 'mode' ? (d.modes[ref.key] || [])
+            : (d.games[ref.key] || []);
+          const found = arr.find(x => x.ts === ref.ts);
+          if (found) found.name = c;
+        });
+        saveStore(d);
+      }
+      document.querySelectorAll('.sbNameInput').forEach(inp => { if (document.activeElement !== inp) inp.value = c; });
+      return c;
+    },
+    getStore: loadStore,
+    allGames: allGamesList,
+
+    recordGame(id, score, stat, loc) {
+      const d = loadStore();
+      if (!Array.isArray(d.games[id])) d.games[id] = [];
+      const ts = Date.now();
+      const entry = { name: loadName(), score: Math.max(0, Math.round(score || 0)), stat: stat || '', loc: loc || 'home', date: todayStr(), ts };
+      const res = pushTop(d.games[id], entry);
+      saveStore(d);
+      lastPostedRefs = [{ kind: 'game', key: id, ts }];
+      return Object.assign({ entry }, res);
+    },
+
+    recordCafe(score, stat, loc, diff) {
+      const d = loadStore();
+      const ts = Date.now();
+      const entry = { name: loadName(), score: Math.max(0, Math.round(score || 0)), stat: stat || '', loc: loc || 'home', diff: diff || 'normal', date: todayStr(), ts };
+      const rAll = pushTop(d.cafe, Object.assign({}, entry));
+      if (!Array.isArray(d.cafeByLoc[entry.loc])) d.cafeByLoc[entry.loc] = [];
+      const rLoc = pushTop(d.cafeByLoc[entry.loc], Object.assign({}, entry));
+      saveStore(d);
+      lastPostedRefs = [{ kind: 'cafe', key: 'cafe', ts }, { kind: 'cafeLoc', key: entry.loc, ts }];
+      return { entry, isNewBest: rAll.isNewBest, isWorldBest: rLoc.isNewBest, prevBest: rAll.prevBest };
+    },
+
+    recordMode(modeKey, score, stat) {
+      const d = loadStore();
+      if (!Array.isArray(d.modes[modeKey])) d.modes[modeKey] = [];
+      const ts = Date.now();
+      const entry = { name: loadName(), score: Math.max(0, Math.round(score || 0)), stat: stat || '', date: todayStr(), ts };
+      const res = pushTop(d.modes[modeKey], entry);
+      saveStore(d);
+      lastPostedRefs = [{ kind: 'mode', key: modeKey, ts }];
+      return Object.assign({ entry }, res);
+    },
+
+    bestGame(id) {
+      const d = loadStore();
+      const list = d.games[id];
+      return list && list.length ? list[0] : null;
+    },
+
+    summaryStats() {
+      const d = loadStore();
+      const games = allGamesList();
+      const cafeBest = d.cafe.length ? d.cafe[0].score : 0;
+      const taBest = d.modes.ta.length ? d.modes.ta[0].score : 0;
+      const caBest = d.modes.ca.length ? d.modes.ca[0].score : 0;
+      let played = 0, totalGameScore = 0;
+      const topGames = [];
+      games.forEach((g, idx) => {
+        const list = d.games[g.id];
+        if (list && list.length) {
+          played++;
+          totalGameScore += list[0].score || 0;
+          topGames.push({ idx, id: g.id, name: g.name, icon: g.icon, loc: g.loc, score: list[0].score, namePlayer: list[0].name });
+        }
+      });
+      topGames.sort((a, b) => b.score - a.score);
+      return {
+        name: loadName(),
+        date: todayStr(),
+        cafeBest,
+        taBest,
+        caBest,
+        played,
+        totalGames: games.length || 50,
+        totalScore: cafeBest + totalGameScore + caBest * 10 + taBest * 100,
+        topGames
+      };
+    }
+  };
+
+  /* ---------- Base64url Share Payload ---------- */
+  function b64uEncode(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function b64uDecode(b64) {
+    const pad = b64.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b64.length + 3) % 4);
+    const bin = atob(pad);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+
+  SB.buildSharePayload = function () {
+    const d = loadStore();
+    const games = allGamesList();
+    const cw = {};
+    WORLD_META.forEach(w => {
+      const l = d.cafeByLoc[w.id];
+      if (l && l.length) cw[w.id] = l[0].score;
+    });
+    const gArr = [];
+    games.forEach((g, idx) => {
+      const l = d.games[g.id];
+      if (l && l.length && l[0].score > 0) gArr.push([idx, l[0].score]);
+    });
+    gArr.sort((a, b) => b[1] - a[1]);
+    return {
+      v: 1,
+      n: loadName(),
+      d: todayStr(),
+      c: d.cafe.length ? d.cafe[0].score : 0,
+      cw,
+      ta: d.modes.ta.length ? d.modes.ta[0].score : 0,
+      ca: d.modes.ca.length ? d.modes.ca[0].score : 0,
+      g: gArr.slice(0, 50)
+    };
+  };
+
+  SB.buildShareUrl = function () {
+    const payload = SB.buildSharePayload();
+    return CANONICAL_URL + '?sb=' + b64uEncode(JSON.stringify(payload));
+  };
+
+  SB.decodeSharePayload = function (token) {
+    try {
+      const obj = JSON.parse(b64uDecode(String(token || '').trim()));
+      if (!obj || typeof obj !== 'object') return null;
+      return {
+        n: cleanName(obj.n || 'Friend'),
+        d: String(obj.d || '').slice(0, 12),
+        c: Math.max(0, Number(obj.c) || 0),
+        cw: obj.cw && typeof obj.cw === 'object' ? obj.cw : {},
+        ta: Math.max(0, Number(obj.ta) || 0),
+        ca: Math.max(0, Number(obj.ca) || 0),
+        g: Array.isArray(obj.g) ? obj.g.filter(x => Array.isArray(x) && x.length >= 2) : []
+      };
+    } catch (e) { return null; }
+  };
+
+  SB.shareSummaryText = function () {
+    const s = SB.summaryStats();
+    const parts = [`🐾 ${s.name}'s CAT-MANIA World Cafe Scoreboard!`];
+    if (s.cafeBest) parts.push(`☕ Cafe Best: ${fmtNum(s.cafeBest)}`);
+    if (s.taBest) parts.push(`⏱️ Time Attack: ${s.taBest} won`);
+    if (s.caBest) parts.push(`🏅 Cat-athlon: ${fmtNum(s.caBest)} pts`);
+    if (s.topGames.length) {
+      const top = s.topGames[0];
+      parts.push(`🎮 Top Mini-Game: ${top.icon} ${top.name} (${fmtNum(top.score)})`);
+    }
+    parts.push('Can you beat my scores?');
+    return parts.join(' · ');
+  };
+
+  /* ---------- Cartoon PNG Score Card Renderer (No shadowBlur!) ---------- */
+  SB.downloadScoreCard = function () {
+    const s = SB.summaryStats();
+    const cv = document.createElement('canvas');
+    cv.width = 800; cv.height = 520;
+    const c = cv.getContext('2d');
+
+    function rr(x, y, w, h, r) {
+      c.beginPath();
+      c.moveTo(x + r, y);
+      c.arcTo(x + w, y, x + w, y + h, r);
+      c.arcTo(x + w, y + h, x, y + h, r);
+      c.arcTo(x, y + h, x, y, r);
+      c.arcTo(x, y, x + w, y, r);
+      c.closePath();
+    }
+
+    /* Warm cream background */
+    c.fillStyle = '#fff3e8';
+    c.fillRect(0, 0, 800, 520);
+    /* Outer cartoon frame */
+    rr(18, 18, 764, 484, 28);
+    c.fillStyle = '#fffaf4'; c.fill();
+    c.lineWidth = 6; c.strokeStyle = '#d8a2b2'; c.stroke();
+
+    /* Header banner */
+    rr(38, 34, 724, 86, 20);
+    c.fillStyle = '#f8dde6'; c.fill();
+    c.lineWidth = 4; c.strokeStyle = '#c2738f'; c.stroke();
+
+    c.fillStyle = '#7a3f52';
+    c.font = "900 30px 'Trebuchet MS', sans-serif";
+    c.textAlign = 'left';
+    c.fillText('🏆 CAT-MANIA WORLD CAFE', 60, 74);
+    c.font = "800 18px 'Trebuchet MS', sans-serif";
+    c.fillStyle = '#9a5d70';
+    c.fillText(`Player: ${s.name}   •   ${s.date}   •   ${s.played}/${s.totalGames} Mini-Games`, 60, 104);
+
+    /* 3 headline stat cards */
+    const cards = [
+      { label: '☕ CAFE BEST', val: fmtNum(s.cafeBest), bg: '#fff2de', bd: '#e2b38c' },
+      { label: '⏱️ TIME ATTACK', val: s.taBest + ' won', bg: '#e9f6ea', bd: '#9bc49e' },
+      { label: '🏅 CAT-ATHLON', val: fmtNum(s.caBest) + ' pts', bg: '#f1eafc', bd: '#b8a0dc' }
+    ];
+    cards.forEach((k, i) => {
+      const x = 38 + i * 248, y = 138, w = 228, h = 98;
+      rr(x, y + 4, w, h, 18); c.fillStyle = k.bd; c.fill();
+      rr(x, y, w, h, 18); c.fillStyle = k.bg; c.fill();
+      c.lineWidth = 3.5; c.strokeStyle = k.bd; c.stroke();
+      c.fillStyle = '#7a3f52';
+      c.font = "800 15px 'Trebuchet MS', sans-serif";
+      c.textAlign = 'center';
+      c.fillText(k.label, x + w / 2, y + 32);
+      c.font = "900 30px 'Trebuchet MS', sans-serif";
+      c.fillText(k.val, x + w / 2, y + 74);
+    });
+
+    /* Top Mini-Games box */
+    rr(38, 256, 724, 192, 18);
+    c.fillStyle = '#fff5ec'; c.fill();
+    c.lineWidth = 3.5; c.strokeStyle = '#e2b3a0'; c.stroke();
+    c.fillStyle = '#7a3f52';
+    c.font = "900 18px 'Trebuchet MS', sans-serif";
+    c.textAlign = 'left';
+    c.fillText('🎮 TOP MINI-GAME SCORES', 58, 286);
+
+    const top6 = s.topGames.slice(0, 6);
+    if (!top6.length) {
+      c.fillStyle = '#9a6a74';
+      c.font = "700 17px 'Trebuchet MS', sans-serif";
+      c.fillText('Play any of the 50 mini-games to post your first high score!', 58, 336);
+    } else {
+      top6.forEach((g, idx) => {
+        const col = idx % 2, row = Math.floor(idx / 2);
+        const x = 56 + col * 352, y = 302 + row * 46;
+        rr(x, y, 334, 38, 11);
+        c.fillStyle = '#ffffff'; c.fill();
+        c.lineWidth = 2; c.strokeStyle = '#e8c7d2'; c.stroke();
+        c.fillStyle = '#7a3f52';
+        c.font = "800 15px 'Trebuchet MS', sans-serif";
+        c.textAlign = 'left';
+        const nm = `${g.icon} ${g.name}`.slice(0, 22);
+        c.fillText(nm, x + 12, y + 25);
+        c.textAlign = 'right';
+        c.fillStyle = '#c25b84';
+        c.font = "900 16px 'Trebuchet MS', sans-serif";
+        c.fillText(fmtNum(g.score), x + 322, y + 25);
+      });
+    }
+
+    /* Footer URL */
+    c.fillStyle = '#8b5b6b';
+    c.font = "800 16px 'Trebuchet MS', sans-serif";
+    c.textAlign = 'center';
+    c.fillText('Play & challenge me: catb77.github.io/catmania-world-cafe/', 400, 480);
+
+    try {
+      const a = document.createElement('a');
+      a.download = `catmania-scoreboard-${s.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'player'}.png`;
+      a.href = cv.toDataURL('image/png');
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => a.remove(), 200);
+    } catch (e) {}
+  };
+
+  /* ---------- Styling ---------- */
+  const css = `
+.sbBtn{border:2.5px solid #d9b86c;background:#fff8e6;color:#7a3f52;border-radius:999px;font:800 13px 'Trebuchet MS',sans-serif;padding:5px 12px;min-height:36px;cursor:pointer;touch-action:manipulation;display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;box-shadow:0 2px 0 #dfc084;line-height:1;flex-shrink:0}
+.sbBtn:active{transform:translateY(1px)}
+.sbBtn.pink{border-color:#c2738f;background:#f8dde6;box-shadow:0 2px 0 #d8a2b2}
+.sbBtn.green{border-color:#8cb98f;background:#e9f6ea;color:#3d6b43;box-shadow:0 2px 0 #b0cfa8}
+@media(max-height:460px){#ccTitleTopBar .sbBtn{min-height:32px;padding:4px 9px;font-size:12px}}
+
+#sbModal,#sbShareModal,#sbSharedModal{position:fixed;inset:0;z-index:10320;background:rgba(92,50,66,.55);display:flex;align-items:center;justify-content:center;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));font-family:'Trebuchet MS',sans-serif;color:#7a3f52}
+#sbModal.hidden,#sbShareModal.hidden,#sbSharedModal.hidden{display:none!important}
+.sbCard{width:min(760px,100%);max-height:92vh;background:#fffaf4;border:4px solid #d8a2b2;border-radius:24px;box-shadow:0 6px 0 #e2b3a0;display:flex;flex-direction:column;overflow:hidden}
+.sbHd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:#fceaf0;border-bottom:3px solid #ecc4d1;flex-wrap:wrap}
+.sbHd h2{margin:0;font-size:20px;font-weight:900;color:#7a3f52}
+.sbNameBar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 14px;background:#fff5ec;border-bottom:2px solid #f0d7cc;font-size:13px;font-weight:800}
+.sbNameInput{border:2.5px solid #d8a2b2;background:#fff;color:#7a3f52;border-radius:12px;padding:5px 10px;font:800 14px 'Trebuchet MS',sans-serif;width:140px;max-width:46vw;outline:none}
+.sbNameInput:focus{border-color:#c25b84}
+.sbTabs{display:flex;gap:6px;padding:8px 14px;background:#fffaf4;border-bottom:2px solid #f0d7cc;overflow-x:auto;flex-shrink:0}
+.sbTab{border:2.5px solid #e2b3a0;background:#fff6ee;color:#7a3f52;border-radius:14px;padding:6px 12px;font:800 13px 'Trebuchet MS',sans-serif;cursor:pointer;white-space:nowrap;flex-shrink:0}
+.sbTab.on{background:#f3d3dc;border-color:#c2738f;color:#6c2e45}
+.sbBody{padding:12px 14px;overflow-y:auto;flex:1;-webkit-overflow-scrolling:touch}
+.sbGrid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
+@media(max-width:540px){.sbGrid3{grid-template-columns:1fr}}
+.sbStatBox{background:#fff5ec;border:3px solid #e6c6b8;border-radius:16px;padding:10px 12px;text-align:center}
+.sbStatBox .lbl{font-size:12px;font-weight:800;color:#9a6a74}
+.sbStatBox .val{font-size:24px;font-weight:900;color:#7a3f52;margin-top:2px}
+.sbTable{width:100%;border-collapse:collapse;font-size:13px}
+.sbTable th,.sbTable td{padding:7px 8px;border-bottom:1.5px solid #f1d9df;text-align:left}
+.sbTable th{color:#9a6a74;font-weight:800;font-size:12px}
+.sbTable td.num,.sbTable th.num{text-align:right;font-weight:900;color:#c25b84}
+.sbEmpty{text-align:center;padding:18px 10px;color:#9a6a74;font-weight:700;font-size:14px}
+.sbPills{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px}
+.sbPill{border:2px solid #e2b3a0;background:#fff6ee;color:#7a3f52;border-radius:999px;padding:4px 10px;font:800 12px 'Trebuchet MS',sans-serif;cursor:pointer}
+.sbPill.on{background:#f3d3dc;border-color:#c2738f}
+.sbGameRow{border:2.5px solid #edd2da;background:#fff;border-radius:14px;margin-bottom:7px;overflow:hidden}
+.sbGameHead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 11px;cursor:pointer;font-weight:800;font-size:14px}
+.sbGameHead:hover{background:#fff6f9}
+.sbGameSub{padding:0 11px 9px;border-top:1.5px solid #f5e0e6;background:#fffaf7}
+.sbBadgeBest{display:inline-block;background:#ffe08a;border:2px solid #d4a038;color:#7a4510;border-radius:999px;padding:2px 8px;font:900 11px 'Trebuchet MS',sans-serif;margin-left:5px}
+
+/* Mini-game finish score strip (inside #v-nm .nmFt, outside play canvas) */
+#nmScoreBar{display:none;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;width:100%;padding:5px 8px;background:#fff5ec;border:2.5px solid #e2b3a0;border-radius:14px;margin-top:4px;font:800 13px 'Trebuchet MS',sans-serif;color:#7a3f52}
+#nmScoreBar.show{display:flex}
+#nmScoreBar .sbNameInput{width:110px;padding:3px 7px;font-size:12px}
+#nmScoreBar .sbBtn{min-height:30px;padding:3px 9px;font-size:12px}
+
+/* Cafe #summary & #cgEnd injected score strip */
+.sbResultBox{margin:8px 0 6px;padding:9px 11px;background:#fff5ec;border:3px solid #e2b3a0;border-radius:16px;display:flex;flex-direction:column;gap:7px;align-items:center;font:800 13px 'Trebuchet MS',sans-serif;color:#7a3f52}
+.sbResultRow{display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap}
+
+/* Share Modal */
+.sbShareCard{width:min(460px,100%);background:#fffaf4;border:4px solid #d8a2b2;border-radius:24px;box-shadow:0 6px 0 #e2b3a0;overflow:hidden}
+.sbShareBody{padding:14px;display:flex;flex-direction:column;gap:10px}
+.sbUrlBox{width:100%;box-sizing:border-box;border:2.5px solid #e2b3a0;background:#fff;border-radius:12px;padding:8px 10px;font:700 12px monospace;color:#7a3f52}
+.sbShareBtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media(max-width:400px){.sbShareBtns{grid-template-columns:1fr}}
+.sbShareBtns .sbBtn{min-height:42px;font-size:13px;width:100%}
+`;
+
+  function injectCss() {
+    if (document.getElementById('sbCss')) return;
+    const s = document.createElement('style'); s.id = 'sbCss'; s.textContent = css; document.head.appendChild(s);
+  }
+
+  /* ---------- Scoreboard Modal ---------- */
+  let sbModal = null, activeTab = 'overview', activeWorld = 'all', activeCafeWorld = 'overall', expandedGames = new Set();
+
+  function ensureModal() {
+    injectCss();
+    if (sbModal) return sbModal;
+    sbModal = document.createElement('div');
+    sbModal.id = 'sbModal';
+    sbModal.className = 'hidden';
+    sbModal.innerHTML = `
+      <div class="sbCard" role="dialog" aria-label="Scoreboard">
+        <div class="sbHd">
+          <h2>🏆 CAT-MANIA Scoreboard</h2>
+          <div style="display:flex;gap:6px;align-items:center">
+            <button type="button" class="sbBtn green" id="sbOpenShare">📤 Share Online</button>
+            <button type="button" class="sbBtn pink" id="sbCloseBtn">✕ Close</button>
+          </div>
+        </div>
+        <div class="sbNameBar">
+          <span>👤 Player Name:</span>
+          <input type="text" class="sbNameInput" id="sbHeaderName" maxlength="18" placeholder="Your name">
+          <button type="button" class="sbBtn" id="sbSaveNameBtn">Save Name</button>
+          <span id="sbNameSavedMsg" style="color:#4b8b52;font-size:12px"></span>
+        </div>
+        <div class="sbTabs" id="sbTabs">
+          <button type="button" class="sbTab on" data-tab="overview">⭐ Overview</button>
+          <button type="button" class="sbTab" data-tab="cafe">☕ Cafe</button>
+          <button type="button" class="sbTab" data-tab="modes">⏱️ CAT-Games Modes</button>
+          <button type="button" class="sbTab" data-tab="games">🎮 50 Mini-Games</button>
+        </div>
+        <div class="sbBody" id="sbBody"></div>
+      </div>`;
+    document.body.appendChild(sbModal);
+
+    sbModal.addEventListener('click', e => { if (e.target === sbModal) SB.close(); });
+    sbModal.querySelector('#sbCloseBtn').onclick = () => SB.close();
+    sbModal.querySelector('#sbOpenShare').onclick = () => SB.openShare();
+    const inp = sbModal.querySelector('#sbHeaderName');
+    const msg = sbModal.querySelector('#sbNameSavedMsg');
+    const commitName = () => {
+      const c = SB.setName(inp.value, true);
+      inp.value = c;
+      msg.textContent = '✓ Saved!';
+      setTimeout(() => { msg.textContent = ''; }, 1600);
+      renderBody();
+    };
+    sbModal.querySelector('#sbSaveNameBtn').onclick = commitName;
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') commitName(); });
+    sbModal.querySelector('#sbTabs').addEventListener('click', e => {
+      const b = e.target.closest('.sbTab');
+      if (!b) return;
+      activeTab = b.dataset.tab;
+      sbModal.querySelectorAll('.sbTab').forEach(t => t.classList.toggle('on', t.dataset.tab === activeTab));
+      renderBody();
+    });
+    return sbModal;
+  }
+
+  function renderTable(list, extraHeader) {
+    if (!list || !list.length) return `<div class="sbEmpty">No scores yet — play a round to claim #1! 🐾</div>`;
+    return `<table class="sbTable"><thead><tr><th>#</th><th>Player</th><th>${escHtml(extraHeader || 'Details')}</th><th>Date</th><th class="num">Score</th></tr></thead><tbody>` +
+      list.map((e, i) => `<tr><td>${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1)}</td><td><b>${escHtml(e.name)}</b></td><td>${escHtml(e.stat || '')}</td><td>${escHtml(e.date || '')}</td><td class="num">${fmtNum(e.score)}</td></tr>`).join('') +
+      '</tbody></table>';
+  }
+
+  function renderBody() {
+    if (!sbModal) return;
+    const body = sbModal.querySelector('#sbBody');
+    const d = loadStore();
+    const s = SB.summaryStats();
+
+    if (activeTab === 'overview') {
+      const topRows = s.topGames.slice(0, 8);
+      body.innerHTML = `
+        <div class="sbGrid3">
+          <div class="sbStatBox"><div class="lbl">☕ Cafe Best</div><div class="val">${fmtNum(s.cafeBest)}</div></div>
+          <div class="sbStatBox"><div class="lbl">⏱️ Time Attack Best</div><div class="val">${s.taBest} won</div></div>
+          <div class="sbStatBox"><div class="lbl">🏅 Cat-athlon Best</div><div class="val">${fmtNum(s.caBest)}</div></div>
+        </div>
+        <div style="font-weight:900;font-size:15px;margin:4px 0 8px">🎮 Top Mini-Game Scores (${s.played}/${s.totalGames} played)</div>
+        ${topRows.length ? `<table class="sbTable"><thead><tr><th>#</th><th>Mini-Game</th><th>Player</th><th class="num">Best Score</th></tr></thead><tbody>` +
+          topRows.map((g, i) => `<tr><td>${i + 1}</td><td>${g.icon} <b>${escHtml(g.name)}</b></td><td>${escHtml(g.namePlayer)}</td><td class="num">${fmtNum(g.score)}</td></tr>`).join('') +
+          `</tbody></table>` : `<div class="sbEmpty">Play any Cafe shift or mini-game to start filling your Scoreboard!</div>`}`;
+      return;
+    }
+
+    if (activeTab === 'cafe') {
+      const pills = `<div class="sbPills" id="sbCafePills"><button type="button" class="sbPill ${activeCafeWorld === 'overall' ? 'on' : ''}" data-loc="overall">🌍 Overall Top 10</button>` +
+        WORLD_META.map(w => `<button type="button" class="sbPill ${activeCafeWorld === w.id ? 'on' : ''}" data-loc="${w.id}">${w.icon} ${escHtml(w.name)}</button>`).join('') + '</div>';
+      const list = activeCafeWorld === 'overall' ? d.cafe : (d.cafeByLoc[activeCafeWorld] || []);
+      const title = activeCafeWorld === 'overall' ? 'Overall Cafe High Scores' : `${WORLD_BY_ID[activeCafeWorld].icon} ${WORLD_BY_ID[activeCafeWorld].name} — Cafe High Scores`;
+      body.innerHTML = pills + `<div style="font-weight:900;font-size:15px;margin:4px 0 6px">${escHtml(title)}</div>` + renderTable(list, 'World / Shift');
+      body.querySelector('#sbCafePills').addEventListener('click', e => {
+        const b = e.target.closest('.sbPill');
+        if (!b) return;
+        activeCafeWorld = b.dataset.loc;
+        renderBody();
+      });
+      return;
+    }
+
+    if (activeTab === 'modes') {
+      body.innerHTML = `
+        <div style="font-weight:900;font-size:15px;margin:2px 0 6px">⏱️ Time Attack — Top 10 (Games Won)</div>
+        ${renderTable(d.modes.ta, 'Played')}
+        <div style="font-weight:900;font-size:15px;margin:16px 0 6px">🏅 Cat-athlon — Top 10 (Points)</div>
+        ${renderTable(d.modes.ca, 'Wins')}`;
+      return;
+    }
+
+    if (activeTab === 'games') {
+      const games = allGamesList();
+      const pills = `<div class="sbPills" id="sbGamePills"><button type="button" class="sbPill ${activeWorld === 'all' ? 'on' : ''}" data-w="all">All (${games.length})</button>` +
+        WORLD_META.map(w => `<button type="button" class="sbPill ${activeWorld === w.id ? 'on' : ''}" data-w="${w.id}">${w.icon} ${escHtml(w.name.split(' ')[0])}</button>`).join('') + '</div>';
+      const filtered = activeWorld === 'all' ? games : games.filter(g => g.loc === activeWorld);
+      const rows = filtered.map(g => {
+        const list = d.games[g.id] || [];
+        const best = list[0];
+        const open = expandedGames.has(g.id);
+        return `<div class="sbGameRow" data-gid="${escHtml(g.id)}">
+          <div class="sbGameHead">
+            <span>${g.icon} ${escHtml(g.name)}</span>
+            <span style="display:flex;align-items:center;gap:8px">
+              <span style="font-size:12px;color:#9a6a74">${best ? escHtml(best.name) : '—'}</span>
+              <span style="color:#c25b84;font-weight:900">${best ? fmtNum(best.score) : 'No score'}</span>
+              <span>${open ? '▾' : '▸'}</span>
+            </span>
+          </div>
+          ${open ? `<div class="sbGameSub">${renderTable(list, 'Result')}</div>` : ''}
+        </div>`;
+      }).join('');
+      body.innerHTML = pills + rows;
+      body.querySelector('#sbGamePills').addEventListener('click', e => {
+        const b = e.target.closest('.sbPill');
+        if (!b) return;
+        activeWorld = b.dataset.w;
+        renderBody();
+      });
+      body.querySelectorAll('.sbGameHead').forEach(h => {
+        h.onclick = () => {
+          const id = h.parentElement.dataset.gid;
+          if (expandedGames.has(id)) expandedGames.delete(id); else expandedGames.add(id);
+          renderBody();
+        };
+      });
+    }
+  }
+
+  SB.open = function (tab) {
+    ensureModal();
+    if (tab) activeTab = tab;
+    sbModal.querySelectorAll('.sbTab').forEach(t => t.classList.toggle('on', t.dataset.tab === activeTab));
+    sbModal.querySelector('#sbHeaderName').value = loadName();
+    renderBody();
+    sbModal.classList.remove('hidden');
+  };
+  SB.close = function () { if (sbModal) sbModal.classList.add('hidden'); };
+
+  /* ---------- Share Modal ---------- */
+  let shareModal = null;
+  function ensureShareModal() {
+    injectCss();
+    if (shareModal) return shareModal;
+    shareModal = document.createElement('div');
+    shareModal.id = 'sbShareModal';
+    shareModal.className = 'hidden';
+    shareModal.innerHTML = `
+      <div class="sbShareCard" role="dialog" aria-label="Share Scoreboard">
+        <div class="sbHd">
+          <h2>📤 Share Scoreboard Online</h2>
+          <button type="button" class="sbBtn pink" id="sbShareClose">✕</button>
+        </div>
+        <div class="sbShareBody">
+          <div style="font-size:13px;font-weight:700;color:#8a5869">Anyone who opens your link sees your scores side-by-side against theirs!</div>
+          <input type="text" readonly class="sbUrlBox" id="sbShareUrlInput">
+          <div class="sbShareBtns">
+            <button type="button" class="sbBtn green" id="sbDoNative">📲 Native Share</button>
+            <button type="button" class="sbBtn" id="sbDoCopy">🔗 Copy Share Link</button>
+            <button type="button" class="sbBtn pink" id="sbDoX">𝕏 Share to X</button>
+            <button type="button" class="sbBtn" id="sbDoPng">🖼️ Download PNG Card</button>
+          </div>
+          <div id="sbShareFeedback" style="text-align:center;font-weight:800;font-size:13px;color:#3d6b43;min-height:18px"></div>
+        </div>
+      </div>`;
+    document.body.appendChild(shareModal);
+    shareModal.addEventListener('click', e => { if (e.target === shareModal) shareModal.classList.add('hidden'); });
+    shareModal.querySelector('#sbShareClose').onclick = () => shareModal.classList.add('hidden');
+
+    const fb = shareModal.querySelector('#sbShareFeedback');
+    const urlInp = shareModal.querySelector('#sbShareUrlInput');
+    function copyLink() {
+      const u = urlInp.value;
+      const done = () => { fb.textContent = '✓ Share link copied to clipboard!'; setTimeout(() => { fb.textContent = ''; }, 2400); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(u).then(done).catch(() => { urlInp.select(); try { document.execCommand('copy'); } catch (e) {} done(); });
+      } else {
+        urlInp.select(); try { document.execCommand('copy'); } catch (e) {} done();
+      }
+    }
+    shareModal.querySelector('#sbDoCopy').onclick = copyLink;
+    shareModal.querySelector('#sbDoNative').onclick = () => {
+      const u = urlInp.value, text = SB.shareSummaryText();
+      if (navigator.share) {
+        navigator.share({ title: 'CAT-MANIA World Cafe Scoreboard', text, url: u }).catch(() => {});
+      } else {
+        copyLink();
+      }
+    };
+    shareModal.querySelector('#sbDoX').onclick = () => {
+      const u = urlInp.value, text = SB.shareSummaryText();
+      const intent = `https://x.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(u)}`;
+      window.open(intent, '_blank', 'noopener');
+    };
+    shareModal.querySelector('#sbDoPng').onclick = () => {
+      SB.downloadScoreCard();
+      fb.textContent = '🖼️ Score Card PNG downloaded!';
+      setTimeout(() => { fb.textContent = ''; }, 2400);
+    };
+    return shareModal;
+  }
+
+  SB.openShare = function () {
+    ensureShareModal();
+    shareModal.querySelector('#sbShareUrlInput').value = SB.buildShareUrl();
+    shareModal.querySelector('#sbShareFeedback').textContent = '';
+    shareModal.classList.remove('hidden');
+  };
+
+  /* ---------- Shared Scoreboard Viewer (?sb=...) ---------- */
+  SB.openShared = function (shared) {
+    if (!shared) return;
+    injectCss();
+    let m = document.getElementById('sbSharedModal');
+    if (m) m.remove();
+    const mine = SB.summaryStats();
+    const games = allGamesList();
+    const d = loadStore();
+
+    function cmpRow(label, theirs, yours, fmt) {
+      const f = fmt || fmtNum;
+      const win = yours > theirs ? '🏆 You' : theirs > yours ? `👑 ${escHtml(shared.n)}` : '🤝 Tie';
+      return `<tr><td><b>${label}</b></td><td class="num">${f(theirs)}</td><td class="num" style="color:#4b8b52">${f(yours)}</td><td>${win}</td></tr>`;
+    }
+
+    const gameRows = shared.g.slice(0, 12).map(([idx, sc]) => {
+      const g = games[idx] || { id: '', name: `Game #${idx + 1}`, icon: '🎮' };
+      const myBest = (d.games[g.id] && d.games[g.id][0]) ? d.games[g.id][0].score : 0;
+      return cmpRow(`${g.icon} ${escHtml(g.name)}`, sc, myBest);
+    }).join('');
+
+    m = document.createElement('div');
+    m.id = 'sbSharedModal';
+    m.innerHTML = `
+      <div class="sbCard" role="dialog" aria-label="Shared Scoreboard">
+        <div class="sbHd">
+          <h2>🌟 ${escHtml(shared.n)}'s Shared Scoreboard</h2>
+          <button type="button" class="sbBtn pink" id="sbSharedClose">✕</button>
+        </div>
+        <div class="sbNameBar">
+          <span>Shared ${shared.d ? 'on ' + escHtml(shared.d) : 'online'} · Side-by-side vs <b>${escHtml(mine.name)}</b></span>
+        </div>
+        <div class="sbBody">
+          <table class="sbTable">
+            <thead><tr><th>Mode / Game</th><th class="num">${escHtml(shared.n)}</th><th class="num">You</th><th>Lead</th></tr></thead>
+            <tbody>
+              ${cmpRow('☕ Cafe Best', shared.c, mine.cafeBest)}
+              ${cmpRow('⏱️ Time Attack', shared.ta, mine.taBest, v => `${v} won`)}
+              ${cmpRow('🏅 Cat-athlon', shared.ca, mine.caBest)}
+              ${gameRows}
+            </tbody>
+          </table>
+          <div style="display:flex;justify-content:center;gap:10px;margin-top:14px;flex-wrap:wrap">
+            <button type="button" class="sbBtn green" id="sbChallengeBtn">🎮 Challenge / Play!</button>
+            <button type="button" class="sbBtn" id="sbViewMineBtn">🏆 My Scoreboard</button>
+          </div>
+        </div>
+      </div>`;
+    document.body.appendChild(m);
+    const close = () => m.classList.add('hidden');
+    m.addEventListener('click', e => { if (e.target === m) close(); });
+    m.querySelector('#sbSharedClose').onclick = close;
+    m.querySelector('#sbChallengeBtn').onclick = close;
+    m.querySelector('#sbViewMineBtn').onclick = () => { close(); SB.open('overview'); };
+  };
+
+  /* ---------- Hook 1: Mini-Games (all 50) ---------- */
+  let nmHolding = false;
+  function wireMiniGameHooks() {
+    if (typeof nmEnd === 'function' && !nmEnd._sbWrapped) {
+      const _nmEnd0 = nmEnd;
+      nmEnd = function (acc, line) {
+        const res = _nmEnd0.apply(this, arguments);
+        try {
+          if (typeof NM !== 'undefined' && NM.id) {
+            const a = Math.max(0, Math.min(1, Number(acc) || 0));
+            const pct = Math.round(a * 100);
+            const stars = a >= 0.85 ? 3 : a >= 0.55 ? 2 : a >= 0.25 ? 1 : 0;
+            const base = Math.round(a * 1000);
+            const timeBonus = a >= 0.55 ? Math.round(Math.max(0, Math.min(60, NM.clock || 0)) * 5) : 0;
+            const strikeBonus = (NM.g && NM.g.strikes) ? Math.max(0, 3 - (NM.strikes || 0)) * 50 : 0;
+            const starBonus = stars * 50;
+            const score = a <= 0 ? 0 : (base + timeBonus + strikeBonus + starBonus);
+            const loc = (NM.g && NM.g.loc) || (typeof G !== 'undefined' ? G.loc : 'home');
+            const posted = SB.recordGame(NM.id, score, `${pct}% · ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`, loc);
+            if (NM.res) { NM.res.score = score; NM.res.isNewBest = posted.isNewBest; }
+            showNmScoreBar(score, posted.isNewBest);
+          }
+        } catch (e) {}
+        return res;
+      };
+      nmEnd._sbWrapped = true;
+    }
+
+    if (typeof nmStart === 'function' && !nmStart._sbWrapped) {
+      const _nmStart0 = nmStart;
+      nmStart = function () {
+        hideNmScoreBar();
+        return _nmStart0.apply(this, arguments);
+      };
+      nmStart._sbWrapped = true;
+    }
+
+    /* Hold NM.resT while user is editing name or viewing Scoreboard/Share */
+    if (typeof nmTick === 'function' && !nmTick._sbWrapped) {
+      const _nmTick0 = nmTick;
+      nmTick = function (dt) {
+        const modalOpen = (sbModal && !sbModal.classList.contains('hidden')) || (shareModal && !shareModal.classList.contains('hidden'));
+        if ((nmHolding || modalOpen) && typeof NM !== 'undefined' && NM.phase === 'result') {
+          const prev = NM.resT;
+          const r = _nmTick0.apply(this, arguments);
+          NM.resT = Math.min(prev, 2.4);
+          return r;
+        }
+        return _nmTick0.apply(this, arguments);
+      };
+      nmTick._sbWrapped = true;
+    }
+  }
+
+  function showNmScoreBar(score, isNewBest) {
+    const ft = document.querySelector('#v-nm footer.mpFooter');
+    if (!ft) return;
+    let bar = document.getElementById('nmScoreBar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'nmScoreBar';
+      ft.appendChild(bar);
+    }
+    bar.innerHTML = `
+      <span>Score: <b style="color:#c25b84">${fmtNum(score)}</b>${isNewBest ? '<span class="sbBadgeBest">NEW BEST!</span>' : ''}</span>
+      <input type="text" class="sbNameInput" value="${escHtml(loadName())}" maxlength="18" aria-label="Player name" placeholder="Your name">
+      <button type="button" class="sbBtn" data-act="board">🏆 Board</button>
+      <button type="button" class="sbBtn green" data-act="share">📤 Share</button>`;
+    bar.classList.add('show');
+    const inp = bar.querySelector('.sbNameInput');
+    inp.addEventListener('focus', () => { nmHolding = true; });
+    inp.addEventListener('blur', () => { SB.setName(inp.value, true); nmHolding = false; });
+    inp.addEventListener('input', () => { SB.setName(inp.value, true); });
+    bar.querySelector('[data-act="board"]').onclick = () => SB.open('games');
+    bar.querySelector('[data-act="share"]').onclick = () => SB.openShare();
+  }
+  function hideNmScoreBar() {
+    nmHolding = false;
+    const bar = document.getElementById('nmScoreBar');
+    if (bar) bar.classList.remove('show');
+  }
+
+  /* ---------- Hook 2: Cafe Mode endDay ---------- */
+  function wireCafeHook() {
+    if (typeof endDay !== 'function' || endDay._sbWrapped) return;
+    const _endDay0 = endDay;
+    endDay = function (ok) {
+      const r = _endDay0.apply(this, arguments);
+      try {
+        if (typeof G !== 'undefined') {
+          const st = G.stats || {};
+          const earned = Math.max(0, (G.score || 0) - (G.dayStartScore || 0));
+          const tips = Math.round((st.money || 0) * 10);
+          const hearts = Math.max(0, G.hearts || 0) * 100;
+          const served = (st.happy || 0) * 40 + (st.perfectVisits || 0) * 120;
+          const diffMult = G.diff === 'hard' ? 1.5 : G.diff === 'easy' ? 1.0 : 1.2;
+          const raw = (earned + tips + hearts + served) * diffMult * (ok ? 1 : 0.65);
+          const score = Math.max(ok ? 50 : 10, Math.round(raw));
+          const w = WORLD_BY_ID[G.loc] || { icon: '☕', name: G.loc || 'Cafe' };
+          const stat = `${w.icon} Day ${G.day || 1} · ${st.happy || 0} served · ${G.diff || 'normal'}`;
+          const posted = SB.recordCafe(score, stat, G.loc || 'home', G.diff || 'normal');
+          injectSummaryBox(score, posted.isNewBest, posted.isWorldBest);
+        }
+      } catch (e) {}
+      return r;
+    };
+    endDay._sbWrapped = true;
+  }
+
+  function injectSummaryBox(score, isNewBest, isWorldBest) {
+    const card = document.querySelector('#summary .card');
+    if (!card) return;
+    let box = document.getElementById('sbCafeResult');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'sbCafeResult';
+      box.className = 'sbResultBox';
+      const btns = card.querySelector('#sumBtns');
+      if (btns) card.insertBefore(box, btns);
+      else card.appendChild(box);
+    }
+    const badge = isNewBest ? '<span class="sbBadgeBest">🏆 NEW CAFE BEST!</span>' : (isWorldBest ? '<span class="sbBadgeBest">⭐ NEW WORLD BEST!</span>' : '');
+    box.innerHTML = `
+      <div class="sbResultRow">
+        <span>Shift Score: <b style="color:#c25b84;font-size:18px">${fmtNum(score)}</b>${badge}</span>
+      </div>
+      <div class="sbResultRow">
+        <span>Name:</span>
+        <input type="text" class="sbNameInput" value="${escHtml(loadName())}" maxlength="18" placeholder="Your name">
+        <button type="button" class="sbBtn" data-act="board">🏆 Scoreboard</button>
+        <button type="button" class="sbBtn green" data-act="share">📤 Share Score</button>
+      </div>`;
+    const inp = box.querySelector('.sbNameInput');
+    inp.addEventListener('input', () => SB.setName(inp.value, true));
+    inp.addEventListener('blur', () => SB.setName(inp.value, true));
+    box.querySelector('[data-act="board"]').onclick = () => SB.open('cafe');
+    box.querySelector('[data-act="share"]').onclick = () => SB.openShare();
+  }
+
+  /* ---------- Hook 3: Time Attack & Cat-athlon (#cgEnd) ---------- */
+  let lastCgStamp = '';
+  function pollCgEnd() {
+    const el = document.getElementById('cgEnd');
+    if (!el || el.classList.contains('hidden')) { lastCgStamp = ''; return; }
+    const h2 = el.querySelector('h2');
+    const big = el.querySelector('.big');
+    const sub = el.querySelector('.sub');
+    if (!h2 || !big) return;
+    const stamp = `${h2.textContent}|${big.textContent}|${sub ? sub.textContent : ''}`;
+    if (stamp === lastCgStamp) return;
+    lastCgStamp = stamp;
+
+    const isTA = /time attack/i.test(h2.textContent);
+    const numMatch = big.textContent.match(/\d+/);
+    const score = numMatch ? parseInt(numMatch[0], 10) : 0;
+    const stat = sub ? sub.textContent.split('·')[0].trim() : '';
+    const posted = SB.recordMode(isTA ? 'ta' : 'ca', score, stat);
+
+    let box = el.querySelector('#sbCgResult');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'sbCgResult';
+      box.className = 'sbResultBox';
+      const acts = el.querySelector('.acts');
+      const card = el.querySelector('.card');
+      if (card && acts) card.insertBefore(box, acts);
+      else if (card) card.appendChild(box);
+    }
+    box.innerHTML = `
+      <div class="sbResultRow">
+        <span>Posted to Scoreboard${posted.isNewBest ? '<span class="sbBadgeBest">🏆 NEW BEST!</span>' : ''}</span>
+      </div>
+      <div class="sbResultRow">
+        <span>Name:</span>
+        <input type="text" class="sbNameInput" value="${escHtml(loadName())}" maxlength="18" placeholder="Your name">
+        <button type="button" class="sbBtn" data-act="board">🏆 Scoreboard</button>
+        <button type="button" class="sbBtn green" data-act="share">📤 Share Score</button>
+      </div>`;
+    const inp = box.querySelector('.sbNameInput');
+    inp.addEventListener('input', () => SB.setName(inp.value, true));
+    inp.addEventListener('blur', () => SB.setName(inp.value, true));
+    box.querySelector('[data-act="board"]').onclick = () => SB.open('modes');
+    box.querySelector('[data-act="share"]').onclick = () => SB.openShare();
+  }
+
+  /* ---------- Scoreboard Buttons Across Menus & Hubs ---------- */
+  function makeSbBtn(id, label, tab) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'sbBtn';
+    if (id) b.id = id;
+    b.textContent = label || '🏆 Scoreboard';
+    b.onclick = e => { e.stopPropagation(); SB.open(tab || 'overview'); };
+    return b;
+  }
+
+  function ensureEntryButtons() {
+    injectCss();
+    /* 1. Opening Title screen (#ccTitleTopBar) */
+    const ccTitle = document.getElementById('ccTitle');
+    if (ccTitle) {
+      let bar = document.getElementById('ccTitleTopBar');
+      if (!bar) { bar = document.createElement('div'); bar.id = 'ccTitleTopBar'; ccTitle.appendChild(bar); }
+      if (!document.getElementById('sbTitleBtn')) bar.insertBefore(makeSbBtn('sbTitleBtn', '🏆 Scoreboard', 'overview'), bar.firstChild);
+    }
+    /* 2. Second menu (#title top-right bar) */
+    const titleEl = document.getElementById('title');
+    if (titleEl) {
+      let bar = document.getElementById('mfTitleTopBar');
+      if (!bar) { bar = document.createElement('div'); bar.id = 'mfTitleTopBar'; titleEl.appendChild(bar); }
+      if (!document.getElementById('sbMenu2Btn')) bar.insertBefore(makeSbBtn('sbMenu2Btn', '🏆 Scoreboard', 'cafe'), bar.firstChild);
+    }
+    /* 3. CAT-Games hub (#ccGal header) */
+    const galHdr = document.querySelector('#ccGal header');
+    if (galHdr && !document.getElementById('sbGalBtn')) {
+      const vol = document.getElementById('mvGalBtn');
+      const b = makeSbBtn('sbGalBtn', '🏆 Scoreboard', 'games');
+      if (vol) galHdr.insertBefore(b, vol);
+      else galHdr.appendChild(b);
+    }
+  }
+
+  /* ---------- Check ?sb= on Load ---------- */
+  function checkSharedUrl() {
+    try {
+      const token = new URLSearchParams(window.location.search).get('sb');
+      if (!token) return;
+      const decoded = SB.decodeSharePayload(token);
+      if (decoded) setTimeout(() => SB.openShared(decoded), 260);
+    } catch (e) {}
+  }
+
+  function boot() {
+    injectCss();
+    wireMiniGameHooks();
+    wireCafeHook();
+    ensureEntryButtons();
+    checkSharedUrl();
+  }
+
+  setInterval(() => {
+    wireMiniGameHooks();
+    wireCafeHook();
+    ensureEntryButtons();
+    pollCgEnd();
+  }, 450);
+
+  wireMiniGameHooks(); wireCafeHook();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(boot, 0));
+  else setTimeout(boot, 0);
+  window.addEventListener('load', () => setTimeout(boot, 150));
+})();
 
 /* ---------- Beach · Surf Cat ---------- */
 wgAdd('beach_surf', (() => {
