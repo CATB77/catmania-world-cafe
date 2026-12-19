@@ -14651,10 +14651,13 @@ const wkL = (a, b, t) => a + (b - a) * t;
    Only the current world's track is fetched/decoded; files are streamed from disk, not embedded in the HTML.
    Respects the Music On/Off toggle (and the saved preference). Starts on the first tap (autoplay rules).
    Mini-games / rhythm previews / mochi rhythm keep their own audio: the cafe song pauses while they play and resumes after.
-   The procedural cafe music (Music) stays silent while this is active; the title screen keeps its own title tune. */
+   The procedural cafe music (Music) stays silent while this is active.
+   Main Menu song (Christian, Dec 19): music/menu.mp3 loops on the opening title screen, the Barista/Wardrobe menu, the Play menu,
+   the CAT-Games hub and the Spin Wheel. Entering a cafe or launching a CAT-Games mini-game crossfades to that world's song;
+   returning to any menu / the hub crossfades back to menu.mp3. The old synth TitleMusic is retired (kept silent). */
 (function () {
   if (typeof Music === 'undefined' || typeof G === 'undefined') return;
-  const SONGS = { home: 'Home', tokyo: 'Tokyo', beach: 'Surf Coaster Meow', paris: 'Paris', diner: 'Retro', lodge: 'Lofi Lodge',
+  const SONGS = { menu: 'Main Menu', home: 'Home', tokyo: 'Tokyo', beach: 'Surf Coaster Meow', paris: 'Paris', diner: 'Retro', lodge: 'Lofi Lodge',
                   egypt: 'Meow Pop', forest: 'Forest', space: 'Space', neon: 'Neon' };
   const VOL = 0.5, XF = 0.8;
   const W = window.WorldMusic = { loc: null, src: null, gain: null, bufs: new Map(), loading: null, playing: false, gesture: false,
@@ -14664,27 +14667,38 @@ const wkL = (a, b, t) => a + (b - a) * t;
   /* CAT-Games mini-games (gallery cards, Spin Wheel, Time Attack, Cat-athlon) run while the title screen is still "active":
      they used to have no music at all. Give them their cafe's world song while the mini-game is open. */
   function catGame() { try { return typeof NM !== 'undefined' && NM.active && document.body.classList.contains('ccGalPlay'); } catch (e) { return false; } }
-  function titleUp() { if (catGame()) return false; try { if (typeof CCTitle !== 'undefined' && (CCTitle.active || CCTitle.pending)) return true; } catch (e) {} return G.state === 'title'; }
+  /* menu screens: opening title, Barista/Wardrobe (picker), Play menu (title state), CAT-Games hub + Spin Wheel (all before a mini-game) */
+  function menuUp() {
+    if (catGame()) return false;
+    try { if (typeof CCTitle !== 'undefined' && (CCTitle.active || CCTitle.pending)) return true; } catch (e) {}
+    if (G.state === 'title' || G.state === 'picker') return true;
+    try { const gal = document.getElementById('ccGal'); if (gal && !gal.classList.contains('hidden')) return true; } catch (e) {}
+    try { const wh = document.getElementById('cgWheel'); if (wh && !wh.classList.contains('hidden')) return true; } catch (e) {}
+    return false;
+  }
+  W.menuUp = menuUp;
   function otherAudio() {
     try { if (typeof VMusic !== 'undefined' && VMusic.source) return true; } catch (e) {}
     try { if (typeof MP !== 'undefined' && MP.active && MP.source) return true; } catch (e) {}
     return G.mode === 'minigame';
   }
-  function want() { if (catGame()) { try { const g = NM.g || {}, loc = g.cafe || NM.id; if (SONGS[loc]) return loc; } catch (e) {} }
+  function want() { if (menuUp()) return 'menu';
+    if (catGame()) { try { const g = NM.g || {}, loc = g.cafe || NM.id; if (SONGS[loc]) return loc; } catch (e) {} }
     const loc = SONGS[G.loc] ? G.loc : 'home'; return loc; }
   function shouldPlay() {
     const c = W.ctx || (typeof Sfx !== 'undefined' && Sfx.ctx);
-    return !!Music.on && W.gesture && !titleUp() && !otherAudio() && !document.hidden && (!c || c.state === 'running');
+    return !!Music.on && W.gesture && !otherAudio() && !document.hidden && (!c || c.state === 'running');
   }
   function load(loc) {
     if (W.bufs.has(loc)) return Promise.resolve(W.bufs.get(loc));
+    if (W.pending && W.pending.has(loc)) return W.pending.get(loc);
     const c = ctx(); if (!c) return Promise.reject(new Error('no audio context'));
-    if (W.loading && W.loading.loc === loc) return W.loading.p;
     const p = fetch(W.url(loc)).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + W.url(loc)); return r.arrayBuffer(); })
       .then(ab => new Promise((res, rej) => { const q = c.decodeAudioData(ab, res, rej); if (q && q.then) q.then(res, rej); }))
-      .then(b => { W.bufs.clear(); W.bufs.set(loc, b); return b; })
+      .then(b => { W.bufs.set(loc, b); if (W.bufs.size > 3) { for (const k of W.bufs.keys()) { if (k !== loc && k !== 'menu' && k !== W.loc) { W.bufs.delete(k); break; } } } return b; })
       .catch(e => { W.errors.push(String(e && e.message || e)); throw e; });
-    W.loading = { loc, p }; p.finally(() => { if (W.loading && W.loading.p === p) W.loading = null; }).catch(() => {});
+    if (!W.pending) W.pending = new Map(); W.pending.set(loc, p);
+    p.finally(() => { if (W.pending.get(loc) === p) W.pending.delete(loc); }).catch(() => {});
     return p;
   }
   function fadeTo(v, t) { const c = W.ctx; if (!c || !W.gain) return; const g = W.gain.gain; try { g.cancelScheduledValues(c.currentTime); g.setValueAtTime(Math.max(0.0001, g.value), c.currentTime); g.linearRampToValueAtTime(Math.max(0.0001, v), c.currentTime + t); } catch (e) {} }
@@ -14734,6 +14748,19 @@ const wkL = (a, b, t) => a + (b - a) * t;
   const sp0 = Music.stop; Music.stop = function () { const r = sp0.call(this); return r; };
   Music.tick = function () {};
   try { if (Music.timer) { clearInterval(Music.timer); Music.timer = null; } } catch (e) {}
+
+  /* retire the old synth title tune: it never starts; menu.mp3 replaces it */
+  try {
+    const TM = window.TitleMusic;
+    if (TM) {
+      TM.start = function () { try { TM.stop(); } catch (e) {} };
+      TM.retired = true;
+      try { TM.stop(); } catch (e) {}
+    }
+  } catch (e) {}
+  setInterval(() => { try { const TM = window.TitleMusic; if (TM && TM.master && TM.master.gain.value > 0.0002) TM.stop(); } catch (e) {} }, 500);
+  /* preload the menu song so it starts promptly on the first tap */
+  setTimeout(() => { try { if (ctx()) load('menu').catch(() => {}); } catch (e) {} }, 300);
 
   const gesture = () => { W.gesture = true; try { const c = ctx(); if (c && c.state !== 'running') c.resume().catch(() => {}); } catch (e) {} setTimeout(W.sync, 30); };
   ['pointerdown', 'touchstart', 'mousedown', 'keydown'].forEach(ev => document.addEventListener(ev, gesture, { capture: true, passive: true }));
