@@ -14864,7 +14864,8 @@ body.mob #picker .pk canvas{height:120px!important}
   'use strict';
   if (typeof NG === 'undefined' || typeof nmStart !== 'function' || !window.CCGallery) return;
   const ORDER = ['home', 'beach', 'tokyo', 'forest', 'egypt', 'neon', 'space', 'diner', 'paris', 'lodge'];
-  const LS_TA = 'ccb_catgames_timeattack_best', LS_CA = 'ccb_catgames_catathlon_best';
+  const LS_TA = 'ccb_catgames_timeattack_best', LS_CA = 'ccb_catgames_catathlon_best', LS_SA = 'ccb_catgames_scoreattack_best';
+  const SA_LIVES = 3;
   const TA_SECS = 180;
   const G_ = { el: null, cv: null, ctx: null, raf: 0, list: [], ang: 0, spin: null, picked: -1, landed: false, landT: 0, parts: [],
     lastIdx: -1, rollOn: false, mode: null, run: null, hud: null, banner: null, end: null, between: 0, skipped: false, lastRes: null, last: 0, bulbs: 0 };
@@ -14903,7 +14904,19 @@ body.mob #picker .pk canvas{height:120px!important}
 
   /* ---------- DOM ---------- */
   const css = `
-#ccGal .cgModes{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
+#ccGal .cgModes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-left:auto}
+#ccGal .cgModes .ccgBtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.1;min-height:52px;padding:5px 10px}
+#ccGal .cgModes .ccgBtn small{display:block;font-size:10.5px;font-weight:700;color:#9a6a74;white-space:nowrap}
+@media(max-width:900px){#ccGal .cgModes{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}}
+@media(max-width:900px){#ccGal header{flex-wrap:wrap;row-gap:6px}#ccGal .cgModes{order:5;flex-basis:100%;margin-left:0}}
+@media(orientation:landscape) and (max-height:560px){#ccGal .cgModes{grid-template-columns:repeat(4,minmax(0,1fr))}#ccGal .cgModes .ccgBtn{min-height:40px;padding:3px 8px;font-size:13px}#ccGal .cgModes .ccgBtn small{font-size:10px}}
+#cgHud .saHearts{letter-spacing:1px}
+/* Phone landscape: the mini-game header is hidden and the canvas reaches the top, so reserve a strip above the canvas for the mode HUD */
+@media(orientation:landscape) and (max-height:560px){body.cgHudOn #nmCanvas{margin-top:28px!important;height:calc(100% - 28px)!important;max-height:calc(100% - 28px)!important}}
+@media(max-width:520px){#cgHud{gap:6px;padding:3px 8px;font-size:12.5px;max-width:100vw;box-sizing:border-box}}
+@media(max-width:360px){#cgHud{gap:4px;padding:3px 5px;font-size:11.5px}}
+#cgEnd ol.saList{grid-template-columns:1fr 1fr}
+@media(max-width:520px){#cgEnd ol.saList{grid-template-columns:1fr}}
 #ccGal .cgModes .ccgBtn{background:#f3e6ee}
 #cgWheel{position:fixed;inset:0;z-index:10080;background:#efe3ea;display:flex;flex-direction:column;font:700 15px 'Trebuchet MS',sans-serif;color:#5a3d48;-webkit-user-select:none;user-select:none}
 #cgWheel.hidden,#cgHud.hidden,#cgBanner.hidden,#cgEnd.hidden{display:none!important}
@@ -14934,11 +14947,13 @@ body.mob #picker .pk canvas{height:120px!important}
     const gal = document.getElementById('ccGal'); if (!gal || gal.querySelector('.cgModes')) return;
     const st = el('style', 'cgCss', css); document.head.appendChild(st);
     const hd = gal.querySelector('header');
-    const m = el('div', null, `<button class="ccgBtn" id="cgOpenWheel">🎡 Spin Wheel</button><button class="ccgBtn" id="cgTA">⏱ Time Attack</button><button class="ccgBtn" id="cgCA">🏅 Cat-athlon</button>`, 'cgModes');
+    const m = el('div', null, `<button class="ccgBtn" id="cgOpenWheel"><span>🎡 Spin Wheel</span><small>Pick any game</small></button><button class="ccgBtn" id="cgTA"><span>⏱ Time Attack</span><small class="cgBest"></small></button><button class="ccgBtn" id="cgCA"><span>🏅 Cat-athlon</span><small class="cgBest"></small></button><button class="ccgBtn" id="cgSA"><span>❤️ Score Attack</span><small class="cgBest"></small></button>`, 'cgModes');
     hd.appendChild(m);
     m.querySelector('#cgOpenWheel').onclick = () => openWheel();
     m.querySelector('#cgTA').onclick = () => startMode('ta');
     m.querySelector('#cgCA').onclick = () => startMode('ca');
+    m.querySelector('#cgSA').onclick = () => startMode('sa');
+    refreshModeBest();
     const w = el('div', 'cgWheel', `<header><button class="ccgBtn" id="cgWheelBack">◀ Back</button><div><h1>🎡 CAT-Games Wheel</h1><small id="cgWheelSub"></small></div></header><div id="cgStage"><canvas id="cgCanvas"></canvas></div><div id="cgFoot"><div id="cgResult">Tap SPIN!</div><button class="cgBig" id="cgSpin">SPIN</button><button class="cgBig" id="cgPlay" style="display:none;background:#a9c79a;border-color:#7d9c70;box-shadow:0 4px 0 #7d9c70">▶ Play</button></div>`, 'hidden');
     document.body.appendChild(w); G_.el = w; G_.cv = w.querySelector('#cgCanvas'); G_.ctx = G_.cv.getContext('2d');
     w.querySelector('#cgWheelBack').onclick = () => closeWheel();
@@ -14948,6 +14963,12 @@ body.mob #picker .pk canvas{height:120px!important}
     G_.hud = el('div', 'cgHud', '', 'hidden'); document.body.appendChild(G_.hud);
     G_.banner = el('div', 'cgBanner', '', 'hidden'); document.body.appendChild(G_.banner);
     G_.end = el('div', 'cgEnd', '', 'hidden'); document.body.appendChild(G_.end);
+  }
+  function refreshModeBest() {
+    const ta = document.querySelector('#cgTA .cgBest'), ca = document.querySelector('#cgCA .cgBest'), sa = document.querySelector('#cgSA .cgBest');
+    if (ta) ta.textContent = '3:00 · Best ' + lsGet(LS_TA);
+    if (ca) ca.textContent = '10 games · Best ' + lsGet(LS_CA);
+    if (sa) sa.textContent = '3 lives · No timer · Best ' + lsGet(LS_SA).toLocaleString('en-US');
   }
   function allGames() { G_.list = games(); const s = document.getElementById('cgWheelSub'); if (s) s.textContent = G_.list.length + ' mini-games · spin to pick one'; return G_.list; }
 
@@ -15111,8 +15132,9 @@ body.mob #picker .pk canvas{height:120px!important}
   function startMode(mode) {
     buildModes(); const list = allGames(); if (!list.length) return; ac();
     if (mode === 'ta') G_.run = { mode, left: TA_SECS, won: 0, played: 0, pool: [], lastId: null, results: [] };
+    else if (mode === 'sa') G_.run = { mode, lives: SA_LIVES, score: 0, won: 0, played: 0, streak: 0, bestStreak: 0, pool: [], lastId: null, results: [] };
     else G_.run = { mode, list: shuffle(list).slice(0, Math.min(10, list.length)), i: 0, won: 0, pts: 0, results: [] };
-    G_.mode = mode; G_.hud.classList.remove('hidden'); updHud();
+    G_.mode = mode; G_.hud.classList.remove('hidden'); document.body.classList.add('cgHudOn'); updHud();
     nextGame(true);
   }
   function pickTA() { const r = G_.run; if (!r.pool.length) { r.pool = shuffle(G_.list).filter(id => id !== r.lastId); } const id = r.pool.pop(); r.lastId = id; return id; }
@@ -15121,16 +15143,19 @@ body.mob #picker .pk canvas{height:120px!important}
     const r = G_.run; if (!r) return;
     let id;
     if (r.mode === 'ta') { if (r.left <= 0) return endMode(); id = pickTA(); }
+    else if (r.mode === 'sa') { if (r.lives <= 0) return endMode(); id = pickTA(); }
     else { if (r.i >= r.list.length) return endMode(); id = r.list[r.i]; }
     const g = NG[id];
-    const prog = r.mode === 'ta' ? 'Time Attack · won ' + r.won : 'Cat-athlon ' + (r.i + 1) + '/' + r.list.length;
+    const prog = r.mode === 'ta' ? 'Time Attack · won ' + r.won : r.mode === 'sa' ? '❤️ Score Attack · Game ' + (r.played + 1) + ' · ' + hearts(r.lives) + ' · Score ' + r.score.toLocaleString('en-US') : 'Cat-athlon ' + (r.i + 1) + '/' + r.list.length;
     banner('<h2>' + (g.icon || '') + ' ' + esc(g.title) + '</h2><div>' + prog + '</div>', 0);
     setTimeout(() => { if (!G_.run) return; G_.banner.classList.add('hidden'); G_.cur = id; G_.skipped = false; launch(id, 'mode'); }, first ? 1600 : 1300);
   }
+  function hearts(n) { return '❤️'.repeat(Math.max(0, n)) + '🖤'.repeat(Math.max(0, SA_LIVES - n)); }
   function fmt(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
   function updHud() {
     const r = G_.run; if (!r) { G_.hud.classList.add('hidden'); return; }
     if (r.mode === 'ta') G_.hud.innerHTML = '⏱ <b>' + fmt(r.left) + '</b> · Won <b>' + r.won + '</b> · Best ' + lsGet(LS_TA);
+    else if (r.mode === 'sa') G_.hud.innerHTML = '<span class="saHearts">' + hearts(r.lives) + '</span> · Score <b>' + r.score.toLocaleString('en-US') + '</b> · Game <b>' + (r.played + 1) + '</b> · Won <b>' + r.won + '</b> · 🔥 <b>' + r.streak + '</b>';
     else G_.hud.innerHTML = '🏅 Cat-athlon <b>' + Math.min(r.i + 1, r.list.length) + '/' + r.list.length + '</b> · Score <b>' + r.pts + '</b> · Best ' + lsGet(LS_CA);
   }
   let hudLast = performance.now();
@@ -15143,11 +15168,37 @@ body.mob #picker .pk canvas{height:120px!important}
     }
     updHud();
   }, 200);
+  /* ---------- Score Attack: 3 lives, no run timer, score until KO ---------- */
+  function gameScore(id, acc, res) {
+    if (res && typeof res.score === 'number') return res.score;
+    const a = Math.max(0, Math.min(1, Number(acc) || 0));
+    if (a <= 0) return 0;
+    const stars = a >= 0.85 ? 3 : a >= 0.55 ? 2 : a >= 0.25 ? 1 : 0;
+    return Math.round(a * 1000) + stars * 50;
+  }
+  function lifeLostCue() { tone(392, 0.16, 'square', 0.1); tone(294, 0.16, 'square', 0.1, 0.15); tone(196, 0.42, 'sawtooth', 0.08, 0.3, 120); }
+  function saGameOver(r, won, acc, res) {
+    r.played++;
+    const base = gameScore(G_.cur, acc, res);
+    let bonus = 0;
+    if (won) { r.won++; r.streak++; r.bestStreak = Math.max(r.bestStreak, r.streak); bonus = 50 * r.streak; }
+    else { r.lives = Math.max(0, r.lives - 1); r.streak = 0; }
+    const got = base + bonus;
+    r.score += got;
+    r.results.push({ id: G_.cur, won, acc, pts: got, bonus });
+    updHud();
+    const ptsTxt = '+' + got.toLocaleString('en-US') + (bonus ? ' (incl. streak +' + bonus + ')' : '');
+    if (won) { banner('<h2>🎉 Won!</h2><div>' + ptsTxt + ' · Score ' + r.score.toLocaleString('en-US') + '</div>', 1000); snd.win(); }
+    else { banner('<h2>💔 Life lost!</h2><div>' + hearts(r.lives) + ' · ' + ptsTxt + '</div>', 1100); lifeLostCue(); }
+    if (r.lives <= 0) { setTimeout(() => { if (G_.run === r) endMode(); }, 1150); return; }
+    setTimeout(() => nextGame(false), won ? 1050 : 1150);
+  }
   function onGameOver() {
     const r = G_.run; if (!r) return;
     const res = NM.last || G_.lastRes; const won = !G_.skipped && !G_.timeUp && res && res.acc >= .55;
     const acc = res ? res.acc : 0;
     if (G_.quit) { G_.quit = false; return abortMode(); }
+    if (r.mode === 'sa') return saGameOver(r, !!won, acc, res);
     if (r.mode === 'ta') { r.played++; if (won) r.won++; }
     else { r.results.push({ id: G_.cur, won: !!won, acc }); if (won) r.won++; r.pts += Math.round(acc * 100); r.i++; }
     updHud();
@@ -15155,13 +15206,15 @@ body.mob #picker .pk canvas{height:120px!important}
     banner(won ? '<h2>🎉 Won!</h2>' : '<h2>😿 Not this time</h2>', 900); won ? snd.win() : snd.lose();
     setTimeout(() => nextGame(false), 950);
   }
-  function abortMode() { G_.run = null; G_.mode = null; G_.hud.classList.add('hidden'); G_.banner.classList.add('hidden'); backToGallery(); }
+  function abortMode() { G_.run = null; G_.mode = null; G_.hud.classList.add('hidden'); document.body.classList.remove('cgHudOn'); G_.banner.classList.add('hidden'); backToGallery(); }
   function backToGallery() { const gal = document.getElementById('ccGal'); if (G_.el) G_.el.classList.add('hidden'); try { CCGallery.open(); } catch (e) {} if (gal) gal.classList.remove('hidden'); }
   function endMode() {
-    const r = G_.run; if (!r) return; G_.run = null; G_.mode = null; G_.hud.classList.add('hidden'); G_.banner.classList.add('hidden');
+    const r = G_.run; if (!r) return; G_.run = null; G_.mode = null; G_.hud.classList.add('hidden'); document.body.classList.remove('cgHudOn'); G_.banner.classList.add('hidden');
     let html;
     if (r.mode === 'ta') { const best = lsGet(LS_TA), nb = Math.max(best, r.won); lsSet(LS_TA, nb);
       html = `<h2>⏱ Time's up!</h2><div>Time Attack · games won</div><div class="cgScore">${r.won}</div><div>Played ${r.played} · Best ${nb}${r.won > best ? ' · 🎉 New best!' : ''}</div>`;
+    } else if (r.mode === 'sa') { const best = lsGet(LS_SA), nb = Math.max(best, r.score); lsSet(LS_SA, nb);
+      html = `<h2>❤️ Score Attack over!</h2><div>Out of lives · ${r.won}/${r.played} won · Best streak 🔥 ${r.bestStreak}</div><div class="cgScore">${r.score.toLocaleString('en-US')}</div><div>Best ${nb.toLocaleString('en-US')}${r.score > best ? ' · 🎉 New best!' : ''}</div><ol class="saList">${r.results.map((q, i) => `<li>${i + 1}. ${(NG[q.id] && NG[q.id].icon) || ''} ${esc(NG[q.id] ? NG[q.id].title : q.id)} — ${q.won ? '✅' : '💔'} ${Math.round(q.acc * 100)}% · +${q.pts.toLocaleString('en-US')}</li>`).join('')}</ol>`;
     } else { const best = lsGet(LS_CA), nb = Math.max(best, r.pts); lsSet(LS_CA, nb);
       html = `<h2>🏅 Cat-athlon done!</h2><div>Won ${r.won}/${r.results.length}</div><div class="cgScore">${r.pts}</div><div>Total score (sum of %) · Best ${nb}${r.pts > best ? ' · 🎉 New best!' : ''}</div><ol>${r.results.map((q, i) => `<li>${i + 1}. ${NG[q.id].icon || ''} ${esc(NG[q.id].title)} — ${q.won ? '✅' : '❌'} ${Math.round(q.acc * 100)}%</li>`).join('')}</ol>`;
     }
@@ -15184,7 +15237,8 @@ body.mob #picker .pk canvas{height:120px!important}
   // gallery pause "Back to CAT-Games" during a mode = quit the mode
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#ccGalQuit'); if (b && G_.run) G_.quit = true; }, true);
   hookCancel();
-  const open0 = CCGallery.open; CCGallery.open = function () { const r = open0.apply(this, arguments); buildModes(); return r; };
+  const open0 = CCGallery.open; CCGallery.open = function () { const r = open0.apply(this, arguments); buildModes(); refreshModeBest(); return r; };
+  const openG0 = null;
   window.CatGamesModes = { state: () => ({ n: games().length, mode: G_.mode, run: G_.run && JSON.parse(JSON.stringify(G_.run)), wheelOpen: !!G_.el && !G_.el.classList.contains('hidden'), picked: G_.picked, spinning: !!G_.spin, list: G_.list }) , spin, startMode, openWheel };
 })();
 
@@ -16494,7 +16548,7 @@ wgAdd('home_yarn', (() => {
   }
 
   function emptyStore() {
-    return { v: 1, cafe: [], cafeByLoc: {}, modes: { ta: [], ca: [] }, games: {} };
+    return { v: 1, cafe: [], cafeByLoc: {}, modes: { ta: [], ca: [], sa: [] }, games: {} };
   }
   function loadStore() {
     try {
@@ -16504,9 +16558,10 @@ wgAdd('home_yarn', (() => {
       if (!d || typeof d !== 'object') return emptyStore();
       d.cafe = Array.isArray(d.cafe) ? d.cafe : [];
       d.cafeByLoc = d.cafeByLoc && typeof d.cafeByLoc === 'object' ? d.cafeByLoc : {};
-      d.modes = d.modes && typeof d.modes === 'object' ? d.modes : { ta: [], ca: [] };
+      d.modes = d.modes && typeof d.modes === 'object' ? d.modes : { ta: [], ca: [], sa: [] };
       d.modes.ta = Array.isArray(d.modes.ta) ? d.modes.ta : [];
       d.modes.ca = Array.isArray(d.modes.ca) ? d.modes.ca : [];
+      d.modes.sa = Array.isArray(d.modes.sa) ? d.modes.sa : [];
       d.games = d.games && typeof d.games === 'object' ? d.games : {};
       return d;
     } catch (e) { return emptyStore(); }
@@ -16615,6 +16670,7 @@ wgAdd('home_yarn', (() => {
       const cafeBest = d.cafe.length ? d.cafe[0].score : 0;
       const taBest = d.modes.ta.length ? d.modes.ta[0].score : 0;
       const caBest = d.modes.ca.length ? d.modes.ca[0].score : 0;
+      const saBest = d.modes.sa.length ? d.modes.sa[0].score : 0;
       let played = 0, totalGameScore = 0;
       const topGames = [];
       games.forEach((g, idx) => {
@@ -16632,9 +16688,10 @@ wgAdd('home_yarn', (() => {
         cafeBest,
         taBest,
         caBest,
+        saBest,
         played,
         totalGames: games.length || 50,
-        totalScore: cafeBest + totalGameScore + caBest * 10 + taBest * 100,
+        totalScore: cafeBest + totalGameScore + caBest * 10 + taBest * 100 + saBest,
         topGames
       };
     }
@@ -16677,6 +16734,7 @@ wgAdd('home_yarn', (() => {
       cw,
       ta: d.modes.ta.length ? d.modes.ta[0].score : 0,
       ca: d.modes.ca.length ? d.modes.ca[0].score : 0,
+      sa: d.modes.sa.length ? d.modes.sa[0].score : 0,
       g: gArr.slice(0, 50)
     };
   };
@@ -16697,6 +16755,7 @@ wgAdd('home_yarn', (() => {
         cw: obj.cw && typeof obj.cw === 'object' ? obj.cw : {},
         ta: Math.max(0, Number(obj.ta) || 0),
         ca: Math.max(0, Number(obj.ca) || 0),
+        sa: Math.max(0, Number(obj.sa) || 0),
         g: Array.isArray(obj.g) ? obj.g.filter(x => Array.isArray(x) && x.length >= 2) : []
       };
     } catch (e) { return null; }
@@ -16708,6 +16767,7 @@ wgAdd('home_yarn', (() => {
     if (s.cafeBest) parts.push(`☕ Cafe Best: ${fmtNum(s.cafeBest)}`);
     if (s.taBest) parts.push(`⏱️ Time Attack: ${s.taBest} won`);
     if (s.caBest) parts.push(`🏅 Cat-athlon: ${fmtNum(s.caBest)} pts`);
+    if (s.saBest) parts.push(`❤️ Score Attack: ${fmtNum(s.saBest)} pts`);
     if (s.topGames.length) {
       const top = s.topGames[0];
       parts.push(`🎮 Top Mini-Game: ${top.icon} ${top.name} (${fmtNum(top.score)})`);
@@ -16758,10 +16818,11 @@ wgAdd('home_yarn', (() => {
     const cards = [
       { label: '☕ CAFE BEST', val: fmtNum(s.cafeBest), bg: '#fff2de', bd: '#e2b38c' },
       { label: '⏱️ TIME ATTACK', val: s.taBest + ' won', bg: '#e9f6ea', bd: '#9bc49e' },
-      { label: '🏅 CAT-ATHLON', val: fmtNum(s.caBest) + ' pts', bg: '#f1eafc', bd: '#b8a0dc' }
+      { label: '🏅 CAT-ATHLON', val: fmtNum(s.caBest) + ' pts', bg: '#f1eafc', bd: '#b8a0dc' },
+      { label: '❤️ SCORE ATTACK', val: fmtNum(s.saBest) + ' pts', bg: '#fde8ea', bd: '#e0a0aa' }
     ];
     cards.forEach((k, i) => {
-      const x = 38 + i * 248, y = 138, w = 228, h = 98;
+      const x = 38 + i * 183, y = 138, w = 175, h = 98;
       rr(x, y + 4, w, h, 18); c.fillStyle = k.bd; c.fill();
       rr(x, y, w, h, 18); c.fillStyle = k.bg; c.fill();
       c.lineWidth = 3.5; c.strokeStyle = k.bd; c.stroke();
@@ -16842,8 +16903,8 @@ wgAdd('home_yarn', (() => {
 .sbTab{border:2.5px solid #e2b3a0;background:#fff6ee;color:#7a3f52;border-radius:14px;padding:6px 12px;font:800 13px 'Trebuchet MS',sans-serif;cursor:pointer;white-space:nowrap;flex-shrink:0}
 .sbTab.on{background:#f3d3dc;border-color:#c2738f;color:#6c2e45}
 .sbBody{padding:12px 14px;overflow-y:auto;flex:1;-webkit-overflow-scrolling:touch}
-.sbGrid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
-@media(max-width:540px){.sbGrid3{grid-template-columns:1fr}}
+.sbGrid3{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
+@media(max-width:640px){.sbGrid3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .sbStatBox{background:#fff5ec;border:3px solid #e6c6b8;border-radius:16px;padding:10px 12px;text-align:center}
 .sbStatBox .lbl{font-size:12px;font-weight:800;color:#9a6a74}
 .sbStatBox .val{font-size:24px;font-weight:900;color:#7a3f52;margin-top:2px}
@@ -16963,6 +17024,7 @@ wgAdd('home_yarn', (() => {
           <div class="sbStatBox"><div class="lbl">☕ Cafe Best</div><div class="val">${fmtNum(s.cafeBest)}</div></div>
           <div class="sbStatBox"><div class="lbl">⏱️ Time Attack Best</div><div class="val">${s.taBest} won</div></div>
           <div class="sbStatBox"><div class="lbl">🏅 Cat-athlon Best</div><div class="val">${fmtNum(s.caBest)}</div></div>
+          <div class="sbStatBox"><div class="lbl">❤️ Score Attack Best</div><div class="val">${fmtNum(s.saBest)}</div></div>
         </div>
         <div style="font-weight:900;font-size:15px;margin:4px 0 8px">🎮 Top Mini-Game Scores (${s.played}/${s.totalGames} played)</div>
         ${topRows.length ? `<table class="sbTable"><thead><tr><th>#</th><th>Mini-Game</th><th>Player</th><th class="num">Best Score</th></tr></thead><tbody>` +
@@ -16991,7 +17053,9 @@ wgAdd('home_yarn', (() => {
         <div style="font-weight:900;font-size:15px;margin:2px 0 6px">⏱️ Time Attack — Top 10 (Games Won)</div>
         ${renderTable(d.modes.ta, 'Played')}
         <div style="font-weight:900;font-size:15px;margin:16px 0 6px">🏅 Cat-athlon — Top 10 (Points)</div>
-        ${renderTable(d.modes.ca, 'Wins')}`;
+        ${renderTable(d.modes.ca, 'Wins')}
+        <div style="font-weight:900;font-size:15px;margin:16px 0 6px">❤️ Score Attack — Top 10 (Points)</div>
+        ${renderTable(d.modes.sa, 'Won / Played')}`;
       return;
     }
 
@@ -17153,6 +17217,7 @@ wgAdd('home_yarn', (() => {
               ${cmpRow('☕ Cafe Best', shared.c, mine.cafeBest)}
               ${cmpRow('⏱️ Time Attack', shared.ta, mine.taBest, v => `${v} won`)}
               ${cmpRow('🏅 Cat-athlon', shared.ca, mine.caBest)}
+              ${cmpRow('❤️ Score Attack', shared.sa, mine.saBest)}
               ${gameRows}
             </tbody>
           </table>
@@ -17315,28 +17380,33 @@ wgAdd('home_yarn', (() => {
     const el = document.getElementById('cgEnd');
     if (!el || el.classList.contains('hidden')) { lastCgStamp = ''; return; }
     const h2 = el.querySelector('h2');
-    const big = el.querySelector('.big');
+    const big = el.querySelector('.cgScore') || el.querySelector('.big');
     const sub = el.querySelector('.sub');
     if (!h2 || !big) return;
     const stamp = `${h2.textContent}|${big.textContent}|${sub ? sub.textContent : ''}`;
     if (stamp === lastCgStamp) return;
     lastCgStamp = stamp;
 
-    const isTA = /time attack/i.test(h2.textContent);
-    const numMatch = big.textContent.match(/\d+/);
+    const txt = el.innerText || el.textContent || '';
+    const modeKey = /score attack/i.test(txt) ? 'sa' : /time attack/i.test(txt) ? 'ta' : 'ca';
+    const isTA = modeKey === 'ta';
+    const numMatch = big.textContent.replace(/,/g, '').match(/\d+/);
     const score = numMatch ? parseInt(numMatch[0], 10) : 0;
-    const stat = sub ? sub.textContent.split('·')[0].trim() : '';
-    const posted = SB.recordMode(isTA ? 'ta' : 'ca', score, stat);
+    let stat = sub ? sub.textContent.split('·')[0].trim() : '';
+    if (modeKey === 'sa') { const m = txt.match(/(\d+)\/(\d+) won/); stat = m ? `${m[1]}/${m[2]} won` : ''; }
+    else if (modeKey === 'ta') { const m = txt.match(/Played (\d+)/); stat = m ? `${m[1]} played` : ''; }
+    else { const m = txt.match(/Won (\d+)\/(\d{1,2})(?!\d)/); stat = m ? `${m[1]} won` : ''; }
+    const posted = SB.recordMode(modeKey, score, stat);
 
     let box = el.querySelector('#sbCgResult');
     if (!box) {
       box = document.createElement('div');
       box.id = 'sbCgResult';
       box.className = 'sbResultBox';
-      const acts = el.querySelector('.acts');
-      const card = el.querySelector('.card');
-      if (card && acts) card.insertBefore(box, acts);
-      else if (card) card.appendChild(box);
+      const acts = el.querySelector('.ccgRow') || el.querySelector('.acts');
+      const card = el.querySelector('.cgPanel') || el.querySelector('.card') || el;
+      if (acts && acts.parentElement) acts.parentElement.insertBefore(box, acts);
+      else card.appendChild(box);
     }
     box.innerHTML = `
       <div class="sbResultRow">
