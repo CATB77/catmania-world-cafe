@@ -14687,7 +14687,7 @@ const wkL = (a, b, t) => a + (b - a) * t;
     const loc = SONGS[G.loc] ? G.loc : 'home'; return loc; }
   function shouldPlay() {
     const c = W.ctx || (typeof Sfx !== 'undefined' && Sfx.ctx);
-    return !!Music.on && W.gesture && !otherAudio() && !document.hidden && (!c || c.state === 'running');
+    return !!Music.on && !otherAudio() && !document.hidden && !!(c && c.state === 'running');
   }
   function load(loc) {
     if (W.bufs.has(loc)) return Promise.resolve(W.bufs.get(loc));
@@ -14759,10 +14759,27 @@ const wkL = (a, b, t) => a + (b - a) * t;
     }
   } catch (e) {}
   setInterval(() => { try { const TM = window.TitleMusic; if (TM && TM.master && TM.master.gain.value > 0.0002) TM.stop(); } catch (e) {} }, 500);
-  /* preload the menu song so it starts promptly on the first tap */
-  setTimeout(() => { try { if (ctx()) load('menu').catch(() => {}); } catch (e) {} }, 300);
+  /* start the main menu song as soon as the main menu appears (works immediately in Android WebView & autoplay-enabled browsers; falls back to first gesture if browser suspends AudioContext) */
+  function tryAutoStart() {
+    try {
+      const c = ctx();
+      if (!c) return;
+      load('menu').then(() => {
+        if (c.state === 'running') { W.gesture = true; W.sync(); }
+        else { c.resume().then(() => { if (c.state === 'running') { W.gesture = true; W.sync(); } }).catch(() => {}); }
+      }).catch(() => {});
+      if (c.state !== 'running') {
+        c.resume().then(() => { if (c.state === 'running') { W.gesture = true; W.sync(); } }).catch(() => {});
+      } else {
+        W.gesture = true;
+        W.sync();
+      }
+    } catch (e) {}
+  }
+  setTimeout(tryAutoStart, 60);
+  window.addEventListener('load', () => setTimeout(tryAutoStart, 50));
 
-  const gesture = () => { W.gesture = true; try { const c = ctx(); if (c && c.state !== 'running') c.resume().catch(() => {}); } catch (e) {} setTimeout(W.sync, 30); };
+  const gesture = () => { W.gesture = true; try { const c = ctx(); if (c && c.state !== 'running') c.resume().then(() => W.sync()).catch(() => {}); } catch (e) {} setTimeout(W.sync, 30); };
   ['pointerdown', 'touchstart', 'mousedown', 'keydown'].forEach(ev => document.addEventListener(ev, gesture, { capture: true, passive: true }));
   document.addEventListener('visibilitychange', () => setTimeout(W.sync, 50));
   setInterval(W.sync, 350);
