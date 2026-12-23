@@ -20359,7 +20359,24 @@ wgAdd('neon_taxi', (() => {
     { name: 'Neon Rush', d: 0, desc: 'Six tickets and a speedy timer. Quick, steady paws!', req: 6, tol: .44, slip: .5, damp: 2.6, wob: 0, conv: 0, dur: 80 }
   ];
   const N = 6, ZH = 5, PH = .78, ZTOP = 4.3, HOLE = { x0: .25, x1: 1.75, y0: 4.25, y1: 5.75 }, HX = 1.0, HY = 5.0, SPD = 2.4;
-  const BOWS = ['#e0484e', '#3f78d0', '#f2c94c'], INK = '#3a2a3a';
+  const INK = '#3a2a3a';
+  const PLUSH_STYLES = [
+    { id: 'crown', name: 'King Cat', fur: '#f6d88b', earIn: '#f2a8b0', belly: '#fff6dc', acc: '#e0484e', acc2: '#ffd84a' },
+    { id: 'frog', name: 'Frog Cat', fur: '#fff8ec', earIn: '#f4b0ba', belly: '#ffffff', acc: '#58b864', acc2: '#9be07a' },
+    { id: 'bunny', name: 'Bunny Cat', fur: '#f9b8cc', earIn: '#f0789c', belly: '#fff0f5', acc: '#e85078', acc2: '#6ec46e' },
+    { id: 'astro', name: 'Astro Cat', fur: '#f4f6fb', earIn: '#f2a8b8', belly: '#ffffff', acc: '#52b4e8', acc2: '#ffd84a' },
+    { id: 'pirate', name: 'Pirate Cat', fur: '#eb9042', earIn: '#f5be8e', belly: '#ffe8cc', acc: '#383244', acc2: '#e0484e' },
+    { id: 'chef', name: 'Chef Cat', fur: '#d8cfc6', earIn: '#e8a8b0', belly: '#f7f2ec', acc: '#ffffff', acc2: '#e0484e' },
+    { id: 'wizard', name: 'Wizard Cat', fur: '#524b78', earIn: '#b89ad8', belly: '#887eb0', acc: '#7a42c8', acc2: '#ffd84a' },
+    { id: 'dino', name: 'Dino Cat', fur: '#5ec4b6', earIn: '#a4e6dc', belly: '#dff8f3', acc: '#86cc42', acc2: '#ffd84a' },
+    { id: 'bee', name: 'Bee Cat', fur: '#ffd84a', earIn: '#f5a623', belly: '#fff4c2', acc: '#3a2c26', acc2: '#c8ecff' },
+    { id: 'panda', name: 'Panda Cat', fur: '#ffffff', earIn: '#38343c', belly: '#f0f0f5', acc: '#343038', acc2: '#68b856' },
+    { id: 'fox', name: 'Fox Cat', fur: '#e86832', earIn: '#ffd8b0', belly: '#fff5e6', acc: '#44a862', acc2: '#ffffff' },
+    { id: 'sakura', name: 'Sakura Cat', fur: '#cbb2e8', earIn: '#f4a8c8', belly: '#f4ecff', acc: '#f58ab4', acc2: '#ffd84a' },
+    { id: 'cowboy', name: 'Cowboy Cat', fur: '#d9a46c', earIn: '#f0c4a0', belly: '#f9e6cf', acc: '#8a5430', acc2: '#ffd84a' },
+    { id: 'sushi', name: 'Sushi Cat', fur: '#ffffff', earIn: '#f4b8c0', belly: '#ffffff', acc: '#2b3430', acc2: '#f47a4c' },
+    { id: 'party', name: 'Party Cat', fur: '#7cc6f5', earIn: '#f2a8c0', belly: '#e4f5ff', acc: '#e0489e', acc2: '#ffd84a' }
+  ];
   const CAB = { cab: '#c43a6e', dark: '#8a2450', light: '#e86a9a', trim: '#ffd84a', trimD: '#a88420', fA: '#f1d6e6', fB: '#e2bcd4', line: '#c99ab8' };
   let s = null;
   function geo(W, H) { const G = wkGeo(W, H), k = G.k; let tw, ox, oy, pad, grab, cat;
@@ -20380,14 +20397,126 @@ wgAdd('neon_taxi', (() => {
   function inHole(x, y) { return x < HOLE.x1 + .35 && y > HOLE.y0 - .35; }
   function spot(st) { if (st) { const base = s.pl.filter(q => !q.gone && !q.held && q.lv === 0 && isTop(q) && !inHole(q.x, q.y)); if (base.length) { const b = base[Math.floor(Math.random() * base.length)]; return { x: b.x + nmRand(-.08, .08), y: b.y + nmRand(-.08, .08), lv: 1 }; } } for (let n = 0; n < 60; n++) { const x = nmRand(.55, 5.45), y = nmRand(.55, NM.v.conv ? 4.0 : 5.45); if (inHole(x, y)) continue; if (s.pl.some(q => !q.gone && q.lv === 0 && Math.hypot(q.x - x, q.y - y) < .78)) continue; return { x, y, lv: 0 }; }
     if (NM.v.conv) return null; const base = s.pl.filter(q => !q.gone && !q.held && q.lv === 0 && isTop(q)); if (!base.length) return null; const b = base[Math.floor(Math.random() * base.length)]; return { x: b.x + nmRand(-.08, .08), y: b.y + nmRand(-.08, .08), lv: 1 }; }
-  function addPlush(dropIn, st) { const used = new Set(s.pl.filter(p => !p.gone).map(p => p.cat.color + p.bow)); let c2, b2, n = 0;
-    do { c2 = ['orange', 'black', 'white', 'gray', 'cream', 'calico'][Math.floor(Math.random() * 6)]; b2 = Math.floor(Math.random() * 3); n++; } while (used.has(c2 + b2) && n < 30);
-    const sp = spot(st); if (!sp) return; const base = s.kit[s.uid % s.kit.length];
-    s.pl.push({ x: sp.x, y: sp.y, lv: sp.lv, z: dropIn ? ZH : sp.lv * PH, vz: 0, cat: Object.assign({}, base, { color: c2, outfit: null }), bow: b2, gone: 0, held: 0, id: s.uid++ }); }
+  function addPlush(dropIn, st) { const used = new Set(s.pl.filter(p => !p.gone).map(p => p.style.id));
+    const avail = PLUSH_STYLES.filter(ps => !used.has(ps.id));
+    const ps = avail.length ? avail[Math.floor(Math.random() * avail.length)] : PLUSH_STYLES[s.uid % PLUSH_STYLES.length];
+    const sp = spot(st); if (!sp) return;
+    s.pl.push({ x: sp.x, y: sp.y, lv: sp.lv, z: dropIn ? ZH : sp.lv * PH, vz: 0, style: ps, gone: 0, held: 0, id: s.uid++ }); }
   function fillPile(dropIn) { const want = NM.v.conv ? 10 : 15; let n = 0; while (s.pl.filter(p => !p.gone).length < want && n++ < 30) addPlush(dropIn); }
-  function newReq() { let pool = s.pl.filter(p => !p.gone && !p.held && isTop(p) && !(NM.v.conv && p.x > 4.6)); if (!pool.length) pool = s.pl.filter(p => !p.gone && !p.held); s.want = pool[Math.floor(Math.random() * pool.length)]; NM.msg = 'Line up the shadow on the ticket plushie, then GRAB!'; }
+  function newReq() { let pool = s.pl.filter(p => !p.gone && !p.held && isTop(p) && !(NM.v.conv && p.x > 4.6)); if (!pool.length) pool = s.pl.filter(p => !p.gone && !p.held); s.want = pool[Math.floor(Math.random() * pool.length)]; NM.msg = 'Line up the claw over the ticket plushie, then GRAB!'; }
   const headX = () => s.cx + s.swx, headY = () => s.cy + s.swy;
-  function plush(c, x, y, p, sc, t) { c.save(); c.translate(x, y); c.scale(sc, sc); drawCat(c, 0, 23, .29, p.cat, { t: t + p.id * .37, mood: 'happy', noShadow: true, loaf: .6, tailAmp: .2 }); c.fillStyle = BOWS[p.bow]; c.strokeStyle = wkShade(BOWS[p.bow], -.45); c.lineWidth = 1.5; c.beginPath(); c.moveTo(0, -2); c.lineTo(-9, -8); c.lineTo(-9, 4); c.closePath(); c.moveTo(0, -2); c.lineTo(9, -8); c.lineTo(9, 4); c.closePath(); c.fill(); c.stroke(); circ(c, 0, -2, 3); c.fill(); c.restore(); }
+  function plush(c, x, y, p, sc, t) {
+    const st = p.style || PLUSH_STYLES[0], id = st.id;
+    c.save(); c.translate(x, y); c.scale(sc, sc); c.lineJoin = 'round'; c.lineCap = 'round';
+    // Special behind-body accents (wings, cape)
+    if (id === 'crown') { c.fillStyle = st.acc; c.strokeStyle = INK; c.lineWidth = 2; c.beginPath(); c.moveTo(-12, 4); c.lineTo(-18, 22); c.lineTo(18, 22); c.lineTo(12, 4); c.closePath(); c.fill(); c.stroke(); }
+    if (id === 'bee') { c.fillStyle = st.acc2; c.strokeStyle = INK; c.lineWidth = 1.8; for (const sd of [-1, 1]) { ell(c, sd * 16, 4, 8, 5); c.fill(); c.stroke(); } }
+    // Plump plushie body
+    c.fillStyle = st.fur; c.strokeStyle = INK; c.lineWidth = 2.2;
+    ell(c, 0, 12, 15, 12); c.fill(); c.stroke();
+    // Painted belly highlight
+    c.fillStyle = st.belly; ell(c, 0, 14, 9, 7); c.fill();
+    // Body costumes
+    if (id === 'bee') { c.fillStyle = st.acc; rr(c, -13, 8, 26, 4, 2); c.fill(); rr(c, -12, 15, 24, 4, 2); c.fill(); }
+    if (id === 'sushi') { c.fillStyle = st.acc; rr(c, -14, 7, 28, 9, 2); c.fill(); c.strokeStyle = INK; c.lineWidth = 1.6; c.stroke(); }
+    if (id === 'sakura') { c.fillStyle = st.acc; rr(c, -12, 10, 24, 6, 2); c.fill(); c.fillStyle = st.acc2; rr(c, -5, 9, 10, 8, 2); c.fill(); }
+    if (id === 'fox') { c.fillStyle = st.acc; c.strokeStyle = INK; c.lineWidth = 1.6; c.beginPath(); c.moveTo(-11, 5); c.lineTo(11, 5); c.lineTo(0, 16); c.closePath(); c.fill(); c.stroke(); }
+    if (id === 'chef') { c.fillStyle = st.acc2; c.strokeStyle = INK; c.lineWidth = 1.5; c.beginPath(); c.moveTo(-10, 5); c.lineTo(10, 5); c.lineTo(0, 13); c.closePath(); c.fill(); c.stroke(); }
+    if (id === 'bunny') { c.fillStyle = st.acc; circ(c, 0, 14, 4.5); c.fill(); c.fillStyle = st.acc2; ell(c, 0, 9.5, 4, 2); c.fill(); }
+    if (id === 'panda') { c.fillStyle = st.acc; ell(c, -10, 12, 4.5, 6); c.fill(); ell(c, 10, 12, 4.5, 6); c.fill(); c.fillStyle = st.acc2; ell(c, 6, 15, 5, 2.5); c.fill(); }
+    if (id === 'dino') { c.fillStyle = st.acc; c.strokeStyle = INK; c.lineWidth = 1.6; for (const [sx, sy] of [[-14, 6], [-15, 13], [14, 6], [15, 13]]) { circ(c, sx, sy, 3.2); c.fill(); c.stroke(); } }
+    // Cute little paws
+    c.fillStyle = id === 'panda' ? st.acc : st.fur; c.strokeStyle = INK; c.lineWidth = 1.8;
+    for (const sd of [-1, 1]) { ell(c, sd * 8, 21, 5, 3.5); c.fill(); c.stroke(); }
+    // Ears (custom per plushie!)
+    if (id === 'bunny') {
+      for (const sd of [-1, 1]) { c.save(); c.translate(sd * 7, -14); c.rotate(sd * .22); c.fillStyle = st.fur; c.strokeStyle = INK; c.lineWidth = 2; ell(c, 0, -9, 4.6, 11); c.fill(); c.stroke(); c.fillStyle = st.earIn; ell(c, 0, -9, 2.2, 7); c.fill(); c.restore(); }
+    } else if (id === 'panda') {
+      for (const sd of [-1, 1]) { c.fillStyle = st.acc; c.strokeStyle = INK; c.lineWidth = 2; circ(c, sd * 11, -14, 5.5); c.fill(); c.stroke(); }
+    } else if (id === 'frog') {
+      c.fillStyle = st.acc; c.strokeStyle = INK; c.lineWidth = 2.2; ell(c, 0, -5, 16, 14); c.fill(); c.stroke();
+      for (const sd of [-1, 1]) { c.fillStyle = st.acc; circ(c, sd * 9, -17, 6); c.fill(); c.stroke(); c.fillStyle = '#ffffff'; circ(c, sd * 9, -17, 3.6); c.fill(); c.fillStyle = INK; circ(c, sd * 9, -17, 1.8); c.fill(); }
+    } else if (id !== 'wizard' && id !== 'chef' && id !== 'pirate' && id !== 'cowboy') {
+      for (const sd of [-1, 1]) {
+        const eh = id === 'fox' ? -24 : -19;
+        c.fillStyle = st.fur; c.strokeStyle = INK; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(sd * 4, -13); c.lineTo(sd * 13, eh); c.lineTo(sd * 14, -6); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = st.earIn; c.beginPath(); c.moveTo(sd * 6.5, -12); c.lineTo(sd * 11.5, eh + 3.5); c.lineTo(sd * 12, -8); c.closePath(); c.fill();
+      }
+    }
+    // Round cartoon head
+    c.fillStyle = st.fur; c.strokeStyle = INK; c.lineWidth = 2.2;
+    ell(c, 0, -4, 14, 12); c.fill(); c.stroke();
+    // Painted top highlight on head
+    c.fillStyle = 'rgba(255,255,255,.28)'; ell(c, -4, -10, 6, 3); c.fill();
+    // Panda eye patches / fox cheek tufts
+    if (id === 'panda') { c.fillStyle = st.acc; for (const sd of [-1, 1]) { ell(c, sd * 5.2, -4.5, 4.2, 3.6); c.fill(); } }
+    if (id === 'fox') { c.fillStyle = '#ffffff'; ell(c, 0, 1, 10, 5.5); c.fill(); }
+    // Big expressive cartoon eyes + pink cheeks + cute mouth
+    for (const sd of [-1, 1]) {
+      if (id === 'pirate' && sd === 1) {
+        c.strokeStyle = INK; c.lineWidth = 2; c.beginPath(); c.moveTo(-12, -10); c.lineTo(12, -2); c.stroke();
+        c.fillStyle = '#2a2434'; circ(c, 5, -4.5, 4); c.fill(); c.stroke(); continue;
+      }
+      c.fillStyle = id === 'panda' ? '#ffffff' : INK; circ(c, sd * 5, -4.5, 3.1); c.fill();
+      c.fillStyle = id === 'panda' ? INK : '#ffffff'; circ(c, sd * 5 + (id === 'panda' ? 0 : -1), -5.4, id === 'panda' ? 1.8 : 1.2); c.fill();
+      c.fillStyle = 'rgba(240,120,150,.45)'; ell(c, sd * 8.5, -1, 2.5, 1.5); c.fill();
+    }
+    c.fillStyle = '#f0889a'; c.beginPath(); c.moveTo(-2, -1.8); c.lineTo(2, -1.8); c.lineTo(0, .2); c.closePath(); c.fill();
+    c.strokeStyle = INK; c.lineWidth = 1.4; c.beginPath(); c.arc(-2, 1, 2, 0, Math.PI); c.arc(2, 1, 2, 0, Math.PI); c.stroke();
+    // Signature headgear / top accessories (super unmistakable!)
+    if (id === 'crown') {
+      c.fillStyle = st.acc2; c.strokeStyle = INK; c.lineWidth = 1.8;
+      c.beginPath(); c.moveTo(-9, -13); c.lineTo(-10, -24); c.lineTo(-4, -18); c.lineTo(0, -26); c.lineTo(4, -18); c.lineTo(10, -24); c.lineTo(9, -13); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = st.acc; circ(c, 0, -17, 2.2); c.fill();
+    } else if (id === 'astro') {
+      c.strokeStyle = st.acc; c.lineWidth = 2.4; c.fillStyle = 'rgba(160,225,255,.26)';
+      circ(c, 0, -4, 17); c.fill(); c.stroke();
+      c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.beginPath(); c.arc(0, -4, 13.5, -2.5, -1.7); c.stroke();
+      c.strokeStyle = INK; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -21); c.lineTo(0, -27); c.stroke();
+      c.fillStyle = st.acc2; circ(c, 0, -28, 3); c.fill(); c.stroke();
+    } else if (id === 'pirate') {
+      c.fillStyle = st.acc; c.strokeStyle = INK; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(-16, -11); c.quadraticCurveTo(0, -28, 16, -11); c.quadraticCurveTo(0, -14, -16, -11); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#ffffff'; circ(c, 0, -17, 3); c.fill();
+    } else if (id === 'chef') {
+      c.fillStyle = st.acc; c.strokeStyle = INK; c.lineWidth = 2;
+      rr(c, -10, -18, 20, 7, 2); c.fill(); c.stroke();
+      for (const [cx, cy, r] of [[-7, -21, 5.5], [0, -24, 6.5], [7, -21, 5.5]]) { circ(c, cx, cy, r); c.fill(); c.stroke(); }
+    } else if (id === 'wizard') {
+      c.fillStyle = st.acc; c.strokeStyle = INK; c.lineWidth = 2;
+      ell(c, 0, -12, 16, 4.5); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(-11, -13); c.lineTo(2, -31); c.lineTo(11, -13); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = st.acc2; circ(c, 0, -19, 2.5); c.fill(); circ(c, 3, -24, 1.8); c.fill();
+    } else if (id === 'dino') {
+      c.fillStyle = st.acc; c.strokeStyle = INK; c.lineWidth = 1.8;
+      for (const [sx, sy] of [[-5, -17], [0, -19], [5, -17]]) { c.beginPath(); c.moveTo(sx - 3, sy + 4); c.lineTo(sx, sy - 4); c.lineTo(sx + 3, sy + 4); c.closePath(); c.fill(); c.stroke(); }
+    } else if (id === 'bee') {
+      c.strokeStyle = INK; c.lineWidth = 2;
+      for (const sd of [-1, 1]) { c.beginPath(); c.moveTo(sd * 4, -15); c.quadraticCurveTo(sd * 9, -23, sd * 11, -24); c.stroke(); c.fillStyle = st.acc; circ(c, sd * 11, -24, 2.8); c.fill(); }
+    } else if (id === 'sakura') {
+      c.fillStyle = st.acc; c.strokeStyle = INK; c.lineWidth = 1.4;
+      for (let i = 0; i < 5; i++) { const a = i * 1.256; circ(c, 7 + Math.cos(a) * 4.5, -15 + Math.sin(a) * 4.5, 3.2); c.fill(); c.stroke(); }
+      c.fillStyle = st.acc2; circ(c, 7, -15, 2.4); c.fill();
+    } else if (id === 'cowboy') {
+      c.fillStyle = st.acc; c.strokeStyle = INK; c.lineWidth = 2;
+      ell(c, 0, -12, 17, 4.5); c.fill(); c.stroke();
+      rr(c, -9, -23, 18, 11, 4); c.fill(); c.stroke();
+      c.fillStyle = st.acc2; rr(c, -9, -15, 18, 3, 1); c.fill();
+    } else if (id === 'sushi') {
+      c.fillStyle = st.acc2; c.strokeStyle = INK; c.lineWidth = 1.8;
+      rr(c, -11, -21, 22, 9, 4); c.fill(); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 1.6;
+      for (const sx of [-5, 0, 5]) { c.beginPath(); c.moveTo(sx - 2, -20); c.lineTo(sx + 2, -13); c.stroke(); }
+    } else if (id === 'party') {
+      c.fillStyle = st.acc; c.strokeStyle = INK; c.lineWidth = 1.8;
+      c.beginPath(); c.moveTo(-7, -14); c.lineTo(0, -29); c.lineTo(7, -14); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = st.acc2; circ(c, 0, -29, 3.5); c.fill(); c.stroke();
+      // Big party bow at neck
+      c.fillStyle = st.acc; c.beginPath(); c.moveTo(0, 6); c.lineTo(-9, 1); c.lineTo(-9, 11); c.closePath(); c.moveTo(0, 6); c.lineTo(9, 1); c.lineTo(9, 11); c.closePath(); c.fill(); c.stroke();
+    }
+    c.restore();
+  }
   function poly(c, pts) { c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)); c.closePath(); }
   function face(c, pts, col) { poly(c, pts); c.fillStyle = col; c.fill(); c.strokeStyle = INK; c.lineWidth = 2.2; c.lineJoin = 'round'; c.stroke(); }
   /* excavator-style clamshell bucket: yellow hub, two scoop jaws with teeth, hydraulic rams. open 0..1, sq = squeeze pulse */
@@ -20472,15 +20601,10 @@ wgAdd('neon_taxi', (() => {
       const sc = tw / 33;
       const drawP = p => { const q = P(p.x, p.y, p.z); if (p === s.drop && p.z < 0) { c.save(); poly(c, [P(HOLE.x0, HOLE.y0, 0), P(HOLE.x1, HOLE.y0, 0), P(HOLE.x1, HOLE.y1, 0), P(HOLE.x0, HOLE.y1, 0), { x: P(HOLE.x0, HOLE.y1).x, y: -1e4 }, { x: P(HOLE.x1, HOLE.y0).x, y: -1e4 }]); c.clip(); plush(c, q.x, q.y - 22 * sc, p, sc, t); c.restore(); return; }
         if (p.lv === 0 && p.z <= .01) { c.fillStyle = 'rgba(80,30,60,.22)'; ell(c, q.x, q.y + 2, 18 * sc, 7 * sc); c.fill(); } plush(c, q.x, q.y - 22 * sc, p, sc, t);
-        if (p === s.want && !p.held) { c.strokeStyle = '#ffffff'; c.lineWidth = 2.2; c.setLineDash([4, 4]); ell(c, q.x, q.y - 8 * sc, 24 * sc, 12 * sc); c.stroke(); c.setLineDash([]); } };
-      /* claw drop-shadow guide: ring on whatever is under the claw */
-      let gz = 0; for (const p of live) if (Math.hypot(p.x - headX(), p.y - headY()) < .5) gz = Math.max(gz, p.z + PH * .85);
+      };
       items.forEach(o => drawP(o.p)); if (s.drop) drawP(s.drop);
-      const sh = P(headX(), headY(), gz); const good = s.want && !s.want.held && Math.hypot(s.want.x - headX(), s.want.y - headY()) < v.tol * .7;
-      c.fillStyle = good ? 'rgba(80,200,120,.45)' : 'rgba(40,10,40,.38)'; ell(c, sh.x, sh.y, 20 * sc, 9 * sc); c.fill(); c.strokeStyle = good ? '#2f9a5a' : 'rgba(255,255,255,.7)'; c.lineWidth = 2; c.stroke();
       /* cable + head + held plush */
       const trol = P(s.cx, s.cy, ZH), hd = P(headX(), headY(), s.z);
-      if (s.ph === 'idle') { c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1.6; c.setLineDash([3, 5]); c.beginPath(); c.moveTo(hd.x, hd.y + 22 * sc); c.lineTo(sh.x, sh.y); c.stroke(); c.setLineDash([]); }
       c.strokeStyle = '#4a4a5a'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(trol.x, trol.y); c.lineTo(hd.x, hd.y - 14 * sc); c.stroke();
       if (s.held) { const q = P(s.held.x, s.held.y, s.held.z); plush(c, q.x, q.y - 22 * sc, s.held, sc, t); }
       clawHead(c, hd.x, hd.y, sc * 1.1, s.open, s.sq || 0);
@@ -20502,7 +20626,7 @@ wgAdd('neon_taxi', (() => {
         if (s.cheer > 0) nmText(c, s.lastOk ? 'Got it! ★' : 'Oops, wrong one', cp.x, cp.y - 92 * csz / .5 - jy, clamp(tw * .26, 11, 16), s.lastOk ? '#ffe27a' : '#ffb0a0', 'center', '#3a2a3a'); }
       /* ticket (top, outside the glass) */
       const tk = G.port ? { x: 10, y: G.top + 4, w: Math.min(190, W * .5), h: 46 } : { x: W - 10 - Math.min(170, G.grab.w + 40), y: G.top + 4, w: Math.min(170, G.grab.w + 40), h: 64 };
-      wkCard(c, tk.x, tk.y, tk.w, tk.h, '#fff6d8', '#e0a030'); if (s.want) { plush(c, tk.x + 26, tk.y + tk.h * .5 - 4, s.want, Math.min(tk.h / 56, 1.1), t); nmText(c, 'GRAB ME!', tk.x + tk.w * .62, tk.y + tk.h / 2, 14, '#c84a2a', 'center'); }
+      wkCard(c, tk.x, tk.y, tk.w, tk.h, '#fff6d8', '#e0a030'); if (s.want) { plush(c, tk.x + 30, tk.y + tk.h * .56, s.want, Math.min(tk.h / 54, 1.05), t); nmText(c, s.want.style.name, tk.x + tk.w * .64, tk.y + tk.h * .38, 12.5, '#3a2a3a', 'center'); nmText(c, 'GRAB ME!', tk.x + tk.w * .64, tk.y + tk.h * .70, 12, '#c84a2a', 'center'); }
       if (s.missT > 0 || s.slipT > 0) nmText(c, s.slipT > 0 ? 'It slipped!' : 'Missed!', G.port ? tk.x + tk.w + 46 : tk.x + tk.w / 2, G.port ? tk.y + tk.h / 2 : tk.y + tk.h + 16, 14, '#ffb0a0', 'center', '#3a2a3a');
       /* controls */
       for (const b of G.btns) wkBtn(c, b, b.l, '#7a6ad8', { on: s.dir === b.d, dim: s.ph !== 'idle' });
