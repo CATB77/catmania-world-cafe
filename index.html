@@ -17698,141 +17698,303 @@ wgAdd('beach_surf', (() => {
   return g;
 })());
 
-/* ---------- Beach · Shell Memory Match ---------- */
+/* ---------- Beach · Turtle Camp Crossing (replaces Memory Shell as beach_shell) ---------- */
 wgAdd('beach_shell', (() => {
-  const TREAS = ['pearl', 'star', 'crab', 'fish', 'coral', 'dollar', 'octo', 'turtle'];
+  const ITEMS = [
+    { icon: '⛺', name: 'Tent' },
+    { icon: '🏮', name: 'Lantern' },
+    { icon: '🎒', name: 'Pack' },
+    { icon: '🧊', name: 'Cooler' },
+    { icon: '🎸', name: 'Guitar' }
+  ];
   const VARS = [
-    { name: 'Low Tide', d: 0, desc: 'Flip two shells at a time to find matching treasures. Waves creep in and cover the shells closest to the sea!', pairs: 6, crab: false, fast: false },
-    { name: 'Rising Tide', d: 0, desc: 'More shells and a faster tide! Match the ones nearest the water first.', pairs: 8, crab: false, fast: true },
-    { name: 'Crabby Shuffle', d: 0, desc: 'A cheeky crab scuttles over and swaps two hidden shells now and then. Keep your eyes on the sand!', pairs: 8, crab: true, fast: false },
-    { name: 'Crab Tide', d: 0, desc: 'Eight pairs, a fast tide AND a shuffling crab. Good luck!', pairs: 8, crab: true, fast: true },
-    { name: 'Speedy Shallows', d: 0, desc: 'Six pairs, but the tide rushes in and the crab swaps shells.', pairs: 6, crab: true, fast: true }
+    { name: 'Sunny Lagoon', d: 0, desc: 'Hop across 7 marine turtles to haul camping gear to the island! Watch for swimming fish — turtles dive to catch them!', trips: 3, fishRate: 1.55, diveDur: 1.15, warnDur: .95, sunset: 0 },
+    { name: 'Hungry Shoal', d: 0, desc: 'More fish schools swim beneath the turtles, so watch the ripples before you leap!', trips: 3, fishRate: 1.18, diveDur: 1.25, warnDur: .88, sunset: 0 },
+    { name: 'High Tide', d: 1, desc: 'Faster fish and quicker dives! Time each hop carefully to stay dry.', trips: 4, fishRate: .98, diveDur: 1.3, warnDur: .8, sunset: 0 },
+    { name: 'Golden Sunset', d: 1, desc: 'A warm sunset crossing with pairs of hungry turtles diving together!', trips: 4, fishRate: .88, diveDur: 1.25, warnDur: .78, sunset: 1, dbl: 1 },
+    { name: 'Campfire Express', d: 2, desc: 'Haul all 5 camping items across the busy lagoon before nightfall!', trips: 5, fishRate: .75, diveDur: 1.3, warnDur: .72, sunset: 1, dbl: 1 }
   ];
   let s = null;
-  function dims(G) { const n = NM.v.pairs * 2; if (G.port) return n === 12 ? (G.H / G.W > 1.3 ? [3, 4] : [4, 3]) : [4, 4]; return n === 12 ? [6, 2] : [8, 2]; }
+
   function geo(W, H) {
     const port = W / H < 1.2;
-    if (port) { const seaH = clamp(H * .18, 56, 150), catS = clamp(Math.min(W / 320, H * .16 / 100), .55, 1.25), top = seaH + 10, bot = H - catS * 108 - 10; return { port, W, H, seaH, area: { x: 14, y: top, w: W - 28, h: bot - top }, catX: W * .8, catY: H - 6, catS }; }
-    const seaW = clamp(W * .12, 60, 150), catW = clamp(W * .14, 80, 170); return { port, W, H, seaW, area: { x: catW + 6, y: 40, w: W - seaW - catW - 16, h: H - 48 }, catX: catW / 2 + 4, catY: H - 10, catS: clamp(Math.min(catW / 100, (H - 60) / 120), .6, 1.4) };
+    const k = port ? clamp(Math.min(W / 360, H / 640), .82, 1.25) : clamp(Math.min(W / 760, H / 420), .75, 1.15);
+    const bar = wkBar(wkGeo(W, H), 2, 2);
+    const riverY = port ? H * .56 : H * .58;
+    const leftX = port ? W * .09 : W * .1;
+    const rightX = port ? W * .91 : W * .9;
+    // 9 positions: 0 = left supply island, 1..7 = 7 marine turtles, 8 = right camp island
+    const xs = [];
+    for (let i = 0; i <= 8; i++) {
+      if (i === 0) xs.push(leftX);
+      else if (i === 8) xs.push(rightX);
+      else xs.push(leftX + (rightX - leftX) * (i / 8));
+    }
+    return { port, W, H, k, bar, riverY, leftX, rightX, xs, stepW: (rightX - leftX) / 8 };
   }
-  function cellRect(G, i) { const [cols, rows] = dims(G), a = G.area, cw = a.w / cols, ch = a.h / rows, cx = i % cols, cy = Math.floor(i / cols); return { x: a.x + cx * cw + cw / 2, y: a.y + cy * ch + ch / 2, w: cw, h: ch, col: cx, row: cy, r: Math.min(cw, ch) * .42 }; }
-  function unitOf(G, i) { const r = cellRect(G, i), [cols, rows] = dims(G); return G.port ? r.row : (cols - 1 - r.col); }
-  function units(G) { const [cols, rows] = dims(G); return G.port ? rows : cols; }
-  function tideAt(G) { const U = units(G), v = NM.v, start = v.fast ? 7 : 9, every = (NM.clock0 - start - (v.fast ? 6 : 4)) / U; return { start, every, U }; }
-  function drawTreasure(c, k, x, y, r) {
-    c.save(); c.translate(x, y); const q = r / 20; c.scale(q, q); c.lineJoin = 'round'; c.strokeStyle = 'rgba(60,40,50,.75)'; c.lineWidth = 2;
-    if (k === 'pearl') { c.fillStyle = '#f6f2ff'; circ(c, 0, 0, 10); c.fill(); c.stroke(); c.fillStyle = '#ffffff'; circ(c, -3, -3, 3.5); c.fill(); c.fillStyle = '#e3d8f5'; ell(c, 3, 4, 4, 2); c.fill(); }
-    else if (k === 'star') { c.fillStyle = '#ff9a4a'; nmStarP(c, 0, 0, 13, .2); c.fill(); c.stroke(); c.fillStyle = '#ffd08a'; circ(c, 0, 0, 3); c.fill(); }
-    else if (k === 'crab') { c.fillStyle = '#e8504a'; ell(c, 0, 2, 11, 7); c.fill(); c.stroke(); for (const sd of [-1, 1]) { ell(c, sd * 12, -6, 4, 5); c.fill(); c.stroke(); } c.fillStyle = '#fff'; circ(c, -3, -6, 2.4); c.fill(); circ(c, 3, -6, 2.4); c.fill(); c.fillStyle = '#41343f'; circ(c, -3, -6, 1.2); c.fill(); circ(c, 3, -6, 1.2); c.fill(); }
-    else if (k === 'fish') { c.fillStyle = '#4fc0c8'; ell(c, -2, 0, 11, 7); c.fill(); c.stroke(); c.beginPath(); c.moveTo(8, 0); c.lineTo(15, -7); c.lineTo(15, 7); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#fff'; circ(c, -7, -2, 2.4); c.fill(); c.fillStyle = '#41343f'; circ(c, -7, -2, 1.2); c.fill(); c.strokeStyle = '#2f8aa8'; c.beginPath(); c.moveTo(-1, -5); c.lineTo(-1, 5); c.stroke(); }
-    else if (k === 'coral') { c.strokeStyle = '#e05a7a'; c.lineWidth = 4.5; c.beginPath(); c.moveTo(0, 12); c.lineTo(0, -2); c.lineTo(-7, -11); c.moveTo(0, 2); c.lineTo(8, -8); c.moveTo(-4, -5); c.lineTo(-10, -3); c.stroke(); c.strokeStyle = '#ff8aa5'; c.lineWidth = 2; c.stroke(); }
-    else if (k === 'dollar') { c.fillStyle = '#f2e2c0'; circ(c, 0, 0, 11); c.fill(); c.stroke(); c.fillStyle = '#c9a46a'; for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * 1.256; ell(c, Math.cos(a) * 5, Math.sin(a) * 5, 1.6, 3.5); c.fill(); } }
-    else if (k === 'octo') { c.fillStyle = '#b58cf0'; c.beginPath(); c.arc(0, -2, 9, Math.PI, 0); c.lineTo(9, 4); c.lineTo(-9, 4); c.closePath(); c.fill(); c.stroke(); c.strokeStyle = '#8a64c8'; c.lineWidth = 2.6; for (let i = -2; i <= 2; i++) { c.beginPath(); c.moveTo(i * 3.6, 4); c.quadraticCurveTo(i * 5, 9, i * 6, 12); c.stroke(); } c.fillStyle = '#fff'; circ(c, -3, -3, 2.2); c.fill(); circ(c, 3, -3, 2.2); c.fill(); c.fillStyle = '#41343f'; circ(c, -3, -3, 1.1); c.fill(); circ(c, 3, -3, 1.1); c.fill(); }
-    else if (k === 'turtle') { c.fillStyle = '#9fd18a'; for (const [a, b] of [[-9, -6], [9, -6], [-9, 6], [9, 6]]) { ell(c, a, b, 3.5, 2.5); c.fill(); c.stroke(); } circ(c, 12, 0, 4); c.fill(); c.stroke(); c.fillStyle = '#5fa85a'; ell(c, 0, 0, 10, 8); c.fill(); c.stroke(); c.strokeStyle = '#3f7a40'; c.beginPath(); c.moveTo(-6, 0); c.lineTo(6, 0); c.moveTo(0, -6); c.lineTo(0, 6); c.stroke(); }
-    c.restore();
+
+  function makeTurtles() {
+    return Array.from({ length: 7 }, (_, i) => ({
+      i: i + 1,
+      state: 'up', // 'up' | 'warn' | 'down'
+      timer: 0,
+      bob: Math.random() * 6.28,
+      fishX: 0,
+      fishDir: Math.random() < .5 ? 1 : -1
+    }));
   }
-  function drawShell(c, x, y, r, flip, open, k, matched, t, wet) {
-    // flip: 0..1 progress of the flip animation scale
-    const sx = Math.abs(Math.cos(flip * Math.PI)) || .02, showOpen = open ? flip >= .5 || flip === 0 && open : flip > .5;
-    c.save(); c.translate(x, y); wgShadow(c, 0, r * .62, r * .9, r * .2, .16); c.scale(Math.max(.04, sx), 1);
-    if (!showOpen) {
-      c.fillStyle = matched ? '#ffe2b0' : '#ffc1a8'; c.strokeStyle = '#c87a5e'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(0, r * .7); for (let i = 0; i <= 10; i++) { const a = Math.PI + i * Math.PI / 10, rr2 = r * (.94 + (i % 2) * .06); c.lineTo(Math.cos(a) * rr2, -r * .05 + Math.sin(a) * rr2 * .9); } c.closePath(); c.fill(); c.stroke();
-      c.strokeStyle = '#e09a7e'; c.lineWidth = 1.8; for (let i = 1; i < 10; i++) { const a = Math.PI + i * Math.PI / 10; c.beginPath(); c.moveTo(0, r * .62); c.lineTo(Math.cos(a) * r * .82, -r * .05 + Math.sin(a) * r * .74); c.stroke(); }
-      c.fillStyle = '#e8a088'; c.strokeStyle = '#c87a5e'; c.lineWidth = 2; rr(c, -r * .24, r * .56, r * .48, r * .2, 3); c.fill(); c.stroke();
-    } else {
-      c.fillStyle = '#fff4ea'; c.strokeStyle = '#c87a5e'; c.lineWidth = 2.5; ell(c, 0, r * .05, r * .95, r * .78); c.fill(); c.stroke(); c.fillStyle = matched ? '#fde6b0' : '#ffe3ea'; ell(c, 0, r * .08, r * .76, r * .6); c.fill();
-      drawTreasure(c, k, 0, r * .06 + (matched ? Math.sin(t * 4 + x) * 1.5 : 0), r * .62);
+
+  function hop(dir) {
+    if (!s || s.fin > 0 || s.hopT > 0 || s.splashT > 0) return;
+    const next = clamp(s.pos + dir, 0, 8);
+    if (next === s.pos) return;
+    s.fromPos = s.pos;
+    s.toPos = next;
+    s.hopT = .22;
+    Sfx.tone(dir > 0 ? 540 : 440, .07, 'triangle', .035, dir > 0 ? 740 : 560);
+  }
+
+  function checkLanding() {
+    const G = geo(NM.w, NM.h);
+    s.pos = s.toPos;
+    if (s.pos >= 1 && s.pos <= 7) {
+      const tur = s.turtles[s.pos - 1];
+      if (tur.state === 'down') {
+        splash(G.xs[s.pos], G.riverY);
+        return;
+      }
+    }
+    if (s.pos === 8 && s.carrying) {
+      // Delivered item to camp island!
+      s.delivered.push(s.carrying);
+      s.carrying = null;
+      Sfx.tone(740, .1, 'triangle', .05, 1040);
+      nmBurst(G.xs[8], G.riverY - 40 * G.k, ['#ffe27a', '#6af2be', '#ffffff'], 10);
+      nmPop(G.xs[8] - 24 * G.k, G.riverY - 70 * G.k, 'Delivered ' + ITEMS[s.delivered.length - 1].name + '!', '#ffe27a');
+      if (s.delivered.length >= NM.v.trips) {
+        s.fin = .6;
+      } else {
+        NM.msg = 'Hop back left to grab the next camping item!';
+      }
+    } else if (s.pos === 0 && !s.carrying && s.delivered.length < NM.v.trips) {
+      s.carrying = ITEMS[s.delivered.length % ITEMS.length];
+      Sfx.tone(620, .08, 'triangle', .04, 820);
+      nmPop(G.xs[0] + 24 * G.k, G.riverY - 70 * G.k, 'Picked up ' + s.carrying.name + '!', '#ffffff');
+      NM.msg = 'Cross the 7 turtles to Camp Island!';
+    }
+  }
+
+  function splash(x, y) {
+    s.splashT = .55;
+    nmBurst(x, y, ['#d8f4ff', '#78d2f4', '#ffffff'], 12);
+    Sfx.tone(240, .16, 'sine', .05, 120);
+    // return cat to safe shore (left if carrying, right if heading back)
+    s.pos = s.carrying ? 0 : 8;
+    s.fromPos = s.pos; s.toPos = s.pos;
+    if (wkStrike(x, y - 40)) return;
+  }
+
+  function drawTurtle(c, x, y, k, tur, t) {
+    const bob = Math.sin(t * 3 + tur.bob) * 2.5 * k;
+    // Visible swimming fish below when warning or diving!
+    if (tur.state === 'warn' || tur.state === 'down') {
+      const fy = y + (tur.state === 'warn' ? 28 * k : 18 * k);
+      const fx = x + (tur.state === 'warn' ? Math.sin(t * 8 + tur.bob) * 14 * k : 0);
+      c.save(); c.translate(fx, fy); c.scale(k * tur.fishDir, k);
+      c.fillStyle = '#ff9848'; c.beginPath(); c.ellipse(0, 0, 10, 5.5, 0, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.moveTo(-8, 0); c.lineTo(-15, -5); c.lineTo(-15, 5); c.closePath(); c.fill();
+      c.fillStyle = '#ffffff'; circ(c, 5, -1.5, 2); c.fill();
+      c.fillStyle = '#1b1d28'; circ(c, 5.5, -1.5, 1); c.fill();
+      c.restore();
+    }
+    if (tur.state === 'down') {
+      // Water splash rings while turtle is underwater catching the fish
+      c.strokeStyle = 'rgba(235,250,255,.78)'; c.lineWidth = 2;
+      const r = 12 * k + ((t * 28) % (14 * k));
+      c.beginPath(); c.ellipse(x, y + 4 * k, r, r * .42, 0, 0, Math.PI * 2); c.stroke();
+      return;
+    }
+    const dip = tur.state === 'warn' ? Math.sin(t * 26) * 2 * k + 3 * k : 0;
+    c.save(); c.translate(x, y + bob + dip); c.scale(k, k);
+    // Water ring around shell
+    c.strokeStyle = 'rgba(235,250,255,.45)'; c.lineWidth = 1.6;
+    c.beginPath(); c.ellipse(0, 6, 22, 8, 0, 0, Math.PI * 2); c.stroke();
+    // Flippers
+    c.fillStyle = '#5da86a';
+    c.beginPath(); c.ellipse(-16, 4, 8, 4, -.3, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.ellipse(16, 4, 8, 4, .3, 0, Math.PI * 2); c.fill();
+    // Head looking down at fish when warning
+    const headY = tur.state === 'warn' ? 5 : -1;
+    c.fillStyle = '#6ec27c'; circ(c, 19, headY, 7); c.fill();
+    c.fillStyle = '#ffffff'; circ(c, 21, headY - 2, 2.3); c.fill();
+    c.fillStyle = '#1b1d28'; circ(c, 21.6, headY - 1.5, 1.2); c.fill();
+    // Domed spotted shell
+    c.fillStyle = '#3d7e4a'; c.strokeStyle = '#254f2d'; c.lineWidth = 2;
+    c.beginPath(); c.arc(0, 4, 18, Math.PI, 0); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#80c46c';
+    circ(c, -7, -3, 4); c.fill(); circ(c, 4, -5, 4.5); c.fill(); circ(c, 11, 0, 3); c.fill();
+    // Warning bubble when about to dive
+    if (tur.state === 'warn') {
+      nmPill(c, -11, -30, 22, 16, '#f08a24', '#ffffff');
+      nmText(c, '🐟', 0, -22, 10, '#ffffff', 'center');
     }
     c.restore();
   }
+
+  function drawCampIsland(c, x, y, k, delivered, t) {
+    c.save(); c.translate(x, y); c.scale(k, k);
+    // sandy shore mound
+    c.fillStyle = '#ebd4a2'; c.beginPath(); c.ellipse(18, 10, 56, 26, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#7bb86a'; c.beginPath(); c.ellipse(22, 2, 46, 16, 0, 0, Math.PI * 2); c.fill();
+    // palm tree
+    c.strokeStyle = '#8c5e3a'; c.lineWidth = 6; c.beginPath(); c.moveTo(28, -4); c.quadraticCurveTo(36, -34, 24, -64); c.stroke();
+    c.fillStyle = '#4e9650';
+    for (const a of [-2.4, -1.6, -.7, .1, .8]) {
+      c.save(); c.translate(24, -64); c.rotate(a + Math.sin(t * 2 + a) * .05);
+      c.beginPath(); c.ellipse(14, 0, 16, 5, 0, 0, Math.PI * 2); c.fill(); c.restore();
+    }
+    // striped camp tent (appears once 1+ item delivered, or translucent outline before)
+    c.globalAlpha = delivered.length > 0 ? 1 : .35;
+    c.fillStyle = '#d85c48'; c.beginPath(); c.moveTo(-18, 0); c.lineTo(2, -32); c.lineTo(22, 0); c.closePath(); c.fill();
+    c.fillStyle = '#f6ecd8'; c.beginPath(); c.moveTo(-6, 0); c.lineTo(2, -32); c.lineTo(10, 0); c.closePath(); c.fill();
+    c.fillStyle = '#4a2b22'; c.beginPath(); c.moveTo(-3, 0); c.lineTo(2, -16); c.lineTo(7, 0); c.closePath(); c.fill();
+    c.globalAlpha = 1;
+    // delivered item icons stacked neatly
+    delivered.forEach((it, idx) => nmText(c, it.icon, -14 + idx * 14, 14, 13, '#ffffff', 'center'));
+    c.restore();
+  }
+
   const g = {
-    cafe: 'beach', short: 'Shells', icon: '🐚', title: 'Shell Memory Match', wname: 'Shell Memory Match', sub: 'Flip shells to match pairs before the waves cover them', dur: 50, action: '', go: 'Find pairs!', vars: VARS,
-    ticket: 'Shell Memory Match!', done: 'Treasure hunter!',
-    help: 'Tap two shells to peek at the treasures inside. Matching pairs stay open. The tide washes in and covers the shells closest to the sea, so match those first!',
-    help2: 'Shells under the water can\'t be flipped any more. Fewer wrong guesses means a better score.',
+    cafe: 'beach', short: 'Turtle Camp', icon: '🐢', title: 'Turtle Camp Crossing', wname: 'Turtle Camp Crossing',
+    sub: 'Hop across 7 turtles and watch for diving fish', dur: 60, action: '', go: 'Hop on!', vars: VARS,
+    ticket: 'Turtle Camp Crossing!', done: 'Camp is all set up!',
+    help: 'Haul camping gear back and forth across 7 marine turtles! Watch the water below each turtle: when a fish swims under, that turtle dives to catch it!',
+    help2: 'Tap right/left (or tap a turtle beside you) to hop across safely.',
     init() {
-      const v = NM.v; NM.clock0 = NM.clock; const ks = nmShuffle(TREAS.slice()).slice(0, v.pairs), deck = nmShuffle(ks.concat(ks));
-      s = { t: 0, cards: deck.map(k => ({ k, open: false, matched: false, flip: 0, dir: 0, lost: false, dx: 0, dy: 0 })), sel: [], back: 0, matched: 0, mism: 0, covered: 0, waveT: 0, crab: null, crabT: 6, fin: 0, cheer: 0, sad: 0, cat: themeCat('leilani') || wgCats('beach', 1)[0], foam: [] };
-      NM.msg = 'Find the matching treasures! The tide is coming in.';
+      s = {
+        t: 0, pos: 0, fromPos: 0, toPos: 0, hopT: 0, splashT: 0, fin: 0,
+        carrying: ITEMS[0], delivered: [], turtles: makeTurtles(), fishT: .8,
+        cat: wgCats('beach', 1)[0]
+      };
+      NM.msg = 'Hop right across the 7 turtles to Camp Island!';
     },
     bg(c, W, H) {
-      const G = geo(W, H);
-      nmGrad(c, 0, 0, W, H, [[0, '#f8e7bf'], [1, '#efd29a']]);
-      c.fillStyle = 'rgba(200,160,100,.3)'; for (let i = 0; i < 90; i++) { circ(c, (i * 131) % W, (i * 71) % H, 1.4 + (i % 3) * .5); c.fill(); }
-      // sea
-      if (G.port) { nmGrad(c, 0, 0, W, G.seaH, [[0, '#3a93b8'], [1, '#7fd1d8']]); } else { nmGrad(c, W - G.seaW, 0, G.seaW, H, [[0, '#7fd1d8'], [1, '#3a93b8']], true); }
-      // beach towel + umbrella behind the cat, sand dunes
-      const tx = G.catX, ty = G.catY; c.fillStyle = '#7fd1d8'; c.strokeStyle = '#4fa3ad'; c.lineWidth = 2; rr(c, tx - 50 * G.catS, ty - 16 * G.catS, 100 * G.catS, 20 * G.catS, 6); c.fill(); c.stroke(); c.fillStyle = '#ffffff'; c.fillRect(tx - 50 * G.catS, ty - 10 * G.catS, 100 * G.catS, 4 * G.catS);
-      const ux = G.port ? W * .1 : G.catX - 24 * G.catS, uy = G.port ? H - 6 : G.catY - 100 * G.catS; if (G.port) { c.strokeStyle = '#8a6448'; c.lineWidth = 3; c.beginPath(); c.moveTo(ux + 10, uy); c.lineTo(ux + 4, uy - 70); c.stroke(); [['#f6a97a', -1], ['#fff6d8', 0], ['#7fd1d8', 1]].forEach(([col, k]) => { c.fillStyle = col; c.strokeStyle = '#c0703e'; c.lineWidth = 2; c.beginPath(); c.moveTo(ux + 4, uy - 70); c.lineTo(ux + 4 + (k - .5) * 26, uy - 56); c.lineTo(ux + 4 + (k + .5) * 26, uy - 56); c.closePath(); c.fill(); c.stroke(); }); }
-      // pail and spade
-      const px = G.port ? W * .55 : G.catX + 14, py = G.port ? H - 10 : 70; c.fillStyle = '#ff9fb8'; c.strokeStyle = '#d0708a'; c.lineWidth = 2; c.beginPath(); c.moveTo(px - 14, py - 24); c.lineTo(px + 14, py - 24); c.lineTo(px + 10, py); c.lineTo(px - 10, py); c.closePath(); c.fill(); c.stroke(); c.strokeStyle = '#7a8a99'; c.beginPath(); c.arc(px, py - 24, 12, Math.PI, 0); c.stroke();
-      c.fillStyle = '#7fd1d8'; c.strokeStyle = '#4fa3ad'; rr(c, px + 18, py - 30, 5, 22, 2); c.fill(); c.stroke(); c.beginPath(); c.moveTo(px + 14, py - 8); c.lineTo(px + 27, py - 8); c.lineTo(px + 20, py + 2); c.closePath(); c.fill(); c.stroke();
-      // grid sand patches
-      const n = NM.v.pairs * 2; for (let i = 0; i < n; i++) { const r = cellRect(G, i); c.fillStyle = 'rgba(214,176,118,.35)'; ell(c, r.x, r.y + r.r * .2, r.r * 1.05, r.r * .78); c.fill(); }
+      const sun = NM.v && NM.v.sunset;
+      nmGrad(c, 0, 0, W, H * .44, sun ? [[0, '#886894'], [.55, '#d48d7a'], [1, '#f0c496']] : [[0, '#88c2dc'], [.6, '#b4dce8'], [1, '#e0f0ec']]);
+      // Distant muted tropical horizon islands
+      c.fillStyle = sun ? '#8a7288' : '#8cb8b0';
+      c.beginPath(); c.moveTo(0, H * .44); c.quadraticCurveTo(W * .22, H * .34, W * .44, H * .44); c.quadraticCurveTo(W * .75, H * .35, W, H * .44); c.closePath(); c.fill();
+      // Sparkling lagoon river water
+      nmGrad(c, 0, H * .44, W, H * .56, sun ? [[0, '#4f869c'], [1, '#326078']] : [[0, '#58b0c8'], [1, '#3b8aa8']]);
     },
     tick(dt) {
-      const v = NM.v, G = geo(NM.w, NM.h); s.t += dt; s.cheer = Math.max(0, s.cheer - dt); s.sad = Math.max(0, s.sad - dt);
-      for (const cd of s.cards) { if (cd.dir) { cd.flip += dt / .28; if (cd.flip >= 1) { cd.flip = 0; cd.dir = 0; } } }
-      if (s.back > 0) { s.back -= dt; if (s.back <= 0) { for (const i of s.sel) { const cd = s.cards[i]; cd.open = false; cd.dir = 1; cd.flip = 0; } s.sel = []; } }
-      if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), s.matched >= v.pairs ? 'Treasure hunter!' : 'The tide came in'); return; }
-      // tide
-      const T = tideAt(G), want = clamp(Math.floor((s.t - T.start) / T.every) + 1, 0, T.U);
-      const warnK = (s.t - T.start) / T.every - Math.floor((s.t - T.start) / T.every); s.warn = s.t > T.start - 2 && s.covered < T.U ? (s.t < T.start ? 1 - (T.start - s.t) / 2 : warnK) : 0;
-      if (want > s.covered) { s.covered = want; s.waveT = 1; Sfx.nz ? Sfx.nz(.45, .05, 'lowpass', 900) : (Sfx.noise && Sfx.noise(.45, .05, 900)); let lostNow = 0;
-        s.cards.forEach((cd, i) => { if (unitOf(G, i) < s.covered && !cd.matched && !cd.lost) { cd.lost = true; cd.open = false; lostNow++; } }); s.sel = s.sel.filter(i => !s.cards[i].lost);
-        if (lostNow) { s.sad = 1; NM.msg = 'A wave covered ' + lostNow + ' shell' + (lostNow > 1 ? 's' : '') + '! Match the ones near the water first.'; } else NM.msg = 'The tide is rising!';
-        if (s.cards.every(cd => cd.matched || cd.lost)) s.fin = 1; }
-      s.waveT = Math.max(0, s.waveT - dt * .8);
-      // crab shuffle
-      if (v.crab && !s.crab) { s.crabT -= dt; if (s.crabT <= 0) { const hid = s.cards.map((cd, i) => i).filter(i => !s.cards[i].open && !s.cards[i].matched && !s.cards[i].lost && !s.sel.includes(i)); if (hid.length >= 2) { const [a, b] = nmShuffle(hid).slice(0, 2); s.crab = { a, b, t: 0 }; NM.msg = 'Crab shuffle! Watch which shells swap.'; } s.crabT = nmRand(5.5, 7.5) - NM.lvl; } }
-      if (s.crab) { s.crab.t += dt / 1.4; const { a, b } = s.crab, ra = cellRect(G, a), rb = cellRect(G, b), k = wgEase(clamp((s.crab.t - .25) / .6, 0, 1));
-        s.cards[a].dx = (rb.x - ra.x) * k; s.cards[a].dy = (rb.y - ra.y) * k - Math.sin(k * Math.PI) * 18; s.cards[b].dx = (ra.x - rb.x) * k; s.cards[b].dy = (ra.y - rb.y) * k + Math.sin(k * Math.PI) * 18;
-        if (s.crab.t >= 1) { const tmp = s.cards[a]; s.cards[a] = s.cards[b]; s.cards[b] = tmp; s.cards[a].dx = s.cards[a].dy = s.cards[b].dx = s.cards[b].dy = 0; s.crab = null; } }
+      const v = NM.v;
+      s.t += dt;
+      if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'Cozy island camp ready!'); return; }
+      if (s.splashT > 0) { s.splashT = Math.max(0, s.splashT - dt); }
+      if (s.hopT > 0) {
+        s.hopT = Math.max(0, s.hopT - dt);
+        if (s.hopT === 0) checkLanding();
+      }
+      // Spawn fish under random turtles so they telegraph then dive
+      s.fishT -= dt;
+      if (s.fishT <= 0) {
+        s.fishT = v.fishRate * (.75 + Math.random() * .5);
+        const up = s.turtles.filter(tu => tu.state === 'up');
+        if (up.length > 2) {
+          const pick = up[Math.floor(Math.random() * up.length)];
+          pick.state = 'warn'; pick.timer = v.warnDur;
+          if (v.dbl && up.length > 3 && Math.random() < .4) {
+            const p2 = up.find(x => x !== pick);
+            if (p2) { p2.state = 'warn'; p2.timer = v.warnDur + .12; }
+          }
+        }
+      }
+      for (const tu of s.turtles) {
+        if (tu.state === 'warn') {
+          tu.timer -= dt;
+          if (tu.timer <= 0) {
+            tu.state = 'down'; tu.timer = v.diveDur;
+            // If cat is standing on this turtle when it dives -> splash!
+            if (s.hopT <= 0 && s.splashT <= 0 && s.pos === tu.i) {
+              const G = geo(NM.w, NM.h);
+              splash(G.xs[tu.i], G.riverY);
+              return;
+            }
+          }
+        } else if (tu.state === 'down') {
+          tu.timer -= dt;
+          if (tu.timer <= 0) { tu.state = 'up'; tu.timer = 0; }
+        }
+      }
     },
     down(x, y) {
-      const v = NM.v, G = geo(NM.w, NM.h); if (s.fin > 0 || s.back > 0 || s.sel.length >= 2) return;
-      const n = s.cards.length; for (let i = 0; i < n; i++) { const r = cellRect(G, i), cd = s.cards[i]; if (Math.abs(x - r.x) > r.w / 2 || Math.abs(y - r.y) > r.h / 2) continue;
-        if (cd.open || cd.matched) return; if (cd.lost) { nmPop(r.x, r.y - 20, 'Under water!', '#d8f4ff'); return; } if (s.crab && (i === s.crab.a || i === s.crab.b)) return;
-        cd.open = true; cd.dir = 1; cd.flip = 0; s.sel.push(i); Sfx.tone(600 + s.sel.length * 120, .05, 'triangle', .05);
-        if (s.sel.length === 2) { const [a, b] = s.sel, A = s.cards[a], Bc = s.cards[b];
-          if (A.k === Bc.k) { A.matched = Bc.matched = true; s.sel = []; s.matched++; s.cheer = 1; Sfx.good(); const ra = cellRect(G, a), rb = cellRect(G, b); nmPop((ra.x + rb.x) / 2, Math.min(ra.y, rb.y) - 20, 'Match!', '#fff7a8'); nmBurst(ra.x, ra.y, ['#ffd95a', '#ffffff', '#ffb3c6'], 6, true); nmBurst(rb.x, rb.y, ['#ffd95a', '#ffffff', '#ffb3c6'], 6, true); NM.msg = 'Matched ' + s.matched + '/' + v.pairs + '!'; if (s.matched >= v.pairs) s.fin = 1; else if (s.cards.every(cd => cd.matched || cd.lost)) s.fin = 1; }
-          else { s.mism++; s.back = .75; Sfx.tone(260, .12, 'triangle', .05); NM.msg = 'Not a match. Remember where they are!'; } }
-        return; }
+      if (s.fin > 0) return;
+      const G = geo(NM.w, NM.h);
+      const j = G.bar.btns.findIndex(b => wkIn(b, x, y, 4));
+      if (j === 0) { hop(-1); return; }
+      if (j === 1) { hop(1); return; }
+      // Direct tap to left or right of cat hops that direction
+      const catX = G.xs[s.pos];
+      hop(x >= catX ? 1 : -1);
     },
-    acc() { const v = NM.v; return clamp((s.matched / v.pairs) - clamp((s.mism - v.pairs) * .02, 0, .2) + (s.matched >= v.pairs ? .04 : 0), 0, 1); },
-    hud() { return { right: '🐚 ' + s.matched + '/' + NM.v.pairs }; },
-    timeUp() { nmEnd(g.acc(), s.matched >= NM.v.pairs ? 'Treasure hunter!' : 'The tide came in'); },
+    acc() {
+      return clamp(s.delivered.length / Math.max(1, NM.v.trips) - (NM.strikes || 0) * .16, 0, 1);
+    },
+    hud() { return { right: '⛺ ' + s.delivered.length + '/' + NM.v.trips }; },
+    timeUp() { nmEnd(g.acc(), 'Camp crossing complete!'); },
     draw(c, W, H) {
-      const v = NM.v, G = geo(W, H), t = s.t, n = s.cards.length, T = tideAt(G), [cols, rows] = dims(G);
-      // tide water over covered units (+ an animated wave edge)
-      const cr0 = cellRect(G, 0), cw = cr0.w, ch = cr0.h, a = G.area;
-      const reach = s.covered + (s.warn || 0) * .18;
-      c.save(); c.globalAlpha = .82;
-      if (G.port) { const yEdge = a.y + reach * ch + (s.waveT > 0 ? Math.sin(s.waveT * Math.PI) * 16 : 0), yb = Math.max(G.seaH, yEdge); nmGrad(c, 0, 0, W, yb, [[0, '#3a93b8'], [Math.min(.99, G.seaH / yb), '#7fd1d8'], [1, '#9fe0e6']]);
-        c.globalAlpha = 1; c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(0, yb); for (let x = 0; x <= W; x += 14) c.lineTo(x, yb + Math.sin(x * .07 + t * 3) * 4 + 3); c.lineTo(W, yb - 6); c.lineTo(0, yb - 6); c.closePath(); c.fill(); }
-      else { const xEdge = a.x + a.w - reach * cw - (s.waveT > 0 ? Math.sin(s.waveT * Math.PI) * 16 : 0), xb = Math.min(W - G.seaW, xEdge); nmGrad(c, xb, 0, W - xb, H, [[0, '#9fe0e6'], [Math.max(.01, 1 - G.seaW / (W - xb)), '#7fd1d8'], [1, '#3a93b8']], true);
-        c.globalAlpha = 1; c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(xb, 0); for (let y = 0; y <= H; y += 14) c.lineTo(xb - Math.sin(y * .07 + t * 3) * 4 - 3, y); c.lineTo(xb + 6, H); c.lineTo(xb + 6, 0); c.closePath(); c.fill(); }
+      const G = geo(W, H), k = G.k, t = s.t, ry = G.riverY;
+      // Gentle water ripples
+      c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = 1.6;
+      for (let i = 0; i < 6; i++) {
+        const wx = ((i * 150 + t * 22) % (W + 80)) - 40, wy = H * .48 + (i % 3) * (H * .11);
+        c.beginPath(); c.moveTo(wx, wy); c.quadraticCurveTo(wx + 18, wy - 4, wx + 36, wy); c.stroke();
+      }
+      // Left supply island
+      c.save(); c.translate(G.leftX, ry); c.scale(k, k);
+      c.fillStyle = '#ebd4a2'; c.beginPath(); c.ellipse(-18, 10, 56, 26, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#7bb86a'; c.beginPath(); c.ellipse(-22, 2, 46, 16, 0, 0, Math.PI * 2); c.fill();
+      const rem = NM.v.trips - s.delivered.length - (s.carrying ? 1 : 0);
+      for (let i = 0; i < Math.max(0, rem); i++) nmText(c, ITEMS[(s.delivered.length + 1 + i) % ITEMS.length].icon, -26 + i * 14, -4, 14, '#ffffff', 'center');
       c.restore();
-      for (let i = 0; i < n; i++) { const cd = s.cards[i], r = cellRect(G, i); if (cd.lost) { c.save(); c.globalAlpha = .45; drawShell(c, r.x, r.y, r.r, 0, false, cd.k, false, t); c.restore(); c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 2; ell(c, r.x, r.y + r.r * .5, r.r * (.8 + Math.sin(t * 2 + i) * .1), r.r * .2); c.stroke(); continue; }
-        const lift = s.crab && (i === s.crab.a || i === s.crab.b) ? -4 : 0; const sel = s.sel.includes(i);
-        drawShell(c, r.x + cd.dx, r.y + cd.dy + lift + (sel && cd.open ? -3 : 0), r.r * (cd.matched ? 1 + Math.max(0, s.cheer - .6) * .3 : 1), cd.dir ? cd.flip : 0, cd.open || cd.matched, cd.k, cd.matched, t); }
-      if (s.crab) { const { a: ia, b: ib } = s.crab, ra = cellRect(G, ia), rb = cellRect(G, ib), k = clamp(s.crab.t, 0, 1), cx = ra.x + (rb.x - ra.x) * k, cy = (ra.y + rb.y) / 2 + Math.sin(k * Math.PI * 3) * 5 + Math.min(ra.r, 20); c.save(); c.translate(cx, cy); c.scale(1.2, 1.2); drawTreasure(c, 'crab', 0, 0, 22); c.restore(); }
-      // tide warning meter
-      if (s.covered < T.U && s.warn > 0) { const wx = W / 2, wy = 19; c.font = 'bold 12px ' + FONT; nmPill(c, wx - 60, 6, 120, 24, s.warn > .7 ? '#e0f6ff' : 'rgba(255,255,255,.92)', s.warn > .7 ? '#5aa9cf' : '#d8bfc3'); rr(c, wx - 8, 14, 60, 8, 4); c.fillStyle = '#e3eef4'; c.fill(); rr(c, wx - 8, 14, 60 * s.warn, 8, 4); c.fillStyle = s.warn > .7 ? '#3a93b8' : '#7fd1d8'; c.fill(); nmText(c, '🌊 Tide', wx - 32, wy, 12, '#3f6f88'); }
-      drawCat(c, G.catX, G.catY - 6 * G.catS, G.catS, s.cat, { t, mood: s.sad > 0 ? 'sad' : s.cheer > 0 ? 'happy' : 'normal', noShadow: true, tailAmp: s.cheer > 0 ? .6 : .25, pawUp: s.cheer > 0 ? Math.sin(t * 16) * .5 + .5 : 0, breath: Math.sin(t * 2) * .03, lookX: G.port ? -.6 : .6 });
+
+      // Right camp island
+      drawCampIsland(c, G.rightX, ry, k, s.delivered, t);
+
+      // 7 marine turtles
+      for (let i = 0; i < 7; i++) drawTurtle(c, G.xs[i + 1], ry, k * (G.port ? .8 : .95), s.turtles[i], t);
+
+      // Cat hopping or standing
+      if (s.splashT <= 0 || Math.floor(t * 14) % 2) {
+        let cx = G.xs[s.pos], cy = ry - 8 * k;
+        if (s.hopT > 0) {
+          const u = 1 - s.hopT / .22;
+          cx = G.xs[s.fromPos] + (G.xs[s.toPos] - G.xs[s.fromPos]) * u;
+          cy = ry - 8 * k - Math.sin(u * Math.PI) * 44 * k;
+        }
+        drawCat(c, cx, cy, (G.port ? .42 : .48) * k, s.cat, { t, mood: 'happy', pawUp: s.hopT > 0 ? 1 : 0, tailAmp: .8, noShadow: true });
+        if (s.carrying) nmText(c, s.carrying.icon, cx, cy - 42 * k, 18 * k, '#ffffff', 'center');
+      }
+
+      // Direction guide banner
+      const goalTxt = s.carrying ? 'Carry ' + s.carrying.icon + ' ' + s.carrying.name + ' to Camp ▶' : '◀ Return for next gear!';
+      nmPill(c, W / 2 - 110 * k, G.port ? 38 : 8, 220 * k, 22, 'rgba(30,66,82,.78)', '#ffffff');
+      nmText(c, goalTxt, W / 2, (G.port ? 38 : 8) + 11.5, 11, '#ffffff', 'center');
+
+      wkBtn(c, G.bar.btns[0], '◀ HOP LEFT', '#3d7e9e');
+      wkBtn(c, G.bar.btns[1], 'HOP RIGHT ▶', '#3d9e6a');
     },
     plan(win) {
-      const v = NM.v, G = geo(NM.w, NM.h); if (!s || s.fin > 0) return { type: 'wait', ms: 80 };
-      if (s.back > 0 || s.crab || s.sel.length >= 2 || s.cards.some(cd => cd.dir)) return { type: 'wait', ms: 60 };
-      const live = s.cards.map((cd, i) => i).filter(i => !s.cards[i].matched && !s.cards[i].lost && !s.cards[i].open);
-      const tap = i => { const r = cellRect(G, i); return { type: 'tap', x: r.x, y: r.y, after: 60 }; };
-      if (!win) { if (s.mism >= 6 || s.t > 14) return { type: 'ff', s: 60 }; if (s.sel.length === 1) { const k = s.cards[s.sel[0]].k; const o = live.find(i => s.cards[i].k !== k); return o != null ? tap(o) : { type: 'ff', s: 60 }; } return live.length ? tap(live[0]) : { type: 'ff', s: 60 }; }
-      if (s.sel.length === 1) { const k = s.cards[s.sel[0]].k; const o = live.find(i => s.cards[i].k === k); if (o != null) return tap(o); return live.length ? tap(live[0]) : { type: 'wait', ms: 60 }; }
-      // the pair nearest the tide first
-      const byRisk = live.slice().sort((a, b) => unitOf(G, a) - unitOf(G, b)); for (const i of byRisk) { if (live.some(j => j !== i && s.cards[j].k === s.cards[i].k)) return tap(i); }
-      return { type: 'wait', ms: 60 };
+      if (!s || s.fin > 0 || s.hopT > 0) return wkF(.12);
+      const G = geo(NM.w, NM.h);
+      const wantDir = s.carrying ? 1 : -1;
+      const next = clamp(s.pos + wantDir, 0, 8);
+      if (win && next >= 1 && next <= 7 && s.turtles[next - 1].state !== 'up') return wkF(.2);
+      const b = G.bar.btns[wantDir > 0 ? 1 : 0];
+      return wkTap(b.x + b.w / 2, b.y + b.h / 2, 20);
     },
-    state() { return { matched: s.matched, pairs: NM.v.pairs, mism: s.mism, covered: s.covered, lost: s.cards.filter(cd => cd.lost).length }; }
+    state() { return { pos: s.pos, delivered: s.delivered.length, trips: NM.v.trips }; }
   };
   return g;
 })());
@@ -19855,102 +20017,212 @@ wgAdd('egypt_sphinx', (() => {
   return g;
 })());
 
-/* ---------- Neon · Neon Rhythm Tap ---------- */
+/* ---------- Neon · Neon Tap (upgraded with crisp hit animations & tap effects, zero shadowBlur) ---------- */
 wgAdd('neon_rhythm', (() => {
-  const LANES = [{ col: '#ff5fa8', dk: '#a8306a', ic: '🐾' }, { col: '#3fd0e8', dk: '#1f7f92', ic: '🐟' }, { col: '#ffd84a', dk: '#a8841a', ic: '⭐' }, { col: '#9a7cff', dk: '#5a40b0', ic: '💜' }];
+  const COLS = ['#ff4fa3', '#3ce8ff', '#ffe24a', '#7cf25e'];
+  const NOTES = [523.25, 659.25, 783.99, 1046.5];
   const VARS = [
-    { name: 'Synth Groove', d: 0, desc: 'Tap each lane as its note lands on the pad. Keep the groove going for the DJ cat!', bpm: 100, chords: 0, glitch: 0, len: 30 },
-    { name: 'Double Drop', d: 0, desc: 'The beat drops with double notes: tap both lanes at once when they land!', bpm: 106, chords: .3, glitch: 0, len: 30 },
-    { name: 'Glitch Mode', d: 0, desc: 'Glitchy notes hop to another lane halfway down. Watch for the zigzag!', bpm: 100, chords: 0, glitch: .3, len: 30 },
-    { name: 'Glitch Drop', d: 0, desc: 'Double notes AND glitchy lane-hoppers.', bpm: 104, chords: .25, glitch: .25, len: 30 },
-    { name: 'Turbo Groove', d: 0, desc: 'A much faster beat. Keep up!', bpm: 124, chords: .1, glitch: 0, len: 30 }
+    { name: 'Synth Pop', d: 0, desc: 'Tap each glowing neon pad right as the note crosses the hit bar!', bpm: 100, n: 24, lanes: 3, dbl: 0 },
+    { name: 'Arcade Groove', d: 0, desc: 'Four neon lanes with a livelier synth beat!', bpm: 112, n: 28, lanes: 4, dbl: 0 },
+    { name: 'Cyber Sync', d: 1, desc: 'Double notes drop together — tap fast to keep the combo alive!', bpm: 118, n: 30, lanes: 4, dbl: 1 },
+    { name: 'Laser Rush', d: 1, desc: 'Faster tempo and crisp neon riffs across all four lanes.', bpm: 130, n: 34, lanes: 4, dbl: 1 },
+    { name: 'Overdrive Finale', d: 2, desc: 'High-speed neon showstopper with accelerating beats!', bpm: 134, n: 38, lanes: 4, dbl: 1, accel: 1 }
   ];
   let s = null;
+
+  function chart() {
+    const v = NM.v, N = [];
+    let t = 1.9;
+    for (let i = 0; i < v.n; i++) {
+      const bpm = v.accel ? v.bpm + 26 * (i / v.n) : v.bpm;
+      const beat = 60 / bpm;
+      const lane = (i * 3 + Math.floor(Math.random() * v.lanes)) % v.lanes;
+      N.push({ t, lane, hit: 0 });
+      if (v.dbl && i > 2 && i % 6 === 0) {
+        const l2 = (lane + 1 + Math.floor(Math.random() * (v.lanes - 1))) % v.lanes;
+        N.push({ t, lane: l2, hit: 0 });
+      }
+      t += (i % 8 === 7) ? beat * 1.5 : beat * (i % 4 === 2 ? .75 : 1);
+    }
+    s.N = N; s.total = N.length; s.end = t + 1.1;
+  }
+
   function geo(W, H) {
-    const port = W / H < 1.2;
-    if (port) { const booth = clamp(H * .3, 110, 250), L = 16, R = W - 16, padY = H - clamp(H * .1, 40, 90), topY = 40 + booth; return { port, W, H, L, R, lw: (R - L) / 4, padY, topY, booth, catX: W / 2, catY: topY - 16, catS: clamp((booth - 30) / 120, .8, 1.8) }; }
-    const L = W * .26, R = W * .74, padY = H - 34; return { port, W, H, L, R, lw: (R - L) / 4, padY, topY: 36, catX: W * .87, catY: H - 6, catS: clamp(Math.min(W * .22 / 110, (H - 50) / 118), .6, 1.5) };
+    const G = wkGeo(W, H), L = NM.v.lanes;
+    const laneW = Math.min((W - 24) / L, G.port ? 96 : 112);
+    const x0 = W / 2 - (laneW * L) / 2;
+    const hitY = H - (G.port ? 92 : 68);
+    const topY = G.top + 14;
+    const sp = (hitY - topY) / 1.45;
+    return Object.assign(G, { L, laneW, x0, hitY, topY, sp, padH: G.port ? 64 : 48 });
   }
-  const LEAD = 1.5; // seconds a note is visible before its hit time
-  function noteY(G, n) { const k = 1 - (n.t - s.song) / LEAD; return G.topY + (G.padY - G.topY) * k; }
-  function laneX(G, l) { return G.L + G.lw * (l + .5); }
-  function build() {
-    const v = NM.v, out = []; let t = 2.0, beat = 0, bpm = v.bpm + NM.lvl * 10;
-    while (t < v.len) { const sp = 60 / bpm; const r = Math.random(); if (r < .82 || beat % 4 === 0) { const l = Math.floor(Math.random() * 4); out.push({ t, l, hit: 0, glitch: Math.random() < v.glitch && t > 3 ? (l + 1 + Math.floor(Math.random() * 3)) % 4 : -1, swapped: false });
-        if (Math.random() < v.chords) { const l2 = (l + 1 + Math.floor(Math.random() * 3)) % 4; out.push({ t, l: l2, hit: 0, glitch: -1, chord: true }); out[out.length - 2].chord = true; } }
-      t += sp * (Math.random() < .2 ? .5 : 1) * (Math.random() < .12 ? 2 : 1); beat++; bpm += .45; }
-    return out;
+
+  function tapLane(l) {
+    if (!s || s.fin > 0) return;
+    const G = geo(NM.w, NM.h);
+    const cx = G.x0 + (l + .5) * G.laneW;
+    s.padAnim[l] = 1; // tactile squash/rebound
+    let best = null, bd = 9;
+    for (const n of s.N) {
+      if (n.hit || n.lane !== l) continue;
+      const d = Math.abs(n.t - s.t);
+      if (d < bd) { bd = d; best = n; }
+    }
+    if (best && bd <= .16) {
+      const perf = bd <= .075;
+      best.hit = perf ? 2 : 1;
+      s[perf ? 'perf' : 'good']++;
+      s.combo++; s.maxCombo = Math.max(s.maxCombo, s.combo);
+      s.laneFlash[l] = 1;
+      s.rings.push({ x: cx, y: G.hitY, r: 10, maxR: G.laneW * .65, col: COLS[l], a: 1, perf });
+      Sfx.tone(NOTES[l % 4] * (perf ? 1 : .95), .09, 'triangle', .045, NOTES[l % 4] * 1.12);
+      nmBurst(cx, G.hitY, [COLS[l], '#ffffff', '#ffe27a'], perf ? 12 : 7);
+      const label = perf ? (s.combo >= 4 ? `PERFECT x${s.combo}!` : 'PERFECT!') : 'GOOD!';
+      nmPop(cx, G.hitY - 34, label, perf ? '#ffe27a' : '#d8f8ff');
+    } else {
+      s.extra++; s.combo = 0;
+      s.rings.push({ x: cx, y: G.hitY, r: 8, maxR: G.laneW * .35, col: '#ff7070', a: .6, perf: false });
+      Sfx.tone(190, .06, 'sawtooth', .025);
+      nmPop(cx, G.hitY - 28, 'Miss', '#ffb0a0');
+    }
   }
+
   const g = {
-    cafe: 'neon', short: 'Rhythm', icon: '🎵', title: 'Neon Rhythm Tap', wname: 'Neon Rhythm Tap', sub: 'Tap the lanes as the notes land on the pads', dur: 40, action: '', go: 'Drop the beat!', vars: VARS,
-    ticket: 'Neon Rhythm Tap!', done: 'The alley is dancing!',
-    help: 'Notes slide down four neon lanes. Tap a lane right when its note reaches the pad at the bottom. Perfect timing makes the DJ cat dance!',
-    help2: 'Missed notes and random taps lower your score. Hit most of the song for 3 stars.',
-    init() { s = { t: 0, song: -0.4, notes: build(), perfect: 0, good: 0, missed: 0, stray: 0, combo: 0, best: 0, press: [0, 0, 0, 0], cat: wgCats('neon', 1)[0], cheer: 0, oops: 0, fin: 0, rain: [], judge: [] }; for (let i = 0; i < 40; i++) s.rain.push({ x: Math.random() * NM.w, y: Math.random() * NM.h, v: 260 + Math.random() * 140 }); NM.msg = 'Tap the lane when the note hits the pad!'; },
+    cafe: 'neon', short: 'Neon Tap', icon: '🎹', title: 'Neon Tap', wname: 'Neon Tap',
+    sub: 'Hit the neon pads right on the beat', dur: 60, action: '', go: 'Drop the beat!', vars: VARS,
+    ticket: 'Neon Tap!', done: 'Electric set!',
+    help: 'Neon notes slide down the lanes to the beat! Tap each colored pad just as the note crosses the hit bar.',
+    help2: 'Nail Perfect hits to light up the lanes and build big combos.',
+    init() {
+      const L = NM.v.lanes;
+      s = {
+        t: 0, perf: 0, good: 0, miss: 0, extra: 0, combo: 0, maxCombo: 0, fin: 0,
+        padAnim: Array(L).fill(0), laneFlash: Array(L).fill(0), rings: [],
+        cat: wgCats('neon', 1)[0]
+      };
+      chart();
+      NM.msg = 'Tap the matching lane right on the bar!';
+    },
     bg(c, W, H) {
-      const G = geo(W, H);
-      nmGrad(c, 0, 0, W, H, [[0, '#1c1838'], [.6, '#2c2350'], [1, '#3a2a58']]);
-      // skyline + painted signs (flat colours, no glow)
-      for (let i = 0, x = -10; x < W; i++) { const w = 40 + (i * 37) % 50, h = H * (.35 + ((i * 53) % 40) / 100); c.fillStyle = i % 2 ? '#2a2448' : '#332a58'; c.fillRect(x, H - h, w, h); c.fillStyle = 'rgba(255,220,140,.35)'; for (let yy = H - h + 10; yy < H - 20; yy += 16) for (let xx = x + 6; xx < x + w - 8; xx += 12) if ((xx * 7 + yy * 3) % 5 < 2) c.fillRect(xx, yy, 6, 8); x += w + 4; }
-      const sign = (x, y, txt, col, bgc) => { c.font = 'bold 15px ' + FONT; const w = c.measureText(txt).width + 18; rr(c, x - w / 2, y - 13, w, 26, 6); c.fillStyle = bgc; c.fill(); c.strokeStyle = col; c.lineWidth = 3; c.stroke(); nmText(c, txt, x, y, 15, col); };
-      if (G.port) { c.fillStyle = '#2a2244'; c.strokeStyle = '#6a5aa8'; c.lineWidth = 2; rr(c, 8, 36, W - 16, G.booth, 14); c.fill(); c.stroke(); c.fillStyle = '#3a2f60'; for (let x = 18; x < W - 18; x += 24) c.fillRect(x, 44, 12, G.booth - 40); sign(W * .15, 64, 'DJ', '#ff5fa8', '#2a1838'); sign(W * .84, 64, 'ラーメン', '#3fd0e8', '#162838'); sign(W * .84, 100, 'CAFÉ', '#ffd84a', '#2a2418');
-        for (const sx of [W * .12, W * .88]) { c.fillStyle = '#463c6a'; c.strokeStyle = '#9a8ad8'; rr(c, sx - 26, G.topY - 74, 52, 70, 6); c.fill(); c.stroke(); c.fillStyle = '#1c1838'; circ(c, sx, G.topY - 50, 14); c.fill(); circ(c, sx, G.topY - 20, 9); c.fill(); } } else { sign(W * .12, 64, 'NEON', '#ff5fa8', '#2a1838'); sign(W * .12, 104, 'ラーメン', '#3fd0e8', '#162838'); sign(W * .88, 64, 'CAFÉ', '#ffd84a', '#2a2418'); }
-      // lanes
-      c.fillStyle = 'rgba(14,10,30,.72)'; rr(c, G.L - 6, G.topY - 6, G.R - G.L + 12, G.padY - G.topY + 40, 14); c.fill(); c.strokeStyle = '#6a5aa8'; c.lineWidth = 2; c.stroke();
-      for (let l = 0; l < 4; l++) { const x = G.L + l * G.lw; c.fillStyle = l % 2 ? 'rgba(255,255,255,.04)' : 'rgba(255,255,255,.08)'; c.fillRect(x + 2, G.topY, G.lw - 4, G.padY - G.topY + 26); c.strokeStyle = mix(LANES[l].col, '#1c1838', .55); c.lineWidth = 1.5; c.beginPath(); c.moveTo(x + G.lw / 2, G.topY); c.lineTo(x + G.lw / 2, G.padY); c.stroke(); }
-      // DJ booth: speakers for the cat to sit on
-      const sx = G.catX, sw = Math.min(W - sx + 40, 110), top = G.catY - 0; c.fillStyle = '#2a2440'; c.strokeStyle = '#6a5aa8'; c.lineWidth = 2;
-      // puddles
-      c.fillStyle = 'rgba(120,100,200,.25)'; ell(c, W * .2, H - 6, 50, 5); c.fill(); ell(c, W * .6, H - 4, 40, 4); c.fill();
+      nmGrad(c, 0, 0, W, H, [[0, '#161628'], [.6, '#211c3a'], [1, '#18142a']]);
+      // Subtle muted synthwave horizon grid
+      c.strokeStyle = 'rgba(95,224,255,.1)'; c.lineWidth = 1;
+      for (let y = H * .55; y < H; y += 22) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
     },
     tick(dt) {
-      const v = NM.v, G = geo(NM.w, NM.h); s.t += dt; s.song += dt; s.cheer = Math.max(0, s.cheer - dt); s.oops = Math.max(0, s.oops - dt);
-      for (let l = 0; l < 4; l++) s.press[l] = Math.max(0, s.press[l] - dt * 6);
-      for (const r of s.rain) { r.y += r.v * dt; r.x -= 40 * dt; if (r.y > NM.h) { r.y = -10; r.x = Math.random() * NM.w * 1.1; } }
-      for (const j of s.judge) j.t += dt; s.judge = s.judge.filter(j => j.t < .6);
-      for (const n of s.notes) { if (n.glitch >= 0 && !n.swapped && n.t - s.song < LEAD * .5) { n.swapped = true; n.from = n.l; n.l = n.glitch; n.sw = 0; Sfx.tone(900, .03, 'square', .02); } if (n.sw != null) n.sw += dt;
-        if (!n.hit && s.song - n.t > .17) { n.hit = -1; s.missed++; s.combo = 0; s.oops = .4; s.judge.push({ l: n.l, txt: 'Miss', col: '#ff9a9a', t: 0 }); } }
-      if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), s.best >= 20 ? 'Encore! Encore!' : 'What a set!'); return; }
-      if (s.notes.length && s.song > s.notes[s.notes.length - 1].t + .5) s.fin = .7;
+      s.t += dt;
+      if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'Neon crowd goes wild!'); return; }
+      for (let i = 0; i < s.padAnim.length; i++) {
+        s.padAnim[i] = Math.max(0, s.padAnim[i] - dt * 5.2);
+        s.laneFlash[i] = Math.max(0, s.laneFlash[i] - dt * 3.6);
+      }
+      for (const r of s.rings) { r.r += (r.maxR - r.r) * Math.min(1, dt * 11); r.a = Math.max(0, r.a - dt * 3.2); }
+      s.rings = s.rings.filter(r => r.a > .02);
+      for (const n of s.N) {
+        if (!n.hit && s.t > n.t + .17) { n.hit = -1; s.miss++; s.combo = 0; }
+      }
+      if (s.t >= s.end) s.fin = .45;
     },
     down(x, y) {
-      if (s.fin > 0) return; const G = geo(NM.w, NM.h); if (x < G.L - 8 || x > G.R + 8) return; const l = clamp(Math.floor((x - G.L) / G.lw), 0, 3); s.press[l] = 1;
-      let best = null; for (const n of s.notes) { if (n.hit || n.l !== l) continue; const d = Math.abs(n.t - s.song); if (d < .17 && (!best || d < Math.abs(best.t - s.song))) best = n; }
-      if (!best) { s.stray++; Sfx.tone(160, .05, 'square', .025); return; }
-      const d = Math.abs(best.t - s.song), perf = d < .085; best.hit = 1; s.combo++; s.best = Math.max(s.best, s.combo); if (perf) s.perfect++; else s.good++; s.cheer = .35;
-      const freq = [523, 587, 659, 784][l] * (perf ? 1 : .98); Sfx.tone(freq, .12, 'triangle', .06, freq * 1.5); nmBurst(laneX(G, l), G.padY, [LANES[l].col, '#ffffff'], perf ? 8 : 4, perf);
-      s.judge.push({ l, txt: perf ? 'Perfect!' : 'Good', col: perf ? '#ffe27a' : '#bfe8ff', t: 0 }); if (s.combo % 10 === 0) { nmPop(G.L + (G.R - G.L) / 2, G.padY - 120, s.combo + ' combo!', '#ff9fd0'); s.cheer = 1; }
-      NM.msg = s.combo > 4 ? 'Combo ×' + s.combo + '!' : 'Keep the beat!';
+      if (s.fin > 0) return;
+      const G = geo(NM.w, NM.h);
+      const l = Math.floor((x - G.x0) / G.laneW);
+      if (l >= 0 && l < G.L) tapLane(l);
     },
-    acc() { const tot = s.notes.length || 1; return clamp((s.perfect + s.good * .75) / tot - s.stray * .015, 0, 1); },
-    hud() { return { right: '🎵 ×' + s.combo }; },
-    timeUp() { nmEnd(g.acc(), 'The song is over!'); },
+    acc() {
+      return clamp((s.perf + s.good * .78) / Math.max(1, s.total) - s.extra * .02, 0, 1);
+    },
+    hud() { return { right: (s.combo >= 3 ? `🔥x${s.combo} · ` : '') + '🎹 ' + (s.perf + s.good) + '/' + s.total }; },
+    timeUp() { nmEnd(g.acc(), 'Set complete!'); },
     draw(c, W, H) {
       const G = geo(W, H), t = s.t;
-      c.strokeStyle = 'rgba(160,180,255,.35)'; c.lineWidth = 1.2; c.beginPath(); for (const r of s.rain) { c.moveTo(r.x, r.y); c.lineTo(r.x - 3, r.y + 12); } c.stroke();
-      // pads
-      for (let l = 0; l < 4; l++) { const x = laneX(G, l), p = s.press[l], r = Math.min(G.lw * .42, G.port ? 40 : 30) * (1 - p * .12); c.fillStyle = mix(LANES[l].col, '#1c1838', .25 - p * .25); c.strokeStyle = '#ffffff'; c.lineWidth = 3; rr(c, x - r, G.padY - r * .7, r * 2, r * 1.4, 12); c.fill(); c.stroke(); c.font = Math.round(r * .8) + 'px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(LANES[l].ic, x, G.padY + 1); }
-      // notes
-      for (const n of s.notes) { if (n.hit === 1) continue; const y = noteY(G, n); if (y < G.topY - 20 || y > G.padY + 40) continue; let x = laneX(G, n.l); if (n.sw != null && n.sw < .18) x = laneX(G, n.from) + (laneX(G, n.l) - laneX(G, n.from)) * (n.sw / .18);
-        const L = LANES[n.l], r = Math.min(G.lw * .36, G.port ? 30 : 24); c.globalAlpha = n.hit === -1 ? .35 : 1; c.fillStyle = L.col; c.strokeStyle = L.dk; c.lineWidth = 3; rr(c, x - r, y - r * .55, r * 2, r * 1.1, 9); c.fill(); c.stroke(); c.fillStyle = 'rgba(255,255,255,.55)'; rr(c, x - r * .7, y - r * .4, r * 1.4, r * .25, 4); c.fill();
-        if (n.glitch >= 0 && !n.swapped) { c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.beginPath(); c.moveTo(x - r * .6, y + r * .2); c.lineTo(x - r * .2, y - r * .2); c.lineTo(x + r * .2, y + r * .2); c.lineTo(x + r * .6, y - r * .2); c.stroke(); }
-        if (n.chord) { c.fillStyle = '#ffffff'; circ(c, x, y, 3); c.fill(); } c.globalAlpha = 1; }
-      for (const j of s.judge) { c.globalAlpha = 1 - j.t / .6; nmText(c, j.txt, laneX(G, j.l), G.padY - 40 - j.t * 30, 14, j.col, 'center', '#1c1838'); } c.globalAlpha = 1;
-      // DJ cat with headphones, bobbing to the beat
-      const beat = Math.sin(s.song * Math.PI * 2 * (NM.v.bpm / 60) / 2);
-      const cy = G.catY; drawCat(c, G.catX, cy, G.catS, s.cat, { t, mood: s.oops > 0 ? 'nervous' : s.cheer > 0 ? 'happy' : 'focus', headRot: beat * .12, pawUp: s.cheer > 0 ? .9 : Math.max(0, beat) * .4, tailAmp: .6, noShadow: true, breath: beat * .02 });
-      // turntable in front of the cat
-      const tx = G.catX, ty = cy + 6, dw = G.port ? Math.min(W * .5, 150 * G.catS) : 50 * G.catS; c.fillStyle = '#463c6a'; c.strokeStyle = '#9a8ad8'; c.lineWidth = 2; rr(c, tx - dw, ty - 8, dw * 2, G.port ? 22 : 16, 4); c.fill(); c.stroke(); if (G.port) { c.save(); c.translate(tx + dw * .55, ty - 8); c.scale(1, .35); c.fillStyle = '#1c1838'; circ(c, 0, 0, 20 * G.catS); c.fill(); c.strokeStyle = '#3fd0e8'; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 12 * G.catS, -s.song * 6, -s.song * 6 + 2); c.stroke(); c.restore(); } c.save(); c.translate(tx - (G.port ? dw * .55 : 22 * G.catS), ty - 8); c.scale(1, .35); c.fillStyle = '#1c1838'; circ(c, 0, 0, 20 * G.catS); c.fill(); c.strokeStyle = '#ff5fa8'; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 12 * G.catS, s.song * 6, s.song * 6 + 2); c.stroke(); c.restore();
-      if (s.combo >= 5) nmText(c, '×' + s.combo, G.port ? W * .15 : G.catX, G.port ? 100 : cy - 125 * G.catS, 18, '#ffe27a', 'center', '#1c1838');
+      // DJ Cat vibing off to the side in landscape
+      if (!G.port) {
+        const beat = Math.abs(Math.sin(t * Math.PI * (NM.v.bpm / 60)));
+        drawCat(c, G.x0 * .5, H * .72 - beat * 8, .48 * G.k, s.cat, { t, mood: 'happy', pawUp: beat > .5 ? 1 : 0, tailAmp: .8, noShadow: true });
+      }
+      // Lanes + hit flash beams (no shadowBlur!)
+      for (let l = 0; l < G.L; l++) {
+        const lx = G.x0 + l * G.laneW;
+        c.fillStyle = l % 2 ? 'rgba(255,255,255,.04)' : 'rgba(255,255,255,.07)';
+        rr(c, lx + 3, G.topY, G.laneW - 6, G.hitY - G.topY + G.padH * .6, 10); c.fill();
+        // Vertical light flash strip when hit
+        if (s.laneFlash[l] > 0) {
+          c.save(); c.globalAlpha = s.laneFlash[l] * .36;
+          c.fillStyle = COLS[l];
+          rr(c, lx + 6, G.topY, G.laneW - 12, G.hitY - G.topY, 8); c.fill();
+          c.restore();
+        }
+        // Lane divider
+        c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 1.5;
+        c.beginPath(); c.moveTo(lx, G.topY); c.lineTo(lx, G.hitY + G.padH * .5); c.stroke();
+      }
+      // Hit bar line
+      c.fillStyle = 'rgba(255,255,255,.22)';
+      c.fillRect(G.x0 + 2, G.hitY - 4, G.laneW * G.L - 4, 8);
+      c.fillStyle = '#ffffff';
+      c.fillRect(G.x0 + 2, G.hitY - 1.5, G.laneW * G.L - 4, 3);
+
+      // Falling neon notes
+      for (const n of s.N) {
+        if (n.hit > 0) continue;
+        const y = G.hitY - (n.t - t) * G.sp;
+        if (y < G.topY - 24 || y > H) continue;
+        const cx = G.x0 + (n.lane + .5) * G.laneW;
+        const nw = G.laneW * .66, nh = 22;
+        c.save();
+        if (n.hit < 0) c.globalAlpha = .35;
+        c.fillStyle = COLS[n.lane];
+        rr(c, cx - nw / 2, y - nh / 2, nw, nh, 10); c.fill();
+        c.fillStyle = '#ffffff';
+        rr(c, cx - nw * .34, y - nh * .22, nw * .68, nh * .35, 4); c.fill();
+        c.strokeStyle = '#18142a'; c.lineWidth = 2;
+        rr(c, cx - nw / 2, y - nh / 2, nw, nh, 10); c.stroke();
+        c.restore();
+      }
+
+      // Expanding crisp hit shockwave rings
+      for (const r of s.rings) {
+        c.save(); c.globalAlpha = r.a;
+        c.strokeStyle = r.col; c.lineWidth = r.perf ? 4.5 : 2.5;
+        circ(c, r.x, r.y, r.r); c.stroke();
+        if (r.perf) {
+          c.strokeStyle = '#ffffff'; c.lineWidth = 2;
+          circ(c, r.x, r.y, r.r * .68); c.stroke();
+        }
+        c.restore();
+      }
+
+      // Tactile squashing/rebounding neon tap pads
+      for (let l = 0; l < G.L; l++) {
+        const cx = G.x0 + (l + .5) * G.laneW, cy = G.hitY + G.padH * .48;
+        const a = s.padAnim[l];
+        const sx = 1 + a * .12, sy = 1 - a * .18;
+        const pw = G.laneW - 12, ph = G.padH;
+        c.save(); c.translate(cx, cy + a * 5); c.scale(sx, sy);
+        c.fillStyle = a > .1 ? '#ffffff' : COLS[l];
+        rr(c, -pw / 2, -ph / 2, pw, ph, 14); c.fill();
+        c.fillStyle = COLS[l];
+        rr(c, -pw / 2 + 4, -ph / 2 + 4, pw - 8, ph - 10, 10); c.fill();
+        c.fillStyle = 'rgba(255,255,255,.35)';
+        rr(c, -pw * .35, -ph / 2 + 6, pw * .7, 8, 4); c.fill();
+        c.strokeStyle = '#ffffff'; c.lineWidth = a > .1 ? 3 : 1.8;
+        rr(c, -pw / 2, -ph / 2, pw, ph, 14); c.stroke();
+        c.restore();
+      }
     },
     plan(win) {
-      if (!s || s.fin > 0) return { type: 'wait', ms: 80 }; const G = geo(NM.w, NM.h);
-      if (!win) { if (s.stray >= 4 || s.t > 6) return { type: 'ff', s: 60 }; return { type: 'tap', x: laneX(G, Math.floor(Math.random() * 4)), y: G.padY, after: 120 }; }
-      const up = s.notes.filter(n => !n.hit).sort((a, b) => a.t - b.t)[0]; if (!up) return { type: 'ff', s: .2 };
-      const dt = up.t - s.song; if (dt > .05) return { type: 'ff', s: Math.min(dt - .03, .4) };
-      return { type: 'tap', x: laneX(G, up.l), y: G.padY, after: 5 };
+      if (!s || s.fin > 0) return wkF(.1);
+      const G = geo(NM.w, NM.h);
+      const n = s.N.find(x => !x.hit && x.t > s.t - .08);
+      if (!n) return wkF(.2);
+      const dt = n.t - s.t;
+      if (!win) return wkF(.3);
+      if (dt > .05) return wkF(dt - .03);
+      const cx = G.x0 + (n.lane + .5) * G.laneW;
+      return wkTap(cx, G.hitY + 10, 16);
     },
-    state() { return { notes: s.notes.length, perfect: s.perfect, good: s.good, missed: s.missed, stray: s.stray, best: s.best }; }
+    state() { return { perf: s.perf, good: s.good, miss: s.miss, combo: s.maxCombo }; }
   };
   return g;
 })());
@@ -20264,62 +20536,255 @@ wgAdd('neon_taxi', (() => {
   return g;
 })());
 
-/* ---------- Neon · Hacker Wires ---------- */
+/* ---------- Neon · Glitch-Cat Scanner (replaces Hacker Wires as neon_wires) ---------- */
 wgAdd('neon_wires', (() => {
-  const COLS = ['#ff5fa8', '#3fd0e8', '#ffd84a', '#7ce86a', '#b07cff', '#ff9a3a'];
   const VARS = [
-    { name: 'Starter Grid', d: 0, desc: 'Drag from a plug to its matching plug to connect the wire. Wires cannot cross!', N: 5, P: 3, R: 3 },
-    { name: 'Busy Board', d: 0, desc: 'Four wires to hook up on a bigger board.', N: 6, P: 4, R: 3 },
-    { name: 'Mainframe', d: 0, desc: 'A huge 7×7 mainframe with five wires!', N: 7, P: 5, R: 3 },
-    { name: 'Firewall Blocks', d: 0, desc: 'Firewall blocks sit on the board. Route your wires around them!', N: 6, P: 4, R: 3, blocks: 5 },
-    { name: 'Quick Hack', d: 0, desc: 'Four wires on a small board, and the clock runs fast!', N: 5, P: 4, R: 3, quick: 1 }
+    { name: 'Alley Checkpoint', d: 0, desc: 'Scan each cyber-cat passing through the neon checkpoint! Pass real cats and zap glitch holograms.', goal: 12, sp: 1.0, rate: 2.35, subtle: 0, staticBurst: 0 },
+    { name: 'Night Market Rush', d: 0, desc: 'Busy night shift! Watch for flickering ears, pixel-shift silhouettes, and backwards visors.', goal: 15, sp: 1.18, rate: 1.95, subtle: 1, staticBurst: 0 },
+    { name: 'Holo-Static', d: 1, desc: 'Brief CRT static bursts sweep the alley — wait for a clean read before you zap!', goal: 16, sp: 1.24, rate: 1.85, subtle: 1, staticBurst: 1 },
+    { name: 'VIP Express', d: 1, desc: 'Golden VIP cats score double when passed safely, while sneaky glitches wear fake badges!', goal: 18, sp: 1.32, rate: 1.72, subtle: 1, vip: 1, staticBurst: 0 },
+    { name: 'Cyber Lockdown', d: 2, desc: 'Maximum neon security! Fast belt, tricky hologram tells, and static interference.', goal: 20, sp: 1.44, rate: 1.55, subtle: 1, vip: 1, staticBurst: 1 }
   ];
   let s = null;
-  const adj = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) === 1, same = (a, b) => a && b && a[0] === b[0] && a[1] === b[1];
-  function gen() { const v = NM.v, N = v.N; for (let tr = 0; tr < 400; tr++) { const grid = Array(N * N).fill(-1); if (v.blocks) for (let i = 0; i < v.blocks; i++) grid[Math.floor(Math.random() * N * N)] = -2; const paths = []; let ok = true;
-      for (let p = 0; p < v.P && ok; p++) { let done = false; for (let at = 0; at < 30 && !done; at++) { const emp = []; grid.forEach((q, i) => { if (q === -1) emp.push(i); }); if (!emp.length) break; const st = emp[Math.floor(Math.random() * emp.length)]; const path = [[st % N, Math.floor(st / N)]], used = new Set([st]), want = 3 + Math.floor(Math.random() * (N - 1));
-          let dir = null; while (path.length < want) { const [x, y] = path[path.length - 1]; let nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(d => [x + d[0], y + d[1], d]).filter(([a, b]) => a >= 0 && b >= 0 && a < N && b < N && grid[b * N + a] === -1 && !used.has(b * N + a)); if (!nb.length) break; let pick = nb.find(q => dir && q[2][0] === dir[0] && q[2][1] === dir[1]); if (!pick || Math.random() < .45) pick = nb[Math.floor(Math.random() * nb.length)]; dir = pick[2]; path.push([pick[0], pick[1]]); used.add(pick[1] * N + pick[0]); }
-          if (path.length >= 3) { for (const [a, b] of path) grid[b * N + a] = p; paths.push(path); done = true; } } if (!done) ok = false; }
-      if (ok && paths.length === v.P) return { N, grid, paths, ends: paths.map(p => [p[0], p[p.length - 1]]) }; } return null; }
-  function newBoard() { s.B = gen(); s.user = s.B.paths.map(() => []); s.conn = s.B.paths.map(() => 0); s.drag = -1; }
-  function geo(W, H) { const G = wkGeo(W, H), N = s.B.N; let bx, by, bs; if (G.port) { bs = Math.min(W - 24, H - G.top - 130 * G.k); bx = (W - bs) / 2; by = G.top + 100 * G.k; } else { bs = Math.min(H - G.top - 12, W * .62); bx = W - bs - 14; by = G.top + 4; } return Object.assign(G, { bx, by, bs, cs: bs / N }); }
-  function cellAt(G, x, y) { const i = Math.floor((x - G.bx) / G.cs), j = Math.floor((y - G.by) / G.cs); if (i < 0 || j < 0 || i >= s.B.N || j >= s.B.N) return null; return [i, j]; }
-  function owner(cl) { const B = s.B; for (let p = 0; p < B.paths.length; p++) { if (same(B.ends[p][0], cl) || same(B.ends[p][1], cl)) return { p, end: true }; if (s.user[p].some(q => same(q, cl))) return { p, end: false }; } if (B.grid[cl[1] * B.N + cl[0]] === -2) return { p: -2 }; return null; }
-  function cc(G, cl) { return { x: G.bx + (cl[0] + .5) * G.cs, y: G.by + (cl[1] + .5) * G.cs }; }
+
+  function geo(W, H) {
+    const port = W / H < 1.2;
+    const k = port ? clamp(Math.min(W / 360, H / 640), .85, 1.3) : clamp(Math.min(W / 760, H / 420), .75, 1.15);
+    const bar = wkBar(wkGeo(W, H), 2, 2);
+    const beltY = port ? bar.y0 - 78 * k : bar.y0 - 52 * k;
+    const scanX = W * .5;
+    const scanW = (port ? 156 : 184) * k;
+    return { port, W, H, k, bar, beltY, scanX, scanW };
+  }
+
+  function makeCat(G) {
+    const v = NM.v;
+    const isGlitch = Math.random() < .48;
+    const isVip = !isGlitch && v.vip && Math.random() < .22;
+    const glitchKind = isGlitch ? ['chroma', 'visor', 'pixel', 'ear'][Math.floor(Math.random() * (v.subtle ? 4 : 2))] : null;
+    const coat = wgCats('neon', 1)[0];
+    return {
+      id: ++s.seq, x: -70 * G.k, coat, isGlitch, isVip, glitchKind,
+      judged: 0, zapAnim: 0, passAnim: 0, phase: Math.random() * 6.28
+    };
+  }
+
+  function judge(wantZap) {
+    if (!s || s.fin > 0) return;
+    const G = geo(NM.w, NM.h);
+    // pick the unjudged cat closest to the scanner gate
+    let target = null, bestD = 9e9;
+    for (const cat of s.cats) {
+      if (cat.judged) continue;
+      const d = Math.abs(cat.x - G.scanX);
+      if (d < G.scanW * .9 && d < bestD) { bestD = d; target = cat; }
+    }
+    if (!target) {
+      nmPop(G.scanX, G.beltY - 70 * G.k, 'Wait for cat!', '#9ec4d8');
+      return;
+    }
+    const ok = wantZap ? target.isGlitch : !target.isGlitch;
+    target.judged = ok ? 1 : -1;
+    if (ok) {
+      const pts = target.isVip ? 2 : 1;
+      s.ok += pts; s.doneCount++;
+      if (wantZap) {
+        target.zapAnim = .45;
+        s.beamFlash = .3;
+        Sfx.tone(540, .09, 'sawtooth', .04, 210);
+        nmBurst(target.x, G.beltY - 46 * G.k, ['#ff5c93', '#5fe0ff', '#ffe27a'], 10);
+        nmPop(target.x, G.beltY - 92 * G.k, 'GLITCH ZAPPED!', '#ff6ea8');
+      } else {
+        target.passAnim = .4;
+        Sfx.tone(target.isVip ? 880 : 660, .09, 'triangle', .04, target.isVip ? 1180 : 880);
+        nmBurst(target.x, G.beltY - 46 * G.k, [target.isVip ? '#ffe27a' : '#5ef2b8', '#ffffff'], 7);
+        nmPop(target.x, G.beltY - 92 * G.k, target.isVip ? 'VIP PASS +2!' : 'VERIFIED ✓', target.isVip ? '#ffe27a' : '#6af2be');
+      }
+      if (s.doneCount >= NM.v.goal) s.fin = .55;
+    } else {
+      nmBurst(target.x, G.beltY - 46 * G.k, ['#ff5858', '#ffb0a0'], 8);
+      if (wkStrike(target.x, G.beltY - 90 * G.k)) return;
+    }
+  }
+
+  function drawCyberCat(c, cat, x, y, k, t) {
+    c.save(); c.translate(x, y);
+    const sc = .68 * k;
+    const jitter = cat.isGlitch && Math.sin(t * 16 + cat.phase) > .55 ? (Math.sin(t * 63) * 4 * k) : 0;
+    if (cat.zapAnim > 0) {
+      c.globalAlpha = clamp(cat.zapAnim * 2.2, 0, 1);
+      c.translate((Math.random() - .5) * 10, 0);
+    }
+    // Glitch hologram chromatic silhouettes (no shadowBlur!)
+    if (cat.isGlitch && (cat.glitchKind === 'chroma' || cat.glitchKind === 'pixel')) {
+      c.save(); c.globalAlpha = .38; c.translate(-6 * k + jitter, -2 * k);
+      drawCat(c, 0, 0, sc, { ...cat.coat, fur: '#ff4f9a', ear: '#ff4f9a' }, { t, mood: 'happy', noShadow: true });
+      c.restore();
+      c.save(); c.globalAlpha = .38; c.translate(6 * k - jitter, 2 * k);
+      drawCat(c, 0, 0, sc, { ...cat.coat, fur: '#4de8ff', ear: '#4de8ff' }, { t, mood: 'happy', noShadow: true });
+      c.restore();
+    }
+    drawCat(c, jitter, 0, sc, cat.coat, { t, mood: cat.passAnim > 0 ? 'happy' : 'idle', pawUp: cat.passAnim > 0 ? 1 : 0, tailAmp: .7, noShadow: true });
+    // Neon cyber visor or glitch tell
+    if (cat.isVip) {
+      c.fillStyle = '#f5c84c'; c.strokeStyle = '#6c4a10'; c.lineWidth = 1.5;
+      rr(c, -16 * k, -66 * k, 32 * k, 11 * k, 4); c.fill(); c.stroke();
+      nmText(c, 'VIP', 0, -60.5 * k, 8 * k, '#4a2e08', 'center');
+    } else if (cat.isGlitch && cat.glitchKind === 'visor') {
+      c.fillStyle = '#ff4d7d'; rr(c, -18 * k + jitter, -48 * k, 36 * k, 9 * k, 3); c.fill();
+      c.fillStyle = '#141824'; c.fillRect(-10 * k + jitter, -45 * k, 20 * k, 3 * k);
+    } else if (cat.isGlitch && cat.glitchKind === 'ear') {
+      // pixelated floating third hologram ear + static bar
+      c.fillStyle = '#5fe0ff';
+      c.beginPath(); c.moveTo(-4 * k, -66 * k); c.lineTo(6 * k, -82 * k); c.lineTo(14 * k, -64 * k); c.closePath(); c.fill();
+      c.fillStyle = '#ff4f9a'; c.fillRect(-20 * k, -38 * k, 40 * k, 3.5 * k);
+    } else if (cat.isGlitch) {
+      // horizontal scan glitch slices
+      c.fillStyle = '#5fe0ff'; c.fillRect(-22 * k + jitter, -44 * k, 18 * k, 3 * k);
+      c.fillStyle = '#ff4f9a'; c.fillRect(4 * k - jitter, -28 * k, 18 * k, 3 * k);
+    }
+    c.restore();
+  }
+
   const g = {
-    cafe: 'neon', short: 'Wires', icon: '🔌', title: 'Hacker Wires', wname: 'Hacker Wires', sub: 'Connect matching plugs without crossing', dur: 70, action: '', go: 'Hack in!', vars: VARS,
-    ticket: 'Hacker Wires!', done: 'System hacked!',
-    help: 'Drag from a coloured plug to the plug of the same colour to lay a wire. Wires move one square at a time and can never cross another wire!',
-    help2: 'Connect every pair to crack the board. Three boards to hack!',
-    init() { s = { t: 0, boards: 0, blocked: 0, fin: 0, next: 0, cats: wgCats('neon', 1), lastCell: null }; newBoard(); if (NM.v.quick) NM.clock = 40; NM.msg = 'Drag to connect matching plugs!'; },
-    bg(c, W, H) { nmGrad(c, 0, 0, W, H, [[0, '#14183a'], [1, '#1e1a48']]); c.strokeStyle = 'rgba(63,208,232,.12)'; c.lineWidth = 2; for (let i = 0; i < 14; i++) { const y = (i * 67) % H, x = (i * 151) % W; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 60, y); c.lineTo(x + 80, y + 20); c.lineTo(x + 140, y + 20); c.stroke(); c.fillStyle = 'rgba(63,208,232,.18)'; circ(c, x + 140, y + 20, 3); c.fill(); } },
-    tick(dt) { s.t += dt; if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'System hacked!'); return; } if (s.next > 0) { s.next -= dt; if (s.next <= 0) newBoard(); } },
-    down(x, y) { if (s.next > 0 || s.fin > 0) return; const G = geo(NM.w, NM.h), cl = cellAt(G, x, y); if (!cl) return; const o = owner(cl); if (!o || o.p < 0) return;
-      if (o.end) { s.user[o.p] = [cl]; s.conn[o.p] = 0; s.drag = o.p; } else { const i = s.user[o.p].findIndex(q => same(q, cl)); s.user[o.p] = s.user[o.p].slice(0, i + 1); s.conn[o.p] = 0; s.drag = o.p; } s.lastCell = cl; Sfx.tone(600, .03, 'square', .02); },
-    move(x, y) { const p = s.drag; if (p < 0 || s.next > 0) return; const G = geo(NM.w, NM.h), cl = cellAt(G, x, y); if (!cl || same(cl, s.lastCell)) return; s.lastCell = cl; const U = s.user[p], last = U[U.length - 1]; if (!adj(last, cl)) return;
-      if (U.length > 1 && same(U[U.length - 2], cl)) { U.pop(); return; } const i = U.findIndex(q => same(q, cl)); if (i >= 0) { U.length = i + 1; return; }
-      const o = owner(cl), E = s.B.ends[p], other = same(U[0], E[0]) ? E[1] : E[0];
-      if (o && !(o.p === p)) { s.blocked++; Sfx.bad(); const q = cc(G, cl); nmPop(q.x, q.y - 16, 'No crossing!', '#ffb0a0'); s.drag = -1; return; }
-      if (o && o.p === p && o.end && !same(cl, other)) return; U.push(cl);
-      if (same(cl, other)) { s.conn[p] = 1; s.drag = -1; Sfx.tone(880, .08, 'triangle', .05, 1200); if (s.conn.every(Boolean)) { s.boards++; Sfx.good(); nmBurst(G.bx + G.bs / 2, G.by + G.bs / 2, COLS, 14, true); if (s.boards >= NM.v.R) { s.fin = 1.1; Sfx.mgWin ? Sfx.mgWin() : Sfx.good(); } else { s.next = .9; nmPop(G.bx + G.bs / 2, G.by + G.bs / 2, 'Board ' + s.boards + ' hacked!', '#7ce86a'); } } } else Sfx.tone(500 + U.length * 30, .02, 'square', .015); },
-    up() { s.drag = -1; },
-    acc() { const cur = s.next > 0 || s.fin > 0 ? 0 : s.conn.filter(Boolean).length / s.conn.length; return clamp((s.boards + cur) / NM.v.R - s.blocked * .03, 0, 1); },
-    hud() { return { right: '🔌 ' + s.boards + '/' + NM.v.R }; },
-    timeUp() { nmEnd(g.acc(), 'Connection timed out'); },
+    cafe: 'neon', short: 'Glitch Scan', icon: '📡', title: 'Glitch-Cat Scanner', wname: 'Glitch-Cat Scanner',
+    sub: 'Pass real cats and zap glitch holograms', dur: 55, action: '', go: 'Scan on!', vars: VARS,
+    ticket: 'Glitch-Cat Scanner!', done: 'Alley checkpoint cleared!',
+    help: 'Cyber-cats ride the conveyor belt through the neon scanner gate! Tap PASS for real cats and ZAP GLITCH for glitching holograms.',
+    help2: 'Look for color-split silhouettes, glitch bars, neon error visors, or extra holo-ears.',
+    init() {
+      s = {
+        t: 0, seq: 0, ok: 0, doneCount: 0, spawnT: .35, cats: [], beamFlash: 0, fin: 0,
+        rain: Array.from({ length: 28 }, () => ({ x: Math.random() * NM.w, y: Math.random() * NM.h, l: 10 + Math.random() * 14, v: 260 + Math.random() * 120 }))
+      };
+      NM.msg = 'Pass real cats, zap glitch holograms!';
+    },
+    bg(c, W, H) {
+      // Muted cyberpunk skyline & alley (no shadowBlur)
+      nmGrad(c, 0, 0, W, H, [[0, '#181c2c'], [.6, '#242942'], [1, '#1c1f30']]);
+      const bld = [
+        [.02, .22, .12, '#222840', '#5fe0ff'],
+        [.15, .14, .14, '#1e2338', '#ff5c93'],
+        [.31, .26, .13, '#252b45', '#ffd86b'],
+        [.56, .18, .15, '#1e2338', '#5fe0ff'],
+        [.73, .24, .12, '#252b45', '#ff5c93'],
+        [.86, .16, .13, '#20263c', '#7ef2be']
+      ];
+      for (const [bx, by, bw, col, accent] of bld) {
+        c.fillStyle = col; c.fillRect(W * bx, H * by, W * bw, H * (1 - by));
+        c.fillStyle = accent; c.fillRect(W * bx + 4, H * by + 8, W * bw - 8, 4);
+        c.fillStyle = 'rgba(220,235,255,.16)';
+        for (let wy = H * by + 22; wy < H * .68; wy += 16) {
+          for (let wx = W * bx + 8; wx < W * (bx + bw) - 10; wx += 14) c.fillRect(wx, wy, 7, 8);
+        }
+      }
+      // Subtle cyber alley billboard sign
+      c.fillStyle = '#2d3250'; rr(c, W * .36, H * .13, W * .28, 28, 6); c.fill();
+      c.strokeStyle = '#5fe0ff'; c.lineWidth = 2; c.stroke();
+      nmText(c, 'SECTOR 09 · CAT SCAN', W * .5, H * .13 + 14.5, 10, '#c8f4ff', 'center');
+    },
+    tick(dt) {
+      const G = geo(NM.w, NM.h), v = NM.v;
+      s.t += dt; s.beamFlash = Math.max(0, s.beamFlash - dt);
+      if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'Checkpoint secured!'); return; }
+
+      s.spawnT -= dt;
+      if (s.spawnT <= 0 && s.cats.length < 4) {
+        s.spawnT = v.rate * (.85 + Math.random() * .3);
+        s.cats.push(makeCat(G));
+      }
+
+      const beltSpeed = (G.port ? 128 : 180) * G.k * v.sp;
+      for (const cat of s.cats) {
+        cat.x += beltSpeed * dt;
+        if (cat.zapAnim > 0) cat.zapAnim = Math.max(0, cat.zapAnim - dt);
+        if (cat.passAnim > 0) cat.passAnim = Math.max(0, cat.passAnim - dt);
+        // Missed a cat completely past the gate
+        if (!cat.judged && cat.x > G.scanX + G.scanW * .65) {
+          cat.judged = -1;
+          if (cat.isGlitch) {
+            nmPop(G.scanX + 30, G.beltY - 90 * G.k, 'GLITCH ESCAPED!', '#ff6e88');
+            if (wkStrike(G.scanX, G.beltY - 70 * G.k)) return;
+          } else {
+            // real cat slipped past unverified — mild warning
+            nmPop(G.scanX + 30, G.beltY - 90 * G.k, 'MISSED!', '#ffd86b');
+          }
+        }
+      }
+      s.cats = s.cats.filter(cat => cat.x < NM.w + 90 * G.k && !(cat.zapAnim === 0 && cat.judged === 1 && cat.isGlitch));
+
+      for (const r of s.rain) {
+        r.y += r.v * dt; r.x -= 24 * dt;
+        if (r.y > NM.h) { r.y = -20; r.x = Math.random() * NM.w; }
+      }
+    },
+    down(x, y) {
+      if (s.fin > 0) return;
+      const G = geo(NM.w, NM.h);
+      const j = G.bar.btns.findIndex(b => wkIn(b, x, y, 4));
+      if (j === 0) { judge(false); return; }
+      if (j === 1) { judge(true); return; }
+      // Direct tap on scanner gate zaps if inside gate
+      if (Math.abs(x - G.scanX) < G.scanW * .6 && Math.abs(y - (G.beltY - 40 * G.k)) < 75 * G.k) judge(true);
+    },
+    acc() {
+      return clamp(s.doneCount / Math.max(1, NM.v.goal) - (NM.strikes || 0) * .18, 0, 1);
+    },
+    hud() { return { right: '📡 ' + s.doneCount + '/' + NM.v.goal }; },
+    timeUp() { nmEnd(g.acc(), 'Shift complete!'); },
     draw(c, W, H) {
-      const G = geo(W, H), B = s.B, cs = G.cs, t = s.t; c.fillStyle = '#0c0e26'; rr(c, G.bx - 6, G.by - 6, G.bs + 12, G.bs + 12, 12); c.fill(); c.strokeStyle = '#3fd0e8'; c.lineWidth = 2; rr(c, G.bx - 6, G.by - 6, G.bs + 12, G.bs + 12, 12); c.stroke();
-      for (let j = 0; j < B.N; j++) for (let i = 0; i < B.N; i++) { c.fillStyle = (i + j) % 2 ? '#1a1e44' : '#20244e'; c.fillRect(G.bx + i * cs + 1, G.by + j * cs + 1, cs - 2, cs - 2); if (B.grid[j * B.N + i] === -2) { c.fillStyle = '#c04a3a'; rr(c, G.bx + i * cs + 5, G.by + j * cs + 5, cs - 10, cs - 10, 6); c.fill(); c.fillStyle = '#e06a4a'; c.fillRect(G.bx + i * cs + 8, G.by + j * cs + 8, cs - 16, 4); nmText(c, '🔥', G.bx + (i + .5) * cs, G.by + (j + .6) * cs, cs * .4, '#000', 'center'); } }
-      s.user.forEach((U, p) => { if (U.length < 2) return; for (const [w, col] of [[cs * .42, '#0a0a1a'], [cs * .3, COLS[p]], [cs * .1, 'rgba(255,255,255,.35)']]) { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); U.forEach((q, i) => { const z = cc(G, q); i ? c.lineTo(z.x, z.y) : c.moveTo(z.x, z.y); }); c.stroke(); } });
-      B.ends.forEach((E, p) => E.forEach(q => { const z = cc(G, q); wkBlob(c, z.x, z.y, cs * .34, cs * .34, COLS[p], { stroke: '#0a0a1a', lw: 2.5 }); if (s.conn[p]) nmText(c, '✓', z.x, z.y + 1, cs * .3, '#ffffff', 'center', '#0a0a1a'); }));
-      const cx = G.port ? 50 * G.k : W * .16, cy = G.port ? G.top + 92 * G.k : H - 14, k = G.port ? .4 * G.k : clamp(H / 300, .5, 1) * .5; drawCat(c, cx, cy, k, s.cats[0], { t, mood: s.next > 0 || s.fin > 0 ? 'happy' : 'normal', pawUp: Math.sin(t * 9) > 0 ? 1 : 0, tailAmp: .5 });
-      c.fillStyle = '#4a4a6a'; rr(c, cx + 30 * k * 2.2, cy - 50 * k * 2, 70 * k * 2, 44 * k * 2, 6); c.fill(); c.fillStyle = '#7ce86a'; for (let i = 0; i < 4; i++) c.fillRect(cx + 36 * k * 2.2, cy - 44 * k * 2 + i * 9 * k * 2, (20 + ((i * 17 + Math.floor(t * 4)) % 30)) * k * 2, 3 * k * 2);
+      const G = geo(W, H), k = G.k, t = s.t;
+      // Rain streaks
+      c.strokeStyle = 'rgba(130,210,255,.18)'; c.lineWidth = 1.2;
+      for (const r of s.rain) { c.beginPath(); c.moveTo(r.x, r.y); c.lineTo(r.x - 3, r.y + r.l); c.stroke(); }
+
+      // Conveyor belt
+      const by = G.beltY;
+      c.fillStyle = '#2a3046'; c.fillRect(0, by, W, 24 * k);
+      c.fillStyle = '#3d4766'; c.fillRect(0, by, W, 5 * k);
+      const off = (t * 140 * k * NM.v.sp) % (28 * k);
+      c.fillStyle = '#5fe0ff';
+      for (let rx = -28 * k + off; rx < W + 28 * k; rx += 28 * k) c.fillRect(rx, by + 9 * k, 12 * k, 4 * k);
+
+      // Scanner gate back frame & laser beam
+      const gx = G.scanX - G.scanW / 2, gy = by - 118 * k;
+      c.fillStyle = s.beamFlash > 0 ? 'rgba(255,92,147,.26)' : 'rgba(95,224,255,.12)';
+      rr(c, gx + 10 * k, gy + 12 * k, G.scanW - 20 * k, 106 * k, 8); c.fill();
+      // Sweeping scan line
+      const scanY = gy + 18 * k + ((Math.sin(t * 4.5) * .5 + .5) * 92 * k);
+      c.fillStyle = s.beamFlash > 0 ? '#ff5c93' : '#5fe0ff';
+      c.fillRect(gx + 10 * k, scanY, G.scanW - 20 * k, 2.5 * k);
+
+      // Cats on the conveyor
+      for (const cat of s.cats) drawCyberCat(c, cat, cat.x, by + 2 * k, k, t);
+
+      // Scanner gate front pillars
+      c.fillStyle = '#363f5c'; c.strokeStyle = '#5fe0ff'; c.lineWidth = 2.5;
+      rr(c, gx, gy, 12 * k, 122 * k, 4); c.fill(); c.stroke();
+      rr(c, gx + G.scanW - 12 * k, gy, 12 * k, 122 * k, 4); c.fill(); c.stroke();
+      rr(c, gx - 4 * k, gy - 10 * k, G.scanW + 8 * k, 18 * k, 6); c.fill(); c.stroke();
+      nmText(c, 'SCAN ZONE', G.scanX, gy - 1 * k, 10 * k, '#d8f8ff', 'center');
+
+      // Optional CRT static burst in Holo-Static / Cyber Lockdown
+      if (NM.v.staticBurst && Math.sin(t * 2.4) > .82) {
+        c.fillStyle = 'rgba(210,240,255,.18)';
+        for (let i = 0; i < 6; i++) c.fillRect(gx, gy + ((t * 220 + i * 21) % 110) * k, G.scanW, 4 * k);
+      }
+
+      // Action buttons
+      wkBtn(c, G.bar.btns[0], '✓ PASS REAL', '#2ca87a');
+      wkBtn(c, G.bar.btns[1], '⚡ ZAP GLITCH', '#d84576');
     },
     plan(win) {
-      if (!s || s.fin > 0) return wkF(.1); if (s.next > 0) return wkF(s.next + .02); const G = geo(NM.w, NM.h);
-      if (!win) { if (s.blocked >= 4 || s.t > 10) return wkF(60); const p = Math.floor(Math.random() * s.B.P || 0) % s.B.paths.length, o = (p + 1) % s.B.paths.length, pts = [cc(G, s.B.ends[p][0])]; let cur = s.B.ends[p][0]; for (const q of s.B.paths[o]) { if (adj(cur, q)) { pts.push(cc(G, q)); break; } } return { type: 'drag', pts: pts.map(z => [z.x, z.y]), stepMs: 30 }; }
-      const p = s.conn.findIndex(q => !q); if (p < 0) return wkF(.1); return { type: 'drag', pts: s.B.paths[p].map(q => { const z = cc(G, q); return [z.x, z.y]; }), stepMs: 22 };
+      if (!s || s.fin > 0) return wkF(.1);
+      const G = geo(NM.w, NM.h);
+      const target = s.cats.find(cat => !cat.judged && Math.abs(cat.x - G.scanX) < G.scanW * .42);
+      if (!target) return wkF(.12);
+      const idx = win ? (target.isGlitch ? 1 : 0) : (target.isGlitch ? 0 : 1);
+      const b = G.bar.btns[idx];
+      return wkTap(b.x + b.w / 2, b.y + b.h / 2, 20);
     },
-    state() { return { boards: s.boards, conn: s.conn.join(''), blocked: s.blocked }; }
+    state() { return { ok: s.ok, done: s.doneCount, goal: NM.v.goal }; }
   };
   return g;
 })());
@@ -21293,166 +21758,564 @@ wgAdd('diner_pancake', (() => {
   return g;
 })());
 
-/* ---------- Diner · Roller Skate Delivery ---------- */
+/* ---------- Diner · Roller Skate Delivery (original art + stacked food tower + customer finish booth) ---------- */
 wgAdd('diner_skate', (() => {
+  const TOWER_FOODS = [
+    { kind: 'burger', name: 'Burger', col: '#d88b48' },
+    { kind: 'shake', name: 'Pink Shake', col: '#f7c6d8' },
+    { kind: 'pancake', name: 'Pancakes', col: '#e6b25e' },
+    { kind: 'pie', name: 'Cherry Pie', col: '#c94a5a' },
+    { kind: 'sundae', name: 'Sundae', col: '#fff1cc' },
+    { kind: 'shake', name: 'Berry Shake', col: '#c8a6f0' },
+    { kind: 'burger', name: 'Double Burger', col: '#c87a3a' },
+    { kind: 'pancake', name: 'Waffle Stack', col: '#f0c46c' },
+    { kind: 'shake', name: 'Mint Shake', col: '#9ee2c2' }
+  ];
   const VARS = [
-    { name: 'Lunch Rush', d: 0, desc: 'Skate the shakes to every table! Tap JUMP over cones and DUCK under hanging signs.', goal: 8, sp: 230, mix: ['cone', 'cone', 'sign'] },
-    { name: 'Wet Floor', d: 0, desc: 'Someone mopped! Leap the wide puddles and mop buckets, and the floor is faster.', goal: 8, sp: 255, mix: ['puddle', 'bucket', 'sign', 'cone'] },
-    { name: 'Double Trouble', d: 0, desc: 'Tall stacks of crates need a DOUBLE JUMP: tap JUMP again in the air!', goal: 8, sp: 240, mix: ['crates', 'cone', 'sign', 'crates'] },
-    { name: 'Obstacle Course', d: 0, desc: 'Cones, signs, puddles, buckets AND crates. Every move counts!', goal: 8, sp: 250, mix: ['cone', 'sign', 'puddle', 'bucket', 'crates'] },
-    { name: 'Turbo Skates', d: 0, desc: 'New turbo wheels: same cones and signs, much faster.', goal: 8, sp: 285, mix: ['cone', 'sign', 'cone'] }
+    { name: 'Lunch Rush', d: 0, desc: 'Balance a tall diner order tower to the customer booth! Every bump drops 1 dish from the top.', tower: 7, obsCount: 10, sp: 230, mix: ['cone', 'cone', 'sign'] },
+    { name: 'Wet Floor', d: 0, desc: 'Someone mopped! Leap wide puddles and mop buckets without spilling your stacked order.', tower: 7, obsCount: 11, sp: 255, mix: ['puddle', 'bucket', 'sign', 'cone'] },
+    { name: 'Double Trouble', d: 0, desc: 'Tall stacks of crates need a DOUBLE JUMP: tap JUMP again in the air!', tower: 8, obsCount: 11, sp: 240, mix: ['crates', 'cone', 'sign', 'crates'] },
+    { name: 'Obstacle Course', d: 1, desc: 'Cones, signs, puddles, buckets AND crates on the way to the VIP customer booth!', tower: 8, obsCount: 13, sp: 250, mix: ['cone', 'sign', 'puddle', 'bucket', 'crates'] },
+    { name: 'Turbo Skates', d: 2, desc: '9-dish mega tower on turbo wheels! Reach the customer with as many dishes intact as you can.', tower: 9, obsCount: 14, sp: 285, mix: ['cone', 'sign', 'cone', 'puddle'] }
   ];
   const OB = { cone: { w: 26, h: 32 }, bucket: { w: 34, h: 36 }, puddle: { w: 74, h: 6 }, crates: { w: 40, h: 70 }, sign: { w: 46, h: 0 } };
   let s = null;
-  function geo(W, H) { const port = W / H < 1.2; if (port) { const k = clamp(Math.min(W / 300, H / 560), 1, 1.5); return { port, W, H, k, short: 0, gy: H * .66, cx: W * .26, pad: H - 8 }; } const k = clamp(H / 280, .8, 1.02), short = H < 300; return { port, W, H, k, short, gy: H * (short ? .76 : .8), cx: W * .22, pad: H - 6 }; }
+
+  function geo(W, H) {
+    const port = W / H < 1.2;
+    if (port) { const k = clamp(Math.min(W / 300, H / 560), 1, 1.5); return { port, W, H, k, short: 0, gy: H * .66, cx: W * .26, pad: H - 8 }; }
+    const k = clamp(H / 280, .8, 1.02), short = H < 300;
+    return { port, W, H, k, short, gy: H * (short ? .76 : .8), cx: W * .22, pad: H - 6 };
+  }
   function phys(G) { const gr = 2300 * G.k, v0 = Math.sqrt(2 * gr * 82 * G.k); return { gr, v0 }; }
-  function spawn(G) { const v = NM.v, sp = s.sp; let x = s.genX;
-    const Ggap = geo(NM.w, NM.h), mul = Ggap.short ? 1.35 : 1, gap = () => sp * nmRand(1.05, 1.5) * Math.max(.72, 1 - s.made * .025) * mul;
-    const typ = v.mix[Math.floor(Math.random() * v.mix.length)]; s.obs.push({ t: typ, x, hit: 0, pass: 0 }); x += gap() + (typ === 'crates' ? sp * (Ggap.short ? .75 : .45) : 0);
-    if (Math.random() < .55) { s.obs.push({ t: 'table', x, done: 0, cat: s.cust[s.made % s.cust.length], seat: Math.random() < .5 }); s.made++; x += gap() * .8; }
-    s.genX = x; }
+
+  function buildCourse(G) {
+    const v = NM.v, sp = s.sp, mul = G.short ? 1.3 : 1;
+    let x = G.W * .95;
+    s.obs = [];
+    for (let i = 0; i < v.obsCount; i++) {
+      const typ = v.mix[i % v.mix.length];
+      s.obs.push({ t: typ, x, hit: 0, pass: 0 });
+      x += sp * nmRand(1.05, 1.45) * mul + (typ === 'crates' ? sp * .42 : 0);
+    }
+    // Customer finish delivery booth at the end!
+    s.finishX = x + sp * .75;
+    s.obs.push({ t: 'finish', x: s.finishX, done: 0, cat: s.cust[0] });
+  }
+
   function hitbox(G) { const k = G.k, duck = s.duck > 0, h = (duck ? 30 : 64) * k; return { x0: G.cx - 13 * k, x1: G.cx + 13 * k, y1: G.gy + s.y, y0: G.gy + s.y - h }; }
-  function obBox(o, G) { const k = G.k, d = OB[o.t], sx = o.x - s.dist + G.cx; if (o.t === 'sign') return { x0: sx - d.w / 2 * k, x1: sx + d.w / 2 * k, y0: G.gy - (G.short ? 100 : 120) * k, y1: G.gy - (G.short ? 36 : 40) * k }; const ch = (o.t === 'crates' && G.short ? 62 : d.h) * k; return { x0: sx - d.w / 2 * k, x1: sx + d.w / 2 * k, y0: G.gy - ch, y1: G.gy }; }
-  function jump() { const G = geo(NM.w, NM.h), P = phys(G); if (s.crash > 0 || s.fin > 0) return; if (s.y >= 0 && !s.air) { s.vy = -P.v0; s.air = 1; s.dbl = 0; s.duck = 0; Sfx.boing ? Sfx.boing() : Sfx.tone(520, .1, 'triangle', .05, 780); }
-    else if (s.air && !s.dbl && NM.v.mix.includes('crates')) { s.vy = -P.v0; s.dbl = 1; Sfx.tone(700, .1, 'triangle', .05, 1000); nmBurst(G.cx, G.gy + s.y, ['#ffffff', '#f7c6d8'], 5); } }
+  function obBox(o, G) {
+    const k = G.k, d = OB[o.t], sx = o.x - s.dist + G.cx;
+    if (o.t === 'sign') return { x0: sx - d.w / 2 * k, x1: sx + d.w / 2 * k, y0: G.gy - (G.short ? 100 : 120) * k, y1: G.gy - (G.short ? 36 : 40) * k };
+    const ch = (o.t === 'crates' && G.short ? 62 : d.h) * k;
+    return { x0: sx - d.w / 2 * k, x1: sx + d.w / 2 * k, y0: G.gy - ch, y1: G.gy };
+  }
+  function jump() {
+    const G = geo(NM.w, NM.h), P = phys(G);
+    if (s.crash > 0 || s.fin > 0) return;
+    if (s.y >= 0 && !s.air) { s.vy = -P.v0; s.air = 1; s.dbl = 0; s.duck = 0; Sfx.boing ? Sfx.boing() : Sfx.tone(520, .1, 'triangle', .05, 780); }
+    else if (s.air && !s.dbl && NM.v.mix.includes('crates')) { s.vy = -P.v0; s.dbl = 1; Sfx.tone(700, .1, 'triangle', .05, 1000); nmBurst(G.cx, G.gy + s.y, ['#ffffff', '#f7c6d8'], 5); }
+  }
   function duck() { if (s.crash > 0 || s.fin > 0) return; if (s.air) { s.vy = Math.max(s.vy, 600); } s.duck = .55; Sfx.tone(300, .08, 'sine', .04, 220); }
+
+  function drawFoodItem(c, item, x, y, k) {
+    c.save(); c.translate(x, y); c.scale(k, k);
+    if (item.kind === 'shake') {
+      c.fillStyle = item.col; rr(c, -7, -15, 14, 15, 3); c.fill();
+      c.strokeStyle = '#7a3040'; c.lineWidth = 1.3; c.stroke();
+      c.fillStyle = '#ffffff'; circ(c, 0, -16, 6.5); c.fill();
+      c.fillStyle = '#d9475a'; circ(c, 0, -21, 2.8); c.fill();
+    } else if (item.kind === 'burger') {
+      c.fillStyle = '#e8b060'; rr(c, -10, -5, 20, 5, 2); c.fill();
+      c.fillStyle = '#6c3c24'; rr(c, -11, -9, 22, 4.5, 2); c.fill();
+      c.fillStyle = '#62b858'; rr(c, -11, -11, 22, 2.5, 1); c.fill();
+      c.fillStyle = '#e8b060'; c.beginPath(); c.arc(0, -11, 10, Math.PI, 0); c.closePath(); c.fill();
+    } else if (item.kind === 'pancake') {
+      for (let i = 0; i < 3; i++) { c.fillStyle = i % 2 ? '#e6b25e' : '#d89c46'; rr(c, -10, -4 - i * 4, 20, 4, 2); c.fill(); }
+      c.fillStyle = '#ffe87a'; c.fillRect(-3, -15, 6, 3);
+    } else if (item.kind === 'pie') {
+      c.fillStyle = '#e0b068'; c.beginPath(); c.moveTo(-10, 0); c.lineTo(10, 0); c.lineTo(12, -10); c.lineTo(-12, -10); c.closePath(); c.fill();
+      c.fillStyle = '#c94a5a'; rr(c, -9, -12, 18, 5, 2); c.fill();
+    } else {
+      c.fillStyle = '#e8e2f0'; rr(c, -8, -6, 16, 6, 2); c.fill();
+      c.fillStyle = '#fff1cc'; circ(c, 0, -10, 7); c.fill();
+      c.fillStyle = '#d9475a'; circ(c, 0, -16, 2.8); c.fill();
+    }
+    c.restore();
+  }
+
   const g = {
-    cafe: 'diner', short: 'Skate Delivery', icon: '🛼', title: 'Roller Skate Delivery', wname: 'Skate Delivery', sub: 'Jump and duck to deliver the shakes', dur: 50, action: '', go: 'Order up!', vars: VARS,
-    ticket: 'Skate Delivery!', done: 'Fastest skates in town!',
-    help: 'The waiter cat skates through the diner with milkshakes. Tap the right side of the screen to JUMP over things on the floor, and the left side to DUCK under hanging signs.',
-    help2: 'Bumping into something spills the tray, so the next table misses out (then you grab a fresh tray). Deliver to 8 tables for 3 stars.',
-    init() { const G = geo(NM.w, NM.h); s = { t: 0, dist: 0, sp: NM.v.sp * G.k, y: 0, vy: 0, air: 0, dbl: 0, duck: 0, crash: 0, inv: 0, tray: 1, refill: 0, obs: [], genX: G.W * .9, made: 0, deliv: 0, missed: 0, crashes: 0, fin: 0, cust: wgCats('diner', 5), cat: null, cheer: 0 };
-      s.cat = s.cust.shift(); s.cust.push(randomCat()); for (let i = 0; i < 4; i++) spawn(G); NM.msg = 'Right side: JUMP  ·  Left side: DUCK'; },
+    cafe: 'diner', short: 'Skate Delivery', icon: '🛼', title: 'Roller Skate Delivery', wname: 'Skate Delivery',
+    sub: 'Keep your food tower stacked to the customer booth', dur: 55, action: '', go: 'Order up!', vars: VARS,
+    ticket: 'Skate Delivery!', done: 'Order delivered!',
+    help: 'The waiter cat skates to the customer booth carrying a giant stacked tower of diner dishes! Tap right to JUMP and left to DUCK.',
+    help2: 'Every bump knocks one item off the top of your tower, lowering your final delivery score.',
+    init() {
+      const G = geo(NM.w, NM.h), v = NM.v;
+      const tower = Array.from({ length: v.tower }, (_, i) => TOWER_FOODS[i % TOWER_FOODS.length]);
+      s = {
+        t: 0, dist: 0, sp: v.sp * G.k, y: 0, vy: 0, air: 0, dbl: 0, duck: 0, crash: 0, inv: 0,
+        tower, maxTower: v.tower, dropped: [], obs: [], finishX: 2000,
+        crashes: 0, fin: 0, delivered: 0, cust: wgCats('diner', 3), cat: null, cheer: 0
+      };
+      s.cat = s.cust.shift();
+      buildCourse(G);
+      NM.msg = 'Right side: JUMP  ·  Left side: DUCK';
+    },
     bg(c, W, H) {
       const G = geo(W, H); nmGrad(c, 0, 0, W, G.gy, [[0, '#fbe3e0'], [1, '#f3c8cc']]);
-      if (G.port) { c.fillStyle = '#e8a0a8'; c.fillRect(0, 34, W, 22); c.fillStyle = '#fff3d0'; for (let x = 10; x < W; x += 30) { circ(c, x, 45, 4); c.fill(); }
+      if (G.port) {
+        c.fillStyle = '#e8a0a8'; c.fillRect(0, 34, W, 22); c.fillStyle = '#fff3d0'; for (let x = 10; x < W; x += 30) { circ(c, x, 45, 4); c.fill(); }
         nmPill(c, W / 2 - 90, 70, 180, 30, '#c94a5a', '#7a2030'); nmText(c, 'MEOWCHA DINER', W / 2, 85, 16, '#fff3d0', 'center');
-        c.fillStyle = '#d9d3e6'; rr(c, 16, 112, W - 32, 40, 8); c.fill(); for (let i = 0; i < 5; i++) { const x = 40 + i * (W - 80) / 4; c.fillStyle = '#e8b060'; ell(c, x, 140, 20, 8); c.fill(); c.fillStyle = ['#d9475a', '#7a4ab8', '#f2c94c', '#8a5a3a', '#f28ab0'][i]; ell(c, x, 136, 15, 5); c.fill(); c.strokeStyle = 'rgba(150,180,200,.6)'; c.lineWidth = 2; c.beginPath(); c.arc(x, 140, 22, Math.PI, 0); c.stroke(); } }
+        c.fillStyle = '#d9d3e6'; rr(c, 16, 112, W - 32, 40, 8); c.fill();
+        for (let i = 0; i < 5; i++) { const x = 40 + i * (W - 80) / 4; c.fillStyle = '#e8b060'; ell(c, x, 140, 20, 8); c.fill(); c.fillStyle = ['#d9475a', '#7a4ab8', '#f2c94c', '#8a5a3a', '#f28ab0'][i]; ell(c, x, 136, 15, 5); c.fill(); c.strokeStyle = 'rgba(150,180,200,.6)'; c.lineWidth = 2; c.beginPath(); c.arc(x, 140, 22, Math.PI, 0); c.stroke(); }
+      }
       c.fillStyle = '#c94a5a'; c.fillRect(0, G.gy - 8, W, 8);
       const sq = 28 * G.k; for (let y = G.gy, r = 0; y < H; y += sq, r++) for (let x = 0, q = 0; x < W + sq; x += sq, q++) { c.fillStyle = (r + q) % 2 ? '#f7f2ea' : '#2e2a36'; c.fillRect(x, y, sq, sq); }
       if (G.port) { c.fillStyle = 'rgba(40,30,50,.25)'; c.fillRect(0, G.gy + 70 * G.k, W, 6); }
     },
     tick(dt) {
-      const v = NM.v, G = geo(NM.w, NM.h), P = phys(G), k = G.k; s.t += dt; s.cheer = Math.max(0, s.cheer - dt);
-      if (s.fin > 0) { s.fin -= dt; s.dist += s.sp * .4 * dt; if (s.fin <= 0) nmEnd(g.acc(), 'Every shake delivered!'); return; }
-      const spd = s.crash > 0 ? s.sp * .35 : s.sp * (1 + s.deliv * .03); s.dist += spd * dt; s.crash = Math.max(0, s.crash - dt); s.inv = Math.max(0, s.inv - dt);
+      const G = geo(NM.w, NM.h), P = phys(G), k = G.k;
+      s.t += dt; s.cheer = Math.max(0, s.cheer - dt);
+      for (const d of s.dropped) { d.x += d.vx * dt; d.y += d.vy * dt; d.vy += 880 * k * dt; d.rot += d.vr * dt; d.life -= dt; }
+      s.dropped = s.dropped.filter(d => d.life > 0);
+
+      if (s.fin > 0) {
+        s.fin -= dt;
+        s.dist += s.sp * .25 * dt;
+        if (s.fin <= 0) nmEnd(g.acc(), s.tower.length > 0 ? `Delivered ${s.tower.length}/${s.maxTower} dishes!` : 'Oops — empty tray!');
+        return;
+      }
+      const spd = s.crash > 0 ? s.sp * .42 : s.sp;
+      s.dist += spd * dt; s.crash = Math.max(0, s.crash - dt); s.inv = Math.max(0, s.inv - dt);
       if (s.air) { s.vy += P.gr * dt; s.y += s.vy * dt; if (s.y >= 0) { s.y = 0; s.vy = 0; s.air = 0; s.dbl = 0; } }
       if (s.duck > 0 && !NM.holdDuck) s.duck -= dt;
-      while (s.genX - s.dist < G.W * 2) spawn(G);
+
       const hb = hitbox(G);
-      for (const o of s.obs) { const sx = o.x - s.dist + G.cx;
-        if (o.t === 'table') { if (!o.done && sx < G.cx) { o.done = 1; if (s.tray) { s.deliv++; o.ok = 1; s.cheer = 1; Sfx.coin(); nmPop(sx, G.gy - 110 * k, s.deliv >= v.goal ? 'Last order!' : 'Order up! ' + s.deliv, '#ffe27a'); nmBurst(sx, G.gy - 70 * k, ['#f7c6d8', '#ffffff', '#ffe27a'], 8, true); NM.msg = s.deliv + '/' + v.goal + ' tables served'; if (s.deliv >= v.goal) s.fin = 1.2; } else { s.missed++; o.ok = 0; s.tray = 1; nmPop(sx, G.gy - 110 * k, 'No shake… new tray!', '#ffb0a0'); } } continue; }
-        if (o.hit || o.pass) continue; const b = obBox(o, G); if (b.x1 < hb.x0) { o.pass = 1; continue; }
-        if (s.inv <= 0 && b.x0 < hb.x1 && b.x1 > hb.x0 && b.y0 < hb.y1 && b.y1 > hb.y0) { o.hit = 1; s.crashes++; (s.hitT = s.hitT || []).push(o.t + (s.air ? 'A' : '') + (s.dbl ? 'D' : '')); s.crash = .8; s.inv = 1.3; s.tray = 0; s.duck = 0; Sfx.bad(); nmPop(G.cx, G.gy - 120 * k, o.t === 'puddle' ? 'Splash!' : o.t === 'sign' ? 'Bonk!' : 'Oops! Spilled!', '#ffb0a0'); nmBurst(G.cx + 10, G.gy - 70 * k, ['#f7c6d8', '#ffffff', '#c98a6a'], 10); NM.msg = o.t === 'sign' ? 'DUCK under the signs (left side)!' : 'JUMP over it (right side)!'; } }
-      s.obs = s.obs.filter(o => o.x - s.dist + G.cx > -120);
+      for (const o of s.obs) {
+        const sx = o.x - s.dist + G.cx;
+        if (o.t === 'finish') {
+          if (!o.done && sx <= G.cx + 24 * k) {
+            o.done = 1; s.delivered = 1; s.cheer = 1.4; s.fin = 1.25;
+            Sfx.coin();
+            nmBurst(sx, G.gy - 70 * k, ['#f7c6d8', '#ffffff', '#ffe27a'], 14, true);
+            nmPop(sx, G.gy - 115 * k, `DELIVERED ${s.tower.length}/${s.maxTower}!`, '#ffe27a');
+          }
+          continue;
+        }
+        if (o.hit || o.pass) continue;
+        const b = obBox(o, G);
+        if (b.x1 < hb.x0) { o.pass = 1; continue; }
+        if (s.inv <= 0 && b.x0 < hb.x1 && b.x1 > hb.x0 && b.y0 < hb.y1 && b.y1 > hb.y0) {
+          o.hit = 1; s.crashes++; s.crash = .65; s.inv = 1.15; s.duck = 0;
+          Sfx.bad();
+          if (s.tower.length > 0) {
+            const lost = s.tower.pop();
+            const cs = (G.port ? .6 : .52) * k;
+            const ty = G.gy + s.y - 112 * cs - 6 * k - s.tower.length * 14 * k;
+            s.dropped.push({ item: lost, x: G.cx + 26 * k, y: ty, vx: -90 * k, vy: -240 * k, rot: 0, vr: -7, life: 1.1 });
+            nmPop(G.cx + 20 * k, ty - 18 * k, '-1 ITEM!', '#ff7070');
+            nmBurst(G.cx + 20 * k, ty, ['#f7c6d8', '#ffffff', '#ffe27a'], 8);
+            if (s.tower.length === 0) {
+              s.fin = .8;
+              NM.msg = 'All items spilled!';
+            }
+          }
+        }
+      }
     },
     down(x, y) { if (x < NM.w / 2) { NM.holdDuck = 1; duck(); } else jump(); },
     up() { NM.holdDuck = 0; },
-    acc() { return clamp(s.deliv / NM.v.goal * .92 + (s.deliv >= NM.v.goal ? .08 : 0) - s.crashes * .05, 0, 1); },
-    hud() { return { right: '🥤 ' + s.deliv + '/' + NM.v.goal }; },
-    timeUp() { nmEnd(g.acc(), s.deliv >= NM.v.goal ? 'Every shake delivered!' : 'What a skate shift!'); },
+    acc() {
+      const keep = s.tower.length / Math.max(1, s.maxTower);
+      const prog = clamp(s.dist / Math.max(1, s.finishX), 0, 1);
+      return clamp(s.delivered ? keep : keep * .55 + prog * .25, 0, 1);
+    },
+    hud() { return { right: `🍔 ${s.tower.length}/${s.maxTower}` }; },
+    timeUp() { nmEnd(g.acc(), 'Shift complete!'); },
     draw(c, W, H) {
       const G = geo(W, H), k = G.k, t = s.t;
-      // parallax wall: windows + framed pictures
+      // parallax wall: windows + framed pictures (100% original!)
       const wy0 = G.port ? 170 : 30, wh = G.gy - 30 - wy0, off = -(s.dist * .35) % (240 * k);
-      for (let x = off - 240 * k; x < W + 240 * k; x += 240 * k) { const ww = 120 * k; c.fillStyle = '#bfe3f2'; rr(c, x, wy0, ww, wh * .62, 10); c.fill(); c.fillStyle = '#9fd09a'; c.fillRect(x + 4, wy0 + wh * .45, ww - 8, wh * .17 - 4); c.strokeStyle = '#c94a5a'; c.lineWidth = 4; rr(c, x, wy0, ww, wh * .62, 10); c.stroke(); c.lineWidth = 2; c.beginPath(); c.moveTo(x + ww / 2, wy0); c.lineTo(x + ww / 2, wy0 + wh * .62); c.stroke();
-        c.fillStyle = '#ffe9a8'; c.strokeStyle = '#8a5a2a'; c.lineWidth = 3; rr(c, x + 160 * k, wy0 + 6, 50 * k, 40 * k, 4); c.fill(); c.stroke(); c.fillStyle = '#e8707e'; circ(c, x + 185 * k, wy0 + 26 * k, 9 * k); c.fill(); }
+      for (let x = off - 240 * k; x < W + 240 * k; x += 240 * k) {
+        const ww = 120 * k; c.fillStyle = '#bfe3f2'; rr(c, x, wy0, ww, wh * .62, 10); c.fill();
+        c.fillStyle = '#9fd09a'; c.fillRect(x + 4, wy0 + wh * .45, ww - 8, wh * .17 - 4);
+        c.strokeStyle = '#c94a5a'; c.lineWidth = 4; rr(c, x, wy0, ww, wh * .62, 10); c.stroke();
+        c.lineWidth = 2; c.beginPath(); c.moveTo(x + ww / 2, wy0); c.lineTo(x + ww / 2, wy0 + wh * .62); c.stroke();
+        c.fillStyle = '#ffe9a8'; c.strokeStyle = '#8a5a2a'; c.lineWidth = 3; rr(c, x + 160 * k, wy0 + 6, 50 * k, 40 * k, 4); c.fill(); c.stroke();
+        c.fillStyle = '#e8707e'; circ(c, x + 185 * k, wy0 + 26 * k, 9 * k); c.fill();
+      }
       // floor tiles scroll
-      const sq = 28 * k, fo = -(s.dist % (sq * 2)); for (let y = G.gy, r = 0; y < H; y += sq, r++) for (let x = fo, q = 0; x < W + sq; x += sq, q++) { c.fillStyle = (r + q) % 2 ? '#f7f2ea' : '#2e2a36'; c.fillRect(x, y, sq + 1, sq + 1); }
-      // objects
-      for (const o of s.obs) { const sx = o.x - s.dist + G.cx; if (sx < -140 || sx > W + 140) continue;
-        if (o.t === 'table') { const bx = sx + 20 * k; c.fillStyle = '#c94a5a'; rr(c, bx - 10 * k, G.gy - 70 * k, 70 * k, 70 * k, 10); c.fill(); c.fillStyle = '#a83a48'; c.fillRect(bx - 10 * k, G.gy - 20 * k, 70 * k, 20 * k);
-          drawCat(c, bx + 26 * k, G.gy - 18 * k, .42 * k, o.cat, { t: t + o.x, mood: o.done ? (o.ok ? 'happy' : 'upset') : 'normal', pawUp: !o.done && Math.sin(t * 6 + o.x) > 0 ? 1 : 0, tailAmp: .4, noShadow: true });
-          c.fillStyle = '#e8e2f0'; c.fillRect(sx - 34 * k, G.gy - 46 * k, 52 * k, 6 * k); c.fillStyle = '#c8ccd8'; c.fillRect(sx - 10 * k, G.gy - 40 * k, 5 * k, 40 * k);
-          if (o.done && o.ok) { c.fillStyle = '#f7c6d8'; rr(c, sx - 20 * k, G.gy - 64 * k, 12 * k, 18 * k, 3); c.fill(); c.fillStyle = '#ffffff'; circ(c, sx - 14 * k, G.gy - 66 * k, 6 * k); c.fill(); c.fillStyle = '#d9475a'; circ(c, sx - 14 * k, G.gy - 72 * k, 3 * k); c.fill(); }
-          else if (!o.done) { nmPill(c, sx - 2 * k, G.gy - 116 * k, 34 * k, 22 * k, '#ffffff', '#c94a5a'); nmText(c, '🥤', sx + 15 * k, G.gy - 105 * k, 13 * k, '#000', 'center'); } continue; }
+      const sq = 28 * k, fo = -(s.dist % (sq * 2));
+      for (let y = G.gy, r = 0; y < H; y += sq, r++) for (let x = fo, q = 0; x < W + sq; x += sq, q++) { c.fillStyle = (r + q) % 2 ? '#f7f2ea' : '#2e2a36'; c.fillRect(x, y, sq + 1, sq + 1); }
+
+      // Progress bar to customer booth
+      const pbW = G.port ? W * .68 : 250 * k, pbX = W / 2 - pbW / 2, pbY = G.port ? 156 : 8;
+      nmPill(c, pbX, pbY, pbW, 18, 'rgba(60,28,38,.78)', '#fff3d0');
+      rr(c, pbX + 2, pbY + 2, Math.max(8, (pbW - 4) * clamp(s.dist / Math.max(1, s.finishX), 0, 1)), 14, 7); c.fillStyle = '#e85868'; c.fill();
+      nmText(c, `TO CUSTOMER 🏁 · TOWER ${s.tower.length}/${s.maxTower}`, pbX + pbW / 2, pbY + 9.5, 9.5, '#fff3d0', 'center');
+
+      // obstacles & final customer delivery booth
+      for (const o of s.obs) {
+        const sx = o.x - s.dist + G.cx;
+        if (sx < -160 || sx > W + 160) continue;
+        if (o.t === 'finish') {
+          const bx = sx + 22 * k;
+          c.fillStyle = '#c94a5a'; rr(c, bx - 12 * k, G.gy - 78 * k, 82 * k, 78 * k, 10); c.fill();
+          c.fillStyle = '#a83a48'; c.fillRect(bx - 12 * k, G.gy - 22 * k, 82 * k, 22 * k);
+          drawCat(c, bx + 28 * k, G.gy - 20 * k, .46 * k, o.cat, { t, mood: o.done ? 'happy' : 'normal', pawUp: 1, tailAmp: .6, noShadow: true });
+          c.fillStyle = '#e8e2f0'; c.fillRect(sx - 38 * k, G.gy - 48 * k, 58 * k, 7 * k);
+          c.fillStyle = '#c8ccd8'; c.fillRect(sx - 12 * k, G.gy - 41 * k, 6 * k, 41 * k);
+          nmPill(c, sx - 20 * k, G.gy - 118 * k, 84 * k, 24 * k, '#ffe27a', '#7a2030');
+          nmText(c, '🏁 DELIVER!', sx + 22 * k, G.gy - 106 * k, 11 * k, '#7a2030', 'center');
+          if (o.done) {
+            s.tower.forEach((it, idx) => drawFoodItem(c, it, sx - 10 * k, G.gy - 50 * k - idx * 13 * k, k * .85));
+          }
+          continue;
+        }
         const b = obBox(o, G), cx = (b.x0 + b.x1) / 2;
         if (o.t === 'cone') { c.fillStyle = '#f28a3a'; c.beginPath(); c.moveTo(cx, b.y0); c.lineTo(b.x1, b.y1); c.lineTo(b.x0, b.y1); c.fill(); c.fillStyle = '#ffffff'; c.fillRect(cx - 7 * k, b.y0 + 12 * k, 14 * k, 5 * k); c.fillStyle = '#c95a20'; c.fillRect(b.x0 - 3 * k, b.y1 - 4 * k, b.x1 - b.x0 + 6 * k, 4 * k); }
         else if (o.t === 'bucket') { c.fillStyle = '#5a9ad8'; rr(c, b.x0, b.y0 + 8 * k, b.x1 - b.x0, b.y1 - b.y0 - 8 * k, 4); c.fill(); c.strokeStyle = '#2e5a8a'; c.lineWidth = 2; c.beginPath(); c.arc(cx, b.y0 + 8 * k, 14 * k, Math.PI, 0); c.stroke(); c.strokeStyle = '#c8a060'; c.lineWidth = 4; c.beginPath(); c.moveTo(cx + 6 * k, b.y1 - 8 * k); c.lineTo(cx + 22 * k, b.y0 - 34 * k); c.stroke(); }
         else if (o.t === 'puddle') { c.fillStyle = 'rgba(120,190,240,.75)'; ell(c, cx, G.gy - 2 * k, (b.x1 - b.x0) / 2, 7 * k); c.fill(); c.fillStyle = 'rgba(255,255,255,.6)'; ell(c, cx - 12 * k, G.gy - 4 * k, 10 * k, 2 * k); c.fill(); c.fillStyle = '#f2c94c'; c.beginPath(); c.moveTo(cx + 30 * k, G.gy - 2); c.lineTo(cx + 40 * k, G.gy - 34 * k); c.lineTo(cx + 50 * k, G.gy - 2); c.fill(); nmText(c, '!', cx + 40 * k, G.gy - 13 * k, 12 * k, '#2a2430', 'center'); }
         else if (o.t === 'crates') { for (let i = 0; i < 3; i++) { const y = b.y1 - (i + 1) * (b.y1 - b.y0) / 3; c.fillStyle = i % 2 ? '#d8a868' : '#c8925a'; c.strokeStyle = '#7a5230'; c.lineWidth = 2; c.fillRect(b.x0 + (i % 2) * 3, y, b.x1 - b.x0 - 3, (b.y1 - b.y0) / 3); c.strokeRect(b.x0 + (i % 2) * 3, y, b.x1 - b.x0 - 3, (b.y1 - b.y0) / 3); c.beginPath(); c.moveTo(b.x0, y); c.lineTo(b.x1, y + (b.y1 - b.y0) / 3); c.stroke(); } c.fillStyle = '#ffe9a8'; ell(c, cx, b.y0 - 4 * k, 12 * k, 6 * k); c.fill(); }
-        else if (o.t === 'sign') { c.strokeStyle = '#5a5a66'; c.lineWidth = 2; c.beginPath(); c.moveTo(b.x0 + 8 * k, 0); c.lineTo(b.x0 + 8 * k, b.y0); c.moveTo(b.x1 - 8 * k, 0); c.lineTo(b.x1 - 8 * k, b.y0); c.stroke(); c.fillStyle = '#fff3d0'; c.strokeStyle = '#c94a5a'; c.lineWidth = 3; rr(c, b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, 8); c.fill(); c.stroke(); nmText(c, 'PIE', cx, b.y0 + (b.y1 - b.y0) * .35, 12 * k, '#c94a5a', 'center'); nmText(c, '🥧', cx, b.y0 + (b.y1 - b.y0) * .7, 16 * k, '#000', 'center'); } }
-      // skater cat
-      const cs = (G.port ? .6 : .52) * k, cy = G.gy + s.y; c.fillStyle = 'rgba(0,0,0,.2)'; ell(c, G.cx, G.gy - 2, 26 * k * (1 - Math.min(.6, -s.y / 200)), 5 * k); c.fill();
-      c.save(); c.translate(G.cx, cy); if (s.crash > 0) c.rotate(Math.sin(s.crash * 18) * .35); if (s.inv > 0 && s.crash <= 0 && Math.floor(t * 12) % 2) c.globalAlpha = .55; if (s.duck > 0) c.scale(1.08, .55);
+        else if (o.t === 'sign') { c.strokeStyle = '#5a5a66'; c.lineWidth = 2; c.beginPath(); c.moveTo(b.x0 + 8 * k, 0); c.lineTo(b.x0 + 8 * k, b.y0); c.moveTo(b.x1 - 8 * k, 0); c.lineTo(b.x1 - 8 * k, b.y0); c.stroke(); c.fillStyle = '#fff3d0'; c.strokeStyle = '#c94a5a'; c.lineWidth = 3; rr(c, b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, 8); c.fill(); c.stroke(); nmText(c, 'PIE', cx, b.y0 + (b.y1 - b.y0) * .35, 12 * k, '#c94a5a', 'center'); nmText(c, '🥧', cx, b.y0 + (b.y1 - b.y0) * .7, 16 * k, '#000', 'center'); }
+      }
+
+      // flying spilled tower items
+      for (const d of s.dropped) {
+        c.save(); c.translate(d.x, d.y); c.rotate(d.rot); c.globalAlpha = clamp(d.life, 0, 1);
+        drawFoodItem(c, d.item, 0, 0, k * .9);
+        c.restore();
+      }
+
+      // skater cat (original art!) + tall stacked food tower on tray
+      const cs = (G.port ? .6 : .52) * k, cy = G.gy + s.y;
+      c.fillStyle = 'rgba(0,0,0,.2)'; ell(c, G.cx, G.gy - 2, 26 * k * (1 - Math.min(.6, -s.y / 200)), 5 * k); c.fill();
+      c.save(); c.translate(G.cx, cy);
+      if (s.crash > 0) c.rotate(Math.sin(s.crash * 18) * .35);
+      if (s.inv > 0 && s.crash <= 0 && Math.floor(t * 12) % 2) c.globalAlpha = .55;
+      if (s.duck > 0) c.scale(1.08, .55);
       for (const sd of [-1, 1]) { c.fillStyle = '#ffffff'; c.strokeStyle = '#c94a5a'; c.lineWidth = 2; rr(c, sd * 9 * k - 9 * k, -9 * k, 18 * k, 7 * k, 3); c.fill(); c.stroke(); c.fillStyle = '#f2c94c'; for (const wx of [-5, 5]) { circ(c, sd * 9 * k + wx * k, -1 * k, 3.4 * k); c.fill(); } }
       drawCat(c, 0, -7 * k, cs, s.cat, { t, mood: s.crash > 0 ? 'nervous' : s.cheer > 0 ? 'happy' : 'normal', pawUp: 1, noShadow: true, tailAmp: 1 });
-      if (s.tray) { const ty = -112 * cs - 6 * k; c.fillStyle = '#c8ccd8'; ell(c, 26 * k, ty, 20 * k, 4 * k); c.fill(); for (const dx of [16, 32]) { c.fillStyle = '#f7c6d8'; rr(c, dx * k - 6 * k, ty - 20 * k, 12 * k, 18 * k, 3); c.fill(); c.fillStyle = '#ffffff'; circ(c, dx * k, ty - 22 * k, 6 * k); c.fill(); c.fillStyle = '#d9475a'; circ(c, dx * k, ty - 28 * k, 3 * k); c.fill(); } }
+      if (!s.delivered) {
+        const ty = -112 * cs - 6 * k;
+        c.fillStyle = '#c8ccd8'; ell(c, 26 * k, ty, 22 * k, 4.5 * k); c.fill();
+        s.tower.forEach((it, idx) => {
+          const sway = Math.sin(t * 7 + idx * .5) * idx * 1.1 * k;
+          drawFoodItem(c, it, 26 * k + sway, ty - 2 * k - idx * 13.5 * k, k * .88);
+        });
+      }
       c.restore();
-      // touch pads
-      const ph = G.port ? 74 * k : (G.short ? 50 : 38), py = H - ph - 4; const pw = G.port ? W / 2 - 12 : (G.short ? Math.min(W * .3, 200) : W * .2); for (const [x0, lab, on] of [[8, '▼ DUCK', s.duck > 0], [W - pw - 8, 'JUMP ▲', s.air]]) { c.fillStyle = on ? 'rgba(255,255,255,.7)' : 'rgba(255,255,255,.4)'; c.strokeStyle = 'rgba(201,74,90,.7)'; c.lineWidth = 2; rr(c, x0, py, pw, ph, 14); c.fill(); c.stroke(); nmText(c, lab, x0 + pw / 2, py + ph / 2, (G.port ? 20 : 15) * Math.min(k, 1.3), '#8a2a3a', 'center', '#ffffff'); }
+
+      // touch pads (original!)
+      const ph = G.port ? 74 * k : (G.short ? 50 : 38), py = H - ph - 4;
+      const pw = G.port ? W / 2 - 12 : (G.short ? Math.min(W * .3, 200) : W * .2);
+      for (const [x0, lab, on] of [[8, '▼ DUCK', s.duck > 0], [W - pw - 8, 'JUMP ▲', s.air]]) {
+        c.fillStyle = on ? 'rgba(255,255,255,.7)' : 'rgba(255,255,255,.4)'; c.strokeStyle = 'rgba(201,74,90,.7)'; c.lineWidth = 2;
+        rr(c, x0, py, pw, ph, 14); c.fill(); c.stroke();
+        nmText(c, lab, x0 + pw / 2, py + ph / 2, (G.port ? 20 : 15) * Math.min(k, 1.3), '#8a2a3a', 'center', '#ffffff');
+      }
     },
     plan(win) {
       const F = x => x < .05 ? { type: 'wait', ms: 12 } : { type: 'ff', s: x };
-      if (!s || s.fin > 0) return F(.1); const G = geo(NM.w, NM.h), P = phys(G), spd = s.crash > 0 ? s.sp * .35 : s.sp * (1 + s.deliv * .03);
+      if (!s || s.fin > 0) return F(.1);
+      const G = geo(NM.w, NM.h), P = phys(G), spd = s.crash > 0 ? s.sp * .42 : s.sp;
       if (!win) return F(.3);
       const L = { x: NM.w * .25, y: NM.h * .9 }, R = { x: NM.w * .75, y: NM.h * .9 };
-      const nx = s.obs.filter(o => o.t !== 'table' && !o.pass && !o.hit).map(o => ({ o, b: obBox(o, G) })).filter(e => e.b.x1 > G.cx - 13 * G.k).sort((a, b) => a.b.x0 - b.b.x0)[0];
-      if (!nx) return F(.1); const mid = (nx.b.x0 + nx.b.x1) / 2, tt = (mid - G.cx) / spd, tPeak = P.v0 / P.gr;
+      const nx = s.obs.filter(o => o.t !== 'finish' && !o.pass && !o.hit).map(o => ({ o, b: obBox(o, G) })).filter(e => e.b.x1 > G.cx - 13 * G.k).sort((a, b) => a.b.x0 - b.b.x0)[0];
+      if (!nx) return F(.15);
+      const mid = (nx.b.x0 + nx.b.x1) / 2, tt = (mid - G.cx) / spd, tPeak = P.v0 / P.gr;
       if (nx.o.t === 'sign') { const tf = (nx.b.x0 - G.cx - 13 * G.k) / spd; if (s.duck > .05 && tf < s.duck - .1) return F(Math.min(.05, Math.max(.01, tf))); if (tf < .12) return { type: 'tap', x: L.x, y: L.y, after: 10 }; return F(Math.min(tf - .1, .25)); }
       if (nx.o.t === 'crates') { if (s.air && !s.dbl && (s.vy > -P.v0 * .55 || nx.b.x0 - G.cx < 50 * G.k)) return { type: 'tap', x: R.x, y: R.y, after: 10 }; if (s.air) return F(.02); const lead = tPeak + .08; if (tt < lead + .02) return { type: 'tap', x: R.x, y: R.y, after: 10 }; return F(Math.min(tt - lead - .01, .25)); }
       if (s.air) return F(.03); if (tt < tPeak + .03) return { type: 'tap', x: R.x, y: R.y, after: 10 }; return F(Math.min(Math.max(.01, tt - tPeak - .02), .25));
     },
-    state() { return { deliv: s.deliv, goal: NM.v.goal, crashes: s.crashes, hitT: (s.hitT || []).join(','), missed: s.missed, dist: Math.round(s.dist) }; }
+    state() { return { tower: s.tower.length, max: s.maxTower, crashes: s.crashes, delivered: s.delivered }; }
   };
   return g;
 })());
 
-/* ---------- Diner · Jukebox Hits ---------- */
+/* ---------- Diner · Jukebox Hits (upgraded detailed retro jukebox + HOLD notes & tap animations) ---------- */
 wgAdd('diner_jukebox', (() => {
   const BASS = [110, 138.6, 164.8, 185, 196, 185, 164.8, 138.6];
   const VARS = [
-    { name: 'Doo-Wop', d: 0, desc: 'Tap as each spinning record lands on the turntable, right on the beat of the jukebox!', bpm: 96, n: 22, pat: 'q' },
-    { name: 'Rock and Roll', d: 0, desc: 'Faster tempo, so the records roll in quicker!', bpm: 132, n: 26, pat: 'q' },
-    { name: 'Swing Beats', d: 0, desc: 'Some records land on the off-beat. Feel the swing!', bpm: 104, n: 24, pat: 'sw' },
-    { name: 'Double Platters', d: 0, desc: 'Two turntables! Tap the top or bottom button to match the record lane.', bpm: 100, n: 24, pat: 'q', lanes: 2 },
-    { name: 'Encore Medley', d: 0, desc: 'The band speeds up as the song goes on!', bpm: 96, n: 26, pat: 'q', enc: 1 }
+    { name: 'Doo-Wop', d: 0, desc: 'Tap records on the beat, and HOLD golden long-note records until their ribbon tail ends!', bpm: 96, n: 22, pat: 'q', holds: 1 },
+    { name: 'Rock and Roll', d: 0, desc: 'Faster tempo with punchy single hits and smooth sustained hold riffs!', bpm: 128, n: 26, pat: 'q', holds: 1 },
+    { name: 'Swing Beats', d: 1, desc: 'Off-beat swing rhythms mixed with bluesy held records. Feel the groove!', bpm: 104, n: 24, pat: 'sw', holds: 1 },
+    { name: 'Double Platters', d: 1, desc: 'Two turntables! Tap or hold the top or bottom platter button to match each lane.', bpm: 100, n: 24, pat: 'q', lanes: 2, holds: 1 },
+    { name: 'Encore Medley', d: 2, desc: 'The diner band speeds up with tricky hold notes all the way to the finale!', bpm: 98, n: 28, pat: 'q', enc: 1, holds: 1 }
   ];
   let s = null;
-  function chart() { const v = NM.v, N = []; let t = 2.2, b = 0; for (let i = 0; i < v.n; i++) { const bpm = v.enc ? v.bpm + 44 * i / v.n : v.bpm, beat = 60 / bpm; let step = beat; if (v.pat === 'sw') step = [beat, beat * .5, beat * 1.5, beat][i % 4]; else if (i % 7 === 6) step = beat * 2; N.push({ t, lane: v.lanes ? (Math.random() < .5 ? 0 : 1) : 0, hit: 0 }); t += step; b++; } s.N = N; s.end = t + 1;
-    s.beats = []; let bt = 2.2 - 4 * 60 / v.bpm, i = 0; while (bt < s.end) { s.beats.push({ t: bt, i: i++, done: 0 }); bt += 60 / (v.enc ? v.bpm + 44 * Math.min(1, Math.max(0, (bt - 2.2) / (s.end - 3.2))) : v.bpm); } }
-  function geo(W, H) { const G = wkGeo(W, H), v = NM.v, bar = v.lanes ? wkBar(G, 2, 2) : null, ay = G.top + 6, by = (bar ? bar.y0 : H) - 10; const jx = G.port ? W * .2 : W * .12, hitX = G.port ? W * .3 : W * .26, ly = v.lanes ? [ay + (by - ay) * .38, ay + (by - ay) * .72] : [ay + (by - ay) * .58];
-    return Object.assign(G, { bar, ay, by, jx, hitX, ly, sp: (W - hitX) / 1.7, rr: clamp(Math.min(W * .065, (by - ay) * (v.lanes ? .14 : .2)), 14, 34) }); }
-  function rec(c, x, y, r, rot, col) { c.save(); c.translate(x, y); c.rotate(rot); c.fillStyle = '#1e1a22'; circ(c, 0, 0, r); c.fill(); c.strokeStyle = '#3a3440'; c.lineWidth = 1; for (let q = .5; q < .95; q += .15) { circ(c, 0, 0, r * q); c.stroke(); } c.fillStyle = col; circ(c, 0, 0, r * .36); c.fill(); c.fillStyle = '#fff'; circ(c, 0, 0, r * .07); c.fill(); c.fillStyle = 'rgba(255,255,255,.18)'; c.beginPath(); c.arc(0, 0, r * .85, -2.4, -1.6); c.arc(0, 0, r * .55, -1.6, -2.4, true); c.fill(); c.restore(); }
-  function hit(lane) { const v = NM.v, G = geo(NM.w, NM.h); let best = null, bd = 9; for (const n of s.N) { if (n.hit || n.lane !== lane) continue; const d = Math.abs(n.t - s.t); if (d < bd) { bd = d; best = n; } }
-    if (best && bd <= .14) { best.hit = bd <= .07 ? 2 : 1; s[best.hit === 2 ? 'perf' : 'good']++; s.bop = .2; Sfx.tone(best.hit === 2 ? 880 : 660, .06, 'triangle', .04); nmPop(G.hitX, G.ly[lane] - G.rr * 1.6, best.hit === 2 ? 'Perfect!' : 'Good!', best.hit === 2 ? '#ffe27a' : '#ffffff'); }
-    else { s.extra++; nmPop(G.hitX, G.ly[lane] - G.rr * 1.6, bd < .4 ? (best && best.t > s.t ? 'Early!' : 'Late!') : 'Off beat!', '#ffb0a0'); } }
+
+  function chart() {
+    const v = NM.v, N = [];
+    let t = 2.1;
+    for (let i = 0; i < v.n; i++) {
+      const bpm = v.enc ? v.bpm + 40 * i / v.n : v.bpm, beat = 60 / bpm;
+      const isHold = v.holds && i > 1 && (i % 5 === 3 || (v.pat === 'sw' && i % 4 === 2));
+      const holdDur = isHold ? beat * 1.15 : 0;
+      let step = beat;
+      if (isHold) step = holdDur + beat * .85;
+      else if (v.pat === 'sw') step = [beat, beat * .55, beat * 1.45, beat][i % 4];
+      else if (i % 7 === 6) step = beat * 1.8;
+      N.push({ t, dur: holdDur, lane: v.lanes ? (Math.random() < .5 ? 0 : 1) : 0, hit: 0, holding: 0, holdDone: 0 });
+      t += step;
+    }
+    s.N = N; s.end = t + 1.1;
+    s.beats = [];
+    let bt = 2.1 - 4 * 60 / v.bpm, i = 0;
+    while (bt < s.end) {
+      s.beats.push({ t: bt, i: i++, done: 0 });
+      bt += 60 / (v.enc ? v.bpm + 40 * Math.min(1, Math.max(0, (bt - 2.1) / Math.max(1, s.end - 3.1))) : v.bpm);
+    }
+  }
+
+  function geo(W, H) {
+    const G = wkGeo(W, H), v = NM.v, bar = v.lanes ? wkBar(G, 2, 2) : null;
+    const ay = G.top + 6, by = (bar ? bar.y0 : H) - 10;
+    const jx = G.port ? W * .22 : W * .13;
+    const hitX = G.port ? W * .3 : W * .27;
+    const ly = v.lanes ? [ay + (by - ay) * .38, ay + (by - ay) * .72] : [ay + (by - ay) * .58];
+    return Object.assign(G, { bar, ay, by, jx, hitX, ly, sp: (W - hitX) / 1.7, rr: clamp(Math.min(W * .065, (by - ay) * (v.lanes ? .14 : .2)), 14, 32) });
+  }
+
+  function rec(c, x, y, r, rot, col, isHold) {
+    c.save(); c.translate(x, y); c.rotate(rot);
+    c.fillStyle = '#1e1a22'; circ(c, 0, 0, r); c.fill();
+    c.strokeStyle = isHold ? '#ffd84a' : '#3a3440'; c.lineWidth = isHold ? 2.2 : 1;
+    circ(c, 0, 0, r * .92); c.stroke();
+    c.strokeStyle = '#3a3440'; c.lineWidth = 1;
+    for (let q = .52; q < .85; q += .16) { circ(c, 0, 0, r * q); c.stroke(); }
+    c.fillStyle = col; circ(c, 0, 0, r * .38); c.fill();
+    c.fillStyle = '#ffffff'; circ(c, 0, 0, r * .09); c.fill();
+    c.restore();
+  }
+
+  function hitDown(lane) {
+    const G = geo(NM.w, NM.h);
+    s.platterAnim[lane] = 1;
+    let best = null, bd = 9;
+    for (const n of s.N) {
+      if (n.hit || n.lane !== lane) continue;
+      const d = Math.abs(n.t - s.t);
+      if (d < bd) { bd = d; best = n; }
+    }
+    if (best && bd <= .16) {
+      if (best.dur > 0) {
+        best.holding = 1; best.hit = 1;
+        s.activeHold[lane] = best;
+        Sfx.tone(520, .14, 'triangle', .045, 580);
+        s.rings.push({ x: G.hitX, y: G.ly[lane], r: G.rr * .7, maxR: G.rr * 1.9, col: '#ffd84a', a: 1 });
+        nmPop(G.hitX, G.ly[lane] - G.rr * 1.6, 'HOLD! 🎵', '#ffe27a');
+      } else {
+        best.hit = bd <= .075 ? 2 : 1;
+        s[best.hit === 2 ? 'perf' : 'good']++;
+        s.bop = .22;
+        s.rings.push({ x: G.hitX, y: G.ly[lane], r: G.rr * .7, maxR: G.rr * 2.0, col: best.hit === 2 ? '#ffe27a' : '#7ef2be', a: 1 });
+        Sfx.tone(best.hit === 2 ? 880 : 660, .07, 'triangle', .045);
+        nmBurst(G.hitX, G.ly[lane], ['#ffe27a', '#e0484e', '#ffffff'], best.hit === 2 ? 9 : 5);
+        nmPop(G.hitX, G.ly[lane] - G.rr * 1.6, best.hit === 2 ? 'Perfect!' : 'Good!', best.hit === 2 ? '#ffe27a' : '#ffffff');
+      }
+    } else {
+      s.extra++;
+      nmPop(G.hitX, G.ly[lane] - G.rr * 1.6, bd < .4 ? (best && best.t > s.t ? 'Early!' : 'Late!') : 'Off beat!', '#ffb0a0');
+    }
+  }
+
+  function releaseHold(lane) {
+    const n = s.activeHold[lane];
+    if (!n) return;
+    s.activeHold[lane] = null;
+    if (n.holdDone) return;
+    const G = geo(NM.w, NM.h);
+    const heldRatio = clamp((s.t - n.t) / Math.max(.1, n.dur), 0, 1);
+    n.holding = 0; n.holdDone = 1;
+    if (heldRatio >= .72) {
+      s.perf++; n.hit = 2;
+      Sfx.tone(980, .1, 'triangle', .045, 1180);
+      nmBurst(G.hitX, G.ly[lane], ['#ffe27a', '#5fb8e0', '#ffffff'], 10);
+      nmPop(G.hitX, G.ly[lane] - G.rr * 1.7, 'FULL HOLD! ⭐', '#ffe27a');
+    } else if (heldRatio >= .35) {
+      s.good++; n.hit = 1;
+      nmPop(G.hitX, G.ly[lane] - G.rr * 1.7, 'Nice Hold!', '#ffffff');
+    } else {
+      s.miss++; n.hit = -1;
+      nmPop(G.hitX, G.ly[lane] - G.rr * 1.7, 'Too short!', '#ffb0a0');
+    }
+  }
+
   const g = {
-    cafe: 'diner', short: 'Jukebox', icon: '🎵', title: 'Jukebox Hits', wname: 'Jukebox Hits', sub: 'Tap the records right on the beat', dur: 60, action: '', go: 'Hit it!', vars: VARS,
+    cafe: 'diner', short: 'Jukebox', icon: '🎵', title: 'Jukebox Hits', wname: 'Jukebox Hits',
+    sub: 'Tap records on the beat and hold golden ribbons', dur: 60, action: '', go: 'Hit it!', vars: VARS,
     ticket: 'Jukebox Hits!', done: 'Rockin\' and rollin\'!',
-    help: 'Records roll toward the turntable in time with a fifties tune. Tap just as a record sits in the ring on the turntable!',
-    help2: 'Perfect timing scores the most. Tapping when no record is there costs a little.',
-    init() { s = { t: 0, perf: 0, good: 0, miss: 0, extra: 0, fin: 0, bop: 0, cats: wgCats('diner', 2) }; chart(); NM.msg = 'Tap when the record reaches the ring!'; },
-    bg(c, W, H) { nmGrad(c, 0, 0, W, H * .7, [[0, '#f8d8c8'], [1, '#f2c4b0']]); for (let x = 0; x < W; x += 28) for (let y = H * .7, i = 0; y < H; y += 28, i++) { c.fillStyle = ((x / 28 | 0) + i) % 2 ? '#2a2a32' : '#f4f0ea'; c.fillRect(x, y, 28, 28); } c.fillStyle = '#e0484e'; c.fillRect(0, H * .7 - 10, W, 10); c.fillStyle = '#c8c8d0'; c.fillRect(0, H * .7 - 13, W, 3); },
-    tick(dt) { const v = NM.v; s.t += dt; s.bop = Math.max(0, s.bop - dt); if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'Rockin\' and rollin\'!'); return; }
-      for (const b of s.beats) if (!b.done && s.t >= b.t) { b.done = 1; if (s.t - b.t < .1) { Sfx.tone(BASS[b.i % 8], .2, 'triangle', .055); if (b.i % 2) Sfx.nz ? Sfx.nz(.07, .03, 'bandpass', 1800) : 0; else Sfx.tone(BASS[b.i % 8] * 2, .08, 'square', .015); } }
-      for (const n of s.N) if (!n.hit && s.t > n.t + .16) { n.hit = -1; s.miss++; }
-      if (s.t >= s.end) { s.fin = .5; } },
-    down(x, y) { if (s.fin > 0) return; const v = NM.v, G = geo(NM.w, NM.h); if (v.lanes) { const j = G.bar.btns.findIndex(b => wkIn(b, x, y, 4)); if (j < 0) return; hit(j); } else hit(0); },
-    acc() { return clamp((s.perf + s.good * .75) / NM.v.n - s.extra * .02, 0, 1); },
+    help: 'Records roll toward the turntable in time with the fifties jukebox! Tap single records on the ring, and PRESS & HOLD golden ribbon records until the tail finishes.',
+    help2: 'Hold golden notes all the way to the end for full Perfect credit!',
+    init() {
+      s = {
+        t: 0, perf: 0, good: 0, miss: 0, extra: 0, fin: 0, bop: 0,
+        platterAnim: [0, 0], activeHold: [null, null], rings: [],
+        cats: wgCats('diner', 2)
+      };
+      chart();
+      NM.msg = 'Tap records · HOLD golden ribbon notes!';
+    },
+    bg(c, W, H) {
+      nmGrad(c, 0, 0, W, H * .7, [[0, '#f8d8c8'], [1, '#f2c4b0']]);
+      for (let x = 0; x < W; x += 28) for (let y = H * .7, i = 0; y < H; y += 28, i++) { c.fillStyle = ((x / 28 | 0) + i) % 2 ? '#2a2a32' : '#f4f0ea'; c.fillRect(x, y, 28, 28); }
+      c.fillStyle = '#e0484e'; c.fillRect(0, H * .7 - 10, W, 10); c.fillStyle = '#c8c8d0'; c.fillRect(0, H * .7 - 13, W, 3);
+    },
+    tick(dt) {
+      const G = geo(NM.w, NM.h);
+      s.t += dt; s.bop = Math.max(0, s.bop - dt);
+      s.platterAnim[0] = Math.max(0, s.platterAnim[0] - dt * 5);
+      s.platterAnim[1] = Math.max(0, s.platterAnim[1] - dt * 5);
+      for (const r of s.rings) { r.r += (r.maxR - r.r) * Math.min(1, dt * 10); r.a = Math.max(0, r.a - dt * 3); }
+      s.rings = s.rings.filter(r => r.a > .02);
+      if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'Rockin\' and rollin\'!'); return; }
+
+      for (const b of s.beats) {
+        if (!b.done && s.t >= b.t) {
+          b.done = 1;
+          if (s.t - b.t < .1) {
+            Sfx.tone(BASS[b.i % 8], .2, 'triangle', .055);
+            if (b.i % 2) Sfx.nz ? Sfx.nz(.07, .03, 'bandpass', 1800) : 0;
+            else Sfx.tone(BASS[b.i % 8] * 2, .08, 'square', .015);
+          }
+        }
+      }
+      // Auto-complete active holds when their tail reaches the turntable
+      for (let L = 0; L < 2; L++) {
+        const hn = s.activeHold[L];
+        if (hn && s.t >= hn.t + hn.dur - .04) {
+          hn.holding = 0; hn.holdDone = 1; hn.hit = 2; s.perf++; s.bop = .25;
+          s.activeHold[L] = null;
+          Sfx.tone(980, .1, 'triangle', .045, 1220);
+          nmBurst(G.hitX, G.ly[L], ['#ffe27a', '#5fb8e0', '#ffffff'], 11);
+          nmPop(G.hitX, G.ly[L] - G.rr * 1.7, 'FULL HOLD! ⭐', '#ffe27a');
+        }
+      }
+      for (const n of s.N) if (!n.hit && s.t > n.t + .17) { n.hit = -1; s.miss++; }
+      if (s.t >= s.end) s.fin = .5;
+    },
+    down(x, y) {
+      if (s.fin > 0) return;
+      const v = NM.v, G = geo(NM.w, NM.h);
+      if (v.lanes) { const j = G.bar.btns.findIndex(b => wkIn(b, x, y, 4)); if (j < 0) return; s.downLane = j; hitDown(j); }
+      else { s.downLane = 0; hitDown(0); }
+    },
+    up() {
+      if (s.downLane != null) { releaseHold(s.downLane); s.downLane = null; }
+      else { releaseHold(0); releaseHold(1); }
+    },
+    acc() { return clamp((s.perf + s.good * .75) / Math.max(1, NM.v.n) - s.extra * .02, 0, 1); },
     hud() { return { right: '🎵 ' + (s.perf + s.good) + '/' + NM.v.n }; },
     timeUp() { nmEnd(g.acc(), 'Song over!'); },
     draw(c, W, H) {
       const v = NM.v, G = geo(W, H), t = s.t, k = G.k;
-      // jukebox
-      const jw = G.port ? 90 * k : clamp(H * .3, 60, 110), jh = jw * 1.5, jx = G.jx - jw / 2, jy = (G.port ? G.ay + 10 : H * .7 - jh + 4);
-      c.fillStyle = '#8a3a2a'; c.beginPath(); c.moveTo(jx, jy + jh); c.lineTo(jx, jy + jw * .5); c.arc(jx + jw / 2, jy + jw * .5, jw / 2, Math.PI, 0); c.lineTo(jx + jw, jy + jh); c.closePath(); c.fill(); c.strokeStyle = '#4a1a10'; c.lineWidth = 3; c.stroke();
-      const cols = ['#e0484e', '#f2c94c', '#5fb8e0', '#7ce86a']; for (let i = 0; i < 4; i++) { c.strokeStyle = cols[(i + Math.floor(t * 60 / v.bpm)) % 4]; c.lineWidth = 4; c.beginPath(); c.arc(jx + jw / 2, jy + jw * .5, jw / 2 - 6 - i * 5, Math.PI, 0); c.stroke(); }
-      c.fillStyle = '#f4e8c8'; rr(c, jx + jw * .18, jy + jw * .55, jw * .64, jh * .22, 6); c.fill(); rec(c, jx + jw / 2, jy + jw * .55 + jh * .11, jh * .08, t * 4, '#e0484e');
-      c.fillStyle = '#3a2a2a'; rr(c, jx + jw * .15, jy + jh * .62, jw * .7, jh * .3, 6); c.fill(); c.strokeStyle = '#8a6a4a'; c.lineWidth = 1.5; for (let q = 1; q < 6; q++) { c.beginPath(); c.moveTo(jx + jw * .15 + q * jw * .7 / 6, jy + jh * .64); c.lineTo(jx + jw * .15 + q * jw * .7 / 6, jy + jh * .9); c.stroke(); }
+      const beatPh = (t * v.bpm / 60) % 1;
+      // Rich detailed retro 1950s jukebox (wood, chrome arch, chasing bulbs, vinyl window, speaker grille & equalizer)
+      const jw = G.port ? 96 * k : clamp(H * .32, 68, 118), jh = jw * 1.56;
+      const jx = G.jx - jw / 2, jy = (G.port ? G.ay + 8 : H * .7 - jh + 4);
+      // Wood body + chrome trim
+      c.fillStyle = '#8b3e2b';
+      c.beginPath(); c.moveTo(jx, jy + jh); c.lineTo(jx, jy + jw * .5); c.arc(jx + jw / 2, jy + jw * .5, jw / 2, Math.PI, 0); c.lineTo(jx + jw, jy + jh); c.closePath(); c.fill();
+      c.strokeStyle = '#d4d8e2'; c.lineWidth = 4; c.stroke();
+      c.strokeStyle = '#4a1c12'; c.lineWidth = 2; c.stroke();
+      // Rainbow arch tubes + chasing bulbs (no shadowBlur!)
+      const cols = ['#e0484e', '#f2c94c', '#5fb8e0', '#7ce86a'];
+      for (let i = 0; i < 4; i++) {
+        c.strokeStyle = cols[(i + Math.floor(t * v.bpm / 60)) % 4]; c.lineWidth = 3.5;
+        c.beginPath(); c.arc(jx + jw / 2, jy + jw * .5, jw / 2 - 7 - i * 4.5, Math.PI, 0); c.stroke();
+      }
+      for (let b = 0; b < 7; b++) {
+        const ang = Math.PI + (b / 6) * Math.PI;
+        const bx = jx + jw / 2 + Math.cos(ang) * (jw / 2 - 3);
+        const by = jy + jw * .5 + Math.sin(ang) * (jw / 2 - 3);
+        c.fillStyle = (b + Math.floor(t * 6)) % 2 ? '#fff4b8' : '#e0484e';
+        circ(c, bx, by, 2.8); c.fill();
+      }
+      // Glass vinyl display + tonearm
+      c.fillStyle = '#f6ebd2'; rr(c, jx + jw * .16, jy + jw * .52, jw * .68, jh * .23, 6); c.fill();
+      c.strokeStyle = '#a0a6b4'; c.lineWidth = 2; c.stroke();
+      rec(c, jx + jw * .46, jy + jw * .52 + jh * .115, jh * .085, t * 4.5, '#e0484e', false);
+      c.strokeStyle = '#6c7280'; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(jx + jw * .74, jy + jw * .56); c.lineTo(jx + jw * .56, jy + jw * .52 + jh * .13); c.stroke();
+      // Song title strip + bouncing EQ bars + chrome speaker grille
+      c.fillStyle = '#2d2428'; rr(c, jx + jw * .14, jy + jh * .61, jw * .72, jh * .31, 6); c.fill();
+      for (let q = 0; q < 6; q++) {
+        const eqH = (0.3 + 0.6 * Math.abs(Math.sin(t * 8 + q * 1.1))) * (jh * .22);
+        c.fillStyle = cols[q % 4];
+        c.fillRect(jx + jw * .18 + q * (jw * .64 / 6), jy + jh * .88 - eqH, jw * .07, eqH);
+      }
+      c.strokeStyle = '#d4d8e2'; c.lineWidth = 1.6;
+      for (let ybar = 1; ybar <= 3; ybar++) {
+        const gy = jy + jh * .61 + ybar * (jh * .31 / 4);
+        c.beginPath(); c.moveTo(jx + jw * .14, gy); c.lineTo(jx + jw * .86, gy); c.stroke();
+      }
+
       // dancing cat
-      const beatPh = (t * v.bpm / 60) % 1, cx = G.port ? W * .72 : W * .14, cy = G.port ? G.ay + jh + 4 : H * .7 + 22; c.save(); c.translate(cx, cy); c.rotate(Math.sin(beatPh * Math.PI * 2) * .12); drawCat(c, 0, 0, (G.port ? .5 : .32) * k, s.cats[0], { t, mood: 'happy', pawUp: beatPh < .5 ? 1 : 0, tailAmp: 1 }); c.restore();
-      // lanes
-      for (let L = 0; L < G.ly.length; L++) { const y = G.ly[L]; c.fillStyle = 'rgba(80,40,40,.16)'; rr(c, G.hitX - G.rr * 1.5, y - G.rr * 1.3, W - G.hitX + G.rr, G.rr * 2.6, G.rr * 1.3); c.fill();
-        c.fillStyle = '#c8c8d0'; circ(c, G.hitX, y, G.rr * 1.3); c.fill(); c.fillStyle = '#6a6a7a'; circ(c, G.hitX, y, G.rr * 1.15); c.fill(); c.strokeStyle = '#ffd84a'; c.lineWidth = 3; c.setLineDash([5, 4]); circ(c, G.hitX, y, G.rr * 1.08); c.stroke(); c.setLineDash([]); }
-      for (const n of s.N) { if (n.hit > 0 && s.t - n.t > .25) continue; const x = G.hitX + (n.t - s.t) * G.sp; if (x > W + G.rr || x < -G.rr * 2) continue; const y = G.ly[n.lane] - (n.hit > 0 ? (s.t - n.t) * 120 : 0); c.save(); if (n.hit > 0) c.globalAlpha = Math.max(0, 1 - (s.t - n.t) * 4); if (n.hit < 0) c.globalAlpha = .45; rec(c, x, y, G.rr, s.t * 5 + n.t, ['#e0484e', '#3f78d0', '#f2c94c', '#5fb85a'][Math.floor(n.t * 3) % 4]); c.restore(); }
+      const cx = G.port ? W * .74 : W * .13, cy = G.port ? G.ay + jh + 4 : H * .7 + 22;
+      c.save(); c.translate(cx, cy); c.rotate(Math.sin(beatPh * Math.PI * 2) * .12);
+      drawCat(c, 0, 0, (G.port ? .48 : .32) * k, s.cats[0], { t, mood: 'happy', pawUp: beatPh < .5 ? 1 : 0, tailAmp: 1 });
+      c.restore();
+
+      // lanes & turntables
+      for (let L = 0; L < G.ly.length; L++) {
+        const y = G.ly[L], pa = s.platterAnim[L], holding = !!s.activeHold[L];
+        c.fillStyle = 'rgba(80,40,40,.16)'; rr(c, G.hitX - G.rr * 1.5, y - G.rr * 1.3, W - G.hitX + G.rr, G.rr * 2.6, G.rr * 1.3); c.fill();
+        const pr = G.rr * (1.28 + pa * .12 + (holding ? .08 : 0));
+        c.fillStyle = holding ? '#ffe27a' : '#c8c8d0'; circ(c, G.hitX, y, pr); c.fill();
+        c.fillStyle = '#5a5a6a'; circ(c, G.hitX, y, G.rr * 1.12); c.fill();
+        c.strokeStyle = holding ? '#ffffff' : '#ffd84a'; c.lineWidth = 3; c.setLineDash([5, 4]);
+        circ(c, G.hitX, y, G.rr * 1.05); c.stroke(); c.setLineDash([]);
+      }
+
+      // rings
+      for (const r of s.rings) {
+        c.save(); c.globalAlpha = r.a; c.strokeStyle = r.col; c.lineWidth = 3.5;
+        circ(c, r.x, r.y, r.r); c.stroke(); c.restore();
+      }
+
+      // records + golden HOLD ribbon tails
+      for (const n of s.N) {
+        if (n.hit > 0 && !n.holding && s.t - (n.t + n.dur) > .25) continue;
+        const x = G.hitX + (n.t - s.t) * G.sp;
+        const tailX = G.hitX + (n.t + n.dur - s.t) * G.sp;
+        if (x > W + G.rr * 2 && tailX > W + G.rr * 2) continue;
+        if (tailX < -G.rr * 2) continue;
+        const y = G.ly[n.lane];
+        c.save();
+        if (n.hit < 0) c.globalAlpha = .4;
+        if (n.dur > 0) {
+          // draw golden hold ribbon tail from head (or hitX while holding) to tailX
+          const rx0 = n.holding ? G.hitX : x;
+          const rw = Math.max(0, tailX - rx0);
+          if (rw > 2) {
+            c.fillStyle = n.holding ? '#ffe27a' : 'rgba(242,201,76,.72)';
+            rr(c, rx0, y - G.rr * .52, rw, G.rr * 1.04, G.rr * .5); c.fill();
+            c.strokeStyle = '#8a5a10'; c.lineWidth = 2; c.stroke();
+            nmText(c, 'HOLD', rx0 + rw / 2, y, Math.min(11, G.rr * .45), '#5a3208', 'center');
+          }
+        }
+        const drawX = n.holding ? G.hitX : x;
+        const col = n.dur > 0 ? '#f2c94c' : ['#e0484e', '#3f78d0', '#5fb85a'][Math.floor(n.t * 3) % 3];
+        rec(c, drawX, y, G.rr, s.t * 5.2 + n.t, col, n.dur > 0);
+        c.restore();
+      }
       if (v.lanes) G.bar.btns.forEach((b, j) => wkBtn(c, b, j ? '▼ Bottom platter' : '▲ Top platter', j ? '#3f78d0' : '#e0484e'));
     },
     plan(win) {
-      if (!s || s.fin > 0) return wkF(.1); const v = NM.v, G = geo(NM.w, NM.h), n = s.N.find(n => !n.hit && n.t > s.t - .1); if (!n) return wkF(.2);
-      const dt = n.t - s.t, tapAt = () => { if (v.lanes) { const b = G.bar.btns[n.lane]; return wkTap(b.x + b.w / 2, b.y + b.h / 2, 20); } return wkTap(G.hitX, G.ly[0], 20); };
-      if (!win) { if (dt > .5 && !n.tried) { n.tried = 1; return tapAt(); } return wkF(Math.max(.05, Math.min(.3, dt - .3))); }
-      if (dt > .07) return wkF(dt - .045); if (dt > -.05) return tapAt(); return { type: 'wait', ms: 8 };
+      if (!s || s.fin > 0) return wkF(.1);
+      const v = NM.v, G = geo(NM.w, NM.h);
+      const n = s.N.find(n => !n.hit && n.t > s.t - .08);
+      if (!n) return wkF(.2);
+      const dt = n.t - s.t;
+      const tapAt = () => {
+        if (v.lanes) { const b = G.bar.btns[n.lane]; return wkTap(b.x + b.w / 2, b.y + b.h / 2, 20); }
+        return wkTap(G.hitX, G.ly[0], 20);
+      };
+      if (!win) return wkF(.3);
+      if (dt > .06) return wkF(dt - .04);
+      return tapAt();
     },
     state() { return { perf: s.perf, good: s.good, miss: s.miss, extra: s.extra }; }
   };
@@ -22200,11 +23063,11 @@ wgAdd('paris_waiter', (() => {
 /* ---------- Lodge · Ski Jump Tricks (2D side view): race down the long slope, jump or duck snowmen and penguins, launch off the huge kicker, fly high, do tricks and land with the board parallel to the landing slope ---------- */
 wgAdd('lodge_slalom', (() => {
   const VARS = [
-    { name: 'Bunny Hill', d: 0, desc: 'A gentle kicker and small jumps. Try a trick in the air and land with the board flat on the slope!', jumps: 3, spd: 560, kick: 1.35, apex: 70, obs: 1, pen: 0, night: 0, need: 0, tol: .62 },
-    { name: 'Big Air', d: 0, desc: 'A bigger kicker sends you higher — room for combo tricks!', jumps: 3, spd: 600, kick: 1.6, apex: 120, obs: 2, pen: 0, night: 0, need: 1, tol: .55 },
-    { name: 'Penguin Parade', d: 0, desc: 'Penguins waddle up the run-in. Duck under the ones that hop, jump over the rest!', jumps: 3, spd: 620, kick: 1.85, apex: 175, obs: 3, pen: 1, night: 0, need: 1, tol: .5 },
-    { name: 'Night Slope', d: 0, desc: 'A night jump under the stars. Higher still, and the landing must be straighter.', jumps: 3, spd: 650, kick: 2.1, apex: 240, obs: 3, pen: 1, night: 1, need: 2, tol: .46 },
-    { name: 'Mega Kicker', d: 0, desc: 'The giant mega kicker: huge air, lots of obstacles, and big combos to land!', jumps: 4, spd: 690, kick: 2.4, apex: 330, obs: 4, pen: 1, night: 0, need: 2, tol: .42 }
+    { name: 'Bunny Hill Race', d: 0, desc: 'Race 3 rival cats down a longer slope! Dodge obstacles, launch off kickers, and land flat!', jumps: 4, spd: 575, kick: 1.35, apex: 75, obs: 3, pen: 0, night: 0, need: 0, tol: .62 },
+    { name: 'Big Air Derby', d: 0, desc: 'Bigger kickers, more snowmen, and fast rival boarders chasing 1st place!', jumps: 4, spd: 615, kick: 1.6, apex: 125, obs: 4, pen: 0, night: 0, need: 1, tol: .55 },
+    { name: 'Penguin Parade', d: 1, desc: 'Penguins waddle up the long run-in! Duck under hoppers, jump the rest, and beat the pack!', jumps: 5, spd: 635, kick: 1.85, apex: 180, obs: 4, pen: 1, night: 0, need: 1, tol: .5 },
+    { name: 'Night Slope Race', d: 1, desc: 'A moonlit downhill race under the stars with taller air and tight landings!', jumps: 5, spd: 665, kick: 2.1, apex: 245, obs: 5, pen: 1, night: 1, need: 2, tol: .46 },
+    { name: 'Mega Kicker Cup', d: 2, desc: '6 giant mega kickers, packed obstacles, and a fierce 4-cat alpine race!', jumps: 6, spd: 700, kick: 2.4, apex: 330, obs: 6, pen: 1, night: 0, need: 2, tol: .42 }
   ];
   let s = null;
   const TR = { flip: { n: 'Backflip!', d: .6, pts: 120 }, spin: { n: 'Spin 360!', d: .6, pts: 100 }, grab: { n: 'Tail Grab!', d: .45, pts: 80 } };
@@ -22264,7 +23127,13 @@ wgAdd('lodge_slalom', (() => {
     help: 'Side view! The cat races down the long slope to a huge kicker. Tap to jump over snowmen and penguins, or swipe down to duck under hopping penguins. Off the kicker the camera zooms out as the cat flies high. In the air tap or swipe up for a flip, swipe sideways for a spin, swipe down for a tail grab (or use the buttons). Land with the board parallel to the landing slope, or it is a wipe-out!',
     help2: 'Wipe-outs, bonks and bad landings count as strikes.',
     init() { s = { t: 0, x: 40, y: 0, vx: 0, vy: 0, rot: 0, yaw: 0, air: null, hop: 0, duck: 0, trick: null, queue: [], score: 0, best: 0, wipes: 0, crash: 0, cheer: 0, pops: [], spray: [], fin: 0, jumpN: 0, landed: 0, peakH: 0, bestH: 0, cam: null, zoom: 1, landT: 0, cat: wgCats('lodge', 1)[0], fl: [], sw: null, crouch: 0, hopT: -9, duckT: -9 };
-      build(); s.y = ground(s.x); s.rot = slope(s.x); for (let i = 0; i < 60; i++) s.fl.push({ x: Math.random(), y: Math.random(), r: nmRand(1, 2.6), v: nmRand(.3, .8) }); NM.msg = 'Tap to jump, swipe down to duck!'; },
+      const rivalCats = wgCats('lodge', 4).slice(1);
+      s.rivals = [0, 1, 2].map(i => ({
+        id: i + 2, cat: rivalCats[i] || randomCat(), x: 85 + i * 58, y: 0, hop: 0,
+        spdK: .95 + i * .032, col: ['#e85858', '#3fb06c', '#9858d8'][i], phase: (i + 1) * 1.7
+      }));
+      build(); s.y = ground(s.x); s.rot = slope(s.x);
+      for (const r of s.rivals) r.y = ground(r.x); for (let i = 0; i < 60; i++) s.fl.push({ x: Math.random(), y: Math.random(), r: nmRand(1, 2.6), v: nmRand(.3, .8) }); NM.msg = 'Tap to jump, swipe down to duck!'; },
     tick(dt) { const v = NM.v, G = geo(NM.w, NM.h); s.t += dt; s.cheer = Math.max(0, s.cheer - dt); s.landT = s.landT > 0 ? s.landT + dt : 0; for (const p of s.pops) p.t += dt;
       for (const p of s.spray) { p.t += dt; p.vy -= 700 * dt; p.x += p.vx * dt; p.y += p.vy * dt; } s.spray = s.spray.filter(p => p.t < .8);
       if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'What a flight!'); return; }
@@ -22309,6 +23178,22 @@ wgAdd('lodge_slalom', (() => {
       const air = !!s.air, hopY = s.hop > 0 ? Math.sin((1 - s.hop / HOP) * Math.PI) * 70 : 0; let tz = 1;
       if (air) { const h = clamp((s.y - s.air.lipY + 40) / (s.air.apex * .9), 0, 1.2); tz = 1 / (1 + h * (G.port ? 1.15 : .95)); }
       s.zoom += (tz - s.zoom) * Math.min(1, dt * 2.6);
+      if (s.rivals) {
+        for (const r of s.rivals) {
+          const rubber = clamp((s.x - r.x) * .00028, -.08, .12);
+          const rSpd = NM.v.spd * (r.spdK + rubber) * boost(r.x);
+          r.x = Math.min(s.end + 80, r.x + rSpd * dt);
+          const gg = segAt(r.x);
+          let airArc = 0;
+          if (r.x > gg.lip && r.x < gg.land0 + 620) {
+            const u = clamp((r.x - gg.lip) / 620, 0, 1);
+            airArc = Math.sin(u * Math.PI) * gg.apex * .85;
+          }
+          r.y = ground(r.x) + airArc;
+          r.hop = Math.max(0, r.hop - dt);
+          if (airArc === 0 && r.hop <= 0 && Math.sin(s.t * 3 + r.phase) > .94) r.hop = .45;
+        }
+      }
     },
     down(x, y) { const G = geo(NM.w, NM.h); const bi = G.btns.findIndex(b => wkIn(b, x, y));
       if (bi >= 0) { if (s.air) startTrick(['flip', 'spin', 'grab'][bi]); return; }
@@ -22320,7 +23205,11 @@ wgAdd('lodge_slalom', (() => {
     hopNow() { if (!s.air && s.hop <= .25) { s.crash = 0; /* a tap during the crash tumble cancels it into a hop */ s.duck = 0; s.hop = HOP; s.hopT = s.t; Sfx.tone(520, .08, 'triangle', .03, 780); } },
     up() { if (s.sw && !s.sw.done) { if (s.air) startTrick('flip'); else this.hopNow(); } s.sw = null; },
     acc() { const v = NM.v, target = v.jumps * (160 + v.need * 120); const prog = clamp(s.x / s.end, 0, 1); return clamp(Math.min(1, s.score / target) * .6 + prog * .4 - (NM.strikes || 0) * .04, 0, 1); },
-    hud() { return { right: '⭐ ' + s.score }; },
+    hud() {
+      const place = 1 + (s.rivals ? s.rivals.filter(r => r.x > s.x).length : 0);
+      const ord = ['1st', '2nd', '3rd', '4th'][place - 1] || (place + 'th');
+      return { right: '🏆 ' + ord + '/4 · ⭐ ' + s.score };
+    },
     timeUp() { nmEnd(g.acc(), 'Hot cocoa at the lodge'); },
     draw(c, W, H) { const G = geo(W, H), v = NM.v, night = v.night, t = s.t;
       const air = s.air, z = s.zoom, hopY = s.hop > 0 ? Math.sin((1 - s.hop / HOP) * Math.PI) * 70 : 0;
@@ -22411,6 +23300,21 @@ wgAdd('lodge_slalom', (() => {
         const lp = s.pops[0]; nmText(c, live || (lp && lp.t < 2 ? lp.txt : 'Jump ' + Math.min(v.jumps, s.jumpN + (air ? 1 : 0)) + '/' + v.jumps), S.x + S.w / 2, S.y + S.h / 2 + 1, Math.min(13, S.h * .58), live ? (night ? '#3a5a8a' : '#3a5a8a') : '#5a7aa8', 'center'); }
       /* buttons */
       const labs = ['⤴ FLIP', '↻ SPIN', '⤵ GRAB']; G.btns.forEach((b, i) => { c.globalAlpha = air ? 1 : .55; c.fillStyle = ['#f2a33a', '#5aa8e8', '#d86a8a'][i]; rr(c, b.x, b.y, b.w, b.h, 12); c.fill(); c.strokeStyle = 'rgba(60,40,30,.5)'; c.lineWidth = 2; c.stroke(); nmText(c, labs[i], b.x + b.w / 2, b.y + b.h / 2 + 1, Math.min(16, b.h * .38), '#fff', 'center'); c.globalAlpha = 1; });
+      /* rival racing cats on the slope */
+      if (s.rivals) {
+        for (const r of s.rivals) {
+          const rx = X(r.x), ry = Y(r.y + (r.hop > 0 ? Math.sin((r.hop / .45) * Math.PI) * 34 : 0));
+          if (rx < -80 || rx > W + 80) continue;
+          c.save(); c.translate(rx, ry);
+          const ang = -Math.atan(slope(r.x));
+          c.rotate(ang);
+          c.fillStyle = r.col; rr(c, -22 * sc, -4 * sc, 44 * sc, 6 * sc, 3 * sc); c.fill();
+          drawCat(c, 0, -4 * sc, .44 * sc, r.cat, { t: t + r.phase, mood: 'happy', pawUp: 0, tailAmp: .8, noShadow: true });
+          nmPill(c, -13 * sc, -56 * sc, 26 * sc, 15 * sc, r.col, '#ffffff');
+          nmText(c, '#' + r.id, 0, -48.5 * sc, 9 * sc, '#ffffff', 'center');
+          c.restore();
+        }
+      }
       /* snowfall */
       c.fillStyle = 'rgba(255,255,255,.85)'; for (const f of s.fl) { const fy = ((f.y + t * f.v * .1) % 1) * H, fx = ((f.x + Math.sin(t + f.y * 9) * .02) % 1) * W; circ(c, fx, fy, f.r); c.fill(); }
     },
@@ -22563,8 +23467,444 @@ wgAdd('lodge_fish', (() => {
   return g;
 })());
 
+/* ---------- Lodge · Cable-Car Icicle Dodge (replaces Campfire S'mores as lodge_cocoa) ---------- */
+wgAdd('lodge_cocoa', (() => {
+  const VARS = [
+    { name: 'Alpine Morning', d: 0, desc: 'Ride the Lodge #04 cable car to the summit! Slide left and right to dodge falling icicles and catch cocoa thermoses.', goal: 28, sp: 1.0, rate: 1.05, wind: 0, dusk: 0 },
+    { name: 'Icicle Squall', d: 0, desc: 'Mountain gusts blow icicles sideways as they drop. Watch the warning shakes!', goal: 32, sp: 1.15, rate: .85, wind: 42, dusk: 0 },
+    { name: 'Penguin Express', d: 0, desc: 'Lookout penguins spot double icicle drops ahead — weave through the gaps!', goal: 34, sp: 1.2, rate: .78, wind: 18, dbl: 1, dusk: 0 },
+    { name: 'Twilight Gondola', d: 1, desc: 'A crisp alpine dusk run with faster icicles and cozy chalet lights ahead.', goal: 36, sp: 1.28, rate: .72, wind: 28, dbl: 1, dusk: 1 },
+    { name: 'Blizzard Summit', d: 2, desc: 'Heavy mountain squall! Fast icicles, shifting wind, and bonus cocoa drops.', goal: 40, sp: 1.38, rate: .62, wind: 58, dbl: 1, dusk: 0 }
+  ];
+  let s = null;
+
+  function geo(W, H) {
+    const port = W / H < 1.2;
+    const k = port ? clamp(Math.min(W / 360, H / 640), .85, 1.35) : clamp(Math.min(W / 760, H / 420), .75, 1.15);
+    const cableY0 = port ? H * .25 : H * .24;
+    const cableY1 = port ? H * .19 : H * .18;
+    const padH = port ? 68 * k : 48 * k;
+    return { port, W, H, k, cableY0, cableY1, padH, minX: 54 * k, maxX: W - 54 * k };
+  }
+  function cableYAt(G, x) {
+    const u = clamp(x / Math.max(1, G.W), 0, 1);
+    return G.cableY0 + (G.cableY1 - G.cableY0) * u + Math.sin(u * Math.PI) * 14 * G.k;
+  }
+
+  function spawnIcicle(G, forceX) {
+    const x = forceX != null ? forceX : G.minX + Math.random() * (G.maxX - G.minX);
+    const w = (12 + Math.random() * 6) * G.k;
+    const h = (34 + Math.random() * 14) * G.k;
+    s.icicles.push({ x, y: cableYAt(G, x) - 24 * G.k, w, h, warn: .62 / NM.v.sp, fall: false, vy: 0, vx: (NM.v.wind || 0) * (Math.random() < .5 ? -1 : 1) * (.5 + Math.random() * .5), hit: false });
+  }
+  function spawnCocoa(G) {
+    const x = G.minX + 20 + Math.random() * Math.max(40, G.maxX - G.minX - 40);
+    s.cocoas.push({ x, y: 42 * G.k, vy: (68 + Math.random() * 20) * G.k, sway: Math.random() * 6.28, got: false });
+  }
+
+  function drawPenguin(c, x, y, k, t) {
+    c.save(); c.translate(x, y); c.scale(k, k);
+    c.fillStyle = '#263042'; c.beginPath(); c.ellipse(0, -10, 11, 14, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#f5f7fb'; c.beginPath(); c.ellipse(0, -8, 7.5, 11, 0, 0, Math.PI * 2); c.fill();
+    // wings
+    const flap = Math.sin(t * 7) * .25;
+    for (const d of [-1, 1]) { c.save(); c.translate(d * 10, -11); c.rotate(d * (.35 + flap)); c.fillStyle = '#263042'; c.beginPath(); c.ellipse(0, 4, 3.5, 8, 0, 0, Math.PI * 2); c.fill(); c.restore(); }
+    // beak & feet
+    c.fillStyle = '#f09436'; c.beginPath(); c.moveTo(-4, -14); c.lineTo(4, -14); c.lineTo(0, -9); c.closePath(); c.fill();
+    c.fillRect(-7, 2, 5, 3); c.fillRect(2, 2, 5, 3);
+    // eyes
+    c.fillStyle = '#ffffff'; circ(c, -3.5, -17, 2.5); c.fill(); circ(c, 3.5, -17, 2.5); c.fill();
+    c.fillStyle = '#1b1d28'; circ(c, -3.2, -17, 1.3); c.fill(); circ(c, 3.2, -17, 1.3); c.fill();
+    // red earmuffs
+    c.strokeStyle = '#d64545'; c.lineWidth = 2.5; c.beginPath(); c.arc(0, -18, 10, Math.PI, 0); c.stroke();
+    c.fillStyle = '#e85858'; circ(c, -10, -17, 4); c.fill(); circ(c, 10, -17, 4); c.fill();
+    c.restore();
+  }
+
+  function drawChalet(c, x, y, k, t) {
+    c.save(); c.translate(x, y); c.scale(k, k);
+    // chimney + gentle smoke puffs
+    c.fillStyle = '#7d5244'; c.fillRect(18, -56, 12, 22);
+    for (let i = 0; i < 3; i++) {
+      const p = ((t * .7 + i * .33) % 1);
+      c.fillStyle = `rgba(245,248,255,${(1 - p) * .55})`;
+      circ(c, 24 + p * 16, -60 - p * 30, 5 + p * 7); c.fill();
+    }
+    // timber cabin body
+    c.fillStyle = '#9c6844'; rr(c, -36, -34, 72, 34, 4); c.fill();
+    c.strokeStyle = '#5c3a22'; c.lineWidth = 2; c.stroke();
+    // warm windows
+    c.fillStyle = '#f8d888'; rr(c, -24, -24, 16, 14, 2); c.fill(); rr(c, 8, -24, 16, 14, 2); c.fill();
+    c.strokeStyle = '#5c3a22'; c.lineWidth = 1.5; c.strokeRect(-24, -24, 16, 14); c.strokeRect(8, -24, 16, 14);
+    // snow-capped roof
+    c.fillStyle = '#703a32'; c.beginPath(); c.moveTo(-44, -32); c.lineTo(0, -60); c.lineTo(44, -32); c.closePath(); c.fill();
+    c.fillStyle = '#f2f7fc'; c.beginPath(); c.moveTo(-46, -31); c.lineTo(0, -62); c.lineTo(46, -31); c.lineTo(38, -26); c.lineTo(0, -50); c.lineTo(-38, -26); c.closePath(); c.fill();
+    c.restore();
+  }
+
+  function drawGondola(c, x, y, k, t, tilt, hurt) {
+    c.save(); c.translate(x, y); c.rotate(tilt); c.scale(k, k);
+    // pulley hanger arm
+    c.strokeStyle = '#4a5568'; c.lineWidth = 4;
+    c.beginPath(); c.moveTo(0, 0); c.lineTo(0, 26); c.stroke();
+    c.fillStyle = '#d6a442'; circ(c, -10, 0, 5.5); c.fill(); circ(c, 10, 0, 5.5); c.fill();
+    c.strokeStyle = '#3a4252'; c.lineWidth = 2; c.stroke();
+    // red-and-cream roof shield
+    c.fillStyle = '#d64545'; rr(c, -44, 24, 88, 12, 6); c.fill();
+    c.fillStyle = '#f6ecd8'; for (let rx = -34; rx <= 26; rx += 20) c.fillRect(rx, 26, 10, 8);
+    c.strokeStyle = '#5a2222'; c.lineWidth = 2.2; rr(c, -44, 24, 88, 12, 6); c.stroke();
+    // wooden cabin frame + large window
+    c.fillStyle = '#8b5736'; rr(c, -38, 34, 76, 56, 8); c.fill();
+    c.strokeStyle = '#4c2d18'; c.lineWidth = 2.5; c.stroke();
+    c.fillStyle = '#cbe4f4'; rr(c, -31, 40, 62, 30, 5); c.fill();
+    // two beanie cats inside the gondola window!
+    c.save(); c.beginPath(); rr(c, -31, 40, 62, 30, 5); c.clip();
+    drawCat(c, -13, 75, .28, s.cats[0], { t, mood: hurt > 0 ? 'nervous' : 'happy', pawUp: 0, tailAmp: .3, noShadow: true });
+    drawCat(c, 14, 75, .28, s.cats[1], { t: t + 1.2, mood: hurt > 0 ? 'nervous' : 'happy', pawUp: 0, tailAmp: .3, noShadow: true });
+    // tiny knit beanies
+    c.fillStyle = '#d64545'; c.beginPath(); c.arc(-13, 47, 9, Math.PI, 0); c.fill(); circ(c, -13, 38, 2.5); c.fill();
+    c.fillStyle = '#3b82a8'; c.beginPath(); c.arc(14, 47, 9, Math.PI, 0); c.fill(); circ(c, 14, 38, 2.5); c.fill();
+    c.restore();
+    // window frame & LODGE #04 badge
+    c.strokeStyle = '#5c3a22'; c.lineWidth = 2; rr(c, -31, 40, 62, 30, 5); c.stroke();
+    c.fillStyle = '#f6ecd8'; rr(c, -28, 73, 56, 13, 4); c.fill();
+    nmText(c, 'LODGE #04', 0, 79.5, 9, '#5c3a22', 'center');
+    c.restore();
+  }
+
+  const g = {
+    cafe: 'lodge', short: 'Cable Car', icon: '🚡', title: 'Cable-Car Icicle Dodge', wname: 'Cable-Car Icicle Dodge',
+    sub: 'Slide the gondola to dodge icicles and catch cocoa', dur: 55, action: '', go: 'All aboard!', vars: VARS,
+    ticket: 'Cable-Car Icicle Dodge!', done: 'Safe at the mountain lodge!',
+    help: 'Your wooden Lodge #04 cable car glides along the alpine wire! Hold or drag left and right to dodge falling icicles and catch parachuting cocoa thermoses.',
+    help2: 'Watch for shaking icicles with a ! warning before they drop.',
+    init() {
+      const G = geo(NM.w, NM.h);
+      s = {
+        t: 0, dist: 0, goal: NM.v.goal, gx: G.W * .5, vx: 0, tilt: 0, dir: 0, dragX: null,
+        icicles: [], cocoas: [], spawnT: .7, cocoaT: 3.2, cocoaGot: 0, dodged: 0,
+        hurt: 0, inv: 0, fin: 0, cats: wgCats('lodge', 2),
+        snow: Array.from({ length: 32 }, () => ({ x: Math.random() * NM.w, y: Math.random() * NM.h, r: 1.5 + Math.random() * 2.2, v: 36 + Math.random() * 34 }))
+      };
+      NM.msg = 'Slide left or right to dodge falling icicles!';
+    },
+    bg(c, W, H) {
+      const G = geo(W, H), dusk = NM.v && NM.v.dusk;
+      nmGrad(c, 0, 0, W, H, dusk ? [[0, '#3a4668'], [.55, '#6a7294'], [1, '#c4b8c8']] : [[0, '#9dbad4'], [.55, '#c4d8e8'], [1, '#e6eef4']]);
+      // distant muted alpine peaks
+      c.fillStyle = dusk ? '#546080' : '#a8bed0';
+      c.beginPath(); c.moveTo(0, H); c.lineTo(W * .16, H * .44); c.lineTo(W * .34, H * .62); c.lineTo(W * .55, H * .38); c.lineTo(W * .78, H * .56); c.lineTo(W * .94, H * .4); c.lineTo(W, H * .5); c.lineTo(W, H); c.closePath(); c.fill();
+      c.fillStyle = dusk ? '#434f6c' : '#8da8be';
+      c.beginPath(); c.moveTo(0, H); c.lineTo(W * .12, H * .62); c.lineTo(W * .28, H * .52); c.lineTo(W * .48, H * .72); c.lineTo(W * .72, H * .55); c.lineTo(W, H * .68); c.lineTo(W, H); c.closePath(); c.fill();
+      // snow ground slope
+      c.fillStyle = dusk ? '#cfd8e6' : '#eef4f8';
+      c.beginPath(); c.moveTo(0, H * .82); c.quadraticCurveTo(W * .5, H * .76, W, H * .8); c.lineTo(W, H); c.lineTo(0, H); c.closePath(); c.fill();
+    },
+    tick(dt) {
+      const G = geo(NM.w, NM.h), v = NM.v;
+      s.t += dt; s.hurt = Math.max(0, s.hurt - dt); s.inv = Math.max(0, s.inv - dt);
+      if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'Safe at the lodge with hot cocoa!'); return; }
+      s.dist += dt * v.sp;
+      if (s.dist >= s.goal) { s.fin = .55; Sfx.tone(660, .14, 'triangle', .05, 990); return; }
+
+      // gondola movement (smooth drag or left/right hold)
+      const speed = 340 * G.k;
+      if (s.dragX != null) {
+        const dx = clamp(s.dragX, G.minX, G.maxX) - s.gx;
+        s.vx = clamp(dx * 8, -speed, speed);
+      } else {
+        const targetV = s.dir * speed;
+        s.vx += (targetV - s.vx) * Math.min(1, dt * 12);
+      }
+      s.gx = clamp(s.gx + s.vx * dt, G.minX, G.maxX);
+      s.tilt += (clamp(-s.vx / (speed * 4.5), -.18, .18) - s.tilt) * Math.min(1, dt * 10);
+
+      // spawn icicles & cocoa
+      s.spawnT -= dt;
+      if (s.spawnT <= 0) {
+        s.spawnT = v.rate * (.78 + Math.random() * .42);
+        spawnIcicle(G);
+        if (v.dbl && Math.random() < .35) {
+          const x2 = clamp(s.gx + (Math.random() < .5 ? -1 : 1) * (50 + Math.random() * 80) * G.k, G.minX, G.maxX);
+          spawnIcicle(G, x2);
+        }
+      }
+      s.cocoaT -= dt;
+      if (s.cocoaT <= 0) { s.cocoaT = 4.2 + Math.random() * 2.4; spawnCocoa(G); }
+
+      const gy = cableYAt(G, s.gx) + 52 * G.k;
+      for (const ic of s.icicles) {
+        if (!ic.fall) {
+          ic.warn -= dt;
+          if (ic.warn <= 0) { ic.fall = true; ic.vy = 110 * G.k * v.sp; Sfx.tone(720, .05, 'sine', .02, 420); }
+        } else {
+          ic.vy += 420 * G.k * dt;
+          ic.y += ic.vy * dt;
+          ic.x += ic.vx * dt;
+          if (!ic.hit && s.inv <= 0 && Math.abs(ic.x - s.gx) < 38 * G.k && Math.abs(ic.y - gy) < 34 * G.k) {
+            ic.hit = true; s.hurt = .55; s.inv = 1.15;
+            nmBurst(ic.x, ic.y, ['#d6eefc', '#ffffff'], 8);
+            if (wkStrike(s.gx, gy - 20)) return;
+          }
+          if (ic.y > NM.h + 40 && !ic.hit) { ic.hit = true; s.dodged++; }
+        }
+      }
+      s.icicles = s.icicles.filter(ic => ic.y < NM.h + 60 && !(ic.hit && ic.y < NM.h));
+
+      for (const co of s.cocoas) {
+        co.y += co.vy * dt;
+        co.x += Math.sin(s.t * 3 + co.sway) * 26 * G.k * dt;
+        if (!co.got && Math.abs(co.x - s.gx) < 42 * G.k && Math.abs(co.y - gy) < 40 * G.k) {
+          co.got = true; s.cocoaGot++;
+          Sfx.tone(780, .1, 'triangle', .05, 1080);
+          nmBurst(co.x, co.y, ['#f8d888', '#d64545', '#ffffff'], 7);
+          nmPop(co.x, co.y - 24, '+Cocoa! ☕', '#ffe27a');
+        }
+      }
+      s.cocoas = s.cocoas.filter(co => !co.got && co.y < NM.h + 40);
+
+      for (const fl of s.snow) {
+        fl.y += fl.v * dt; fl.x += (v.wind ? v.wind * .35 : -10) * dt;
+        if (fl.y > NM.h) { fl.y = -6; fl.x = Math.random() * NM.w; }
+        if (fl.x < -6) fl.x = NM.w + 4; if (fl.x > NM.w + 6) fl.x = -4;
+      }
+    },
+    down(x, y) {
+      if (s.fin > 0) return;
+      const G = geo(NM.w, NM.h);
+      if (y > G.H - G.padH - 12) { s.dir = x < G.W / 2 ? -1 : 1; s.dragX = null; }
+      else { s.dragX = x; s.dir = 0; }
+    },
+    move(x, y) { if (s.dragX != null) s.dragX = x; },
+    up() { s.dir = 0; s.dragX = null; },
+    acc() {
+      const prog = clamp(s.dist / (s.goal || 1), 0, 1);
+      const bonus = Math.min(.2, s.cocoaGot * .06);
+      return clamp(prog * .85 + bonus - (NM.strikes || 0) * .15, 0, 1);
+    },
+    hud() { return { right: '☕ ' + s.cocoaGot + ' · ' + Math.round(clamp(s.dist / s.goal, 0, 1) * 100) + '%' }; },
+    timeUp() { nmEnd(g.acc(), 'Arrived at the summit!'); },
+    draw(c, W, H) {
+      const G = geo(W, H), k = G.k, t = s.t;
+      // support tower T-1 on left + lookout penguin + chalet on right
+      const t1x = W * .11, t1y = cableYAt(G, t1x);
+      c.strokeStyle = '#5a6678'; c.lineWidth = 5 * k;
+      c.beginPath(); c.moveTo(t1x - 16 * k, H * .84); c.lineTo(t1x - 4 * k, t1y); c.moveTo(t1x + 16 * k, H * .84); c.lineTo(t1x + 4 * k, t1y); c.moveTo(t1x - 18 * k, t1y + 4 * k); c.lineTo(t1x + 18 * k, t1y + 4 * k); c.stroke();
+      c.fillStyle = '#3a4252'; rr(c, t1x - 14 * k, t1y + 16 * k, 28 * k, 15 * k, 4); c.fill();
+      nmText(c, 'T-1', t1x, t1y + 23.5 * k, 9 * k, '#f2f7fc', 'center');
+      drawPenguin(c, t1x + 2 * k, t1y - 2 * k, k * .82, t);
+
+      drawChalet(c, W * .87, H * .81, k * .9, t);
+
+      // cable wire
+      c.strokeStyle = '#364050'; c.lineWidth = 3.2 * k;
+      c.beginPath(); c.moveTo(0, G.cableY0); c.quadraticCurveTo(W * .5, (G.cableY0 + G.cableY1) / 2 + 14 * k, W, G.cableY1); c.stroke();
+
+      // progress pill at top center
+      const bw = G.port ? W * .56 : 210 * k, bx = W / 2 - bw / 2, by = G.port ? 38 : 8;
+      nmPill(c, bx, by, bw, 18, 'rgba(38,48,66,.78)', '#eef4f8');
+      rr(c, bx + 2, by + 2, Math.max(8, (bw - 4) * clamp(s.dist / s.goal, 0, 1)), 14, 7); c.fillStyle = '#5fb8e0'; c.fill();
+      nmText(c, 'SUMMIT LODGE 🏔️', bx + bw / 2, by + 9.5, 9.5, '#ffffff', 'center');
+
+      // parachuting cocoa thermoses
+      for (const co of s.cocoas) {
+        c.save(); c.translate(co.x, co.y); c.scale(k, k);
+        c.fillStyle = '#e85858'; c.beginPath(); c.arc(0, -18, 16, Math.PI, 0); c.closePath(); c.fill();
+        c.strokeStyle = '#5a2222'; c.lineWidth = 1.5; c.stroke();
+        c.strokeStyle = '#f6ecd8'; c.lineWidth = 1.2;
+        c.beginPath(); c.moveTo(-14, -18); c.lineTo(-4, -2); c.moveTo(14, -18); c.lineTo(4, -2); c.stroke();
+        c.fillStyle = '#d64545'; rr(c, -6, -4, 12, 18, 3); c.fill();
+        c.fillStyle = '#f6ecd8'; c.fillRect(-6, 1, 12, 6);
+        c.fillStyle = '#4a5568'; rr(c, -5, -8, 10, 5, 2); c.fill();
+        c.restore();
+      }
+
+      // icicles with ! shaking telegraph
+      for (const ic of s.icicles) {
+        const shake = !ic.fall ? Math.sin(t * 48) * 3.5 * k : 0;
+        const ix = ic.x + shake;
+        if (!ic.fall) {
+          // subtle drop line telegraph
+          c.strokeStyle = 'rgba(214,69,69,.32)'; c.lineWidth = 2; c.setLineDash([5, 5]);
+          c.beginPath(); c.moveTo(ix, ic.y + ic.h); c.lineTo(ix, H * .78); c.stroke(); c.setLineDash([]);
+          nmPill(c, ix - 11 * k, ic.y - 22 * k, 22 * k, 18 * k, '#d64545', '#ffffff');
+          nmText(c, '!', ix, ic.y - 13 * k, 11 * k, '#ffffff', 'center');
+        }
+        c.fillStyle = '#d8f0fc'; c.strokeStyle = '#4f8db8'; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(ix - ic.w / 2, ic.y); c.lineTo(ix + ic.w / 2, ic.y); c.lineTo(ix, ic.y + ic.h); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = '#ffffff';
+        c.beginPath(); c.moveTo(ix - ic.w * .2, ic.y + 3); c.lineTo(ix, ic.y + 3); c.lineTo(ix - 1, ic.y + ic.h * .65); c.closePath(); c.fill();
+      }
+
+      // gondola
+      if (s.inv <= 0 || Math.floor(t * 14) % 2) {
+        drawGondola(c, s.gx, cableYAt(G, s.gx), k, t, s.tilt, s.hurt);
+      }
+
+      // snow particles
+      c.fillStyle = 'rgba(255,255,255,.75)';
+      for (const fl of s.snow) { circ(c, fl.x, fl.y, fl.r); c.fill(); }
+
+      // bottom slide pads
+      const py = H - G.padH - 6, pw = G.port ? W / 2 - 14 : Math.min(W * .22, 160);
+      for (const [x0, lab, on] of [[10, '◀ LEFT', s.dir < 0], [W - pw - 10, 'RIGHT ▶', s.dir > 0]]) {
+        c.fillStyle = on ? 'rgba(59,130,168,.88)' : 'rgba(38,48,66,.58)';
+        c.strokeStyle = '#ffffff'; c.lineWidth = 2;
+        rr(c, x0, py, pw, G.padH, 12); c.fill(); c.stroke();
+        nmText(c, lab, x0 + pw / 2, py + G.padH / 2, 15 * Math.min(1.1, k), '#ffffff', 'center');
+      }
+    },
+    plan(win) {
+      if (!s || s.fin > 0) return wkF(.1);
+      const G = geo(NM.w, NM.h);
+      if (!win) return wkF(.5);
+      const danger = s.icicles.find(ic => Math.abs(ic.x - s.gx) < 55 * G.k);
+      if (danger) {
+        const tx = danger.x < G.W / 2 ? clamp(danger.x + 95 * G.k, G.minX, G.maxX) : clamp(danger.x - 95 * G.k, G.minX, G.maxX);
+        return wkTap(tx, G.H * .5, 80);
+      }
+      return wkF(.2);
+    },
+    state() { return { dist: Math.round(s.dist), goal: s.goal, cocoa: s.cocoaGot, dodged: s.dodged }; }
+  };
+  return g;
+})());
+
+/* ---------- Egypt · Hieroglyph Order upgrade (16 authentic Egyptian cat hieroglyphs + 10-12 tile options & longer scrolls, preserving original art/characters) ---------- */
+(function () {
+  // Authentic Egyptian carved cat-themed hieroglyphs for all 16 glyph indices (0..15)
+  nmHiero = function nmHiero(c, k, x, y, sz, col, col2) {
+    c.save();
+    c.translate(x, y);
+    c.scale(sz / 22, sz / 22);
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    c.strokeStyle = col;
+    c.fillStyle = col;
+    c.lineWidth = 2.1;
+    const f2 = col2 || '#f6e7c4';
+    const catHead = (hx, hy, r) => {
+      c.beginPath(); c.arc(hx, hy, r, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.moveTo(hx - r * .85, hy - r * .35); c.lineTo(hx - r * .95, hy - r * 1.6); c.lineTo(hx - r * .1, hy - r * .85); c.closePath(); c.fill();
+      c.beginPath(); c.moveTo(hx + r * .85, hy - r * .35); c.lineTo(hx + r * .95, hy - r * 1.6); c.lineTo(hx + r * .1, hy - r * .85); c.closePath(); c.fill();
+      c.fillStyle = f2;
+      c.beginPath(); c.arc(hx - r * .35, hy - r * .1, r * .22, 0, Math.PI * 2); c.arc(hx + r * .35, hy - r * .1, r * .22, 0, Math.PI * 2); c.fill();
+      c.fillStyle = col;
+    };
+    const m = ((k % 16) + 16) % 16;
+    if (m === 0) {
+      // 0: Bastet seated sacred cat profile
+      c.beginPath(); c.moveTo(-8, 12); c.lineTo(8, 12); c.stroke();
+      c.beginPath(); c.ellipse(-1, 4, 5.5, 8, .12, 0, Math.PI * 2); c.fill();
+      catHead(1, -6, 4.5);
+      c.beginPath(); c.moveTo(-6, 10); c.quadraticCurveTo(-13, 6, -10, -2); c.stroke();
+    } else if (m === 1) {
+      // 1: Eye of Horus (Wedjat) with feline slit pupil & cat ears
+      c.beginPath(); c.moveTo(-11, -3); c.quadraticCurveTo(0, -11, 11, -3); c.quadraticCurveTo(0, 4, -11, -3); c.stroke();
+      c.beginPath(); c.ellipse(0, -3, 2.2, 4.2, 0, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.moveTo(-11, -6); c.lineTo(-13, -12); c.lineTo(-7, -8); c.stroke();
+      c.beginPath(); c.moveTo(0, 2); c.lineTo(-2, 10); c.moveTo(4, 1); c.quadraticCurveTo(10, 8, 6, 11); c.stroke();
+    } else if (m === 2) {
+      // 2: Cat-Eared Ankh (Key of Life)
+      c.beginPath(); c.ellipse(0, -6, 4.8, 5.5, 0, 0, Math.PI * 2); c.stroke();
+      c.beginPath(); c.moveTo(-4, -10); c.lineTo(-6, -15); c.lineTo(-1, -11); c.moveTo(4, -10); c.lineTo(6, -15); c.lineTo(1, -11); c.stroke();
+      c.beginPath(); c.moveTo(-8, 1); c.lineTo(8, 1); c.moveTo(0, -1); c.lineTo(0, 12); c.stroke();
+    } else if (m === 3) {
+      // 3: Sacred Cat Scarab Beetle holding solar disc
+      c.beginPath(); c.ellipse(0, 3, 6.5, 8, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = f2; c.beginPath(); c.moveTo(0, -5); c.lineTo(0, 11); c.stroke(); c.fillStyle = col;
+      catHead(0, -7.5, 3.6);
+      for (const d of [-1, 1]) { c.beginPath(); c.moveTo(d * 6, 0); c.lineTo(d * 11, -3); c.moveTo(d * 6, 4); c.lineTo(d * 12, 5); c.moveTo(d * 5, 8); c.lineTo(d * 10, 11); c.stroke(); }
+    } else if (m === 4) {
+      // 4: Winged Solar Cat Disc
+      catHead(0, 0, 4.6);
+      for (const d of [-1, 1]) {
+        c.beginPath(); c.moveTo(d * 5, -2); c.quadraticCurveTo(d * 12, -8, d * 14, -1); c.lineTo(d * 11, 3); c.lineTo(d * 5, 2); c.closePath(); c.fill();
+      }
+      c.beginPath(); c.moveTo(-5, 8); c.lineTo(5, 8); c.stroke();
+    } else if (m === 5) {
+      // 5: Pharaoh Cat Nemes Headdress
+      c.beginPath(); c.moveTo(-11, 10); c.lineTo(-9, -7); c.quadraticCurveTo(0, -13, 9, -7); c.lineTo(11, 10); c.lineTo(5, 10); c.lineTo(5, 2); c.lineTo(-5, 2); c.lineTo(-5, 10); c.closePath(); c.fill();
+      c.fillStyle = f2; c.beginPath(); c.arc(0, -2, 4.5, 0, Math.PI * 2); c.fill();
+      c.fillStyle = col;
+      c.beginPath(); c.moveTo(-4, -5); c.lineTo(-6, -12); c.lineTo(-1, -7); c.moveTo(4, -5); c.lineTo(6, -12); c.lineTo(1, -7); c.fill();
+      c.beginPath(); c.arc(-1.8, -2.5, 1, 0, Math.PI * 2); c.arc(1.8, -2.5, 1, 0, Math.PI * 2); c.fill();
+    } else if (m === 6) {
+      // 6: Bastet Cat Sistrum (temple rattle)
+      c.beginPath(); c.moveTo(0, 13); c.lineTo(0, 3); c.stroke();
+      c.beginPath(); c.moveTo(-7, 3); c.lineTo(-7, -7); c.arc(0, -7, 7, Math.PI, 0); c.lineTo(7, 3); c.closePath(); c.stroke();
+      c.beginPath(); c.moveTo(-7, -4); c.lineTo(7, -4); c.moveTo(-7, 0); c.lineTo(7, 0); c.stroke();
+      catHead(0, -9.5, 3.2);
+    } else if (m === 7) {
+      // 7: Recumbent Cat Sphinx on plinth
+      c.beginPath(); c.moveTo(-12, 10); c.lineTo(12, 10); c.stroke();
+      c.beginPath(); c.moveTo(-10, 9); c.lineTo(10, 9); c.lineTo(10, 5); c.lineTo(2, 5); c.lineTo(0, 0); c.lineTo(-9, 1); c.closePath(); c.fill();
+      catHead(4, -4, 4.2);
+    } else if (m === 8) {
+      // 8: Sacred Nile Lotus with Cat Ears
+      c.beginPath(); c.moveTo(0, 12); c.lineTo(0, 3); c.stroke();
+      c.beginPath(); c.moveTo(0, 4); c.quadraticCurveTo(-11, 2, -10, -7); c.quadraticCurveTo(-3, -4, 0, 4); c.fill();
+      c.beginPath(); c.moveTo(0, 4); c.quadraticCurveTo(11, 2, 10, -7); c.quadraticCurveTo(3, -4, 0, 4); c.fill();
+      catHead(0, -5, 4);
+    } else if (m === 9) {
+      // 9: Cat Canopic Jar (Bastet Lid)
+      c.beginPath(); c.moveTo(-6, 12); c.lineTo(6, 12); c.lineTo(8, -1); c.lineTo(-8, -1); c.closePath(); c.fill();
+      c.fillStyle = f2; c.fillRect(-5, 3, 10, 2); c.fillRect(-4, 7, 8, 2); c.fillStyle = col;
+      catHead(0, -6.5, 4.5);
+    } else if (m === 10) {
+      // 10: Cat Pyramid & Sun
+      c.beginPath(); c.moveTo(-12, 10); c.lineTo(0, -8); c.lineTo(12, 10); c.closePath(); c.fill();
+      c.fillStyle = f2; c.beginPath(); c.moveTo(0, -8); c.lineTo(4, 10); c.stroke(); c.fillStyle = col;
+      catHead(0, -10, 3.3);
+    } else if (m === 11) {
+      // 11: Royal Cat Crook & Flail
+      c.beginPath(); c.moveTo(-7, 11); c.lineTo(4, -8); c.arc(7, -8, 3, Math.PI, 0); c.stroke();
+      c.beginPath(); c.moveTo(7, 11); c.lineTo(-5, -6); c.stroke();
+      catHead(-6, -8, 3.2);
+    } else if (m === 12) {
+      // 12: Cat-Eared Solar Barque (Nile Boat)
+      c.beginPath(); c.moveTo(-12, 2); c.quadraticCurveTo(0, 11, 12, 2); c.lineTo(10, 7); c.quadraticCurveTo(0, 13, -10, 7); c.closePath(); c.fill();
+      catHead(0, -3.5, 4.4);
+    } else if (m === 13) {
+      // 13: Sacred Cat Cobra (Uraeus)
+      c.beginPath(); c.moveTo(-8, 11); c.quadraticCurveTo(8, 11, 4, 3); c.quadraticCurveTo(-4, -2, 2, -6); c.stroke();
+      catHead(2, -7.5, 3.8);
+    } else if (m === 14) {
+      // 14: Feather of Ma'at with Cat Paw Print
+      c.beginPath(); c.moveTo(-2, 12); c.quadraticCurveTo(-6, -2, 3, -11); c.quadraticCurveTo(9, -6, 4, 4); c.quadraticCurveTo(2, 9, -2, 12); c.fill();
+      c.fillStyle = f2; c.beginPath(); c.arc(1, -2, 2.5, 0, Math.PI * 2); c.arc(-1, -6, 1.1, 0, Math.PI * 2); c.arc(2.5, -6.5, 1.1, 0, Math.PI * 2); c.fill();
+      c.fillStyle = col;
+    } else {
+      // 15: Royal Cat Cartouche
+      c.beginPath(); rr(c, -8, -12, 16, 22, 7); c.stroke();
+      c.beginPath(); c.moveTo(-10, 11); c.lineTo(10, 11); c.stroke();
+      catHead(0, -3, 4.2);
+      c.beginPath(); c.moveTo(-4, 5); c.lineTo(4, 5); c.stroke();
+    }
+    c.restore();
+  };
+
+  // Upgrade NG.egypt variations to offer more options (10-12 stone tiles) & richer challenge while preserving 100% original art/characters
+  if (typeof NG !== "undefined" && NG.egypt && Array.isArray(NG.egypt.vars)) {
+    const INF = Infinity;
+    const ALL10 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+    const ALL12 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+    const ROY12 = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+    const NEW_VARS = [
+      { name: 'Classic Scroll', d: 0, desc: 'Tap the carved cat hieroglyphs in the order shown on the papyrus scroll.', rows: [5, 5], syms: ALL10, len: 4, show: [INF, 3.6, 2.8] },
+      { name: 'Royal Cat Glyphs', d: 0, desc: 'Twelve sacred cat hieroglyphs: Bastet, Sphinx, Cat Ankh, Scarab, and more!', rows: [4, 4, 4], syms: ROY12, len: 4, show: [INF, 3.6, 2.8] },
+      { name: 'Pyramid Hall', d: 1, desc: 'Ten mixed cat symbols stacked in a pyramid. Same order, trickier scan!', rows: [2, 3, 5], syms: 10, len: 4, show: [INF, 3.4, 2.6] },
+      { name: 'Reverse Scroll', d: 1, desc: 'Backwards! Start at the RIGHT end of the scroll and tap toward the left.', rows: [4, 4, 4], syms: ALL12, len: 4, rev: true, show: [INF, 3.8, 3.0] },
+      { name: 'Mirror Scroll', d: 2, desc: 'The scroll is a mirror image across 12 stone tablets. Match left to right!', rows: [4, 4, 4], syms: 12, len: 4, mirror: true, show: [INF, 3.6, 2.8] },
+      { name: 'Shuffle Shrine', d: 3, desc: 'The scroll hides, then all 10 stone tiles SHUFFLE. Remember the cat glyphs!', rows: [5, 5], syms: 10, len: 4, shuffle: true, show: [3.2, 2.8, 2.4] },
+      { name: 'Grand Cat Temple', d: 4, desc: 'Twelve carved cat glyphs and 5-symbol royal scrolls! Take a deep breath.', rows: [4, 4, 4], syms: 12, len: 5, show: [INF, 4.0, 3.2] }
+    ];
+    NG.egypt.vars.splice(0, NG.egypt.vars.length, ...NEW_VARS);
+  }
+})();
+
 /* ---------- Global rule: 3 wrong inputs = out (right/wrong-input games) ---------- */
-const STRIKE_IDS = ['egypt', 'diner', 'forest', 'tokyo', 'lodge_cocoa', 'home_bird', 'home_boxfort', 'home_bath', 'beach_dive', 'tokyo_origami', 'tokyo_train', 'forest_owl', 'forest_acorn', 'forest_leaf', 'forest_river', 'egypt_sphinx', 'neon_taxi', 'space_star', 'diner_burger', 'paris_mime', 'tokyo_lantern', 'paris_paint', 'lodge_slalom', 'lodge_fish', 'paris_eiffel'];
+const STRIKE_IDS = ['egypt', 'diner', 'forest', 'tokyo', 'lodge_cocoa', 'beach_shell', 'neon_wires', 'home_bird', 'home_boxfort', 'home_bath', 'beach_dive', 'tokyo_origami', 'tokyo_train', 'forest_owl', 'forest_acorn', 'forest_leaf', 'forest_river', 'egypt_sphinx', 'neon_taxi', 'space_star', 'diner_burger', 'paris_mime', 'tokyo_lantern', 'paris_paint', 'lodge_slalom', 'lodge_fish', 'paris_eiffel'];
 function wkStrike(x, y) {
   if (!NM.active || NM.phase !== 'play' || !NM.g || !NM.g.strikes) return false;
   NM.strikes = (NM.strikes || 0) + 1; NM.strikeAt = NM.age;
