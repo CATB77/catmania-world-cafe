@@ -20316,7 +20316,7 @@ wgAdd('neon_drone', (() => {
       s.catX = G.catX;
       s.t += dt;
       if (s.inv > 0) s.inv = Math.max(0, s.inv - dt);
-      if (s.duck > 0) s.duck = Math.max(0, s.duck - dt);
+      if (s.holdDuck) s.duck = Math.max(s.duck, .18); else if (s.duck > 0) s.duck = Math.max(0, s.duck - dt);
       for (const p of s.sparks) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; }
       s.sparks = s.sparks.filter(p => p.t < .42);
       for (const p of s.pops) { p.t += dt; p.y -= 28 * dt; }
@@ -20543,27 +20543,29 @@ wgAdd('neon_drone', (() => {
       wkBtn(c, G.jumpBtn, '▲ JUMP', '#3cc2d8', { on: s.y < -10 });
     },
     down(x, y) {
+      if (!s) return;
       const G = geo(NM.w, NM.h);
+      const hit = (b) => x >= b.x - 10 && x <= b.x + b.w + 10 && y >= b.y - 10 && y <= b.y + b.h + 10;
       s.sw = { x, y };
-      if (wkHit(G.duckBtn, x, y)) { doDuck(true); return; }
-      if (wkHit(G.jumpBtn, x, y)) { doJump(); return; }
-      if (x < NM.w * .36 && y > G.by - 20) doDuck(true);
+      if (hit(G.duckBtn)) { s.holdDuck = true; doDuck(true); return; }
+      if (hit(G.jumpBtn)) { doJump(); return; }
+      if (x < NM.w * .36 && y > G.by - 24) { s.holdDuck = true; doDuck(true); }
       else doJump();
     },
     move(x, y) {
       if (!s || !s.sw) return;
       const dy = y - s.sw.y;
-      if (dy > 28) { doDuck(true); s.sw = null; }
-      else if (dy < -28) { doJump(); s.sw = null; }
+      if (dy > 24) { doDuck(true); s.sw = null; }
+      else if (dy < -24) { doJump(); s.sw = null; }
     },
-    up() { s && (s.sw = null); },
+    up() { if (s) { s.sw = null; s.holdDuck = false; } },
     key(k) {
       if (k === ' ' || k === 'ArrowUp' || k === 'w' || k === 'W') doJump();
       if (k === 'ArrowDown' || k === 's' || k === 'S') doDuck(true);
     },
     acc() { return clamp((s.wx / NM.v.dist) * .75 + Math.min(.25, s.cellsGot * .02), 0, 1); },
     timeUp() { nmEnd(g.acc(), 'Time up!'); },
-    state() { return { wx: Math.round(s.wx), dist: NM.v.dist, cells: s.cellsGot, score: s.score }; }
+    state() { return { wx: Math.round(s.wx), y: Math.round(s.y), duck: +s.duck.toFixed(2), dist: NM.v.dist, cells: s.cellsGot, score: s.score }; }
   };
   return g;
 })());
