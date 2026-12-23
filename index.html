@@ -778,7 +778,7 @@ body.vPortrait #mgSong{font-size:13px;max-width:70%}
     <div id="moSparks"></div>
   </div>
 
-  <div id="title" class="overlay">
+  <div id="title" class="overlay hidden">
     <div class="card">
       <canvas id="titleArt"></canvas>
       <h1>Meowcha Cat Cafe</h1>
@@ -14871,7 +14871,7 @@ body.mob #picker .pk canvas{height:120px!important}
   }
   const showTitleRaw = showTitle;
   /* any return to the title goes to step 1: Choose Barista + Wardrobe (but not while the opening title screen is still up) */
-  showTitle = function () { if (typeof CCTitle !== 'undefined' && (CCTitle.active || CCTitle.pending)) { MF.deferred = true; return showTitleRaw(); } showBarista(); };
+  showTitle = function () { if (typeof CCTitle !== 'undefined' && (CCTitle.active || CCTitle.pending)) { MF.deferred = true; return; } showBarista(); };
   setInterval(() => { if (MF.deferred && MF.step !== 'barista' && MF.step !== 'menu' && typeof CCTitle !== 'undefined' && !CCTitle.active && !CCTitle.pending && !CCTitle.leaving) { MF.deferred = false; if (G.state === 'title' || G.state === 'picker') showBarista(); } }, 300);
   const conf0 = confirmPicker;
   confirmPicker = function () {
