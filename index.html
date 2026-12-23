@@ -20384,7 +20384,8 @@ wgAdd('neon_drone', (() => {
         pop(G.catX, G.roofY - 68, '🏁 ROOFTOP CLEAR!', '#ffe27a');
       }
     },
-    draw(c, W, H, t) {
+    draw(c, W, H) {
+      const t = s.t;
       const G = geo(W, H), k = G.k, v = NM.v, ry = G.roofY;
       // Muted cyber-twilight sky (no glow filters / no shadowBlur)
       nmGrad(c, 0, 0, W, H, v.dusk ? [[0, '#36274a'], [.55, '#683f66'], [1, '#b86c74']] : [[0, '#1e1b38'], [.6, '#2f2954'], [1, '#4c3866']]);
