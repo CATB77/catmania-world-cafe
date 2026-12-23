@@ -19960,59 +19960,926 @@ wgAdd('egypt_scarab', (() => {
   return g;
 })());
 
-/* ---------- Egypt · Sphinx Riddle ---------- */
+/* ---------- Egypt · Pyramid Maze (replaces Sphinx Riddle as egypt_sphinx) ---------- */
 wgAdd('egypt_sphinx', (() => {
-  const PAL = ['#c8501a', '#2a6ab0', '#3a8a4a', '#8a3aa0'];
+  const INK = '#452e1e';
+
+  // Legend: #=wall, B=brazier wall, .=floor, S=start, E=exit, P=spikes, D=dart statue, R=boulder, C=crumble tile, T=Pharaoh treasure, G=scarab
   const VARS = [
-    { name: 'Repeating Riddles', d: 0, desc: 'The sphinx shows a row of symbols that repeats. Tap the symbol that comes next!', kinds: ['rep'], rt: 12, R: 6 },
-    { name: 'Counting Riddles', d: 0, desc: 'The number of symbols grows or shrinks each step. How many come next?', kinds: ['count', 'rep'], rt: 12, R: 6 },
-    { name: 'Mirror Riddles', d: 0, desc: 'The row reflects like water in the Nile. Finish the mirror!', kinds: ['mirror', 'rep'], rt: 12, R: 6 },
-    { name: 'Shape & Colour', d: 0, desc: 'The shapes and the colours follow two different patterns. Get both right!', kinds: ['combo', 'rep'], rt: 14, R: 6 },
-    { name: 'Riddle Rush', d: 0, desc: 'Every kind of riddle, with less time to think!', kinds: ['rep', 'count', 'mirror', 'combo'], rt: 7, R: 6 }
+    {
+      name: 'Sunlit Chambers', d: 0, dur: 75, spikeRate: 1.0, dartGap: 2.9, bSpd: 1.9,
+      desc: 'Guide your Egypt cat through the stepped pyramid maze to the temple EXIT! Dodge spike grates and dart statues, and grab the hidden Pharaoh\'s Treasure!',
+      map: [
+        '###########',
+        '#S..#G...T#',
+        '#.#.#.###.#',
+        '#.#P..#...#',
+        '#.#B#.#.#B#',
+        '#..D...P.G#',
+        '###.###.#.#',
+        '#G..#P..#.#',
+        '#.B##.#P#.#',
+        '#.....#...E',
+        '###########'
+      ]
+    },
+    {
+      name: 'Boulder Halls', d: 0, dur: 75, spikeRate: 1.1, dartGap: 2.6, bSpd: 2.3,
+      desc: 'Carved sandstone boulders patrol the wide temple halls! Time your dashes past alcoves and snatch the golden scarabs and treasure chest!',
+      map: [
+        '###########',
+        '#S..#..G.T#',
+        '#.###.###.#',
+        '#...R...#.#',
+        '###B###.#B#',
+        '#G.P..D...#',
+        '#.#.###.#.#',
+        '#.#..R..#.#',
+        '#.B####P#.#',
+        '#.....#G..E',
+        '###########'
+      ]
+    },
+    {
+      name: 'Scorpion Labyrinth', d: 1, dur: 80, spikeRate: 1.2, dartGap: 2.35, bSpd: 2.5,
+      desc: 'A bigger 13x13 pyramid labyrinth with twin dart statues, a rolling boulder, and a deep royal vault!',
+      map: [
+        '#############',
+        '#S..#G....#T#',
+        '#.#.#.###.#.#',
+        '#.#P..#...#.#',
+        '#.#B###.#B#.#',
+        '#..D....R...#',
+        '###.###.###.#',
+        '#G..#P..#...#',
+        '#.#.#.###.#.#',
+        '#.#...D...#G#',
+        '#.B####.#B#.#',
+        '#.......#P..E',
+        '#############'
+      ]
+    },
+    {
+      name: 'Crumbling Crypt', d: 1, dur: 80, spikeRate: 1.28, dartGap: 2.15, bSpd: 2.6,
+      desc: 'Ancient flagstones crack and drop away right behind your paws! Keep moving across crumbling tiles while dodging darts and spikes!',
+      map: [
+        '#############',
+        '#S.C#..G..#T#',
+        '#.#.#.###.#.#',
+        '#.#P.C#C..#.#',
+        '#.#B###.#B#.#',
+        '#..D..C.R..C#',
+        '###.###.###.#',
+        '#G.C#P..#C..#',
+        '#.#.#.###.#.#',
+        '#.#C..D..C#G#',
+        '#.B####.#B#.#',
+        '#..C....#P..E',
+        '#############'
+      ]
+    },
+    {
+      name: "Pharaoh's Grand Tomb", d: 2, dur: 90, spikeRate: 1.38, dartGap: 1.95, bSpd: 2.9,
+      desc: 'Boss pyramid! Twin rolling boulders, rapid dart statues, crumbling flagstones, and a heavily guarded Pharaoh\'s treasure chamber!',
+      map: [
+        '#############',
+        '#S.C#G....#T#',
+        '#.#.#.###.#P#',
+        '#...R..C#...#',
+        '#.#B###.#B#.#',
+        '#..D..P.C.D.#',
+        '###.###.###.#',
+        '#G.C#..R..#.#',
+        '#.#.#.###.#.#',
+        '#.#P..C..P#G#',
+        '#.B####.#B#.#',
+        '#..C..P.#C..E',
+        '#############'
+      ]
+    }
   ];
+
   let s = null;
-  const eq = (a, b) => a.k === b.k && a.col === b.col && a.n === b.n;
-  function riddle() { const v = NM.v, kind = v.kinds[s.rd % v.kinds.length === 0 && s.rd ? Math.floor(Math.random() * v.kinds.length) : s.rd % v.kinds.length], sy = nmShuffle(Array.from({ length: 15 }, (_, i) => i)), col = PAL[Math.floor(Math.random() * 4)]; let seq = [], ans, wrong = [];
-    const T = (k, c = col, n = 1) => ({ k, col: c, n });
-    if (kind === 'rep') { const mot = ['AB', 'ABC', 'AAB', 'ABB', 'ABCD'][Math.floor(Math.random() * 5)], m = [...mot].map(ch => sy[ch.charCodeAt(0) - 65]), L = mot.length * 2 + Math.floor(Math.random() * mot.length); for (let i = 0; i < L; i++) seq.push(T(m[i % m.length])); ans = T(m[L % m.length]); wrong = [sy[4], sy[5], ...m].filter(k => k !== ans.k).slice(0, 3).map(k => T(k)); }
-    else if (kind === 'count') { const up = Math.random() < .6, st = up ? 1 : 5; for (let i = 0; i < 3; i++) seq.push(T(sy[0], col, st + (up ? i : -i))); ans = T(sy[0], col, st + (up ? 3 : -3)); wrong = [ans.n + 1, ans.n - 1 || ans.n + 2, ans.n + 2 === ans.n + 1 ? ans.n + 3 : (up ? ans.n - 2 : ans.n + 2)].map(n => T(sy[0], col, Math.max(1, n))); }
-    else if (kind === 'mirror') { const m = sy.slice(0, 3), row = [...m, ...m.slice().reverse()]; seq = row.slice(0, 5).map(k => T(k)); ans = T(row[5]); wrong = [m[1], m[2], sy[3]].map(k => T(k)); }
-    else { const sh = [sy[0], sy[1]], cl = nmShuffle(PAL.slice()).slice(0, 3), L = 5; for (let i = 0; i < L; i++) seq.push(T(sh[i % 2], cl[i % 3])); ans = T(sh[L % 2], cl[L % 3]); wrong = [T(sh[(L + 1) % 2], cl[L % 3]), T(sh[L % 2], cl[(L + 1) % 3]), T(sh[(L + 1) % 2], cl[(L + 2) % 3])]; }
-    const ws = []; for (const w of wrong) if (!eq(w, ans) && !ws.some(q => eq(q, w))) ws.push(w); while (ws.length < 3) { const w = T(sy[6 + ws.length], ans.col, ans.n); ws.push(w); }
-    s.cur = { kind, seq, ans, opts: nmShuffle([ans, ...ws.slice(0, 3)]) }; s.rt = v.rt; s.fb = 0; s.pick = -1; }
-  function tok(c, o, x, y, sz) { if (o.n > 1) { const n = o.n, cols = n > 3 ? 3 : n, rows = Math.ceil(n / cols), q = sz / Math.max(cols, rows) * .95; for (let i = 0; i < n; i++) { const r = Math.floor(i / cols), cn = Math.min(cols, n - r * cols), cc = i - r * cols; nmHiero(c, o.k, x + (cc - (cn - 1) / 2) * q, y + (r - (rows - 1) / 2) * q, q * .8, o.col); } } else nmHiero(c, o.k, x, y, sz * .8, o.col); }
-  function geo(W, H) { const G = wkGeo(W, H), bar = wkBar(G, 4, 4); return Object.assign(G, { bar, sx: G.port ? W / 2 : W * .14, sy: G.port ? G.top + 120 * G.k : bar.y0 - 6, tx: G.port ? 12 : W * .28, ty: G.port ? G.top + 140 * G.k : G.top + 8, tw: G.port ? W - 24 : W * .7, th: G.port ? Math.min(bar.y0 - G.top - 160 * G.k, 170 * G.k) : bar.y0 - G.top - 20 }); }
+
+  function geo(W, H) {
+    const port = H > W * 0.92;
+    const N = s ? s.N : 11;
+    const availW = W * (port ? 0.94 : 0.68);
+    const availH = H * (port ? 0.48 : 0.68);
+    const tw = Math.min(availW / N, (availH * 1.85) / N);
+    const th = tw * 0.5;
+    const cx = W * (port ? 0.5 : 0.47);
+    const topY = port ? H * 0.35 : H * 0.22;
+    const wallH = tw * 0.27;
+    const padX = port ? W * 0.5 : W - Math.min(92, W * 0.13);
+    const padY = port ? H - Math.min(92, H * 0.14) : H - Math.min(78, H * 0.24);
+    const br = port ? clamp(W * 0.072, 22, 32) : clamp(H * 0.075, 19, 26);
+    // Isometric 4-way diamond D-pad matching exact corridor directions!
+    const btns = [
+      { id: 'ul', dx: -1, dy: 0,  sym: '↖', x: padX - br * 1.15, y: padY - br * 0.85, r: br * 0.78 },
+      { id: 'ur', dx: 0,  dy: -1, sym: '↗', x: padX + br * 1.15, y: padY - br * 0.85, r: br * 0.78 },
+      { id: 'dl', dx: 0,  dy: 1,  sym: '↙', x: padX - br * 1.15, y: padY + br * 0.85, r: br * 0.78 },
+      { id: 'dr', dx: 1,  dy: 0,  sym: '↘', x: padX + br * 1.15, y: padY + br * 0.85, r: br * 0.78 }
+    ];
+    const iso = (gx, gy) => ({ x: cx + (gx - gy) * (tw * 0.5), y: topY + (gx + gy) * (th * 0.5) });
+    return { port, W, H, N, tw, th, cx, topY, wallH, padX, padY, br, btns, iso };
+  }
+
+  function isWall(gx, gy) {
+    if (gx < 0 || gy < 0 || gx >= s.N || gy >= s.N) return true;
+    const ch = s.grid[gy][gx];
+    return ch === '#' || ch === 'B' || ch === 'D';
+  }
+
+  function pop(gx, gy, txt, col) {
+    s.pops.push({ gx, gy, txt, col, t: 0 });
+  }
+
+  function parseMap(v) {
+    const rows = v.map;
+    const N = rows.length;
+    const grid = rows.map(r => r.split(''));
+    const spikes = [], statues = [], boulders = [], crumbles = [], scarabs = [];
+    let start = { x: 1, y: 1 }, exit = { x: N - 1, y: N - 2 }, treasure = null;
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        const ch = grid[y][x];
+        if (ch === 'S') start = { x, y };
+        else if (ch === 'E') exit = { x, y };
+        else if (ch === 'P') spikes.push({ x, y, ph: ((x * 0.7 + y * 1.1) % 3.2) });
+        else if (ch === 'T') treasure = { x, y, got: false };
+        else if (ch === 'G') scarabs.push({ x, y, got: false });
+        else if (ch === 'C') crumbles.push({ x, y, st: 'solid', t: 0 });
+      }
+    }
+    // Find firing direction for each dart statue (longest open corridor from D)
+    const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        if (grid[y][x] === 'D') {
+          let best = [1, 0], bestLen = -1;
+          for (const [dx, dy] of dirs) {
+            let len = 0, nx = x + dx, ny = y + dy;
+            while (nx >= 0 && ny >= 0 && nx < N && ny < N && grid[ny][nx] !== '#' && grid[ny][nx] !== 'B' && grid[ny][nx] !== 'D') {
+              len++; nx += dx; ny += dy;
+            }
+            if (len > bestLen) { bestLen = len; best = [dx, dy]; }
+          }
+          statues.push({ x, y, dx: best[0], dy: best[1], cd: 1.0 + (statues.length * 0.9) % v.dartGap });
+        }
+        if (grid[y][x] === 'R') {
+          // Scan horizontal vs vertical patrol span
+          let hMin = x, hMax = x, vMin = y, vMax = y;
+          while (hMin > 0 && grid[y][hMin - 1] !== '#' && grid[y][hMin - 1] !== 'B' && grid[y][hMin - 1] !== 'D') hMin--;
+          while (hMax < N - 1 && grid[y][hMax + 1] !== '#' && grid[y][hMax + 1] !== 'B' && grid[y][hMax + 1] !== 'D') hMax++;
+          while (vMin > 0 && grid[vMin - 1][x] !== '#' && grid[vMin - 1][x] !== 'B' && grid[vMin - 1][x] !== 'D') vMin--;
+          while (vMax < N - 1 && grid[vMax + 1][x] !== '#' && grid[vMax + 1][x] !== 'B' && grid[vMax + 1][x] !== 'D') vMax++;
+          const horiz = (hMax - hMin) >= (vMax - vMin);
+          boulders.push({
+            x, y, horiz,
+            min: horiz ? hMin : vMin,
+            max: horiz ? hMax : vMax,
+            dir: boulders.length % 2 === 0 ? 1 : -1,
+            roll: 0
+          });
+        }
+      }
+    }
+    return { N, grid, start, exit, spikes, statues, boulders, crumbles, scarabs, treasure };
+  }
+
+  function tryMove(dx, dy) {
+    if (!s || NM.phase !== 'play' || s.fin > 0) return;
+    if (s.moveT > 0) { s.qDir = { dx, dy }; return; }
+    const nx = s.gx + dx, ny = s.gy + dy;
+    if (isWall(nx, ny)) {
+      Sfx.tone(180, .05, 'triangle', .02, 130);
+      return;
+    }
+    // Check if target is a collapsed crumbling pit
+    const cr = s.crumbles.find(c => c.x === nx && c.y === ny);
+    if (cr && cr.st === 'gone') {
+      Sfx.tone(160, .06, 'sine', .025, 110);
+      return;
+    }
+    s.lastSafe = { x: s.gx, y: s.gy };
+    s.fromX = s.gx; s.fromY = s.gy;
+    s.gx = nx; s.gy = ny;
+    s.moveT = 0.155;
+    s.moveDur = 0.155;
+    Sfx.tone(420, .045, 'triangle', .025, 560);
+    // Trigger crumbling tile under destination
+    if (cr && cr.st === 'solid') { cr.st = 'crack'; cr.t = 0.62; }
+  }
+
+  function hitTrap(reason) {
+    if (s.inv > 0 || s.fin > 0) return;
+    s.inv = 1.45;
+    s.moveT = 0; s.qDir = null; s.holdDir = null;
+    // Knock back to last safe tile (or start if that crumbled)
+    const ls = s.lastSafe || s.start;
+    const cr = s.crumbles.find(c => c.x === ls.x && c.y === ls.y);
+    if (!cr || cr.st !== 'gone') { s.gx = ls.x; s.gy = ls.y; s.px = ls.x; s.py = ls.y; }
+    else { s.gx = s.start.x; s.gy = s.start.y; s.px = s.start.x; s.py = s.start.y; }
+    Sfx.bad();
+    pop(s.gx, s.gy, reason || 'OUCH!', '#ff9888');
+    const G = geo(NM.w, NM.h);
+    const pt = G.iso(s.gx + 0.5, s.gy + 0.5);
+    wkStrike(pt.x, pt.y - 36);
+  }
+
+  // ===== ART HELPERS (Mummy Wrap storybook style, zero shadowBlur!) =====
+  function star4(c, x, y, r, col) {
+    c.fillStyle = col; c.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4, rad = i % 2 === 0 ? r : r * 0.28;
+      i === 0 ? c.moveTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad) : c.lineTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad);
+    }
+    c.closePath(); c.fill();
+  }
+
+  function drawPalm(c, x, y, sc, flip) {
+    c.save(); c.translate(x, y); c.scale(flip ? -sc : sc, sc);
+    c.fillStyle = 'rgba(115,68,36,0.32)';
+    c.beginPath(); c.ellipse(0, 2, 18, 5, 0, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = INK; c.lineWidth = 2.4;
+    c.beginPath();
+    c.moveTo(-6, 0); c.quadraticCurveTo(-15, -42, 4, -88);
+    c.lineTo(13, -86); c.quadraticCurveTo(-2, -40, 8, 0); c.closePath();
+    const tg = c.createLinearGradient(-12, -88, 12, 0);
+    tg.addColorStop(0, '#c68952'); tg.addColorStop(0.55, '#965d34'); tg.addColorStop(1, '#683c20');
+    c.fillStyle = tg; c.fill(); c.stroke();
+    c.strokeStyle = '#5a321a'; c.lineWidth = 1.6;
+    for (let i = 1; i <= 7; i++) {
+      const t = i / 8, tx = -3 + t * 8 - Math.sin(t * Math.PI) * 5.5, ty = -t * 84;
+      c.beginPath(); c.moveTo(tx - 5, ty); c.quadraticCurveTo(tx + 1, ty + 3, tx + 6, ty + 1); c.stroke();
+    }
+    [[4,-83],[11,-81],[7,-77]].forEach(([cx,cy]) => {
+      c.fillStyle = '#6d3e20'; c.strokeStyle = INK; c.lineWidth = 1.8;
+      c.beginPath(); c.arc(cx, cy, 4.4, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.fillStyle = '#a86a3d'; c.beginPath(); c.arc(cx - 1.3, cy - 1.3, 1.4, 0, Math.PI * 2); c.fill();
+    });
+    const fronds = [
+      { a: -2.75, len: 56, droop: 22, c1: '#3b6a48', c2: '#5c915e' },
+      { a: -2.15, len: 54, droop: 14, c1: '#4b8052', c2: '#75ad6c' },
+      { a: -1.45, len: 48, droop: 8,  c1: '#578f59', c2: '#88bf77' },
+      { a: -0.75, len: 54, droop: 15, c1: '#45764e', c2: '#6fa468' },
+      { a: -0.15, len: 58, droop: 26, c1: '#376243', c2: '#578a5a' },
+      { a:  0.42, len: 46, droop: 26, c1: '#2e543a', c2: '#4a784e' }
+    ];
+    fronds.forEach(f => {
+      c.save(); c.translate(8, -87); c.rotate(f.a);
+      c.beginPath(); c.moveTo(0, 0);
+      c.quadraticCurveTo(f.len * 0.48, -14, f.len, f.droop);
+      for (let k = 4; k >= 1; k--) {
+        const u = k / 5;
+        c.lineTo(f.len * u + 3, f.droop * u * u + 5);
+        c.lineTo(f.len * u - 2, f.droop * u * u + 1);
+      }
+      c.closePath();
+      const fg = c.createLinearGradient(0, -10, f.len, f.droop);
+      fg.addColorStop(0, f.c2); fg.addColorStop(1, f.c1);
+      c.fillStyle = fg; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.9; c.stroke();
+      c.beginPath(); c.moveTo(3, -1); c.quadraticCurveTo(f.len * 0.48, -9, f.len * 0.86, f.droop * 0.72);
+      c.strokeStyle = 'rgba(204,235,160,0.65)'; c.lineWidth = 1.8; c.stroke();
+      c.restore();
+    });
+    c.restore();
+  }
+
+  function drawObelisk(c, x, y, sc) {
+    c.save(); c.translate(x, y); c.scale(sc, sc);
+    c.fillStyle = 'rgba(90,54,30,0.28)';
+    c.beginPath(); c.ellipse(0, 2, 16, 5, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#c89558'; c.strokeStyle = INK; c.lineWidth = 2;
+    c.fillRect(-11, -10, 22, 10); c.strokeRect(-11, -10, 22, 10);
+    c.fillStyle = '#e5bc7c';
+    c.beginPath(); c.moveTo(-7, -10); c.lineTo(-4.5, -62); c.lineTo(0, -62); c.lineTo(0, -10); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#b98249';
+    c.beginPath(); c.moveTo(0, -10); c.lineTo(0, -62); c.lineTo(4.5, -62); c.lineTo(7, -10); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#f8d262';
+    c.beginPath(); c.moveTo(-4.5, -62); c.lineTo(0, -72); c.lineTo(4.5, -62); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#4fa3a3'; c.fillRect(-4.5, -61, 9, 3.5);
+    c.restore();
+  }
+
+  function drawTemplePillar(c, x, y, w, h) {
+    c.save();
+    c.fillStyle = '#c28c50'; c.strokeStyle = INK; c.lineWidth = 2;
+    rr(c, x - w * 0.2, y - h * 0.1, w * 1.4, h * 0.12, 2.5); c.fill(); c.stroke();
+    const sg = c.createLinearGradient(x, y - h, x + w, y - h);
+    sg.addColorStop(0, '#f5dcb0'); sg.addColorStop(0.55, '#dfb272'); sg.addColorStop(1, '#b17b42');
+    c.fillStyle = sg;
+    rr(c, x, y - h * 0.92, w, h * 0.84, 2.5); c.fill(); c.stroke();
+    [
+      { py: 0.78, bh: 0.08, col: '#4fa3a3' },
+      { py: 0.69, bh: 0.055, col: '#c86d4a' },
+      { py: 0.62, bh: 0.04, col: '#f2c14e' },
+      { py: 0.28, bh: 0.075, col: '#4fa3a3' },
+      { py: 0.19, bh: 0.05, col: '#286d8a' }
+    ].forEach(b => {
+      c.fillStyle = b.col; c.fillRect(x + 1, y - h * b.py, w - 2, h * b.bh);
+      c.strokeStyle = INK; c.lineWidth = 1.1;
+      c.beginPath(); c.moveTo(x, y - h * b.py); c.lineTo(x + w, y - h * b.py);
+      c.moveTo(x, y - h * b.py + h * b.bh); c.lineTo(x + w, y - h * b.py + h * b.bh); c.stroke();
+    });
+    c.fillStyle = '#ebca8e'; c.strokeStyle = INK; c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(x - w * 0.28, y - h); c.lineTo(x + w * 1.28, y - h);
+    c.lineTo(x + w * 1.04, y - h * 0.84); c.lineTo(x - w * 0.04, y - h * 0.84);
+    c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#f5c542'; c.fillRect(x - w * 0.16, y - h * 0.97, w * 1.32, h * 0.05);
+    c.restore();
+  }
+
+  function drawBrazier(c, x, y, sc, t) {
+    c.save(); c.translate(x, y); c.scale(sc, sc);
+    const fl = 1 + Math.sin(t * 14 + x) * 0.08;
+    const hg = c.createRadialGradient(0, -10, 2, 0, -10, 21 * fl);
+    hg.addColorStop(0, 'rgba(255,214,102,0.50)');
+    hg.addColorStop(0.55, 'rgba(255,148,62,0.18)');
+    hg.addColorStop(1, 'rgba(255,148,62,0)');
+    c.fillStyle = hg; c.beginPath(); c.arc(0, -10, 21 * fl, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#b97a38'; c.strokeStyle = INK; c.lineWidth = 1.8;
+    c.beginPath(); c.moveTo(-7, -6); c.lineTo(7, -6); c.lineTo(4.5, 0); c.lineTo(-4.5, 0); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#f06e38'; c.strokeStyle = INK; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(-5, -6); c.quadraticCurveTo(-7, -14 * fl, 0, -21 * fl); c.quadraticCurveTo(7, -14 * fl, 5, -6); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#ffd65c';
+    c.beginPath(); c.moveTo(-3, -6); c.quadraticCurveTo(-3.5, -12 * fl, 0, -16 * fl); c.quadraticCurveTo(3.5, -12 * fl, 3, -6); c.closePath(); c.fill();
+    c.fillStyle = '#fff6c8'; c.beginPath(); c.arc(0, -9, 2, 0, Math.PI * 2); c.fill();
+    c.restore();
+  }
+
+  function drawTreasure(c, x, y, sc, t) {
+    c.save(); c.translate(x, y + Math.sin(t * 4) * 1.5); c.scale(sc, sc);
+    const ag = c.createRadialGradient(0, -6, 3, 0, -6, 26);
+    ag.addColorStop(0, 'rgba(255,224,110,0.48)'); ag.addColorStop(1, 'rgba(255,224,110,0)');
+    c.fillStyle = ag; c.beginPath(); c.arc(0, -6, 26, 0, Math.PI * 2); c.fill();
+    c.fillStyle = 'rgba(70,46,28,0.32)';
+    c.beginPath(); c.ellipse(0, 5, 19, 7.5, 0, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = INK; c.lineWidth = 2.2;
+    c.beginPath();
+    c.moveTo(-15, -3); c.lineTo(0, 5); c.lineTo(15, -3);
+    c.lineTo(15, -15); c.lineTo(0, -7); c.lineTo(-15, -15); c.closePath();
+    c.fillStyle = '#245f7a'; c.fill(); c.stroke();
+    c.beginPath();
+    c.moveTo(-15, -3); c.lineTo(0, 5); c.lineTo(0, -7); c.lineTo(-15, -15); c.closePath();
+    c.fillStyle = '#3885a3'; c.fill(); c.stroke();
+    c.strokeStyle = '#f5c542'; c.lineWidth = 2.6;
+    c.beginPath(); c.moveTo(-14, -9); c.lineTo(0, -1.5); c.lineTo(14, -9); c.stroke();
+    c.fillStyle = '#f5c542'; c.strokeStyle = INK; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(-10, -12.5); c.lineTo(-6, -10.3); c.lineTo(-6, 1.5); c.lineTo(-10, -0.7); c.closePath(); c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(6, -10.3); c.lineTo(10, -12.5); c.lineTo(10, -0.7); c.lineTo(6, 1.5); c.closePath(); c.fill(); c.stroke();
+    [[-8,-15,'#f7d052',4.2],[0,-17,'#ffe47a',4.8],[8,-15,'#f5be3d',4.2],
+     [-4,-20,'#4fd1c5',4.2],[5,-19,'#e85a6a',4],[0,-23,'#fff2a6',4]].forEach(([gx,gy,col,r]) => {
+      c.fillStyle = col; c.strokeStyle = INK; c.lineWidth = 1.4;
+      c.beginPath(); c.arc(gx, gy, r, 0, Math.PI * 2); c.fill(); c.stroke();
+    });
+    c.fillStyle = '#f5c542'; c.strokeStyle = INK; c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(-15, -15); c.lineTo(-18, -28); c.quadraticCurveTo(-2, -38, 14, -27); c.lineTo(15, -15);
+    c.lineTo(0, -23); c.closePath(); c.fill(); c.stroke();
+    c.strokeStyle = '#286d8a'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(-14, -23); c.quadraticCurveTo(-2, -31, 11, -23); c.stroke();
+    star4(c, -17, -31, 5 * (0.8 + Math.sin(t * 6) * 0.25), '#fff5b8');
+    star4(c, 16, -27, 4.5 * (0.8 + Math.cos(t * 5) * 0.25), '#80f0e6');
+    c.restore();
+  }
+
+  function drawStatue(c, x, y, sc, warn) {
+    c.save(); c.translate(x, y); c.scale(sc, sc);
+    c.fillStyle = 'rgba(70,46,28,0.28)';
+    c.beginPath(); c.ellipse(0, 5, 13, 5.5, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#d8a668'; c.strokeStyle = INK; c.lineWidth = 2;
+    rr(c, -11, -18, 22, 21, 3.5); c.fill(); c.stroke();
+    c.fillStyle = '#4fa3a3'; c.fillRect(-10, -14, 20, 4.5);
+    c.fillStyle = '#c86d4a'; c.fillRect(-10, -9, 20, 3);
+    const gg = c.createLinearGradient(-10, -34, 10, -15);
+    gg.addColorStop(0, '#ffe380'); gg.addColorStop(0.55, '#ebae38'); gg.addColorStop(1, '#b8761c');
+    c.fillStyle = gg; c.strokeStyle = INK; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(-9, -20); c.lineTo(-11, -38); c.lineTo(-3, -27); c.closePath(); c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(9, -20); c.lineTo(11, -38); c.lineTo(3, -27); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#286d8a';
+    c.beginPath(); c.moveTo(-12, -16); c.lineTo(-10, -27); c.lineTo(10, -27); c.lineTo(12, -16); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = gg;
+    c.beginPath(); c.ellipse(0, -22, 8.5, 8, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.fillStyle = warn ? '#ff5858' : '#63f0e4'; c.strokeStyle = INK; c.lineWidth = 1;
+    c.beginPath(); c.ellipse(-3.5, -23, warn ? 3 : 2.3, warn ? 2 : 1.5, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.beginPath(); c.ellipse(3.5, -23, warn ? 3 : 2.3, warn ? 2 : 1.5, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.restore();
+  }
+
+  function drawBoulder(c, x, y, sc, roll) {
+    c.save(); c.translate(x, y); c.scale(sc, sc);
+    c.fillStyle = 'rgba(70,46,28,0.34)';
+    c.beginPath(); c.ellipse(0, 6, 16, 6.8, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = 'rgba(248,226,188,0.78)'; c.strokeStyle = '#9c6e42'; c.lineWidth = 1.3;
+    c.beginPath(); c.arc(-15, -1, 5.2, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.beginPath(); c.arc(-20, -5, 3.8, 0, Math.PI * 2); c.fill(); c.stroke();
+    const bg = c.createRadialGradient(-5, -17, 2, 0, -11, 16.5);
+    bg.addColorStop(0, '#f7dba6'); bg.addColorStop(0.5, '#d49e5c'); bg.addColorStop(0.85, '#a8703b'); bg.addColorStop(1, '#845228');
+    c.fillStyle = bg; c.strokeStyle = INK; c.lineWidth = 2.3;
+    c.beginPath(); c.arc(0, -11, 15.2, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.save(); c.translate(0, -11); c.rotate(roll);
+    c.strokeStyle = '#6f4522'; c.lineWidth = 1.8; c.lineCap = 'round';
+    c.beginPath(); c.arc(0, 0, 7, 0.25, 3.9); c.stroke();
+    c.beginPath(); c.arc(0, 0, 3.2, 0.5, 4.3); c.stroke();
+    c.restore();
+    c.strokeStyle = 'rgba(255,248,224,0.68)'; c.lineWidth = 2;
+    c.beginPath(); c.arc(-3, -13, 11, -2.55, -1.15); c.stroke();
+    c.restore();
+  }
+
+  function drawScarab(c, x, y, sc, t) {
+    c.save(); c.translate(x, y + Math.sin(t * 5 + x) * 2); c.scale(sc, sc);
+    c.fillStyle = 'rgba(70,46,28,0.22)';
+    c.beginPath(); c.ellipse(0, 4, 9, 4, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#4fc0b8'; c.strokeStyle = INK; c.lineWidth = 1.6;
+    c.beginPath(); c.ellipse(-7, -7, 6, 3.2, -0.35, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.beginPath(); c.ellipse(7, -7, 6, 3.2, 0.35, 0, Math.PI * 2); c.fill(); c.stroke();
+    const sg = c.createRadialGradient(-2, -10, 1, 0, -7, 8);
+    sg.addColorStop(0, '#fff4aa'); sg.addColorStop(0.55, '#f2be42'); sg.addColorStop(1, '#bd7e1e');
+    c.fillStyle = sg;
+    c.beginPath(); c.ellipse(0, -7, 6.2, 7.6, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(0, -13); c.lineTo(0, -1); c.stroke();
+    star4(c, 5.5, -14.5, 3.6, '#fff8c8');
+    c.restore();
+  }
+
   const g = {
-    cafe: 'egypt', short: 'Sphinx', icon: '🦁', title: 'Sphinx Riddle', wname: 'Sphinx Riddle', sub: 'Finish the sphinx cat\'s pattern', dur: 80, action: '', go: 'Riddle me!', vars: VARS,
-    ticket: 'Sphinx Riddle!', done: 'The sphinx bows to you!',
-    help: 'The sphinx cat carves a row of symbols on a stone tablet. Find the pattern and tap the symbol that comes next!',
-    help2: 'Answer before the sand timer runs out. Six riddles in all.',
-    init() { s = { t: 0, rd: 0, ok: 0, fin: 0, cat: wgCats('egypt', 1)[0] }; riddle(); NM.msg = 'What comes next?'; },
-    bg(c, W, H) { nmGrad(c, 0, 0, W, H, [[0, '#f2c27a'], [.6, '#f8dca4'], [1, '#d8b070']]); c.fillStyle = '#d89a50'; for (const [x, w, h] of [[.15, .3, .3], [.7, .45, .42], [.95, .25, .22]]) { c.beginPath(); c.moveTo(W * (x - w / 2), H * .72); c.lineTo(W * x, H * (.72 - h)); c.lineTo(W * (x + w / 2), H * .72); c.fill(); } c.fillStyle = '#e8c08a'; c.fillRect(0, H * .72, W, H * .28); },
-    tick(dt) { const v = NM.v; s.t += dt; if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'The sphinx bows to you!'); return; }
-      if (s.fb > 0) { s.fb -= dt; if (s.fb <= 0) { s.rd++; if (s.rd >= v.R) { s.fin = .8; if (s.ok >= v.R - 1) Sfx.mgWin ? Sfx.mgWin() : Sfx.good(); } else riddle(); } return; }
-      s.rt -= dt; if (s.rt <= 0) { s.fb = 1.1; s.pick = -2; Sfx.bad(); nmPop(NM.w / 2, NM.h * .4, 'Out of time!', '#ffb0a0'); } },
-    down(x, y) { if (s.fb > 0 || s.fin > 0) return; const G = geo(NM.w, NM.h), j = G.bar.btns.findIndex(b => wkIn(b, x, y, 3)); if (j < 0) return; s.pick = j; s.fb = 1.1; const ok = eq(s.cur.opts[j], s.cur.ans);
-      if (ok) { s.ok++; Sfx.good(); nmPop(G.tx + G.tw / 2, G.ty + 10, 'Wise cat!', '#ffffff'); nmBurst(G.tx + G.tw / 2, G.ty + G.th / 2, ['#ffd36a', '#2a6ab0'], 8, true); } else { Sfx.bad(); wkStrike(); nmPop(G.tx + G.tw / 2, G.ty + 10, 'Not quite!', '#ffb0a0'); } },
-    acc() { return clamp(s.ok / NM.v.R, 0, 1); },
-    hud() { return { right: '🦁 ' + Math.min(s.rd + 1, NM.v.R) + '/' + NM.v.R }; },
-    timeUp() { nmEnd(g.acc(), 'The sphinx naps'); },
+    cafe: 'egypt', short: 'Pyramid', icon: '🏺', title: 'Pyramid Maze', wname: 'Pyramid Maze',
+    sub: 'Escape the pyramid traps & find the hidden treasure', dur: 75, action: '', go: 'Enter Tomb!', vars: VARS,
+    ticket: 'Pyramid Maze!', done: 'Escaped the Pyramid!',
+    help: 'Guide your Egypt cat through the stepped pyramid to the temple EXIT before time runs out! Use the diamond D-pad, swipe, or arrow/WASD keys to hop tile-to-tile.',
+    help2: 'Dodge spike grates, Anubis dart statues, rolling boulders, and crumbling tiles (3 strikes ends the run). Grab the hidden Pharaoh\'s Treasure and golden scarabs for big bonus points!',
+    init() {
+      const v = NM.v;
+      const m = parseMap(v);
+      s = Object.assign(m, {
+        t: 0, gx: m.start.x, gy: m.start.y, fromX: m.start.x, fromY: m.start.y,
+        px: m.start.x, py: m.start.y, moveT: 0, moveDur: 0.155,
+        lastSafe: { x: m.start.x, y: m.start.y },
+        qDir: null, holdDir: null, sw: null,
+        darts: [], pops: [], inv: 0, fin: 0, score: 0,
+        scarabsGot: 0, treasureGot: 0,
+        cat: wgCats('egypt', 1)[0]
+      });
+      NM.msg = 'Swipe or tap the arrows · Dodge traps · Grab the Pharaoh\'s Treasure!';
+    },
+    tick(dt) {
+      const v = NM.v;
+      s.t += dt;
+      if (s.inv > 0) s.inv = Math.max(0, s.inv - dt);
+      for (const p of s.pops) p.t += dt;
+      s.pops = s.pops.filter(p => p.t < 1.05);
+      if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'Escaped the Pyramid!'); return; }
+
+      // Smooth tile-to-tile hop interpolation
+      if (s.moveT > 0) {
+        s.moveT = Math.max(0, s.moveT - dt);
+        const f = 1 - s.moveT / s.moveDur;
+        s.px = s.fromX + (s.gx - s.fromX) * f;
+        s.py = s.fromY + (s.gy - s.fromY) * f;
+        if (s.moveT === 0) {
+          s.px = s.gx; s.py = s.gy;
+          // Check collectibles & exit upon landing
+          if (s.treasure && !s.treasure.got && s.gx === s.treasure.x && s.gy === s.treasure.y) {
+            s.treasure.got = true; s.treasureGot = 1; s.score += 500;
+            Sfx.good(); pop(s.gx, s.gy, "+500 PHARAOH'S TREASURE!", '#ffe478');
+          }
+          for (const sc of s.scarabs) {
+            if (!sc.got && s.gx === sc.x && s.gy === sc.y) {
+              sc.got = true; s.scarabsGot++; s.score += 150;
+              Sfx.tone(720, .09, 'triangle', .04, 1080); pop(s.gx, s.gy, '+150 SCARAB!', '#7ef0e4');
+            }
+          }
+          if (s.gx === s.exit.x && s.gy === s.exit.y) {
+            s.fin = 0.75; s.score += 400 + Math.round((NM.left || 0) * 6);
+            Sfx.good(); pop(s.gx, s.gy, 'ESCAPED! 🏆', '#ffe478');
+            return;
+          }
+          // Process queued or held direction
+          if (s.qDir) { const d = s.qDir; s.qDir = null; tryMove(d.dx, d.dy); }
+          else if (s.holdDir) tryMove(s.holdDir.dx, s.holdDir.dy);
+        }
+      } else if (s.holdDir) {
+        tryMove(s.holdDir.dx, s.holdDir.dy);
+      }
+
+      // Update crumbling tiles
+      for (const cr of s.crumbles) {
+        if (cr.st === 'crack') {
+          cr.t -= dt;
+          if (cr.t <= 0) {
+            cr.st = 'gone'; cr.t = 4.2;
+            Sfx.tone(140, .08, 'sawtooth', .02, 85);
+            if (s.gx === cr.x && s.gy === cr.y && s.moveT === 0) hitTrap('CRUMBLED!');
+          }
+        } else if (cr.st === 'gone') {
+          cr.t -= dt;
+          if (cr.t <= 0) cr.st = 'solid';
+        }
+      }
+
+      // Update spike grates & check hit
+      const cyc = 3.2 / v.spikeRate;
+      for (const sp of s.spikes) {
+        const ph = (s.t + sp.ph) % cyc;
+        sp.up = ph > cyc * 0.70;
+        sp.warn = !sp.up && ph > cyc * 0.56;
+        if (sp.up && Math.hypot(s.px - sp.x, s.py - sp.y) < 0.38) hitTrap('SPIKED!');
+      }
+
+      // Update dart statues & flying darts
+      for (const st of s.statues) {
+        st.cd -= dt;
+        st.warn = st.cd < 0.45;
+        if (st.cd <= 0) {
+          st.cd = v.dartGap;
+          s.darts.push({ x: st.x + st.dx * 0.45, y: st.y + st.dy * 0.45, dx: st.dx, dy: st.dy, spd: 4.3 });
+          Sfx.tone(640, .05, 'triangle', .018, 360);
+        }
+      }
+      for (const d of s.darts) {
+        d.x += d.dx * d.spd * dt;
+        d.y += d.dy * d.spd * dt;
+        const rx = Math.round(d.x), ry = Math.round(d.y);
+        if (isWall(rx, ry)) d.dead = true;
+        else if (Math.hypot(d.x - s.px, d.y - s.py) < 0.40) { d.dead = true; hitTrap('DART HIT!'); }
+      }
+      s.darts = s.darts.filter(d => !d.dead);
+
+      // Update rolling sandstone boulders
+      for (const b of s.boulders) {
+        const step = b.dir * v.bSpd * dt;
+        if (b.horiz) {
+          b.x += step;
+          if (b.x >= b.max) { b.x = b.max; b.dir = -1; }
+          if (b.x <= b.min) { b.x = b.min; b.dir = 1; }
+        } else {
+          b.y += step;
+          if (b.y >= b.max) { b.y = b.max; b.dir = -1; }
+          if (b.y <= b.min) { b.y = b.min; b.dir = 1; }
+        }
+        b.roll += step * 3.8;
+        if (Math.hypot(b.x - s.px, b.y - s.py) < 0.48) hitTrap('SQUISHED!');
+      }
+    },
     draw(c, W, H) {
-      const v = NM.v, G = geo(W, H), t = s.t, cu = s.cur, k = G.k;
-      // sphinx on pedestal
-      const pw = G.port ? 150 * k : W * .22, ph = G.port ? 22 * k : 18; c.fillStyle = '#b8945c'; rr(c, G.sx - pw / 2, G.sy - ph, pw, ph, 4); c.fill(); c.fillStyle = '#d8b07a'; c.fillRect(G.sx - pw / 2 + 4, G.sy - ph + 3, pw - 8, 4);
-      drawCat(c, G.sx, G.sy - ph, (G.port ? .5 : .42) * Math.min(k, 1.2), s.cat, { t, mood: s.fb > 0 && s.pick >= 0 && eq(cu.opts[s.pick], cu.ans) ? 'happy' : 'normal', loaf: .8, outfit: 'crown', tailAmp: .3 });
-      // tablet
-      wkCard(c, G.tx, G.ty, G.tw, G.th, '#e2c690', '#8a6a3a'); const n = cu.seq.length + 1, cell = Math.min((G.tw - 20) / n, G.th * .7), x0 = G.tx + G.tw / 2 - cell * n / 2;
-      for (let i = 0; i < n; i++) { const x = x0 + (i + .5) * cell, y = G.ty + G.th / 2; c.fillStyle = 'rgba(120,80,40,.16)'; rr(c, x - cell * .45, y - cell * .45, cell * .9, cell * .9, 6); c.fill();
-        if (i < cu.seq.length) tok(c, cu.seq[i], x, y, cell * .8); else if (s.fb > 0) tok(c, cu.ans, x, y, cell * .8); else nmText(c, '?', x, y, cell * .6, '#8a5a2a', 'center'); }
-      wkTimerPie(c, G.tx + G.tw - 16, G.ty + 16, 10, s.rt / v.rt, '#d8a020');
-      G.bar.btns.forEach((b, j) => { const ok = s.fb > 0 && eq(cu.opts[j], cu.ans); wkBtn(c, b, '', ok ? '#5fb85a' : s.fb > 0 && s.pick === j ? '#c04a3a' : '#c89a5a', { on: ok, draw: (c2, bb) => { c2.fillStyle = '#f4e4c0'; rr(c2, bb.x + 6, bb.y + 5, bb.w - 12, bb.h - 10, 8); c2.fill(); tok(c2, cu.opts[j], bb.x + bb.w / 2, bb.y + bb.h / 2, Math.min(bb.w, bb.h) * .72); } }); });
+      const t = s.t, G = geo(W, H), { port, N, tw, th, cx, topY, wallH, iso } = G;
+
+      // 1. MUMMY WRAP TWILIGHT EGYPTIAN SKY & OASIS BACKDROP
+      const sky = c.createLinearGradient(0, 0, 0, H * 0.72);
+      sky.addColorStop(0, '#3a2750');
+      sky.addColorStop(0.36, '#654463');
+      sky.addColorStop(0.7, '#ad705b');
+      sky.addColorStop(1, '#e1a367');
+      c.fillStyle = sky; c.fillRect(0, 0, W, H);
+
+      c.fillStyle = 'rgba(244,186,132,0.18)';
+      c.beginPath(); c.ellipse(W * 0.22, H * 0.30, 86, 12, 0, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.ellipse(W * 0.78, H * 0.26, 94, 13, 0, 0, Math.PI * 2); c.fill();
+
+      [[0.07,0.11,3.8],[0.17,0.07,2.8],[0.26,0.17,2.4],[0.37,0.08,3.4],[0.52,0.05,2.8],
+       [0.65,0.12,3.8],[0.75,0.07,2.8],[0.88,0.13,3.2],[0.94,0.22,2.4]].forEach(([sx,sy,sr], i) => {
+        star4(c, W * sx, H * sy, sr * (0.85 + Math.sin(t * 3 + i) * 0.18), 'rgba(255,246,216,0.88)');
+      });
+      const mx = W * (port ? 0.84 : 0.89), my = H * (port ? 0.13 : 0.18);
+      c.fillStyle = '#fff1bf'; c.beginPath(); c.arc(mx, my, 14.5, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#4c345a'; c.beginPath(); c.arc(mx + 5.8, my - 2.8, 11.8, 0, Math.PI * 2); c.fill();
+
+      const horY = H * (port ? 0.45 : 0.47);
+      const bgPyr = (px, bw, h, cL, cR) => {
+        c.fillStyle = cL; c.beginPath(); c.moveTo(px - bw / 2, horY + 10); c.lineTo(px, horY - h); c.lineTo(px + bw * 0.08, horY + 10); c.closePath(); c.fill();
+        c.fillStyle = cR; c.beginPath(); c.moveTo(px, horY - h); c.lineTo(px + bw * 0.08, horY + 10); c.lineTo(px + bw / 2, horY + 10); c.closePath(); c.fill();
+      };
+      bgPyr(W * 0.14, port ? 92 : 145, port ? 50 : 64, '#9c685e', '#7b4f4e');
+      bgPyr(W * 0.86, port ? 88 : 136, port ? 44 : 56, '#a36e60', '#815350');
+
+      const dune = c.createLinearGradient(0, horY - 12, 0, H);
+      dune.addColorStop(0, '#dc9f62'); dune.addColorStop(0.45, '#c6854a'); dune.addColorStop(1, '#9d6233');
+      c.fillStyle = dune;
+      c.beginPath(); c.moveTo(0, horY); c.quadraticCurveTo(W * 0.24, horY - 22, W * 0.5, horY + 4);
+      c.quadraticCurveTo(W * 0.78, horY + 26, W, horY - 6); c.lineTo(W, H); c.lineTo(0, H); c.closePath(); c.fill();
+
+      c.fillStyle = 'rgba(148,88,42,0.28)';
+      c.beginPath(); c.moveTo(0, H * 0.72); c.quadraticCurveTo(W * 0.3, H * 0.64, W * 0.62, H * 0.74);
+      c.quadraticCurveTo(W * 0.85, H * 0.81, W, H * 0.70); c.lineTo(W, H); c.lineTo(0, H); c.closePath(); c.fill();
+
+      if (!port) {
+        drawObelisk(c, W * 0.17, H * 0.53, 0.70);
+        drawObelisk(c, W * 0.81, H * 0.52, 0.66);
+        drawPalm(c, W * 0.06, H * 0.62, 1.04, false);
+        drawPalm(c, W * 0.125, H * 0.54, 0.72, false);
+        drawPalm(c, W * 0.935, H * 0.60, 1.0, true);
+        drawPalm(c, W * 0.865, H * 0.53, 0.68, true);
+      } else {
+        drawObelisk(c, W * 0.14, H * 0.76, 0.82);
+        drawObelisk(c, W * 0.86, H * 0.76, 0.82);
+        drawPalm(c, W * 0.09, H * 0.49, 0.94, false);
+        drawPalm(c, W * 0.91, H * 0.48, 0.92, true);
+      }
+
+      // 2. STEPPED GREAT PYRAMID BASE & GILDED APEX
+      const pTop = iso(0, 0), pRight = iso(N, 0), pBottom = iso(N, N), pLeft = iso(0, N);
+      const apexY = topY - (port ? 116 : 64);
+
+      c.fillStyle = 'rgba(84,46,24,0.28)';
+      c.beginPath(); c.moveTo(pLeft.x - 24, pLeft.y + 22); c.lineTo(pBottom.x, pBottom.y + 34);
+      c.lineTo(pRight.x + 32, pRight.y + 22); c.lineTo(pTop.x, pTop.y); c.closePath(); c.fill();
+
+      [
+        { pad: 1.4, dy: 22, top: '#cf9757', left: '#b2783e', right: '#89592c' },
+        { pad: 0.72, dy: 12, top: '#e2b272', left: '#c48d4e', right: '#9a6837' }
+      ].forEach(tr => {
+        const t0 = iso(-tr.pad, -tr.pad), t1 = iso(N + tr.pad, -tr.pad), t2 = iso(N + tr.pad, N + tr.pad), t3 = iso(-tr.pad, N + tr.pad);
+        c.lineWidth = 2.1; c.strokeStyle = INK;
+        c.fillStyle = tr.left;
+        c.beginPath(); c.moveTo(t3.x, t3.y); c.lineTo(t2.x, t2.y); c.lineTo(t2.x, t2.y + tr.dy); c.lineTo(t3.x, t3.y + tr.dy); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = tr.right;
+        c.beginPath(); c.moveTo(t2.x, t2.y); c.lineTo(t1.x, t1.y); c.lineTo(t1.x, t1.y + tr.dy); c.lineTo(t2.x, t2.y + tr.dy); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = tr.top;
+        c.beginPath(); c.moveTo(t0.x, t0.y); c.lineTo(t1.x, t1.y); c.lineTo(t2.x, t2.y); c.lineTo(t3.x, t3.y); c.closePath(); c.fill(); c.stroke();
+        c.strokeStyle = 'rgba(74,48,28,0.32)'; c.lineWidth = 1.1;
+        for (let k = 1; k < 8; k++) {
+          const f = k / 8;
+          const lx = t3.x + (t2.x - t3.x) * f, ly = t3.y + (t2.y - t3.y) * f;
+          c.beginPath(); c.moveTo(lx, ly); c.lineTo(lx, ly + tr.dy); c.stroke();
+          const rx = t2.x + (t1.x - t2.x) * f, ry = t2.y + (t1.y - t2.y) * f;
+          c.beginPath(); c.moveTo(rx, ry); c.lineTo(rx, ry + tr.dy); c.stroke();
+        }
+      });
+
+      const lg = c.createLinearGradient(pLeft.x, apexY, pTop.x, pLeft.y);
+      lg.addColorStop(0, '#fae096'); lg.addColorStop(0.5, '#e2b16c'); lg.addColorStop(1, '#c38c4c');
+      c.fillStyle = lg; c.strokeStyle = INK; c.lineWidth = 2.3;
+      c.beginPath(); c.moveTo(cx, apexY); c.lineTo(pLeft.x - tw * 0.4, pLeft.y - 2); c.lineTo(pTop.x, pTop.y - wallH); c.closePath(); c.fill(); c.stroke();
+
+      const rg = c.createLinearGradient(cx, apexY, pRight.x, pRight.y);
+      rg.addColorStop(0, '#e3ae60'); rg.addColorStop(0.55, '#be8444'); rg.addColorStop(1, '#946131');
+      c.fillStyle = rg;
+      c.beginPath(); c.moveTo(cx, apexY); c.lineTo(pTop.x, pTop.y - wallH); c.lineTo(pRight.x + tw * 0.4, pRight.y - 2); c.closePath(); c.fill(); c.stroke();
+
+      c.strokeStyle = 'rgba(74,48,28,0.34)'; c.lineWidth = 1.2;
+      for (let st = 1; st <= 5; st++) {
+        const f = st / 6;
+        const ly = apexY + (pLeft.y - apexY) * f, lx1 = cx + (pLeft.x - tw * 0.4 - cx) * f;
+        const my = apexY + (pTop.y - wallH - apexY) * f, rx2 = cx + (pRight.x + tw * 0.4 - cx) * f;
+        c.beginPath(); c.moveTo(lx1, ly); c.lineTo(cx, my); c.lineTo(rx2, ly); c.stroke();
+      }
+
+      const cf = 0.36;
+      const cL = { x: cx + (pLeft.x - tw * 0.4 - cx) * cf, y: apexY + (pLeft.y - apexY) * cf };
+      const cM = { x: cx, y: apexY + (pTop.y - wallH - apexY) * cf + 8 };
+      const cR = { x: cx + (pRight.x + tw * 0.4 - cx) * cf, y: apexY + (pRight.y - apexY) * cf };
+      c.fillStyle = '#fce382'; c.strokeStyle = INK; c.lineWidth = 2.1;
+      c.beginPath(); c.moveTo(cx, apexY); c.lineTo(cL.x, cL.y); c.lineTo(cM.x, cM.y); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#dd9b2e';
+      c.beginPath(); c.moveTo(cx, apexY); c.lineTo(cM.x, cM.y); c.lineTo(cR.x, cR.y); c.closePath(); c.fill(); c.stroke();
+      c.strokeStyle = '#4fa3a3'; c.lineWidth = 4;
+      c.beginPath(); c.moveTo(cL.x, cL.y + 2); c.lineTo(cM.x, cM.y + 2); c.lineTo(cR.x, cR.y + 2); c.stroke();
+      c.strokeStyle = '#286d8a'; c.lineWidth = 1.8;
+      c.beginPath(); c.moveTo(cL.x, cL.y + 5.2); c.lineTo(cM.x, cM.y + 5.2); c.lineTo(cR.x, cR.y + 5.2); c.stroke();
+      star4(c, cx, apexY - 2, 6, '#fff7c8');
+
+      // 3. PAINTER'S ORDER MAZE FLOOR, WALLS, TRAPS, TREASURE & REAL CAT!
+      const objSc = Math.max(0.52, tw / 40);
+      const catDepth = Math.round(s.px) + Math.round(s.py);
+      let catDrawn = false;
+
+      const drawPlayer = () => {
+        if (catDrawn) return;
+        catDrawn = true;
+        const hop = s.moveT > 0 ? Math.sin((1 - s.moveT / s.moveDur) * Math.PI) * tw * 0.28 : 0;
+        const pt = iso(s.px + 0.5, s.py + 0.5);
+        c.save();
+        if (s.inv > 0 && Math.floor(t * 16) % 2 === 0) c.globalAlpha = 0.5;
+        c.fillStyle = 'rgba(70,46,28,0.28)';
+        c.beginPath(); c.ellipse(pt.x, pt.y + 3, tw * 0.34, th * 0.24, 0, 0, Math.PI * 2); c.fill();
+        drawCat(c, pt.x, pt.y + 2 - hop, objSc * 0.44, s.cat, {
+          t, mood: s.inv > 0 ? 'dizzy' : s.fin > 0 ? 'happy' : 'normal', noShadow: true, tailAmp: 0.75
+        });
+        c.restore();
+      };
+
+      for (let sum = 0; sum <= (N - 1) * 2; sum++) {
+        for (let gy = 0; gy < N; gy++) {
+          const gx = sum - gy;
+          if (gx < 0 || gx >= N) continue;
+          const ch = s.grid[gy][gx];
+          const p0 = iso(gx, gy), p1 = iso(gx + 1, gy), p2 = iso(gx + 1, gy + 1), p3 = iso(gx, gy + 1);
+          const mid = iso(gx + 0.5, gy + 0.5);
+          const cr = ch === 'C' ? s.crumbles.find(q => q.x === gx && q.y === gy) : null;
+
+          // Flagstone floor (or collapsed dark pit!)
+          c.beginPath(); c.moveTo(p0.x, p0.y); c.lineTo(p1.x, p1.y); c.lineTo(p2.x, p2.y); c.lineTo(p3.x, p3.y); c.closePath();
+          if (cr && cr.st === 'gone') {
+            c.fillStyle = '#33211a'; c.fill();
+            c.strokeStyle = '#6e4934'; c.lineWidth = 1.4; c.stroke();
+          } else {
+            const alt = (gx + gy) % 2 === 0;
+            if (ch === 'E') c.fillStyle = '#75d8c7';
+            else if (ch === 'T') c.fillStyle = '#f6dc8d';
+            else if (cr && cr.st === 'crack') c.fillStyle = '#d49a68';
+            else c.fillStyle = alt ? '#edd3a2' : '#e2c28b';
+            c.fill();
+            c.strokeStyle = 'rgba(116,78,46,0.40)'; c.lineWidth = 1; c.stroke();
+
+            // Crumbling cracks visual tell!
+            if (cr) {
+              c.strokeStyle = cr.st === 'crack' ? '#5c2c16' : 'rgba(92,56,30,0.45)';
+              c.lineWidth = cr.st === 'crack' ? 1.8 : 1.1;
+              c.beginPath();
+              c.moveTo(mid.x - tw * 0.22, mid.y - th * 0.08);
+              c.lineTo(mid.x, mid.y + th * 0.06);
+              c.lineTo(mid.x + tw * 0.2, mid.y - th * 0.12);
+              c.moveTo(mid.x, mid.y + th * 0.06);
+              c.lineTo(mid.x - tw * 0.08, mid.y + th * 0.22);
+              c.stroke();
+            }
+
+            // Cast north-west wall shadows onto open flagstones
+            if (ch !== '#' && ch !== 'B') {
+              if (gy > 0 && (s.grid[gy - 1][gx] === '#' || s.grid[gy - 1][gx] === 'B')) {
+                c.fillStyle = 'rgba(92,58,32,0.17)';
+                c.beginPath(); c.moveTo(p0.x, p0.y); c.lineTo(p1.x, p1.y);
+                c.lineTo(p1.x - tw * 0.17, p1.y + th * 0.25); c.lineTo(p0.x - tw * 0.17, p0.y + th * 0.25); c.closePath(); c.fill();
+              }
+              if (gx > 0 && (s.grid[gy][gx - 1] === '#' || s.grid[gy][gx - 1] === 'B')) {
+                c.fillStyle = 'rgba(92,58,32,0.14)';
+                c.beginPath(); c.moveTo(p0.x, p0.y); c.lineTo(p3.x, p3.y);
+                c.lineTo(p3.x + tw * 0.15, p3.y + th * 0.21); c.lineTo(p0.x + tw * 0.15, p0.y + th * 0.21); c.closePath(); c.fill();
+              }
+            }
+          }
+
+          // Spike grate trap
+          if (ch === 'P') {
+            const sp = s.spikes.find(q => q.x === gx && q.y === gy);
+            c.fillStyle = sp && sp.warn ? '#8a4c2e' : '#4e3528';
+            c.strokeStyle = sp && sp.warn ? '#ffe066' : '#d4a348'; c.lineWidth = 1.8;
+            c.beginPath();
+            c.moveTo(mid.x, mid.y - th * 0.36); c.lineTo(mid.x + tw * 0.36, mid.y);
+            c.lineTo(mid.x, mid.y + th * 0.36); c.lineTo(mid.x - tw * 0.36, mid.y);
+            c.closePath(); c.fill(); c.stroke();
+            [[0,-0.16],[-0.16,0],[0.16,0],[0,0.16]].forEach(([ox, oy]) => {
+              const sx = mid.x + ox * tw, sy = mid.y + oy * th;
+              c.fillStyle = '#281a14'; c.beginPath(); c.ellipse(sx, sy, 2.8, 1.6, 0, 0, Math.PI * 2); c.fill();
+              if (sp && (sp.up || sp.warn)) {
+                const h = sp.up ? tw * 0.33 : tw * 0.11;
+                c.fillStyle = '#dfe8f0'; c.strokeStyle = INK; c.lineWidth = 1.3;
+                c.beginPath(); c.moveTo(sx - 3, sy); c.lineTo(sx, sy - h); c.lineTo(sx + 3, sy); c.closePath(); c.fill(); c.stroke();
+              }
+            });
+          }
+
+          // Sandstone Masonry Walls (# & B)
+          if (ch === '#' || ch === 'B') {
+            const isOuter = gx === 0 || gy === 0 || gx === N - 1 || gy === N - 1;
+            const wh = isOuter ? wallH * 1.30 : wallH * 0.94;
+            const lf = c.createLinearGradient(p3.x, p3.y - wh, p2.x, p2.y);
+            lf.addColorStop(0, '#dca96a'); lf.addColorStop(1, '#ba8347');
+            c.fillStyle = lf; c.strokeStyle = INK; c.lineWidth = 1.5;
+            c.beginPath(); c.moveTo(p3.x, p3.y - wh); c.lineTo(p2.x, p2.y - wh); c.lineTo(p2.x, p2.y); c.lineTo(p3.x, p3.y); c.closePath(); c.fill(); c.stroke();
+
+            const rf = c.createLinearGradient(p2.x, p2.y - wh, p1.x, p1.y);
+            rf.addColorStop(0, '#b88047'); rf.addColorStop(1, '#926032');
+            c.fillStyle = rf;
+            c.beginPath(); c.moveTo(p2.x, p2.y - wh); c.lineTo(p1.x, p1.y - wh); c.lineTo(p1.x, p1.y); c.lineTo(p2.x, p2.y); c.closePath(); c.fill(); c.stroke();
+
+            if (isOuter || (gx + gy) % 3 === 0) {
+              const bandCol = isOuter ? '#4fa3a3' : '#c86d4a';
+              const bandDk = isOuter ? '#397d7d' : '#a35134';
+              const by1 = wh * 0.72, by2 = wh * 0.50;
+              c.fillStyle = bandCol;
+              c.beginPath(); c.moveTo(p3.x, p3.y - by1); c.lineTo(p2.x, p2.y - by1); c.lineTo(p2.x, p2.y - by2); c.lineTo(p3.x, p3.y - by2); c.closePath(); c.fill();
+              c.fillStyle = bandDk;
+              c.beginPath(); c.moveTo(p2.x, p2.y - by1); c.lineTo(p1.x, p1.y - by1); c.lineTo(p1.x, p1.y - by2); c.lineTo(p2.x, p2.y - by2); c.closePath(); c.fill();
+            }
+
+            const tf = c.createLinearGradient(p0.x, p0.y - wh, p2.x, p2.y - wh);
+            tf.addColorStop(0, '#f8e2b2'); tf.addColorStop(1, '#e3bc7a');
+            c.fillStyle = tf; c.strokeStyle = INK; c.lineWidth = 1.5;
+            c.beginPath(); c.moveTo(p0.x, p0.y - wh); c.lineTo(p1.x, p1.y - wh); c.lineTo(p2.x, p2.y - wh); c.lineTo(p3.x, p3.y - wh); c.closePath(); c.fill(); c.stroke();
+
+            if (ch === 'B') drawBrazier(c, mid.x, mid.y - wh + 2, objSc * 0.92, t);
+          }
+
+          // Dart statue
+          if (ch === 'D') {
+            const st = s.statues.find(q => q.x === gx && q.y === gy);
+            drawStatue(c, mid.x, mid.y + 1, objSc * 0.90, st && st.warn);
+          }
+
+          // Pharaoh's Treasure Chest
+          if (ch === 'T' && s.treasure && !s.treasure.got) {
+            drawTreasure(c, mid.x, mid.y + 1, objSc * 0.96, t);
+          }
+
+          // Golden Scarabs
+          if (ch === 'G') {
+            const sc = s.scarabs.find(q => q.x === gx && q.y === gy && !q.got);
+            if (sc) drawScarab(c, mid.x, mid.y + 1, objSc * 0.86, t);
+          }
+
+          // Exit Temple Pillars
+          if (ch === 'E') {
+            const pw = tw * 0.28, ph = tw * 1.08;
+            drawTemplePillar(c, p0.x + 1, p0.y + 4, pw, ph);
+            drawTemplePillar(c, p2.x - pw - 1, p2.y + 4, pw, ph);
+            c.fillStyle = '#fff5df'; c.strokeStyle = '#c48332'; c.lineWidth = 2;
+            rr(c, mid.x - 24, mid.y - ph - 14, 48, 19, 9.5); c.fill(); c.stroke();
+            nmText(c, 'EXIT ➔', mid.x, mid.y - ph - 4.5, 9.5, '#8b4d1d', 'center');
+          }
+        }
+
+        // Draw dynamic actors (cat, rolling boulders, flying darts) at this painter depth!
+        if (sum === catDepth) drawPlayer();
+        for (const b of s.boulders) {
+          if (Math.round(b.x) + Math.round(b.y) === sum) {
+            const bp = iso(b.x + 0.5, b.y + 0.5);
+            drawBoulder(c, bp.x, bp.y + 1, objSc * 0.92, b.roll);
+          }
+        }
+        for (const d of s.darts) {
+          if (Math.round(d.x) + Math.round(d.y) === sum) {
+            const dp = iso(d.x + 0.5, d.y + 0.5);
+            const dp2 = iso(d.x + 0.5 + d.dx * 0.3, d.y + 0.5 + d.dy * 0.3);
+            const ang = Math.atan2(dp2.y - dp.y, dp2.x - dp.x);
+            c.save(); c.translate(dp.x, dp.y - tw * 0.22); c.rotate(ang);
+            c.strokeStyle = INK; c.lineWidth = 4; c.lineCap = 'round';
+            c.beginPath(); c.moveTo(-9, 0); c.lineTo(7, 0); c.stroke();
+            c.strokeStyle = '#f8cb4c'; c.lineWidth = 2;
+            c.beginPath(); c.moveTo(-9, 0); c.lineTo(6, 0); c.stroke();
+            c.fillStyle = '#eef6fb'; c.strokeStyle = INK; c.lineWidth = 1.3;
+            c.beginPath(); c.moveTo(11, 0); c.lineTo(5, -3); c.lineTo(5, 3); c.closePath(); c.fill(); c.stroke();
+            c.fillStyle = '#d45848';
+            c.beginPath(); c.moveTo(-8, 0); c.lineTo(-14, -4); c.lineTo(-6, -1.5); c.closePath(); c.fill();
+            c.beginPath(); c.moveTo(-8, 0); c.lineTo(-14, 4); c.lineTo(-6, 1.5); c.closePath(); c.fill();
+            c.restore();
+          }
+        }
+      }
+      if (!catDrawn) drawPlayer();
+
+      // Floating score pops
+      for (const p of s.pops) {
+        const pt = iso(p.gx + 0.5, p.gy + 0.5);
+        c.globalAlpha = clamp(1 - p.t / 1.05, 0, 1);
+        nmText(c, p.txt, pt.x, pt.y - 26 - p.t * 32, 12.5, p.col, 'center', '#3b2416');
+      }
+      c.globalAlpha = 1;
+
+      // 4. ISOMETRIC DIAMOND D-PAD (outside pyramid play area!)
+      for (const b of G.btns) {
+        const active = s.holdDir && s.holdDir.dx === b.dx && s.holdDir.dy === b.dy;
+        c.fillStyle = active ? '#f6d88b' : 'rgba(255,247,234,0.93)';
+        c.strokeStyle = active ? '#b06d24' : '#7e553b'; c.lineWidth = 2.4;
+        c.beginPath(); c.arc(b.x, b.y, b.r, 0, Math.PI * 2); c.fill(); c.stroke();
+        nmText(c, b.sym, b.x, b.y + 1, port ? 16 : 13, '#5c3b28', 'center');
+      }
     },
-    plan(win) {
-      if (!s || s.fin > 0) return wkF(.1); if (s.fb > 0) return wkF(s.fb + .02); const G = geo(NM.w, NM.h); let j = s.cur.opts.findIndex(o => eq(o, s.cur.ans)); if (!win) j = (j + 1) % 4; const b = G.bar.btns[j]; return wkTap(b.x + b.w / 2, b.y + b.h / 2, 40);
+    down(x, y) {
+      if (!s || NM.phase !== 'play' || s.fin > 0) return;
+      const G = geo(NM.w, NM.h);
+      for (const b of G.btns) {
+        if (Math.hypot(x - b.x, y - b.y) <= b.r + 10) {
+          s.holdDir = { dx: b.dx, dy: b.dy };
+          tryMove(b.dx, b.dy);
+          return;
+        }
+      }
+      s.sw = { x, y };
     },
-    state() { return { rd: s.rd, ok: s.ok, kind: s.cur.kind }; }
+    move(x, y) {
+      if (!s || !s.sw) return;
+      const dx = x - s.sw.x, dy = y - s.sw.y;
+      if (Math.hypot(dx, dy) > 22) {
+        // Snap swipe cleanly to nearest isometric corridor axis!
+        if (dx < 0 && dy < 0) tryMove(-1, 0);
+        else if (dx >= 0 && dy < 0) tryMove(0, -1);
+        else if (dx < 0 && dy >= 0) tryMove(0, 1);
+        else tryMove(1, 0);
+        s.sw = { x, y };
+      }
+    },
+    up() { if (s) { s.sw = null; s.holdDir = null; } },
+    key(k) {
+      if (!s || NM.phase !== 'play') return;
+      if (k === 'ArrowLeft' || k === 'a' || k === 'A') tryMove(-1, 0);
+      else if (k === 'ArrowUp' || k === 'w' || k === 'W') tryMove(0, -1);
+      else if (k === 'ArrowDown' || k === 's' || k === 'S') tryMove(0, 1);
+      else if (k === 'ArrowRight' || k === 'd' || k === 'D') tryMove(1, 0);
+    },
+    hud() { return { right: '💎 ' + (s ? s.treasureGot : 0) + '/1 · 🪲' + (s ? s.scarabsGot : 0) }; },
+    acc() {
+      const esc = s && s.fin > 0 ? .72 : clamp((s ? (s.gx + s.gy) / ((s.N - 1) * 2) : 0) * .55, 0, .55);
+      const treas = s && s.treasureGot ? .20 : 0;
+      const scar = s ? Math.min(.08, s.scarabsGot * .03) : 0;
+      return clamp(esc + treas + scar - (NM.strikes || 0) * .12, 0, 1);
+    },
+    timeUp() { nmEnd(g.acc(), 'Time up!'); },
+    state() { return { gx: s.gx, gy: s.gy, treas: s.treasureGot, scarabs: s.scarabsGot, score: s.score }; }
   };
   return g;
 })());
