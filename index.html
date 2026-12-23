@@ -20881,6 +20881,15 @@ wgAdd('egypt_sphinx', (() => {
     timeUp() { nmEnd(g.acc(), 'Time up!'); },
     state() { return { gx: s.gx, gy: s.gy, treas: s.treasureGot, scarabs: s.scarabsGot, score: s.score }; }
   };
+  if (!window.__pyrKeyBound) {
+    window.__pyrKeyBound = true;
+    window.addEventListener('keydown', (e) => {
+      if (!NM.active || NM.g !== g || NM.phase !== 'play') return;
+      if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','w','a','s','d','W','A','S','D'].includes(e.key)) {
+        e.preventDefault(); g.key(e.key);
+      }
+    });
+  }
   return g;
 })());
 
