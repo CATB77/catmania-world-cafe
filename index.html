@@ -23176,11 +23176,11 @@ wgAdd('paris_waiter', (() => {
 /* ---------- Lodge · Ski Jump Tricks (2D side view): race down the long slope, jump or duck snowmen and penguins, launch off the huge kicker, fly high, do tricks and land with the board parallel to the landing slope ---------- */
 wgAdd('lodge_slalom', (() => {
   const VARS = [
-    { name: 'Bunny Hill Race', d: 0, desc: 'Race 3 rival cats down a longer slope! Dodge obstacles, launch off kickers, and land flat!', jumps: 4, spd: 575, kick: 1.35, apex: 75, obs: 3, pen: 0, night: 0, need: 0, tol: .62 },
-    { name: 'Big Air Derby', d: 0, desc: 'Bigger kickers, more snowmen, and fast rival boarders chasing 1st place!', jumps: 4, spd: 615, kick: 1.6, apex: 125, obs: 4, pen: 0, night: 0, need: 1, tol: .55 },
-    { name: 'Penguin Parade', d: 1, desc: 'Penguins waddle up the long run-in! Duck under hoppers, jump the rest, and beat the pack!', jumps: 5, spd: 635, kick: 1.85, apex: 180, obs: 4, pen: 1, night: 0, need: 1, tol: .5 },
-    { name: 'Night Slope Race', d: 1, desc: 'A moonlit downhill race under the stars with taller air and tight landings!', jumps: 5, spd: 665, kick: 2.1, apex: 245, obs: 5, pen: 1, night: 1, need: 2, tol: .46 },
-    { name: 'Mega Kicker Cup', d: 2, desc: '6 giant mega kickers, packed obstacles, and a fierce 4-cat alpine race!', jumps: 6, spd: 700, kick: 2.4, apex: 330, obs: 6, pen: 1, night: 0, need: 2, tol: .42 }
+    { name: 'Bunny Hill Marathon', d: 0, desc: 'Epic 5x mountain descent! Mix of mini-ramps, big kickers, logs, snowmen, and 3 rival cats!', jumps: 18, spd: 590, kick: 1.35, apex: 80, obs: 4, pen: 0, night: 0, need: 0, tol: .62 },
+    { name: 'Big Air Alpine', d: 0, desc: '20 jumps mixing snappy mini-ramps and huge kickers with ice boulders & banners!', jumps: 20, spd: 625, kick: 1.6, apex: 125, obs: 4, pen: 0, night: 0, need: 1, tol: .55 },
+    { name: 'Penguin Parade', d: 1, desc: '22 jumps down the long run! Dodge penguins, logs, ice crystals & overhead lodge banners!', jumps: 22, spd: 645, kick: 1.85, apex: 175, obs: 5, pen: 1, night: 0, need: 1, tol: .5 },
+    { name: 'Night Slope Epic', d: 1, desc: '24 moonlit jumps under the stars with fast mini-ramps, tall kickers & tight landings!', jumps: 24, spd: 675, kick: 2.1, apex: 235, obs: 5, pen: 1, night: 1, need: 2, tol: .46 },
+    { name: 'Mega Kicker Marathon', d: 2, desc: '26 jumps, packed alpine obstacles, and a fierce 4-cat summit-to-base race!', jumps: 26, spd: 710, kick: 2.4, apex: 300, obs: 6, pen: 1, night: 0, need: 2, tol: .42 }
   ];
   let s = null;
   const TR = { flip: { n: 'Backflip!', d: .6, pts: 120 }, spin: { n: 'Spin 360!', d: .6, pts: 100 }, grab: { n: 'Tail Grab!', d: .45, pts: 80 } };
@@ -23197,18 +23197,32 @@ wgAdd('lodge_slalom', (() => {
 
   function extraLen(v, i) { return i === 0 ? Math.max(0, OPEN_T * v.spd - 130) : GAP_T * v.spd; }
   function runLen(v, i) { return 330 + v.obs * v.spd * .66 + 150 + extraLen(v, i || 0) + RUNUP; }   /* + RUNUP: longer run-up into the kicker, after the obstacles */
-  function boost(x) { const g = segAt(x); if (x <= g.runEnd - RUNUP) return 1; if (x >= g.lip) return x < g.lip + 80 ? 1 + BOOST : 1;   /* keep the boost through the launch frame */ const u = clamp((x - (g.runEnd - RUNUP)) / (RUNUP + KN), 0, 1); return 1 + BOOST * u * u * (3 - 2 * u); }
+  function boost(x) { const g = segAt(x); if (x <= g.runEnd - RUNUP) return 1; if (x >= g.lip) return x < g.lip + 80 ? 1 + BOOST : 1; const u = clamp((x - (g.runEnd - RUNUP)) / (RUNUP + g.kn), 0, 1); return 1 + BOOST * u * u * (3 - 2 * u); }
   function build() { const v = NM.v; s.segs = []; s.obs = []; let x = 0, y = 0;
-    for (let i = 0; i < v.jumps; i++) { const g = { i, x0: x, y0: y, apex: v.apex * (1 + i * .06) * APEX_K }; const rl = runLen(v, i); g.runEnd = x + rl; g.lip = g.runEnd + KN; g.lipY = y - S1 * rl + SK * .5 * KN;
-      g.land0 = g.lip + 6; g.land0Y = g.lipY - DROP; g.land1 = g.land0 + LL; g.land1Y = g.land0Y - S2 * LL; g.end = g.land1; s.segs.push(g);
-      const n = v.obs; for (let q = 0; q < n; q++) { const ox = x + 170 + extraLen(v, i) + q * v.spd * .66 + nmRand(-10, 10);   /* spaced so one hop / duck per obstacle */ const kind = v.pen && q % 2 === 1 ? 'penguin' : 'snowman';
-        s.obs.push({ x: ox, seg: i, kind, duck: kind === 'penguin' && Math.random() < .5, hit: 0, ok: 0, ph: Math.random() * 6 }); }
-      x = g.end; y = g.land1Y; }
+    const kinds = v.pen ? ['snowman', 'penguin', 'log', 'ice', 'banner'] : ['snowman', 'log', 'ice', 'banner'];
+    for (let i = 0; i < v.jumps; i++) {
+      const small = (i % 3 === 1 || i % 5 === 3);
+      const kn = small ? 132 : KN, sk = small ? .52 : SK, ll = small ? 1050 : LL;
+      const apex = small ? Math.max(48, v.apex * .46) * APEX_K : v.apex * (1 + Math.min(i, 8) * .045) * APEX_K;
+      const g = { i, x0: x, y0: y, small, kn, sk, ll, apex };
+      const rl = runLen(v, i) * (small ? .78 : 1);
+      g.runEnd = x + rl; g.lip = g.runEnd + kn; g.lipY = y - S1 * rl + sk * .5 * kn;
+      g.land0 = g.lip + 6; g.land0Y = g.lipY - (small ? 22 : DROP); g.land1 = g.land0 + ll; g.land1Y = g.land0Y - S2 * ll; g.end = g.land1; s.segs.push(g);
+      const n = small ? Math.max(2, v.obs - 1) : v.obs;
+      for (let q = 0; q < n; q++) {
+        const ox = x + 170 + extraLen(v, i) + q * v.spd * .64 + nmRand(-10, 10);
+        if (ox > g.runEnd - 170) break;
+        const kind = kinds[(i * 3 + q) % kinds.length];
+        const duck = kind === 'banner' || (kind === 'penguin' && Math.random() < .55);
+        s.obs.push({ x: ox, seg: i, kind, duck, hit: 0, ok: 0, ph: Math.random() * 6 });
+      }
+      x = g.end; y = g.land1Y;
+    }
     s.end = x; }
   function segAt(x) { for (const g of s.segs) if (x < g.end) return g; return s.segs[s.segs.length - 1]; }
   function ground(x) { const g = segAt(x);
     if (x < g.runEnd) return g.y0 - S1 * (x - g.x0);
-    if (x < g.lip) { const u = x - g.runEnd; return g.y0 - S1 * (g.runEnd - g.x0) - S1 * u + (SK + S1) * u * u / (2 * KN); }
+    if (x < g.lip) { const u = x - g.runEnd; return g.y0 - S1 * (g.runEnd - g.x0) - S1 * u + (g.sk + S1) * u * u / (2 * g.kn); }
     if (x < g.land1) return g.land0Y - S2 * (x - g.land0);   /* steep landing slope right from under the lip */
     return g.land1Y - (x - g.land1) * .12; }
   function slope(x) { const e = 2; return Math.atan2(ground(x + e) - ground(x - e), 2 * e); }
@@ -23235,7 +23249,7 @@ wgAdd('lodge_slalom', (() => {
     s.queue = []; s.rot = ls; if (s.outAfterJump) { s.outAfterJump = 0; nmEnd(Math.min(NM.g.acc(), .35), 'Three strikes — out!'); } }
   function endIfOut() { if (s.outAfterJump && !s.air) { s.outAfterJump = 0; nmEnd(Math.min(NM.g.acc(), .35), 'Three strikes — out!'); return true; } return false; }
   const g = {
-    cafe: 'lodge', short: 'Ski Jump', icon: '🎿', title: 'Ski Jump Tricks', wname: 'Ski Jump Tricks', sub: 'Fly off the huge kicker, do tricks, land parallel', dur: 90, action: '', go: 'Hit the slopes!', vars: VARS,
+    cafe: 'lodge', short: 'Ski Jump', icon: '🎿', title: 'Ski Jump Tricks', wname: 'Ski Jump Tricks', sub: 'Fly off the huge kicker, do tricks, land parallel', dur: 240, action: '', go: 'Hit the slopes!', vars: VARS,
     ticket: 'Ski Jump Tricks!', done: 'What a flight!',
     help: 'Side view! The cat races down the long slope to a huge kicker. Tap to jump over snowmen and penguins, or swipe down to duck under hopping penguins. Off the kicker the camera zooms out as the cat flies high. In the air tap or swipe up for a flip, swipe sideways for a spin, swipe down for a tail grab (or use the buttons). Land with the board parallel to the landing slope, or it is a wipe-out!',
     help2: 'Wipe-outs, bonks and bad landings count as strikes.',
@@ -23256,7 +23270,7 @@ wgAdd('lodge_slalom', (() => {
         /* launch at the lip */
         const lipSeg = s.segs.find(q => prevX < q.lip && s.x >= q.lip && !q.jumped);
         if (lipSeg) { lipSeg.jumped = 1; lipSeg.launched = 1; s.crash = 0; /* always launch at the lip, even while still tumbling from a wipe-out */
-          const ang = Math.atan(SK), vy = Math.sqrt(2 * G0 * lipSeg.apex); s.air = lipSeg; s.vx = spd * .92; s.vy = vy; s.y = lipSeg.lipY; s.rot = ang; s.trick = null; s.queue = []; s.peakH = 0; s.hop = 0; s.duck = 0; Sfx.tone(300, .14, 'triangle', .04, 760); NM.msg = 'Big air! Do tricks!'; }
+          const ang = Math.atan(lipSeg.sk), vy = Math.sqrt(2 * G0 * lipSeg.apex); s.air = lipSeg; s.vx = spd * .92; s.vy = vy; s.y = lipSeg.lipY; s.rot = ang; s.trick = null; s.queue = []; s.peakH = 0; s.hop = 0; s.duck = 0; Sfx.tone(300, .14, 'triangle', .04, 760); NM.msg = 'Big air! Do tricks!'; }
         else { s.y = ground(s.x); if (!s.hop) s.rot += wrap(slope(s.x) - s.rot) * Math.min(1, dt * 14);
           /* safety net: a lip that was crossed without launching (e.g. a very large frame step) still launches while the cat is just past it */
           const missed = s.segs.find(q => q.jumped && !q.launched && s.x >= q.lip && s.x < q.lip + 60);
@@ -23356,11 +23370,26 @@ wgAdd('lodge_slalom', (() => {
       /* bigger trees beside the run-in and landing */
       for (let wx = Math.floor(x0w / 130) * 130; wx < x1w; wx += 130) { const gg = segAt(wx); if (!(wx > gg.lip - 10 && wx < gg.land1 - 60) && (Math.round(wx / 130) % 2 === 0)) tree(wx + 30, Math.max(.5, sc * 1.5), night ? '#2f5a4a' : '#3f8a5a'); }
       /* kicker lip flag */
-      for (const gg of s.segs) { const x = X(gg.lip), y = Y(gg.lipY); if (x < -40 || x > W + 40) continue; c.strokeStyle = '#5a3a2a'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - 34 * sc * 1.4); c.stroke(); c.fillStyle = '#e0484e'; c.beginPath(); c.moveTo(x, y - 34 * sc * 1.4); c.lineTo(x + 18 * sc * 1.4, y - 28 * sc * 1.4); c.lineTo(x, y - 22 * sc * 1.4); c.fill(); }
+      for (const gg of s.segs) { const x = X(gg.lip), y = Y(gg.lipY); if (x < -40 || x > W + 40) continue; c.strokeStyle = '#5a3a2a'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - 34 * sc * 1.4); c.stroke(); c.fillStyle = gg.small ? '#2eb8a6' : '#e0484e'; c.beginPath(); c.moveTo(x, y - 34 * sc * 1.4); c.lineTo(x + 18 * sc * 1.4, y - 28 * sc * 1.4); c.lineTo(x, y - 22 * sc * 1.4); c.fill(); }
       /* obstacles */
       for (const o of s.obs) { const x = X(o.x), gy = Y(ground(o.x)); if (x < -60 || x > W + 60) continue; const k = sc * 1.25; c.save(); c.translate(x, gy); c.scale(k, k); c.rotate(slope(o.x));
         if (o.hit) c.globalAlpha = .55;
-        if (o.kind === 'snowman') { c.fillStyle = '#fff'; c.strokeStyle = '#8aa0b8'; c.lineWidth = 1.5; circ(c, 0, -12, 12); c.fill(); c.stroke(); circ(c, 0, -30, 8.5); c.fill(); c.stroke(); c.fillStyle = '#2a2026'; circ(c, -3, -32, 1.3); c.fill(); circ(c, 3, -32, 1.3); c.fill(); c.fillStyle = '#f08a2a'; c.beginPath(); c.moveTo(0, -30); c.lineTo(7, -28.5); c.lineTo(0, -28); c.fill(); c.fillStyle = '#3a5a8a'; c.fillRect(-7, -40, 14, 4); c.fillRect(-5, -47, 10, 8); }
+        if (o.kind === 'log') {
+          c.fillStyle = '#7d5030'; c.strokeStyle = '#3f2614'; c.lineWidth = 1.6;
+          rr(c, -18, -17, 36, 17, 7); c.fill(); c.stroke();
+          c.fillStyle = '#c49664'; circ(c, 13, -8.5, 6.5); c.fill(); c.stroke();
+          c.fillStyle = '#f4f8ff'; rr(c, -16, -20, 26, 6, 3); c.fill();
+        } else if (o.kind === 'ice') {
+          c.fillStyle = '#7ad4f6'; c.strokeStyle = '#2d6e96'; c.lineWidth = 1.6;
+          c.beginPath(); c.moveTo(-16, 0); c.lineTo(-10, -24); c.lineTo(-2, -16); c.lineTo(4, -32); c.lineTo(14, -14); c.lineTo(17, 0); c.closePath(); c.fill(); c.stroke();
+          c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.moveTo(-8, -21); c.lineTo(-4, -14); c.lineTo(-11, -6); c.closePath(); c.fill();
+        } else if (o.kind === 'banner') {
+          c.strokeStyle = '#5a3a2a'; c.lineWidth = 3.5;
+          c.beginPath(); c.moveTo(-18, 0); c.lineTo(-18, -56); c.moveTo(18, 0); c.lineTo(18, -56); c.stroke();
+          c.fillStyle = '#d84048'; c.strokeStyle = '#6a1e24'; c.lineWidth = 1.6;
+          rr(c, -21, -54, 42, 18, 4); c.fill(); c.stroke();
+          c.fillStyle = '#ffe89a'; c.fillRect(-16, -47, 32, 4);
+        } else if (o.kind === 'snowman') { c.fillStyle = '#fff'; c.strokeStyle = '#8aa0b8'; c.lineWidth = 1.5; circ(c, 0, -12, 12); c.fill(); c.stroke(); circ(c, 0, -30, 8.5); c.fill(); c.stroke(); c.fillStyle = '#2a2026'; circ(c, -3, -32, 1.3); c.fill(); circ(c, 3, -32, 1.3); c.fill(); c.fillStyle = '#f08a2a'; c.beginPath(); c.moveTo(0, -30); c.lineTo(7, -28.5); c.lineTo(0, -28); c.fill(); c.fillStyle = '#3a5a8a'; c.fillRect(-7, -40, 14, 4); c.fillRect(-5, -47, 10, 8); }
         else { const hop = o.duck ? Math.abs(Math.sin(t * 4 + o.ph)) * 26 : 0; c.translate(0, -hop); c.fillStyle = '#2a2f45'; c.strokeStyle = '#15182a'; c.lineWidth = 1.4; ell(c, 0, -14, 9, 14); c.fill(); c.stroke(); c.fillStyle = '#fff'; ell(c, 0, -12, 6, 10); c.fill(); c.fillStyle = '#2a2f45'; circ(c, 0, -29, 7.5); c.fill(); c.stroke(); c.fillStyle = '#fff'; ell(c, 0, -28, 5.5, 5); c.fill(); c.fillStyle = '#2a2026'; circ(c, -2.2, -29, 1.3); c.fill(); circ(c, 2.2, -29, 1.3); c.fill(); c.fillStyle = '#f0a030'; c.beginPath(); c.moveTo(-2.5, -27); c.lineTo(2.5, -27); c.lineTo(0, -24.5); c.fill(); if (o.duck) { c.strokeStyle = '#e0484e'; c.lineWidth = 2; c.beginPath(); c.moveTo(-6, -44); c.lineTo(0, -39); c.lineTo(6, -44); c.stroke(); } }
         c.restore(); }
       /* action cues: a world-space JUMP!/DUCK! label above the next obstacle, shown ~0.7 s before the cat reaches it; pulses when it is time to act */
