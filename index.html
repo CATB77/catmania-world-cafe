@@ -23456,8 +23456,8 @@ wgAdd('lodge_fish', (() => {
   return g;
 })());
 
-/* ---------- Lodge · Cable-Car Icicle Dodge (replaces Campfire S'mores as lodge_cocoa) ---------- */
-wgAdd('lodge_cocoa', (() => {
+/* ---------- Lodge · Cable-Car Icicle Dodge (replaces Campfire S'mores as lodge) ---------- */
+wgAdd('lodge', (() => {
   const VARS = [
     { name: 'Alpine Morning', d: 0, desc: 'Ride the Lodge #04 cable car to the summit! Slide left and right to dodge falling icicles and catch cocoa thermoses.', goal: 28, sp: 1.0, rate: 1.05, wind: 0, dusk: 0 },
     { name: 'Icicle Squall', d: 0, desc: 'Mountain gusts blow icicles sideways as they drop. Watch the warning shakes!', goal: 32, sp: 1.15, rate: .85, wind: 42, dusk: 0 },
@@ -23893,7 +23893,7 @@ wgAdd('lodge_cocoa', (() => {
 })();
 
 /* ---------- Global rule: 3 wrong inputs = out (right/wrong-input games) ---------- */
-const STRIKE_IDS = ['egypt', 'diner', 'forest', 'tokyo', 'lodge_cocoa', 'beach_shell', 'neon_wires', 'home_bird', 'home_boxfort', 'home_bath', 'beach_dive', 'tokyo_origami', 'tokyo_train', 'forest_owl', 'forest_acorn', 'forest_leaf', 'forest_river', 'egypt_sphinx', 'neon_taxi', 'space_star', 'diner_burger', 'paris_mime', 'tokyo_lantern', 'paris_paint', 'lodge_slalom', 'lodge_fish', 'paris_eiffel'];
+const STRIKE_IDS = ['egypt', 'diner', 'forest', 'tokyo', 'lodge', 'lodge_cocoa', 'beach_shell', 'neon_wires', 'home_bird', 'home_boxfort', 'home_bath', 'beach_dive', 'tokyo_origami', 'tokyo_train', 'forest_owl', 'forest_acorn', 'forest_leaf', 'forest_river', 'egypt_sphinx', 'neon_taxi', 'space_star', 'diner_burger', 'paris_mime', 'tokyo_lantern', 'paris_paint', 'lodge_slalom', 'lodge_fish', 'paris_eiffel'];
 function wkStrike(x, y) {
   if (!NM.active || NM.phase !== 'play' || !NM.g || !NM.g.strikes) return false;
   NM.strikes = (NM.strikes || 0) + 1; NM.strikeAt = NM.age;
