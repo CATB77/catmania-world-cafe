@@ -20017,212 +20017,201 @@ wgAdd('egypt_sphinx', (() => {
   return g;
 })());
 
-/* ---------- Neon · Neon Tap (upgraded with crisp hit animations & tap effects, zero shadowBlur) ---------- */
+/* ---------- Neon · Neon Rhythm Tap (original art & DJ cat + juicy hit animations & tap effects, zero shadowBlur) ---------- */
 wgAdd('neon_rhythm', (() => {
-  const COLS = ['#ff4fa3', '#3ce8ff', '#ffe24a', '#7cf25e'];
-  const NOTES = [523.25, 659.25, 783.99, 1046.5];
+  const LANES = [{ col: '#ff5fa8', dk: '#a8306a', ic: '🐾' }, { col: '#3fd0e8', dk: '#1f7f92', ic: '🐟' }, { col: '#ffd84a', dk: '#a8841a', ic: '⭐' }, { col: '#9a7cff', dk: '#5a40b0', ic: '💜' }];
   const VARS = [
-    { name: 'Synth Pop', d: 0, desc: 'Tap each glowing neon pad right as the note crosses the hit bar!', bpm: 100, n: 24, lanes: 3, dbl: 0 },
-    { name: 'Arcade Groove', d: 0, desc: 'Four neon lanes with a livelier synth beat!', bpm: 112, n: 28, lanes: 4, dbl: 0 },
-    { name: 'Cyber Sync', d: 1, desc: 'Double notes drop together — tap fast to keep the combo alive!', bpm: 118, n: 30, lanes: 4, dbl: 1 },
-    { name: 'Laser Rush', d: 1, desc: 'Faster tempo and crisp neon riffs across all four lanes.', bpm: 130, n: 34, lanes: 4, dbl: 1 },
-    { name: 'Overdrive Finale', d: 2, desc: 'High-speed neon showstopper with accelerating beats!', bpm: 134, n: 38, lanes: 4, dbl: 1, accel: 1 }
+    { name: 'Synth Groove', d: 0, desc: 'Tap each lane as its note lands on the pad. Keep the groove going for the DJ cat!', bpm: 100, chords: 0, glitch: 0, len: 30 },
+    { name: 'Double Drop', d: 0, desc: 'The beat drops with double notes: tap both lanes at once when they land!', bpm: 106, chords: .3, glitch: 0, len: 30 },
+    { name: 'Glitch Mode', d: 0, desc: 'Glitchy notes hop to another lane halfway down. Watch for the zigzag!', bpm: 100, chords: 0, glitch: .3, len: 30 },
+    { name: 'Glitch Drop', d: 0, desc: 'Double notes AND glitchy lane-hoppers.', bpm: 104, chords: .25, glitch: .25, len: 30 },
+    { name: 'Turbo Groove', d: 0, desc: 'A much faster beat. Keep up!', bpm: 124, chords: .1, glitch: 0, len: 30 }
   ];
   let s = null;
-
-  function chart() {
-    const v = NM.v, N = [];
-    let t = 1.9;
-    for (let i = 0; i < v.n; i++) {
-      const bpm = v.accel ? v.bpm + 26 * (i / v.n) : v.bpm;
-      const beat = 60 / bpm;
-      const lane = (i * 3 + Math.floor(Math.random() * v.lanes)) % v.lanes;
-      N.push({ t, lane, hit: 0 });
-      if (v.dbl && i > 2 && i % 6 === 0) {
-        const l2 = (lane + 1 + Math.floor(Math.random() * (v.lanes - 1))) % v.lanes;
-        N.push({ t, lane: l2, hit: 0 });
-      }
-      t += (i % 8 === 7) ? beat * 1.5 : beat * (i % 4 === 2 ? .75 : 1);
-    }
-    s.N = N; s.total = N.length; s.end = t + 1.1;
-  }
-
   function geo(W, H) {
-    const G = wkGeo(W, H), L = NM.v.lanes;
-    const laneW = Math.min((W - 24) / L, G.port ? 96 : 112);
-    const x0 = W / 2 - (laneW * L) / 2;
-    const hitY = H - (G.port ? 92 : 68);
-    const topY = G.top + 14;
-    const sp = (hitY - topY) / 1.45;
-    return Object.assign(G, { L, laneW, x0, hitY, topY, sp, padH: G.port ? 64 : 48 });
+    const port = W / H < 1.2;
+    if (port) { const booth = clamp(H * .3, 110, 250), L = 16, R = W - 16, padY = H - clamp(H * .1, 40, 90), topY = 40 + booth; return { port, W, H, L, R, lw: (R - L) / 4, padY, topY, booth, catX: W / 2, catY: topY - 16, catS: clamp((booth - 30) / 120, .8, 1.8) }; }
+    const L = W * .26, R = W * .74, padY = H - 34; return { port, W, H, L, R, lw: (R - L) / 4, padY, topY: 36, catX: W * .87, catY: H - 6, catS: clamp(Math.min(W * .22 / 110, (H - 50) / 118), .6, 1.5) };
   }
-
-  function tapLane(l) {
-    if (!s || s.fin > 0) return;
-    const G = geo(NM.w, NM.h);
-    const cx = G.x0 + (l + .5) * G.laneW;
-    s.padAnim[l] = 1; // tactile squash/rebound
-    let best = null, bd = 9;
-    for (const n of s.N) {
-      if (n.hit || n.lane !== l) continue;
-      const d = Math.abs(n.t - s.t);
-      if (d < bd) { bd = d; best = n; }
-    }
-    if (best && bd <= .16) {
-      const perf = bd <= .075;
-      best.hit = perf ? 2 : 1;
-      s[perf ? 'perf' : 'good']++;
-      s.combo++; s.maxCombo = Math.max(s.maxCombo, s.combo);
-      s.laneFlash[l] = 1;
-      s.rings.push({ x: cx, y: G.hitY, r: 10, maxR: G.laneW * .65, col: COLS[l], a: 1, perf });
-      Sfx.tone(NOTES[l % 4] * (perf ? 1 : .95), .09, 'triangle', .045, NOTES[l % 4] * 1.12);
-      nmBurst(cx, G.hitY, [COLS[l], '#ffffff', '#ffe27a'], perf ? 12 : 7);
-      const label = perf ? (s.combo >= 4 ? `PERFECT x${s.combo}!` : 'PERFECT!') : 'GOOD!';
-      nmPop(cx, G.hitY - 34, label, perf ? '#ffe27a' : '#d8f8ff');
-    } else {
-      s.extra++; s.combo = 0;
-      s.rings.push({ x: cx, y: G.hitY, r: 8, maxR: G.laneW * .35, col: '#ff7070', a: .6, perf: false });
-      Sfx.tone(190, .06, 'sawtooth', .025);
-      nmPop(cx, G.hitY - 28, 'Miss', '#ffb0a0');
-    }
+  const LEAD = 1.5; // seconds a note is visible before its hit time
+  function noteY(G, n) { const k = 1 - (n.t - s.song) / LEAD; return G.topY + (G.padY - G.topY) * k; }
+  function laneX(G, l) { return G.L + G.lw * (l + .5); }
+  function build() {
+    const v = NM.v, out = []; let t = 2.0, beat = 0, bpm = v.bpm + NM.lvl * 10;
+    while (t < v.len) { const sp = 60 / bpm; const r = Math.random(); if (r < .82 || beat % 4 === 0) { const l = Math.floor(Math.random() * 4); out.push({ t, l, hit: 0, glitch: Math.random() < v.glitch && t > 3 ? (l + 1 + Math.floor(Math.random() * 3)) % 4 : -1, swapped: false });
+        if (Math.random() < v.chords) { const l2 = (l + 1 + Math.floor(Math.random() * 3)) % 4; out.push({ t, l: l2, hit: 0, glitch: -1, chord: true }); out[out.length - 2].chord = true; } }
+      t += sp * (Math.random() < .2 ? .5 : 1) * (Math.random() < .12 ? 2 : 1); beat++; bpm += .45; }
+    return out;
   }
-
   const g = {
-    cafe: 'neon', short: 'Neon Tap', icon: '🎹', title: 'Neon Tap', wname: 'Neon Tap',
-    sub: 'Hit the neon pads right on the beat', dur: 60, action: '', go: 'Drop the beat!', vars: VARS,
-    ticket: 'Neon Tap!', done: 'Electric set!',
-    help: 'Neon notes slide down the lanes to the beat! Tap each colored pad just as the note crosses the hit bar.',
-    help2: 'Nail Perfect hits to light up the lanes and build big combos.',
+    cafe: 'neon', short: 'Rhythm', icon: '🎵', title: 'Neon Rhythm Tap', wname: 'Neon Rhythm Tap', sub: 'Tap the lanes as the notes land on the pads', dur: 40, action: '', go: 'Drop the beat!', vars: VARS,
+    ticket: 'Neon Rhythm Tap!', done: 'The alley is dancing!',
+    help: 'Notes slide down four neon lanes. Tap a lane right when its note reaches the pad at the bottom. Perfect timing makes the DJ cat dance!',
+    help2: 'Missed notes and random taps lower your score. Hit most of the song for 3 stars.',
     init() {
-      const L = NM.v.lanes;
       s = {
-        t: 0, perf: 0, good: 0, miss: 0, extra: 0, combo: 0, maxCombo: 0, fin: 0,
-        padAnim: Array(L).fill(0), laneFlash: Array(L).fill(0), rings: [],
-        cat: wgCats('neon', 1)[0]
+        t: 0, song: -0.4, notes: build(), perfect: 0, good: 0, missed: 0, stray: 0, combo: 0, best: 0,
+        press: [0, 0, 0, 0], flash: [0, 0, 0, 0], hitPop: [0, 0, 0, 0], rings: [], sparks: [],
+        cat: wgCats('neon', 1)[0], cheer: 0, oops: 0, fin: 0, rain: [], judge: []
       };
-      chart();
-      NM.msg = 'Tap the matching lane right on the bar!';
+      for (let i = 0; i < 40; i++) s.rain.push({ x: Math.random() * NM.w, y: Math.random() * NM.h, v: 260 + Math.random() * 140 });
+      NM.msg = 'Tap the lane when the note hits the pad!';
     },
     bg(c, W, H) {
-      nmGrad(c, 0, 0, W, H, [[0, '#161628'], [.6, '#211c3a'], [1, '#18142a']]);
-      // Subtle muted synthwave horizon grid
-      c.strokeStyle = 'rgba(95,224,255,.1)'; c.lineWidth = 1;
-      for (let y = H * .55; y < H; y += 22) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+      const G = geo(W, H);
+      nmGrad(c, 0, 0, W, H, [[0, '#1c1838'], [.6, '#2c2350'], [1, '#3a2a58']]);
+      // skyline + painted signs (flat colours, no glow)
+      for (let i = 0, x = -10; x < W; i++) { const w = 40 + (i * 37) % 50, h = H * (.35 + ((i * 53) % 40) / 100); c.fillStyle = i % 2 ? '#2a2448' : '#332a58'; c.fillRect(x, H - h, w, h); c.fillStyle = 'rgba(255,220,140,.35)'; for (let yy = H - h + 10; yy < H - 20; yy += 16) for (let xx = x + 6; xx < x + w - 8; xx += 12) if ((xx * 7 + yy * 3) % 5 < 2) c.fillRect(xx, yy, 6, 8); x += w + 4; }
+      const sign = (x, y, txt, col, bgc) => { c.font = 'bold 15px ' + FONT; const w = c.measureText(txt).width + 18; rr(c, x - w / 2, y - 13, w, 26, 6); c.fillStyle = bgc; c.fill(); c.strokeStyle = col; c.lineWidth = 3; c.stroke(); nmText(c, txt, x, y, 15, col); };
+      if (G.port) { c.fillStyle = '#2a2244'; c.strokeStyle = '#6a5aa8'; c.lineWidth = 2; rr(c, 8, 36, W - 16, G.booth, 14); c.fill(); c.stroke(); c.fillStyle = '#3a2f60'; for (let x = 18; x < W - 18; x += 24) c.fillRect(x, 44, 12, G.booth - 40); sign(W * .15, 64, 'DJ', '#ff5fa8', '#2a1838'); sign(W * .84, 64, 'ラーメン', '#3fd0e8', '#162838'); sign(W * .84, 100, 'CAFÉ', '#ffd84a', '#2a2418');
+        for (const sx of [W * .12, W * .88]) { c.fillStyle = '#463c6a'; c.strokeStyle = '#9a8ad8'; rr(c, sx - 26, G.topY - 74, 52, 70, 6); c.fill(); c.stroke(); c.fillStyle = '#1c1838'; circ(c, sx, G.topY - 50, 14); c.fill(); circ(c, sx, G.topY - 20, 9); c.fill(); } } else { sign(W * .12, 64, 'NEON', '#ff5fa8', '#2a1838'); sign(W * .12, 104, 'ラーメン', '#3fd0e8', '#162838'); sign(W * .88, 64, 'CAFÉ', '#ffd84a', '#2a2418'); }
+      // lanes
+      c.fillStyle = 'rgba(14,10,30,.72)'; rr(c, G.L - 6, G.topY - 6, G.R - G.L + 12, G.padY - G.topY + 40, 14); c.fill(); c.strokeStyle = '#6a5aa8'; c.lineWidth = 2; c.stroke();
+      for (let l = 0; l < 4; l++) { const x = G.L + l * G.lw; c.fillStyle = l % 2 ? 'rgba(255,255,255,.04)' : 'rgba(255,255,255,.08)'; c.fillRect(x + 2, G.topY, G.lw - 4, G.padY - G.topY + 26); c.strokeStyle = mix(LANES[l].col, '#1c1838', .55); c.lineWidth = 1.5; c.beginPath(); c.moveTo(x + G.lw / 2, G.topY); c.lineTo(x + G.lw / 2, G.padY); c.stroke(); }
+      // puddles
+      c.fillStyle = 'rgba(120,100,200,.25)'; ell(c, W * .2, H - 6, 50, 5); c.fill(); ell(c, W * .6, H - 4, 40, 4); c.fill();
     },
     tick(dt) {
-      s.t += dt;
-      if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'Neon crowd goes wild!'); return; }
-      for (let i = 0; i < s.padAnim.length; i++) {
-        s.padAnim[i] = Math.max(0, s.padAnim[i] - dt * 5.2);
-        s.laneFlash[i] = Math.max(0, s.laneFlash[i] - dt * 3.6);
+      s.t += dt; s.song += dt; s.cheer = Math.max(0, s.cheer - dt); s.oops = Math.max(0, s.oops - dt);
+      for (let l = 0; l < 4; l++) {
+        s.press[l] = Math.max(0, s.press[l] - dt * 6);
+        s.flash[l] = Math.max(0, s.flash[l] - dt * 3.8);
+        s.hitPop[l] = Math.max(0, s.hitPop[l] - dt * 4.8);
       }
-      for (const r of s.rings) { r.r += (r.maxR - r.r) * Math.min(1, dt * 11); r.a = Math.max(0, r.a - dt * 3.2); }
-      s.rings = s.rings.filter(r => r.a > .02);
-      for (const n of s.N) {
-        if (!n.hit && s.t > n.t + .17) { n.hit = -1; s.miss++; s.combo = 0; }
+      for (const rg of s.rings) { rg.r += (rg.maxR - rg.r) * Math.min(1, dt * 12); rg.a = Math.max(0, rg.a - dt * 3.2); }
+      s.rings = s.rings.filter(rg => rg.a > .02);
+      for (const sp of s.sparks) { sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.vy += 320 * dt; sp.a = Math.max(0, sp.a - dt * 2.8); }
+      s.sparks = s.sparks.filter(sp => sp.a > .02);
+      for (const r of s.rain) { r.y += r.v * dt; r.x -= 40 * dt; if (r.y > NM.h) { r.y = -10; r.x = Math.random() * NM.w * 1.1; } }
+      for (const j of s.judge) j.t += dt; s.judge = s.judge.filter(j => j.t < .65);
+      for (const n of s.notes) {
+        if (n.glitch >= 0 && !n.swapped && n.t - s.song < LEAD * .5) { n.swapped = true; n.from = n.l; n.l = n.glitch; n.sw = 0; Sfx.tone(900, .03, 'square', .02); }
+        if (n.sw != null) n.sw += dt;
+        if (!n.hit && s.song - n.t > .17) { n.hit = -1; s.missed++; s.combo = 0; s.oops = .4; s.judge.push({ l: n.l, txt: 'Miss', col: '#ff9a9a', t: 0, sc: 1 }); }
       }
-      if (s.t >= s.end) s.fin = .45;
+      if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), s.best >= 20 ? 'Encore! Encore!' : 'What a set!'); return; }
+      if (s.notes.length && s.song > s.notes[s.notes.length - 1].t + .5) s.fin = .7;
     },
     down(x, y) {
-      if (s.fin > 0) return;
-      const G = geo(NM.w, NM.h);
-      const l = Math.floor((x - G.x0) / G.laneW);
-      if (l >= 0 && l < G.L) tapLane(l);
+      if (s.fin > 0) return; const G = geo(NM.w, NM.h); if (x < G.L - 8 || x > G.R + 8) return;
+      const l = clamp(Math.floor((x - G.L) / G.lw), 0, 3);
+      s.press[l] = 1;
+      let best = null;
+      for (const n of s.notes) { if (n.hit || n.l !== l) continue; const d = Math.abs(n.t - s.song); if (d < .17 && (!best || d < Math.abs(best.t - s.song))) best = n; }
+      if (!best) { s.stray++; Sfx.tone(160, .05, 'square', .025); return; }
+      const d = Math.abs(best.t - s.song), perf = d < .085;
+      best.hit = 1; s.combo++; s.best = Math.max(s.best, s.combo);
+      if (perf) s.perfect++; else s.good++;
+      s.cheer = perf ? .5 : .35;
+      // Satisfying tap effects & hit animations!
+      s.flash[l] = perf ? 1 : .7;
+      s.hitPop[l] = 1;
+      const px = laneX(G, l), py = G.padY;
+      s.rings.push({ x: px, y: py, r: Math.min(G.lw * .35, 24), maxR: Math.min(G.lw * .85, perf ? 68 : 52), col: LANES[l].col, a: 1, perf });
+      const spCount = perf ? 12 : 7;
+      for (let i = 0; i < spCount; i++) {
+        const ang = -Math.PI + (i / Math.max(1, spCount - 1)) * Math.PI + (Math.random() - .5) * .35;
+        const spd = (perf ? 140 : 95) + Math.random() * 90;
+        s.sparks.push({ x: px, y: py - 4, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 30, r: perf ? 4.2 : 3, col: i % 3 === 0 ? '#ffffff' : (i % 3 === 1 ? '#ffe27a' : LANES[l].col), a: 1 });
+      }
+      const freq = [523, 587, 659, 784][l] * (perf ? 1 : .98);
+      Sfx.tone(freq, .12, 'triangle', .06, freq * 1.5);
+      nmBurst(px, py, [LANES[l].col, '#ffffff', '#ffe27a'], perf ? 10 : 5, perf);
+      s.judge.push({ l, txt: perf ? 'Perfect!' : 'Good!', col: perf ? '#ffe27a' : '#bfe8ff', t: 0, sc: perf ? 1.25 : 1.05 });
+      if (s.combo % 10 === 0) { nmPop(G.L + (G.R - G.L) / 2, G.padY - 120, s.combo + ' combo!', '#ff9fd0'); s.cheer = 1; }
+      NM.msg = s.combo > 4 ? 'Combo ×' + s.combo + '!' : 'Keep the beat!';
     },
-    acc() {
-      return clamp((s.perf + s.good * .78) / Math.max(1, s.total) - s.extra * .02, 0, 1);
-    },
-    hud() { return { right: (s.combo >= 3 ? `🔥x${s.combo} · ` : '') + '🎹 ' + (s.perf + s.good) + '/' + s.total }; },
-    timeUp() { nmEnd(g.acc(), 'Set complete!'); },
+    acc() { const tot = s.notes.length || 1; return clamp((s.perfect + s.good * .75) / tot - s.stray * .015, 0, 1); },
+    hud() { return { right: '🎵 ×' + s.combo }; },
+    timeUp() { nmEnd(g.acc(), 'The song is over!'); },
     draw(c, W, H) {
       const G = geo(W, H), t = s.t;
-      // DJ Cat vibing off to the side in landscape
-      if (!G.port) {
-        const beat = Math.abs(Math.sin(t * Math.PI * (NM.v.bpm / 60)));
-        drawCat(c, G.x0 * .5, H * .72 - beat * 8, .48 * G.k, s.cat, { t, mood: 'happy', pawUp: beat > .5 ? 1 : 0, tailAmp: .8, noShadow: true });
-      }
-      // Lanes + hit flash beams (no shadowBlur!)
-      for (let l = 0; l < G.L; l++) {
-        const lx = G.x0 + l * G.laneW;
-        c.fillStyle = l % 2 ? 'rgba(255,255,255,.04)' : 'rgba(255,255,255,.07)';
-        rr(c, lx + 3, G.topY, G.laneW - 6, G.hitY - G.topY + G.padH * .6, 10); c.fill();
-        // Vertical light flash strip when hit
-        if (s.laneFlash[l] > 0) {
-          c.save(); c.globalAlpha = s.laneFlash[l] * .36;
-          c.fillStyle = COLS[l];
-          rr(c, lx + 6, G.topY, G.laneW - 12, G.hitY - G.topY, 8); c.fill();
+      c.strokeStyle = 'rgba(160,180,255,.35)'; c.lineWidth = 1.2; c.beginPath(); for (const r of s.rain) { c.moveTo(r.x, r.y); c.lineTo(r.x - 3, r.y + 12); } c.stroke();
+      // Vertical neon lane light flash beams on hit!
+      for (let l = 0; l < 4; l++) {
+        if (s.flash[l] > 0) {
+          const lx = G.L + l * G.lw;
+          c.save(); c.globalAlpha = s.flash[l] * .34;
+          c.fillStyle = LANES[l].col;
+          c.fillRect(lx + 4, G.topY, G.lw - 8, G.padY - G.topY + 12);
+          c.globalAlpha = s.flash[l] * .55;
+          c.fillStyle = '#ffffff';
+          c.fillRect(lx + G.lw * .35, G.topY, G.lw * .3, G.padY - G.topY);
           c.restore();
         }
-        // Lane divider
-        c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 1.5;
-        c.beginPath(); c.moveTo(lx, G.topY); c.lineTo(lx, G.hitY + G.padH * .5); c.stroke();
       }
-      // Hit bar line
-      c.fillStyle = 'rgba(255,255,255,.22)';
-      c.fillRect(G.x0 + 2, G.hitY - 4, G.laneW * G.L - 4, 8);
-      c.fillStyle = '#ffffff';
-      c.fillRect(G.x0 + 2, G.hitY - 1.5, G.laneW * G.L - 4, 3);
-
-      // Falling neon notes
-      for (const n of s.N) {
-        if (n.hit > 0) continue;
-        const y = G.hitY - (n.t - t) * G.sp;
-        if (y < G.topY - 24 || y > H) continue;
-        const cx = G.x0 + (n.lane + .5) * G.laneW;
-        const nw = G.laneW * .66, nh = 22;
-        c.save();
-        if (n.hit < 0) c.globalAlpha = .35;
-        c.fillStyle = COLS[n.lane];
-        rr(c, cx - nw / 2, y - nh / 2, nw, nh, 10); c.fill();
-        c.fillStyle = '#ffffff';
-        rr(c, cx - nw * .34, y - nh * .22, nw * .68, nh * .35, 4); c.fill();
-        c.strokeStyle = '#18142a'; c.lineWidth = 2;
-        rr(c, cx - nw / 2, y - nh / 2, nw, nh, 10); c.stroke();
+      // Expanding crisp shockwave rings behind/around the hit pads
+      for (const rg of s.rings) {
+        c.save(); c.globalAlpha = rg.a;
+        c.strokeStyle = rg.col; c.lineWidth = rg.perf ? 4.5 : 2.8;
+        circ(c, rg.x, rg.y, rg.r); c.stroke();
+        if (rg.perf) { c.strokeStyle = '#ffffff'; c.lineWidth = 2; circ(c, rg.x, rg.y, rg.r * .68); c.stroke(); }
         c.restore();
       }
-
-      // Expanding crisp hit shockwave rings
-      for (const r of s.rings) {
-        c.save(); c.globalAlpha = r.a;
-        c.strokeStyle = r.col; c.lineWidth = r.perf ? 4.5 : 2.5;
-        circ(c, r.x, r.y, r.r); c.stroke();
-        if (r.perf) {
-          c.strokeStyle = '#ffffff'; c.lineWidth = 2;
-          circ(c, r.x, r.y, r.r * .68); c.stroke();
+      // Pads with elastic squash-and-pop hit animation!
+      for (let l = 0; l < 4; l++) {
+        const x = laneX(G, l), p = s.press[l], hp = s.hitPop[l];
+        const baseR = Math.min(G.lw * .42, G.port ? 40 : 30);
+        const sx = 1 + hp * .22 - p * .06;
+        const sy = 1 - p * .14 + hp * .18;
+        c.save(); c.translate(x, G.padY + p * 3 - hp * 4); c.scale(sx, sy);
+        c.fillStyle = hp > .25 ? mix(LANES[l].col, '#ffffff', hp * .55) : mix(LANES[l].col, '#1c1838', .25 - p * .25);
+        c.strokeStyle = hp > .1 ? '#ffe27a' : '#ffffff';
+        c.lineWidth = hp > .1 ? 4.2 : 3;
+        rr(c, -baseR, -baseR * .7, baseR * 2, baseR * 1.4, 12); c.fill(); c.stroke();
+        if (hp > .15) {
+          c.fillStyle = 'rgba(255,255,255,.45)';
+          rr(c, -baseR * .72, -baseR * .52, baseR * 1.44, baseR * .34, 6); c.fill();
         }
+        c.font = Math.round(baseR * .8) + 'px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText(LANES[l].ic, 0, 1);
         c.restore();
       }
-
-      // Tactile squashing/rebounding neon tap pads
-      for (let l = 0; l < G.L; l++) {
-        const cx = G.x0 + (l + .5) * G.laneW, cy = G.hitY + G.padH * .48;
-        const a = s.padAnim[l];
-        const sx = 1 + a * .12, sy = 1 - a * .18;
-        const pw = G.laneW - 12, ph = G.padH;
-        c.save(); c.translate(cx, cy + a * 5); c.scale(sx, sy);
-        c.fillStyle = a > .1 ? '#ffffff' : COLS[l];
-        rr(c, -pw / 2, -ph / 2, pw, ph, 14); c.fill();
-        c.fillStyle = COLS[l];
-        rr(c, -pw / 2 + 4, -ph / 2 + 4, pw - 8, ph - 10, 10); c.fill();
-        c.fillStyle = 'rgba(255,255,255,.35)';
-        rr(c, -pw * .35, -ph / 2 + 6, pw * .7, 8, 4); c.fill();
-        c.strokeStyle = '#ffffff'; c.lineWidth = a > .1 ? 3 : 1.8;
-        rr(c, -pw / 2, -ph / 2, pw, ph, 14); c.stroke();
+      // Notes (original style)
+      for (const n of s.notes) {
+        if (n.hit === 1) continue; const y = noteY(G, n); if (y < G.topY - 20 || y > G.padY + 40) continue;
+        let x = laneX(G, n.l); if (n.sw != null && n.sw < .18) x = laneX(G, n.from) + (laneX(G, n.l) - laneX(G, n.from)) * (n.sw / .18);
+        const L = LANES[n.l], r = Math.min(G.lw * .36, G.port ? 30 : 24);
+        c.globalAlpha = n.hit === -1 ? .35 : 1; c.fillStyle = L.col; c.strokeStyle = L.dk; c.lineWidth = 3;
+        rr(c, x - r, y - r * .55, r * 2, r * 1.1, 9); c.fill(); c.stroke();
+        c.fillStyle = 'rgba(255,255,255,.55)'; rr(c, x - r * .7, y - r * .4, r * 1.4, r * .25, 4); c.fill();
+        if (n.glitch >= 0 && !n.swapped) { c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.beginPath(); c.moveTo(x - r * .6, y + r * .2); c.lineTo(x - r * .2, y - r * .2); c.lineTo(x + r * .2, y + r * .2); c.lineTo(x + r * .6, y - r * .2); c.stroke(); }
+        if (n.chord) { c.fillStyle = '#ffffff'; circ(c, x, y, 3); c.fill(); }
+        c.globalAlpha = 1;
+      }
+      // Crisp hit sparks flying off the pads
+      for (const sp of s.sparks) {
+        c.save(); c.globalAlpha = sp.a; c.fillStyle = sp.col;
+        circ(c, sp.x, sp.y, sp.r); c.fill();
         c.restore();
       }
+      // Judgement pops with punchy scale-in
+      for (const j of s.judge) {
+        c.save(); c.globalAlpha = 1 - j.t / .65;
+        const popS = (j.sc || 1) * (1 + Math.max(0, .18 - j.t) * 1.6);
+        c.translate(laneX(G, j.l), G.padY - 42 - j.t * 38); c.scale(popS, popS);
+        nmText(c, j.txt, 0, 0, 14, j.col, 'center', '#1c1838');
+        c.restore();
+      }
+      // Original DJ cat with headphones, bobbing to the beat
+      const beat = Math.sin(s.song * Math.PI * 2 * (NM.v.bpm / 60) / 2);
+      const cy = G.catY - (s.cheer > 0 ? Math.sin(s.cheer * 18) * 5 : 0);
+      drawCat(c, G.catX, cy, G.catS, s.cat, { t, mood: s.oops > 0 ? 'nervous' : s.cheer > 0 ? 'happy' : 'focus', headRot: beat * .12, pawUp: s.cheer > 0 ? .95 : Math.max(0, beat) * .4, tailAmp: s.cheer > 0 ? 1.0 : .6, noShadow: true, breath: beat * .02 });
+      // Original turntable in front of the DJ cat
+      const tx = G.catX, ty = G.catY + 6, dw = G.port ? Math.min(W * .5, 150 * G.catS) : 50 * G.catS;
+      c.fillStyle = '#463c6a'; c.strokeStyle = '#9a8ad8'; c.lineWidth = 2; rr(c, tx - dw, ty - 8, dw * 2, G.port ? 22 : 16, 4); c.fill(); c.stroke();
+      if (G.port) { c.save(); c.translate(tx + dw * .55, ty - 8); c.scale(1, .35); c.fillStyle = '#1c1838'; circ(c, 0, 0, 20 * G.catS); c.fill(); c.strokeStyle = '#3fd0e8'; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 12 * G.catS, -s.song * 6, -s.song * 6 + 2); c.stroke(); c.restore(); }
+      c.save(); c.translate(tx - (G.port ? dw * .55 : 22 * G.catS), ty - 8); c.scale(1, .35); c.fillStyle = '#1c1838'; circ(c, 0, 0, 20 * G.catS); c.fill(); c.strokeStyle = '#ff5fa8'; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 12 * G.catS, s.song * 6, s.song * 6 + 2); c.stroke(); c.restore();
+      if (s.combo >= 5) nmText(c, '×' + s.combo, G.port ? W * .15 : G.catX, G.port ? 100 : G.catY - 125 * G.catS, 18, '#ffe27a', 'center', '#1c1838');
     },
     plan(win) {
-      if (!s || s.fin > 0) return wkF(.1);
-      const G = geo(NM.w, NM.h);
-      const n = s.N.find(x => !x.hit && x.t > s.t - .08);
-      if (!n) return wkF(.2);
-      const dt = n.t - s.t;
-      if (!win) return wkF(.3);
-      if (dt > .05) return wkF(dt - .03);
-      const cx = G.x0 + (n.lane + .5) * G.laneW;
-      return wkTap(cx, G.hitY + 10, 16);
+      if (!s || s.fin > 0) return { type: 'wait', ms: 80 }; const G = geo(NM.w, NM.h);
+      if (!win) { if (s.stray >= 4 || s.t > 6) return { type: 'ff', s: 60 }; return { type: 'tap', x: laneX(G, Math.floor(Math.random() * 4)), y: G.padY, after: 120 }; }
+      const up = s.notes.filter(n => !n.hit).sort((a, b) => a.t - b.t)[0]; if (!up) return { type: 'ff', s: .2 };
+      const dt = up.t - s.song; if (dt > .05) return { type: 'ff', s: Math.min(dt - .03, .4) };
+      return { type: 'tap', x: laneX(G, up.l), y: G.padY, after: 5 };
     },
-    state() { return { perf: s.perf, good: s.good, miss: s.miss, combo: s.maxCombo }; }
+    state() { return { notes: s.notes.length, perfect: s.perfect, good: s.good, missed: s.missed, stray: s.stray, best: s.best }; }
   };
   return g;
 })());
