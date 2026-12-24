@@ -20651,16 +20651,23 @@ wgAdd('egypt_sphinx', (() => {
   function geo(W, H) {
     const port = H > W * 0.92;
     const N = s ? s.N : 11;
-    const availW = W * (port ? 0.94 : 0.68);
-    const availH = H * (port ? 0.48 : 0.68);
-    const tw = Math.min(availW / N, (availH * 1.85) / N);
-    const th = tw * 0.5;
-    const cx = W * (port ? 0.5 : 0.47);
-    const topY = port ? H * 0.35 : H * 0.22;
-    const wallH = tw * 0.27;
-    const padX = port ? W * 0.5 : W - Math.min(92, W * 0.13);
-    const padY = port ? H - Math.min(92, H * 0.14) : H - Math.min(78, H * 0.24);
-    const br = port ? clamp(W * 0.072, 22, 32) : clamp(H * 0.075, 19, 26);
+    const hudTop = port ? Math.max(58, H * 0.085) : Math.max(48, H * 0.11);
+    const br = port ? clamp(W * 0.072, 22, 32) : clamp(H * 0.068, 18, 24);
+    const padX = port ? W * 0.5 : W - Math.max(66, br * 2.35);
+    const padY = port ? H - Math.max(68, br * 2.15) : H - Math.max(58, br * 1.95);
+    const ratio = port ? 0.72 : 0.50;
+    const skirt = port ? 0.16 : 0.28;
+    const apexGap = port ? Math.min(54, H * 0.07) : Math.min(26, H * 0.058);
+    const availW = W * (port ? 0.945 : 0.94);
+    const bottomLimit = port ? (padY - br * 1.85 - 14) : (H - 30);
+    const topMin = hudTop + apexGap + 4;
+    const availH = Math.max(120, bottomLimit - topMin);
+    const tw = Math.min(availW / (N + skirt * 2), availH / (N * ratio + 0.18));
+    const th = tw * ratio;
+    const mazeH = N * th;
+    const cx = W * (port ? 0.5 : 0.485);
+    const topY = topMin + Math.max(0, (availH - mazeH) * (port ? 0.48 : 0.42));
+    const wallH = tw * (port ? 0.30 : 0.27);
     // Isometric 4-way diamond D-pad matching exact corridor directions!
     const btns = [
       { id: 'ul', dx: -1, dy: 0,  sym: '↖', x: padX - br * 1.15, y: padY - br * 0.85, r: br * 0.78 },
@@ -20669,7 +20676,7 @@ wgAdd('egypt_sphinx', (() => {
       { id: 'dr', dx: 1,  dy: 0,  sym: '↘', x: padX + br * 1.15, y: padY + br * 0.85, r: br * 0.78 }
     ];
     const iso = (gx, gy) => ({ x: cx + (gx - gy) * (tw * 0.5), y: topY + (gx + gy) * (th * 0.5) });
-    return { port, W, H, N, tw, th, cx, topY, wallH, padX, padY, br, btns, iso };
+    return { port, W, H, N, tw, th, cx, topY, wallH, apexGap, skirt, padX, padY, br, btns, iso };
   }
 
   function isWall(gx, gy) {
@@ -21169,7 +21176,7 @@ wgAdd('egypt_sphinx', (() => {
 
       // 2. STEPPED GREAT PYRAMID BASE & GILDED APEX
       const pTop = iso(0, 0), pRight = iso(N, 0), pBottom = iso(N, N), pLeft = iso(0, N);
-      const apexY = topY - (port ? 116 : 64);
+      const apexY = topY - G.apexGap;
 
       c.fillStyle = 'rgba(84,46,24,0.28)';
       c.beginPath(); c.moveTo(pLeft.x - 24, pLeft.y + 22); c.lineTo(pBottom.x, pBottom.y + 34);
@@ -21200,25 +21207,25 @@ wgAdd('egypt_sphinx', (() => {
       const lg = c.createLinearGradient(pLeft.x, apexY, pTop.x, pLeft.y);
       lg.addColorStop(0, '#fae096'); lg.addColorStop(0.5, '#e2b16c'); lg.addColorStop(1, '#c38c4c');
       c.fillStyle = lg; c.strokeStyle = INK; c.lineWidth = 2.3;
-      c.beginPath(); c.moveTo(cx, apexY); c.lineTo(pLeft.x - tw * 0.4, pLeft.y - 2); c.lineTo(pTop.x, pTop.y - wallH); c.closePath(); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(cx, apexY); c.lineTo(pLeft.x - tw * G.skirt, pLeft.y - 2); c.lineTo(pTop.x, pTop.y - wallH); c.closePath(); c.fill(); c.stroke();
 
       const rg = c.createLinearGradient(cx, apexY, pRight.x, pRight.y);
       rg.addColorStop(0, '#e3ae60'); rg.addColorStop(0.55, '#be8444'); rg.addColorStop(1, '#946131');
       c.fillStyle = rg;
-      c.beginPath(); c.moveTo(cx, apexY); c.lineTo(pTop.x, pTop.y - wallH); c.lineTo(pRight.x + tw * 0.4, pRight.y - 2); c.closePath(); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(cx, apexY); c.lineTo(pTop.x, pTop.y - wallH); c.lineTo(pRight.x + tw * G.skirt, pRight.y - 2); c.closePath(); c.fill(); c.stroke();
 
       c.strokeStyle = 'rgba(74,48,28,0.34)'; c.lineWidth = 1.2;
       for (let st = 1; st <= 5; st++) {
         const f = st / 6;
-        const ly = apexY + (pLeft.y - apexY) * f, lx1 = cx + (pLeft.x - tw * 0.4 - cx) * f;
-        const my = apexY + (pTop.y - wallH - apexY) * f, rx2 = cx + (pRight.x + tw * 0.4 - cx) * f;
+        const ly = apexY + (pLeft.y - apexY) * f, lx1 = cx + (pLeft.x - tw * G.skirt - cx) * f;
+        const my = apexY + (pTop.y - wallH - apexY) * f, rx2 = cx + (pRight.x + tw * G.skirt - cx) * f;
         c.beginPath(); c.moveTo(lx1, ly); c.lineTo(cx, my); c.lineTo(rx2, ly); c.stroke();
       }
 
       const cf = 0.36;
-      const cL = { x: cx + (pLeft.x - tw * 0.4 - cx) * cf, y: apexY + (pLeft.y - apexY) * cf };
+      const cL = { x: cx + (pLeft.x - tw * G.skirt - cx) * cf, y: apexY + (pLeft.y - apexY) * cf };
       const cM = { x: cx, y: apexY + (pTop.y - wallH - apexY) * cf + 8 };
-      const cR = { x: cx + (pRight.x + tw * 0.4 - cx) * cf, y: apexY + (pRight.y - apexY) * cf };
+      const cR = { x: cx + (pRight.x + tw * G.skirt - cx) * cf, y: apexY + (pRight.y - apexY) * cf };
       c.fillStyle = '#fce382'; c.strokeStyle = INK; c.lineWidth = 2.1;
       c.beginPath(); c.moveTo(cx, apexY); c.lineTo(cL.x, cL.y); c.lineTo(cM.x, cM.y); c.closePath(); c.fill(); c.stroke();
       c.fillStyle = '#dd9b2e';
