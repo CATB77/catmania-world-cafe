@@ -16766,7 +16766,7 @@ NG.home = (() => {
       const shelfL = G.winX > 78 ? Math.max(12, G.winX - 94) - 6 : G.winX - 6;
       const left = 114, right = Math.min(G.winX - 6, shelfL);
       if (right - left >= bw) { bx = (left + right) / 2 - bw / 2; by = 6; }
-      else { bx = G.W - bw - 8; by = 36; }
+      else { bx = G.W - bw - 10; by = 34; }
     }
     c.fillStyle = '#fff3cf'; c.strokeStyle = '#d9a441'; c.lineWidth = 2;
     rr(c, bx, by, bw, bh, 12); c.fill(); c.stroke();
@@ -16960,7 +16960,7 @@ NG.home = (() => {
         const coldTarget = (!warm && cat.shade > 0.08 && cat.mad <= 0) ? 1 : 0;
         cat.coldV = (cat.coldV || 0) + (coldTarget - (cat.coldV || 0)) * Math.min(1, dt * 9);
         if (s.harmony && !PERF.on() && Math.random() < dt * 2.4) {
-          s.fx.push({ kind: Math.random() < .5 ? 'z' : 'h', x: cat.x + (Math.random() - .5) * 26, y: cat.y - 30, t: 0, life: 1.5 + Math.random() * .5, dx: (Math.random() - .5) * 14, col: Math.random() < .5 ? '#d9a441' : '#d98aa0' });
+          s.fx.push({ kind: Math.random() < .38 ? 'z' : 'h', x: cat.x + (Math.random() - .5) * 26, y: cat.y - 30, t: 0, life: 1.5 + Math.random() * .5, dx: (Math.random() - .5) * 14, col: Math.random() < .5 ? '#d9a441' : '#d98aa0' });
         }
         if (cat.mad <= 0 && cat.hop <= 0 && cat.pad < 0) {
           let best = -1, bd = 56;
@@ -17116,33 +17116,34 @@ NG.home = (() => {
           breath, loaf, headRot, tailAmp, tailSpeed, shakeX,
           pawUp: stretching ? 0.32 : 0
         });
-        if (warm && !PERF.on()) {
-          c.fillStyle = '#9a6a80'; c.font = 'bold 11px ' + FONT;
-          c.fillText('z', cat.x + 17, cat.y + hopY - 58 * sc / .7 - Math.sin(t * 3 + i) * 3);
-          c.fillText('Z', cat.x + 25, cat.y + hopY - 70 * sc / .7 - Math.sin(t * 3 + i) * 3);
-        }
         if (cat.coldV > 0.03) {
           // crisp chilly-blue shiver ring: radial progress arc fills toward the grace limit
           const k = clamp(cat.shade / grace, 0, 1), a = cat.coldV;
-          const R = (G.short ? 27 : (G.port ? 31 : 35));
-          const cy = cat.y + hopY - 4;
+          const R = (G.short ? 25 : (G.port ? 29 : 32));
+          const cy = cat.y + hopY - R * .78;
           const mix = (a1, b1, u) => Math.round(a1 + (b1 - a1) * u);
           const col = 'rgb(' + mix(110, 63, k) + ',' + mix(168, 120, k) + ',' + mix(224, 208, k) + ')';
           c.save(); c.globalAlpha = a;
-          c.fillStyle = 'rgba(150,195,235,.13)'; ell(c, cat.x, cy + 6, R * 1.02, R * .62); c.fill();
-          c.strokeStyle = 'rgba(110,168,224,.45)'; c.lineWidth = 4.5; ell(c, cat.x, cy + 6, R, R * .6); c.stroke();
+          c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 7.5; circ(c, cat.x, cy, R); c.stroke();
+          c.strokeStyle = 'rgba(110,168,224,.5)'; c.lineWidth = 4.5; circ(c, cat.x, cy, R); c.stroke();
           c.strokeStyle = col; c.lineWidth = 4.5; c.lineCap = 'round';
-          c.beginPath(); c.ellipse(cat.x, cy + 6, R, R * .6, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(.02, k)); c.stroke();
+          c.lineWidth = 4.5;
+          c.beginPath(); c.arc(cat.x, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(.02, k)); c.stroke();
           c.strokeStyle = col; c.lineWidth = 1.8;
           const sh = Math.sin(t * 30 + i) * 1.2;
           for (const sd of [-1, 1]) for (let q = 0; q < 2; q++) {
             const rr0 = R + 5 + q * 4;
-            c.beginPath(); c.ellipse(cat.x + sd * sh, cy - 2, rr0, rr0 * .8, 0, sd < 0 ? Math.PI * .78 : -Math.PI * .22, sd < 0 ? Math.PI * 1.22 : Math.PI * .22); c.stroke();
+            c.beginPath(); c.ellipse(cat.x + sd * sh, cy, rr0, rr0, 0, sd < 0 ? Math.PI * .78 : -Math.PI * .22, sd < 0 ? Math.PI * 1.22 : Math.PI * .22); c.stroke();
           }
-          const fx = cat.x + R * .78, fy = cat.y + hopY - R * .95 - 8, fr = 5;
+          const fx = cat.x + R * .8, fy = cy - R * .8, fr = 5.5;
           c.strokeStyle = '#3f78d0'; c.lineWidth = 1.6;
           for (let q = 0; q < 3; q++) { const an = q * Math.PI / 3 + t * .6; c.beginPath(); c.moveTo(fx - Math.cos(an) * fr, fy - Math.sin(an) * fr); c.lineTo(fx + Math.cos(an) * fr, fy + Math.sin(an) * fr); c.stroke(); }
           c.restore();
+        }
+        if (warm && !PERF.on()) {
+          c.fillStyle = '#9a6a80'; c.font = 'bold 11px ' + FONT;
+          c.fillText('z', cat.x + 17, cat.y + hopY - 58 * sc / .7 - Math.sin(t * 3 + i) * 3);
+          c.fillText('Z', cat.x + 25, cat.y + hopY - 70 * sc / .7 - Math.sin(t * 3 + i) * 3);
         }
         if (cat.thaw > 0) {
           const u = 1 - cat.thaw / 0.6;
@@ -21270,11 +21271,11 @@ wgAdd('egypt_slide', (() => {
 /* ---------- Egypt · Mummy Wrap ---------- */
 wgAdd('egypt_mummy', (() => {
   const VARS = [
-    { name: 'Neat Wraps', d: 0, desc: 'Swipe across the cat at the arrow, then tap SPIN before the loose bandage whips off (3.2s). When the mummy’s eyes turn RED, FREEZE: hands off until they clear, or it snaps loose — a strike!', bands: 6, tol: 1, sway: 0, scarabs: 0, cats: 3, dir: 0, ten: 3.2, warn: .7, frz: [1.4, 1.6], gap: [5.5, 7.5], first: 4.5, hardUn: 0 },
-    { name: 'Wiggly Mummy', d: 0, desc: 'This cat cannot keep still! It sways and bobs, so follow the arrow as it moves. The loose end whips off after 2.8s, and the red-eye Curse Freeze still says: hands off!', bands: 6, tol: .85, sway: 1, scarabs: 0, cats: 3, dir: 0, ten: 2.8, warn: .66, frz: [1.3, 1.55], gap: [5, 6.8], first: 4, hardUn: 0 },
-    { name: 'Scarab Snatch', d: 0, desc: 'Cheeky scarabs crawl onto the cat. Tap them away before you wrap over them — wrapping over one is a strike! Watch for the red-eye Curse Freeze, and SPIN within 2.8s.', bands: 6, tol: .95, sway: 0, scarabs: 1, cats: 3, dir: 0, ten: 2.8, warn: .62, frz: [1.25, 1.5], gap: [4.6, 6.4], first: 3.8, hardUn: 1 },
-    { name: 'Which Way?', d: 0, desc: 'The loose end hangs off one side. Spin TOWARD it (⟲ or ⟳) within 2.6s or the bandage unravels — the wrong way costs a strike! And when the eyes turn red, freeze.', bands: 6, tol: .95, sway: 0, scarabs: 0, cats: 3, dir: 1, ten: 2.6, warn: .6, frz: [1.2, 1.45], gap: [4.4, 6], first: 3.6, hardUn: 1 },
-    { name: 'Tall Pharaoh', d: 0, desc: 'Boss round! Eight snug bandages, the curse stares more often, and every loose end whips off in just 2.2s. Spin fast, freeze on red!', bands: 8, tol: .9, sway: 0, scarabs: 0, cats: 3, dir: 0, dur: 85, ten: 2.2, warn: .55, frz: [1.1, 1.35], gap: [3.6, 5], first: 3.2, hardUn: 1 }
+    { name: 'Neat Wraps', d: 0, desc: 'Swipe across the cat at the arrow, then tap SPIN before the loose bandage whips off (3.2s). When the mummy’s eyes fire GREEN LASERS, FREEZE: hands off until they clear, or it snaps loose — a strike!', bands: 6, tol: 1, sway: 0, scarabs: 0, cats: 3, dir: 0, ten: 3.2, warn: .7, frz: [1.4, 1.6], gap: [5.5, 7.5], first: 4.5, hardUn: 0 },
+    { name: 'Wiggly Mummy', d: 0, desc: 'This cat cannot keep still! It sways and bobs, so follow the arrow as it moves. The loose end whips off after 2.8s, and the green laser-eye Curse Freeze still says: hands off!', bands: 6, tol: .85, sway: 1, scarabs: 0, cats: 3, dir: 0, ten: 2.8, warn: .66, frz: [1.3, 1.55], gap: [5, 6.8], first: 4, hardUn: 0 },
+    { name: 'Scarab Snatch', d: 0, desc: 'Cheeky scarabs crawl onto the cat. Tap them away before you wrap over them — wrapping over one is a strike! Watch for the green laser-eye Curse Freeze, and SPIN within 2.8s.', bands: 6, tol: .95, sway: 0, scarabs: 1, cats: 3, dir: 0, ten: 2.8, warn: .62, frz: [1.25, 1.5], gap: [4.6, 6.4], first: 3.8, hardUn: 1 },
+    { name: 'Which Way?', d: 0, desc: 'The loose end hangs off one side. Spin TOWARD it (⟲ or ⟳) within 2.6s or the bandage unravels — the wrong way costs a strike! And when the green laser eyes fire, freeze.', bands: 6, tol: .95, sway: 0, scarabs: 0, cats: 3, dir: 1, ten: 2.6, warn: .6, frz: [1.2, 1.45], gap: [4.4, 6], first: 3.6, hardUn: 1 },
+    { name: 'Tall Pharaoh', d: 0, desc: 'Boss round! Eight snug bandages, the curse stares more often, and every loose end whips off in just 2.2s. Spin fast, freeze on green lasers!', bands: 8, tol: .9, sway: 0, scarabs: 0, cats: 3, dir: 0, dur: 85, ten: 2.2, warn: .55, frz: [1.1, 1.35], gap: [3.6, 5], first: 3.2, hardUn: 1 }
   ];
   let s = null;
   function geo(W, H) {
@@ -21323,10 +21324,10 @@ wgAdd('egypt_mummy', (() => {
     c.restore(); }
   /* loose tail hanging off one side, waiting for a SPIN */
   function tail(c, x, y, sd, th, len, t, k) { c.save(); c.translate(x, y); c.scale(sd, 1); const wv = Math.sin(t * (s && s.lz && !s.spin ? 5 + 16 * (1 - s.lz.ten / s.lz.tenMax) : 5)) * (6 + (s && s.lz && !s.spin ? 7 * (1 - s.lz.ten / s.lz.tenMax) : 0)) * k; c.beginPath(); c.moveTo(0, -th / 2); c.bezierCurveTo(len * .45, -th / 2 + wv * .3, len * .8, th * .6 + wv, len, th * 1.6 + wv); c.lineTo(len - th * .2, th * 2.5 + wv); c.bezierCurveTo(len * .7, th * 1.5 + wv, len * .4, th * .6, 0, th / 2); c.closePath(); c.fillStyle = LIN2; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.7 * k; c.stroke(); c.fillStyle = 'rgba(110,72,36,.22)'; c.beginPath(); c.moveTo(0, th * .1); c.bezierCurveTo(len * .4, th * .4, len * .7, th * 1.3 + wv, len - th * .2, th * 2.5 + wv); c.lineTo(len * .7, th * 1.5 + wv); c.bezierCurveTo(len * .4, th * .6, len * .2, th * .5, 0, th / 2); c.closePath(); c.fill(); c.restore(); }
-  /* ---------- Cursed Mummy: red-eye Curse Freeze + whipping-bandage tension ---------- */
+  /* ---------- Cursed Mummy: green laser-eye Curse Freeze + whipping-bandage tension ---------- */
   const SFX = {
     warn() { Sfx.tone(520, .09, 'square', .035, 470); setTimeout(() => { try { Sfx.tone(470, .09, 'square', .035, 420); } catch (_) {} }, 220); Sfx.noise && Sfx.noise(.25, .02, 1800); },
-    freeze() { Sfx.tone(1180, .28, 'triangle', .06, 560); Sfx.tone(590, .3, 'sawtooth', .025, 280); },
+    freeze() { Sfx.tone(1360, .26, 'triangle', .055, 620); Sfx.tone(860, .3, 'sawtooth', .03, 310); },
     clear() { Sfx.tone(660, .08, 'sine', .04, 880); setTimeout(() => { try { Sfx.tone(990, .12, 'sine', .04); } catch (_) {} }, 80); },
     snap() { Sfx.noise && Sfx.noise(.18, .07, 2600); Sfx.bad(); Sfx.tone(140, .18, 'square', .04, 70); },
     tight() { Sfx.tone(520, .08, 'triangle', .05, 780); setTimeout(() => { try { Sfx.tone(1040, .14, 'sine', .045); } catch (_) {} }, 70); }
@@ -21392,7 +21393,7 @@ wgAdd('egypt_mummy', (() => {
     strikes: true,
     ticket: 'Mummy Wrap!', done: 'The cosiest mummies in Egypt!',
     help: 'Swipe straight across the cat at the arrow to lay a bandage on the front. Then tap SPIN: the turntable turns the cat and the loose end winds all the way round the back. Start at the paws and work up to the ears!',
-    help2: 'Once a bandage is laid, its loose end whips faster — SPIN before the ring on the SPIN button runs out, and spin quickly for a Tight Wrap! When the mummy’s eyes turn red, FREEZE: don’t swipe or spin until they clear. Moving during the curse, a bandage whipping off (later rounds), wrapping over a scarab or spinning the wrong way is a strike — 3 strikes and you’re out. Wrap 3 cats for 3 stars.',
+    help2: 'Once a bandage is laid, its loose end whips faster — SPIN before the ring on the SPIN button runs out, and spin quickly for a Tight Wrap! When the mummy’s eyes fire green lasers, FREEZE: don’t swipe or spin until they clear. Moving during the curse, a bandage whipping off (later rounds), wrapping over a scarab or spinning the wrong way is a strike — 3 strikes and you’re out. Wrap 3 cats for 3 stars.',
     init() { s = { t: 0, made: 0, good: 0, perfect: 0, loose: 0, bites: 0, cats: wgCats('egypt', 3), lz: null, spin: null, cheer: 0, oops: 0, fin: 0, trail: [], start: null, flutter: [], sway: NM.v.sway, curse: 0, cT: 0, cNext: 0, clearT: 0, laugh: 0, tight: 0, unravels: 0 }; NM.strikes = 0; NM.strikeAt = -9; newCat(); if (NM.v.dur) NM.clock = NM.v.dur; NM.msg = 'Swipe across at the arrow, paws first!'; },
     bg(c, W, H) {
       const G = geo(W, H);
@@ -21439,7 +21440,7 @@ wgAdd('egypt_mummy', (() => {
       if (s.fin > 0 || s.done > 0 || s.enter > 0) return; const G = geo(NM.w, NM.h), [cx] = catPos(G);
       for (const b of spinBtns(G)) if (wkIn(b, x, y, 6)) { doSpin(b.d); return; }
       for (const sc of s.scs) { if (sc.gone) continue; const sx = cx + sc.f * halfW(G, sc.bi) * .6, sy = bandY(G, sc.bi); if (nmDist(x, y, sx, sy) < 22 * Math.max(1, G.cs * .7)) { sc.gone = .001; Sfx.pop ? Sfx.pop() : Sfx.click(); nmPop(sx, sy - 16, 'Shoo, scarab!', '#bfe8ff'); nmBurst(sx, sy, ['#2f6a8a', '#f2c04a'], 6); return; } }
-      if (s.lz) { NM.msg = s.curse === 2 ? 'FREEZE! Wait for the red eyes to clear.' : NM.v.dir ? 'Spin toward the loose end first!' : 'Tap SPIN to wind this bandage round first!'; return; } s.start = [x, y]; s.path = [[x, y]];
+      if (s.lz) { NM.msg = s.curse === 2 ? 'FREEZE! Wait for the green lasers to clear.' : NM.v.dir ? 'Spin toward the loose end first!' : 'Tap SPIN to wind this bandage round first!'; return; } s.start = [x, y]; s.path = [[x, y]];
     },
     move(x, y) { if (!s.start) return; s.path.push([x, y]); s.trail.push({ x, y, t: 0 }); },
     up(x, y) {
@@ -21493,24 +21494,77 @@ wgAdd('egypt_mummy', (() => {
       const _er = (_L.flat ? 6.8 : 6) * 1.18 * (_L.bigEye || 1) * _k2;
       if (!back && (wrapped || s.band >= v.bands - 1)) { for (const sd of [-1, 1]) { const x = _hx + sd * _ex; c.fillStyle = '#fff'; circ(c, x, _fy, _er * .88); c.fill(); c.fillStyle = '#2a2026'; circ(c, x + .8 * _k2, _fy + .8 * _k2, _er * .52); c.fill(); c.fillStyle = '#fff'; circ(c, x - .8 * _k2, _fy - 1.2 * _k2, _er * .22); c.fill(); } }
       c.restore();
-      /* cursed eyes: amber warning (telegraph) -> crimson Curse Freeze; aligned to exact drawCat() eye coordinates */
+      /* cursed eyes: lime charge-up (telegraph) -> green laser vision Curse Freeze; aligned to exact drawCat() eye coordinates */
       if (!back && !wrapped && (s.curse > 0 || s.laugh > 0 || s.clearT > 0)) {
         const k2 = _k2, fy = _fy, ex = _ex, er = _er;
         const frz = s.curse === 2, warn = s.curse === 1, laugh = !frz && !warn && s.laugh > 0;
-        const blink = warn ? .82 + .18 * Math.sin(t * 22) : 1;
+        const blink = warn ? .84 + .16 * Math.sin(t * 24) : 1;
         for (const sd of [-1, 1]) { const x = _hx + sd * ex;
-          c.fillStyle = frz ? '#d8202a' : laugh ? '#fff' : warn ? '#f2b632' : '#fff'; c.strokeStyle = INK; c.lineWidth = 1.8 * k2;
+          if (frz) {
+            /* painted-in outer laser halo around eye (no shadowBlur) */
+            c.fillStyle = 'rgba(58,242,102,.24)'; circ(c, x, fy, er * 1.75); c.fill();
+            c.fillStyle = 'rgba(130,255,145,.32)'; circ(c, x, fy, er * 1.32); c.fill();
+          } else if (warn) {
+            const p = (t * 3.5) % 1;
+            c.strokeStyle = 'rgba(116,245,98,' + (.55 * (1 - p)).toFixed(2) + ')'; c.lineWidth = 2 * k2;
+            circ(c, x, fy, er * (2.1 - p * 1.05)); c.stroke();
+          }
+          c.fillStyle = frz ? '#38eb5c' : laugh ? '#fff' : warn ? '#c6f54a' : '#fff'; c.strokeStyle = INK; c.lineWidth = 1.8 * k2;
           ell(c, x, fy, er * 1.02, er * blink); c.fill(); c.stroke();
-          if (frz) { c.fillStyle = '#7a0c14'; ell(c, x, fy, er * .55, er * .8); c.fill(); c.fillStyle = '#2a0508'; ell(c, x, fy, er * .2, er * .72); c.fill(); c.fillStyle = '#ffd0c8'; circ(c, x - er * .3, fy - er * .35, er * .2); c.fill();
-            c.fillStyle = 'rgba(122,12,20,.35)'; ell(c, x, fy + er * .45, er * .8, er * .3); c.fill(); }
-          else if (warn) { c.fillStyle = '#5a3a08'; ell(c, x, fy, er * .3, er * .7 * blink); c.fill(); c.fillStyle = '#fff6d0'; circ(c, x - er * .3, fy - er * .3, er * .2); c.fill(); }
-          else { c.fillStyle = '#2a2026'; circ(c, x + 1, fy + 1, er * .5); c.fill(); }
+          if (frz) {
+            c.fillStyle = '#0f7a2c'; ell(c, x, fy, er * .66, er * .72); c.fill();
+            c.fillStyle = '#bfff9e'; ell(c, x, fy, er * .42, er * .48); c.fill();
+            c.fillStyle = '#f2ffe8'; circ(c, x, fy, er * .24); c.fill();
+          } else if (warn) {
+            c.fillStyle = '#1b5e24'; ell(c, x, fy, er * .32, er * .7 * blink); c.fill();
+            c.fillStyle = '#f2ffcf'; circ(c, x - er * .3, fy - er * .3, er * .22); c.fill();
+          } else { c.fillStyle = '#2a2026'; circ(c, x + 1, fy + 1, er * .5); c.fill(); }
           /* furrowed brows */
-          if (frz || warn) { c.strokeStyle = frz ? '#3a0a0c' : '#4a2e10'; c.lineWidth = 2.8 * k2; c.lineCap = 'round'; c.beginPath(); c.moveTo(x - sd * er * 1.2, fy - er * (frz ? 1.65 : 1.45)); c.lineTo(x + sd * er * 1.0, fy - er * (frz ? .95 : 1.1)); c.stroke(); }
+          if (frz || warn) { c.strokeStyle = frz ? '#0e3818' : '#254a16'; c.lineWidth = 2.8 * k2; c.lineCap = 'round'; c.beginPath(); c.moveTo(x - sd * er * 1.2, fy - er * (frz ? 1.65 : 1.45)); c.lineTo(x + sd * er * 1.0, fy - er * (frz ? .95 : 1.1)); c.stroke(); }
         }
         /* menacing grin while cursed / laughing */
-        if (frz || laugh) { const my = cy + (-61 + (_L.flat ? -3 : 0) + _hdy) * k2; c.fillStyle = '#5a1018'; c.strokeStyle = INK; c.lineWidth = 1.6 * k2; c.beginPath(); c.moveTo(_hx - er * 1.4, my - er * .25); c.quadraticCurveTo(_hx, my + er * 1.35, _hx + er * 1.4, my - er * .25); c.quadraticCurveTo(_hx, my + er * .2, _hx - er * 1.4, my - er * .25); c.closePath(); c.fill(); c.stroke();
+        if (frz || laugh) { const my = cy + (-61 + (_L.flat ? -3 : 0) + _hdy) * k2; c.fillStyle = '#12381c'; c.strokeStyle = INK; c.lineWidth = 1.6 * k2; c.beginPath(); c.moveTo(_hx - er * 1.4, my - er * .25); c.quadraticCurveTo(_hx, my + er * 1.35, _hx + er * 1.4, my - er * .25); c.quadraticCurveTo(_hx, my + er * .2, _hx - er * 1.4, my - er * .25); c.closePath(); c.fill(); c.stroke();
           c.fillStyle = '#fff'; for (const sd of [-1, 1]) { c.beginPath(); c.moveTo(_hx + sd * er * 1.15, my - er * .15); c.lineTo(_hx + sd * er * .9, my + er * .5); c.lineTo(_hx + sd * er * .68, my - er * .04); c.closePath(); c.fill(); } }
+        /* twin scanning green laser vision beams (painted-in layered cones + hot core, zero shadowBlur) */
+        if (frz) {
+          const sweep = Math.sin(t * 6.5) * .28;
+          const beamLen = Math.max(G.W, G.H) * .72;
+          const pulse = .88 + .12 * Math.sin(t * 36);
+          for (const sd of [-1, 1]) {
+            const x0 = _hx + sd * ex, y0 = fy;
+            const angL = Math.PI / 2 + sweep - sd * .07;
+            const dx = Math.cos(angL), dy = Math.sin(angL), nx = -dy, ny = dx;
+            const x1 = x0 + dx * beamLen, y1 = y0 + dy * beamLen;
+            const w0 = er * .42 * pulse, w1 = er * 2.5 * pulse;
+            /* outer soft translucent green beam cone */
+            c.fillStyle = 'rgba(42,235,92,.24)';
+            c.beginPath(); c.moveTo(x0 + nx * w0 * 1.6, y0 + ny * w0 * 1.6); c.lineTo(x1 + nx * w1 * 1.65, y1 + ny * w1 * 1.65); c.lineTo(x1 - nx * w1 * 1.65, y1 - ny * w1 * 1.65); c.lineTo(x0 - nx * w0 * 1.6, y0 - ny * w0 * 1.6); c.closePath(); c.fill();
+            /* mid vivid neon green beam */
+            c.fillStyle = 'rgba(72,255,108,.62)';
+            c.beginPath(); c.moveTo(x0 + nx * w0, y0 + ny * w0); c.lineTo(x1 + nx * w1 * .95, y1 + ny * w1 * .95); c.lineTo(x1 - nx * w1 * .95, y1 - ny * w1 * .95); c.lineTo(x0 - nx * w0, y0 - ny * w0); c.closePath(); c.fill();
+            /* crisp hot lime-white laser core */
+            c.fillStyle = '#edffdf';
+            c.beginPath(); c.moveTo(x0 + nx * w0 * .42, y0 + ny * w0 * .42); c.lineTo(x1 + nx * w1 * .32, y1 + ny * w1 * .32); c.lineTo(x1 - nx * w1 * .32, y1 - ny * w1 * .32); c.lineTo(x0 - nx * w0 * .42, y0 - ny * w0 * .42); c.closePath(); c.fill();
+            /* traveling energy sparks along beam */
+            c.fillStyle = '#d8ffba';
+            for (let j = 0; j < 3; j++) {
+              const f = ((t * 2.8 + j * .33 + (sd > 0 ? .17 : 0)) % 1);
+              const sx = x0 + dx * beamLen * (.12 + f * .72), sy = y0 + dy * beamLen * (.12 + f * .72);
+              const rr3 = er * (.35 + f * .35);
+              ell(c, sx, sy, rr3 * .65, rr3 * 1.15); c.fill();
+            }
+            /* crisp 4-point star flare at each eye origin */
+            const fl = er * (1.75 + .25 * Math.sin(t * 28 + sd));
+            c.fillStyle = '#f2ffe8';
+            c.beginPath();
+            for (let q = 0; q < 8; q++) {
+              const a = q * Math.PI / 4, r = q % 2 === 0 ? fl : er * .36;
+              if (q === 0) c.moveTo(x0 + Math.cos(a) * r, y0 + Math.sin(a) * r);
+              else c.lineTo(x0 + Math.cos(a) * r, y0 + Math.sin(a) * r);
+            }
+            c.closePath(); c.fill();
+          }
+        }
       }
       c.restore();
       // scarabs
@@ -21540,14 +21594,14 @@ wgAdd('egypt_mummy', (() => {
       }
       /* curse banner: top of the canvas under the HUD row (sky / tomb wall, never over the cat) */
       if (s.curse > 0 || s.clearT > 0) {
-        const frz = s.curse === 2, warn = s.curse === 1, txt = frz ? '☠ FREEZE! ☠' : warn ? '⚠ EYES GLOWING…' : '✓ EYES CLEAR — GO!';
+        const frz = s.curse === 2, warn = s.curse === 1, txt = frz ? '⚡ LASER FREEZE! ⚡' : warn ? '⚠ LASERS CHARGING…' : '✓ LASERS CLEAR — GO!';
         const bw = clamp(G.W * .5, 170, 250), bh = 30, bx = G.W / 2 - bw / 2, byy = 38;
         const sh = warn ? Math.sin(t * 50) * 1.5 : 0;
-        c.fillStyle = frz ? '#b3182a' : warn ? '#d9a12a' : '#3f8f5a'; c.strokeStyle = frz ? '#4a0810' : warn ? '#6a4a08' : '#1e4a2c'; c.lineWidth = 3;
+        c.fillStyle = frz ? '#177a38' : warn ? '#8ab528' : '#3f8f5a'; c.strokeStyle = frz ? '#093818' : warn ? '#3f570d' : '#1e4a2c'; c.lineWidth = 3;
         rr(c, bx + sh, byy, bw, bh, 12); c.fill(); c.stroke();
         c.fillStyle = 'rgba(255,255,255,.18)'; rr(c, bx + sh + 4, byy + 3, bw - 8, bh * .35, 8); c.fill();
-        nmText(c, txt, G.W / 2 + sh, byy + bh / 2 + 1, clamp(bh * .55, 14, 17), frz ? '#fff1e6' : warn ? '#3a2406' : '#ffffff');
-        if (frz) { const left = clamp(s.cT / (s.cLen || 1), 0, 1); c.fillStyle = 'rgba(40,4,8,.55)'; rr(c, bx + 10, byy + bh + 3, bw - 20, 5, 2); c.fill(); c.fillStyle = '#ffb0a0'; rr(c, bx + 10, byy + bh + 3, Math.max(3, (bw - 20) * left), 5, 2); c.fill(); }
+        nmText(c, txt, G.W / 2 + sh, byy + bh / 2 + 1, clamp(bh * .55, 14, 17), frz ? '#e8ffdc' : warn ? '#1f3306' : '#ffffff');
+        if (frz) { const left = clamp(s.cT / (s.cLen || 1), 0, 1); c.fillStyle = 'rgba(8,36,16,.55)'; rr(c, bx + 10, byy + bh + 3, bw - 20, 5, 2); c.fill(); c.fillStyle = '#7dff8e'; rr(c, bx + 10, byy + bh + 3, Math.max(3, (bw - 20) * left), 5, 2); c.fill(); }
       }
       // progress: wrapped mummies shelf
       for (let i = 0; i < v.cats; i++) { const px = 22 + i * 26, py = G.port ? 50 : H - 22; c.fillStyle = i < s.made ? '#f6efe0' : 'rgba(255,255,255,.25)'; c.strokeStyle = '#b8a888'; c.lineWidth = 1.6; rr(c, px - 9, py - 12, 18, 24, 8); c.fill(); c.stroke(); if (i < s.made) { c.fillStyle = '#2a2026'; circ(c, px - 3, py - 4, 1.6); c.fill(); circ(c, px + 3, py - 4, 1.6); c.fill(); } }
