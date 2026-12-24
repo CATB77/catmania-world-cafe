@@ -27701,7 +27701,7 @@ NG.lodge_snow = (() => {
         if (b.kind === 'split' && !b.splitDone && b.z >= .46) {
           b.splitDone = true; b.dead = true; s.splitN++;
           const bp = ballPos(b, G), off = G.winW * (G.port ? .2 : .14);
-          for (const d of [-1, 1]) add.push({ ...b, kind: 'normal', dead: false, splitDone: true, x0: bp.x, y0: bp.y, z: 0, spd: b.spd * 1.25, tx: clamp(b.tx + d * off, G.winX + 40, G.winX + G.winW - 40), ty: clamp(b.ty + d * 18, G.winY + 40, G.winY + G.winH - 60), wind: b.wind * .6 });
+          for (const d of [-1, 1]) add.push({ ...b, kind: 'normal', dead: false, splitDone: true, x0: bp.x, y0: bp.y, z: .3, spd: b.spd * 1.1, tx: clamp(b.tx + d * off, G.winX + 40, G.winX + G.winW - 40), ty: clamp(b.ty + d * 18, G.winY + 40, G.winY + G.winH - 60), wind: b.wind * .6 });
           burstChips(bp.x, bp.y, ['#ffffff', '#d6ecfb'], 6, 90); Sfx.pop(); nmPop(bp.x, bp.y - 22, 'Split!', '#ffd1d8');
         }
         if (b.z >= 1 && !b.dead) land(b, ballPos(b, G));
@@ -27731,7 +27731,7 @@ NG.lodge_snow = (() => {
         if (b.kind === 'big' && b.hp > 1 && !isFlick) {
           b.hp = 1; b.cracked = true; b.spd *= .75;
           Sfx.click(); burstChips(bp.x, bp.y, ['#ffffff', '#cce8fa'], 4, 80);
-          nmPop(bp.x, bp.y - 18, 'Cracked! Tap again or flick', '#fff');
+          nmPop(bp.x, bp.y - 18, 'Cracked!', '#fff');
         } else block(b, bp, isFlick);
         return true;
       }
