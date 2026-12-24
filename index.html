@@ -24728,8 +24728,8 @@ wgAdd('space_fuel', (() => {
     if (ok) { s.launched = 1; try { Sfx.tone(120, 1.2, 'sawtooth', .035, 600); } catch (_) {} nmPop(G.rx, G.top + 52, 'Goal reached — lift-off!', '#ffe08a'); }
     else { puff(G.rx, G.ry - 8, 1, 5); try { Sfx.tone(150, .35, 'square', .03, 70); } catch (_) {} nmPop(G.rx, G.top + 52, 'Sputter… cough!', '#d8d4e0'); } }
   function stop(i) { const q = s.G[i]; if (q.stop >= 0 || s.seq) return; const L = lvl(q), z = zone(q), d = Math.abs(L - z), h = hw(); q.stop = L; q.ok = d <= h ? 1 : 0; q.bull = d <= h * .35 ? 1 : 0; s.stops++; const G = geo(NM.w, NM.h), C = col(G, i);
-    if (q.ok) { s.combo++; s.bestCombo = Math.max(s.bestCombo, s.combo); const mult = s.combo >= 5 ? 3 : s.combo >= 3 ? 2 : 1; s.good++; s.fuel += mult; Sfx.tone(520 + i * 120, .1, 'triangle', .05, 760 + i * 120);
-      nmPop(C.x, C.ty - 6, (q.bull ? 'Bullseye! ' : 'Perfect! ') + (mult > 1 ? '×' + mult : '+1'), q.bull ? '#ffe08a' : '#a8e09a'); }
+    if (q.ok) { s.combo++; s.bestCombo = Math.max(s.bestCombo, s.combo); s.good++; s.fuel++; Sfx.tone(520 + i * 120, .1, 'triangle', .05, 760 + i * 120);
+      nmPop(C.x, C.ty - 6, (q.bull ? 'Bullseye! ' : 'Perfect! ') + '+1' + (s.combo >= 3 ? ' · ' + s.combo + ' streak' : ''), q.bull ? '#ffe08a' : '#a8e09a'); }
     else { s.combo = 0; s.strikes++; s.oops = 1; Sfx.bad(); nmPop(C.x, C.ty - 6, 'Too ' + (L > z ? 'much' : 'little') + '! ✗ ' + s.strikes + '/' + NM.v.strikes, '#ffb0a0'); }
     if (!NM.v.all) s.a++;
     if (s.fuel >= goal()) { s.pending = 'launch'; }
@@ -24812,7 +24812,7 @@ wgAdd('space_fuel', (() => {
     cafe: 'space', short: 'Fuel Mix', icon: '⛽', title: 'Rocket Fuel Mix', wname: 'Rocket Fuel Mix', sub: 'Stop gauges in the green to fuel the rocket', dur: 60, action: '', go: 'Countdown!', vars: VARS,
     ticket: 'Rocket Fuel!', done: 'We have lift-off!',
     help: 'Fuel the rocket! Each gauge level bobs up and down. Tap to stop it while the level sits inside the green zone. Every good mix adds fuel (combos add more). Reach the fuel goal to launch!',
-    help2: 'The rocket only takes off once the fuel goal is met. Three bad mixes scrub the mission, and later variations add pressure surges and fast Booster rounds. Consecutive bullseyes build a ×2/×3 combo!',
+    help2: 'The rocket only takes off once the fuel goal is met. Three bad mixes scrub the mission, and later variations add pressure surges and fast Booster rounds. Bullseyes in the middle of the green build a streak!',
     init() { s = { t: 0, rd: 0, good: 0, fuel: 0, stops: 0, strikes: 0, combo: 0, bestCombo: 0, seq: '', seqT: 0, launched: 0, pending: '', resolve: 0, why: '', oops: 0, boostAnn: 0, smoke: [] }; newRound(); NM.msg = (NM.v.all ? 'Tap each gauge in the green! ' : 'Tap to stop the gauge in the green! ') + 'Goal: ' + goal() + ' fuel.'; },
     bg(c, W, H) { nmGrad(c, 0, 0, W, H, [[0, '#1a1f42'], [.7, '#2c2c58'], [1, '#463a62']]); c.fillStyle = '#ffffff'; for (let i = 0; i < 70; i++) { c.globalAlpha = .3 + (i % 3) * .18; circ(c, (i * 137) % W, (i * 71) % H, i % 4 ? .9 : 1.7); c.fill(); } c.globalAlpha = 1;
       c.fillStyle = '#34304e'; c.beginPath(); c.moveTo(0, H - 14); for (let x = 0; x <= W; x += 20) c.lineTo(x, H - 16 - Math.abs(Math.sin(x * .011 + 1)) * 22 - (x % 60 === 0 ? 6 : 0)); c.lineTo(W, H - 14); c.fill();
@@ -24850,7 +24850,7 @@ wgAdd('space_fuel', (() => {
       rocket(c, G.rx, G.ry - 8, G.rs, t, lift, flame, ratt);
       astroCat(c, G.cx, G.cy, G.cs, t, catExpr());
       // status banner (top centre, between HUD pills)
-      { const bx = W / 2, by = G.port ? 47 : 18; let txt = '', colr = '#e8e4f0';
+      { const bx = G.port ? W / 2 : G.rx, by = G.port ? 47 : G.top + 14; let txt = '', colr = '#e8e4f0';
         if (s.seq === 'launch') { txt = 'LIFT-OFF!'; colr = '#ffe08a'; } else if (s.seq === 'sputter') { txt = s.why && s.strikes >= v.strikes ? 'Mission scrubbed!' : 'No lift-off…'; colr = '#e0d8e8'; }
         else if (sp.k === 'turbo') { txt = 'TURBO FLOW!'; colr = '#ffc890'; } else if (sp.k === 'warn') { txt = '⚠ Pressure surge!'; colr = '#f0d0a0'; }
         else if (booster()) { txt = 'Booster Stage · Round ' + (s.rd + 1) + '/' + v.R; colr = '#ffd0a0'; } else { txt = 'Round ' + Math.min(s.rd + 1, v.R) + '/' + v.R + (s.combo >= 3 ? ' · Combo ×' + (s.combo >= 5 ? 3 : 2) : ''); }
@@ -26699,17 +26699,17 @@ wgAdd('paris_paint', (() => {
   const SH = .45, REV = 2.1;
   const ease = k => k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
   /* ---------------- geometry ---------------- */
-  function geo(W, H) { const G = wkGeo(W, H), n = s ? s.n : 10, port = W / H < 1.2;
+  function geo(W, H) { const G = wkGeo(W, H), n = s ? s.n : 10, port = W / H < 1.2 && H >= 470;
     if (port) { const top = G.top + 4, ts = clamp(Math.min(W * .25, H * .14), 56, 112), pw = (W - 20 - 4 * 6) / 5, sw = clamp(pw, 30, 62), palH = sw * 2 + 6 + 10;
       const py = H - palH - 8, areaTop = top + ts + 26, areaBot = py - 24;
       const cs = Math.floor(Math.min((W - 64) / n, (areaBot - areaTop - 4) / n)), cs2 = Math.max(cs, 12), gh = cs2 * n;
       const ey = areaTop + Math.max(0, (areaBot - areaTop - gh) * .42);
       return Object.assign(G, { port, n, ts, tx: 14, ty: top, cs: cs2, ex: (W - cs2 * n) / 2, ey, sw, gap: 6, pal: (i) => [10 + (i % 5) * (sw + 6) + sw / 2, py + 6 + Math.floor(i / 5) * (sw + 6) + sw / 2], py, palH, ring: [W - 26, top + ts * .45], ringR: 15, areaTop, areaBot }); }
     const top = G.top + 6, colW = clamp(W * .17, 84, 118), ts = Math.min(colW - 14, H - top - 100), ph = H - top - 8, sw = clamp((ph - 4 * 5) / 5, 22, 50);
-    const palX = W - (2 * sw + 6) - 10, left = colW + 14, right = palX - 52;
+    const narrow = W < 520, palX = W - (2 * sw + 6) - 10, left = colW + 14, right = palX - (narrow ? 14 : 52);
     const areaTop = top + 12, areaBot = H - 24;
     const cs = Math.max(8, Math.floor(Math.min((areaBot - areaTop) / n, (right - left - 20) / n))), gh = cs * n;
-    return Object.assign(G, { port, n, ts, tx: 8 + (colW - 14 - ts) / 2 + 3, ty: top + 2, colW, cs, ex: left + Math.max(0, (right - left - cs * n) / 2), ey: areaTop + Math.max(0, (areaBot - areaTop - gh) / 2), sw, gap: 5, pal: (i) => [palX + (i % 2) * (sw + 5) + sw / 2, top + 4 + Math.floor(i / 2) * (sw + 5) + sw / 2], palX, left, right, ring: [palX - 25, top + 17], ringR: 13, areaTop, areaBot }); }
+    return Object.assign(G, { port, n, ts, tx: 8 + (colW - 14 - ts) / 2 + 3, ty: top + (W < 520 ? 32 : 2), colW, cs, ex: left + Math.max(0, (right - left - cs * n) / 2), ey: areaTop + Math.max(0, (areaBot - areaTop - gh) / 2), sw, gap: 5, pal: (i) => [palX + (i % 2) * (sw + 5) + sw / 2, top + 4 + Math.floor(i / 2) * (sw + 5) + sw / 2], palX, left, right, ring: narrow ? [colW + 16, top + 17] : [palX - 25, top + 17], ringR: 13, narrow, areaTop, areaBot }); }
   function shuffle() { const old = s.order.slice(); let o; let guard = 0; do { o = nmShuffle(KEYS.slice()); guard++; } while (guard < 20 && o.filter((k, i) => k === old[i]).length > 2); s.prev = old; s.order = o; s.anim = SH; Sfx.tone(520, .06, 'triangle', .03, 700); }
   function newRound() { const v = NM.v; let a; do { a = v.pool[Math.floor(Math.random() * v.pool.length)]; } while (v.pool.length > 1 && a === s.lastArt); s.lastArt = a;
     const A = ART[a]; s.art = A; s.n = A.g.length; s.tgt = A.g.map(r => r.split('')); s.cells = s.tgt.map(r => r.map(() => null)); s.bad = {}; s.complete = 0; s.slide = s.done > 0 ? .55 : 0; s.look = null; NM.msg = 'Paint “' + A.n + '”: match the numbers!'; }
@@ -26746,7 +26746,7 @@ wgAdd('paris_paint', (() => {
     /* glass body with painted shading: darker right side, lighter left */
     c.beginPath(); c.moveTo(x - w * .42, top + h * .1); c.bezierCurveTo(x - w * .56, top + h * .5, x - w * .52, bot - h * .05, x - w * .3, bot); c.lineTo(x + w * .3, bot); c.bezierCurveTo(x + w * .52, bot - h * .05, x + w * .56, top + h * .5, x + w * .42, top + h * .1); c.closePath();
     c.fillStyle = col; c.fill(); c.save(); c.clip();
-    c.fillStyle = 'rgba(58,42,56,.20)'; c.beginPath(); c.moveTo(x + w * .18, top); c.lineTo(x + w * .6, top); c.lineTo(x + w * .6, bot + 2); c.lineTo(x + w * .26, bot + 2); c.quadraticCurveTo(x + w * .14, y, x + w * .18, top); c.fill();
+
     c.fillStyle = 'rgba(255,255,255,.22)'; c.fillRect(x - w * .44, bot - h * .16, w * .9, h * .16);
     c.restore(); c.strokeStyle = INK; c.lineWidth = 2.2; c.stroke();
     /* rim + paint surface */
@@ -26823,14 +26823,16 @@ wgAdd('paris_paint', (() => {
     const rx = lx + lw - Math.min(30, lw * .18); c.fillStyle = '#d9cdbf'; c.strokeStyle = '#8a7868'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(rx, by); c.quadraticCurveTo(rx + 4, by - 7, rx + 12, by - 5); c.quadraticCurveTo(rx + 20, by - 8, rx + 24, by - 1); c.quadraticCurveTo(rx + 12, by + 2, rx, by); c.closePath(); c.fill(); c.stroke();
     c.fillStyle = '#b9c3cf'; circ(c, rx + 12, by - 3.5, 2); c.fill(); }
   /* ---------------- ornate gold mini-frame for the reveal ---------------- */
-  function goldFrame(c, ex, ey, cw, ch, a, k) { if (a <= .01) return; const m = 9 + 6 * k; c.save(); c.globalAlpha = a;
-    c.fillStyle = '#b8903f'; rr(c, ex - m, ey - m, cw + 2 * m, ch + 2 * m, 6); c.fill();
-    c.strokeStyle = '#6e5220'; c.lineWidth = 2.4; c.stroke();
-    c.strokeStyle = '#e6cc82'; c.lineWidth = 3; rr(c, ex - m + 4, ey - m + 4, cw + 2 * m - 8, ch + 2 * m - 8, 4); c.stroke();
-    c.strokeStyle = '#8a6a2c'; c.lineWidth = 1.6; rr(c, ex - 5, ey - 5, cw + 10, ch + 10, 2); c.stroke();
-    c.fillStyle = '#d9b866'; rr(c, ex - m + 1, ey - m + 1, cw + 2 * m - 2, 3, 2); c.fill();
-    /* corner flourishes */
-    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const fx = sx < 0 ? ex - m : ex + cw + m, fy = sy < 0 ? ey - m : ey + ch + m; c.save(); c.translate(fx, fy); c.scale(sx, sy);
+  function goldFrame(c, ex, ey, cw, ch, a, k) { if (a <= .01) return; const m = 8 + 6 * k, i = 5; c.save(); c.globalAlpha = a;
+    const X0 = ex - m, Y0 = ey - m, X1 = ex + cw + m, Y1 = ey + ch + m, ix0 = ex - i, iy0 = ey - i, ix1 = ex + cw + i, iy1 = ey + ch + i;
+    const strips = (col, dx, dy) => { c.fillStyle = col; c.fillRect(X0 + dx, Y0 + dy, X1 - X0, iy0 - Y0); c.fillRect(X0 + dx, iy1 + dy, X1 - X0, Y1 - iy1); c.fillRect(X0 + dx, iy0 + dy, ix0 - X0, iy1 - iy0); c.fillRect(ix1 + dx, iy0 + dy, X1 - ix1, iy1 - iy0); };
+    strips('rgba(58,42,56,.22)', 2.5, 3);
+    strips('#c9a250', 0, 0);
+    c.fillStyle = '#e2c47a'; c.fillRect(X0, Y0, X1 - X0, 3); c.fillRect(X0, iy0 - 3, ix0 - X0, 3); c.fillRect(ix1, iy0 - 3, X1 - ix1, 3);
+    c.fillStyle = '#a8843a'; c.fillRect(X0, Y1 - 3, X1 - X0, 3);
+    c.strokeStyle = '#6e5220'; c.lineWidth = 2.4; c.strokeRect(X0, Y0, X1 - X0, Y1 - Y0); c.strokeRect(ix0, iy0, ix1 - ix0, iy1 - iy0);
+    c.strokeStyle = '#f1dfa2'; c.lineWidth = 1.8; c.strokeRect(X0 + 3.5, Y0 + 3.5, X1 - X0 - 7, Y1 - Y0 - 7);
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const fx = sx < 0 ? X0 : X1, fy = sy < 0 ? Y0 : Y1; c.save(); c.translate(fx, fy); c.scale(sx, sy);
       c.fillStyle = '#d9b866'; c.strokeStyle = '#6e5220'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(-4, 12); c.quadraticCurveTo(-6, -6, 12, -4); c.quadraticCurveTo(16, -12, 8, -14); c.quadraticCurveTo(2, -10, 0, -4); c.quadraticCurveTo(-10, 2, -14, 8); c.quadraticCurveTo(-12, 16, -4, 12); c.closePath(); c.fill(); c.stroke();
       c.fillStyle = '#f1dfa2'; circ(c, 1, 1, 2.6); c.fill(); c.restore(); }
     c.restore(); }
@@ -26840,7 +26842,7 @@ wgAdd('paris_paint', (() => {
   function drawArtistCat(c, G, W, H, t) { const m = catMood(), cs = G.cs, n = s.n;
     let x, y, sc;
     if (G.port) { const L = G.tx + G.ts + 18, R = G.ring[0] - G.ringR - 8, avail = R - L; sc = clamp(Math.min(avail / 118, G.ts / 92), .42, .95); x = L + avail * .52; y = G.ty + G.ts + 8; }
-    else { const top = G.ty + G.ts + 24, bot = H - 3; sc = clamp(Math.min((G.colW + 6) / 104, (bot - top) / 146), .3, .85); x = 8 + G.colW / 2 + 2; y = bot; }
+    else { const top = G.ty + G.ts + (G.narrow ? 16 : 30), bot = H - 3; sc = clamp(Math.min((G.colW + (G.narrow ? -6 : 6)) / 104, (bot - top) / 146), .3, .85); x = 8 + G.colW / 2 + 2; y = bot; }
     /* eyes track the latest brushstroke on the canvas */
     let lookX = G.port ? 0 : .8, lookY = G.port ? .8 : .1;
     if (s.look && s.lookT > 0 && m !== 'cheer') { lookX = clamp((s.look[0] - x) / (W * .35), -1, 1); lookY = clamp((s.look[1] - (y - 110 * sc)) / (H * .4), -1, 1); }
@@ -26917,7 +26919,8 @@ wgAdd('paris_paint', (() => {
       const ts = G.ts / n; c.fillStyle = '#a87c56'; rr(c, G.tx - 7, G.ty - 7, G.ts + 14, G.ts + 14, 5); c.fill(); c.strokeStyle = INK; c.lineWidth = 2.2; c.stroke();
       c.strokeStyle = '#d8b36a'; c.lineWidth = 1.6; rr(c, G.tx - 4, G.ty - 4, G.ts + 8, G.ts + 8, 3); c.stroke();
       drawGrid(c, G.tx, G.ty, ts, false, false);
-      nmText(c, '“' + s.art.n + '”', G.tx + G.ts / 2, G.ty + G.ts + 15, G.port ? 11 : 10, '#6a4a3a', 'center');
+      if (!G.port && G.narrow) { const ws = s.art.n.split(' '); let l1 = '', l2 = ''; for (const wd of ws) { if (!l2 && (l1 + ' ' + wd).trim().length <= 11) l1 = (l1 + ' ' + wd).trim(); else l2 = (l2 + ' ' + wd).trim(); } const cx0 = G.tx + G.ts / 2; nmText(c, '“' + l1, cx0, G.ty + G.ts + 13, 9, '#6a4a3a', 'center'); if (l2) nmText(c, l2 + '”', cx0, G.ty + G.ts + 24, 9, '#6a4a3a', 'center'); }
+      else nmText(c, '“' + s.art.n + '”', G.tx + G.ts / 2, G.ty + G.ts + 15, G.port ? 11 : 10, '#6a4a3a', 'center');
       /* countdown ring */
       ring(c, G.ring[0], G.ring[1], G.ringR, s.shT / v.shuf, String(Math.max(1, Math.ceil(s.shT))));
       /* reveal / slide offsets */
@@ -26937,7 +26940,7 @@ wgAdd('paris_paint', (() => {
         if (rev > .3) for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + el * 1.2, rx = cw / 2 + 22 + Math.sin(el * 5 + i) * 4, ry = ch / 2 + 22 + Math.cos(el * 4 + i * 2) * 4; const tw = .5 + .5 * Math.sin(el * 7 + i * 1.7);
           sparkle(c, G.ex + cw / 2 + Math.cos(a) * rx, G.ey + ch / 2 + Math.sin(a) * ry, 3 + tw * 4, i % 3 ? '#f1dfa2' : '#fffaf0'); }
         /* banner */
-        const ba = clamp((el - .25) / .35, 0, 1); if (ba > 0) { const txt = 'Magnifique!', bw = Math.min(cw + 30, Math.max(120, cw * .8)), bh = clamp(cs * 1.3, 22, 34), bxx = G.ex + cw / 2, byy = G.ey + ch * .5 + (1 - ease(ba)) * 14;
+        const ba = clamp((el - .25) / .35, 0, 1); if (ba > 0) { const txt = 'Magnifique!', bw = Math.min(cw + 30, Math.max(120, cw * .8)), bh = clamp(cs * 1.3, 22, 34), bxx = G.ex + cw / 2, byy = G.ey + ch * .8 + (1 - ease(ba)) * 14;
           c.save(); c.globalAlpha = ba; c.translate(bxx, byy); const pop = .8 + .2 * ease(ba); c.scale(pop, pop);
           c.fillStyle = '#9e4658'; c.beginPath(); c.moveTo(-bw / 2 - 14, -bh / 2 + 4); c.lineTo(-bw / 2, -bh / 2 + 4); c.lineTo(-bw / 2, bh / 2 + 4); c.lineTo(-bw / 2 - 14, bh / 2 + 4); c.lineTo(-bw / 2 - 8, bh / 2 + 4 - bh / 2); c.closePath(); c.fill();
           c.beginPath(); c.moveTo(bw / 2 + 14, -bh / 2 + 4); c.lineTo(bw / 2, -bh / 2 + 4); c.lineTo(bw / 2, bh / 2 + 4); c.lineTo(bw / 2 + 14, bh / 2 + 4); c.lineTo(bw / 2 + 8, 4); c.closePath(); c.fill();
@@ -27223,7 +27226,7 @@ wgAdd('paris_waiter', (() => {
     { name: 'Tall Orders', d: 0, desc: 'The hungriest customers ever: sky-high towers of food for all five tables!', sizes: [8, 9, 11, 12, 14], dist: .32, walk: .2 }
   ];
   let s = null;
-  function newOrder() { s.lostNow = 0; const v = NM.v, n = v.sizes[s.done]; s.items = Array.from({ length: n }, (_, i) => i === 0 ? 'plates' : POOL[Math.floor(Math.random() * (POOL.length - 1))]); s.x = 0; s.wx = 0; s.a = 0; s.w = 0; s.pc = s.items.map(() => ({ o: 0, v: 0, ln: 0, lw: 0 })); s.stepN = -1; s.order0 = n; s.bias = (Math.random() < .5 ? -1 : 1) * nmRand(.28, .45);   /* each order leans a little one way, so doing nothing eventually topples */ s.tbl = s.tord[s.done]; s.ph = 'walk'; s.bmp = v.bumps ? { at: nmRand(.25, .6), done: 0, warn: 0 } : null; }
+  function newOrder() { s.lostNow = 0; const v = NM.v, n = v.sizes[s.done]; s.items = Array.from({ length: n }, (_, i) => i === 0 ? 'plates' : POOL[Math.floor(Math.random() * (POOL.length - 1))]); s.x = 0; s.wx = 0; s.a = 0; s.w = 0; s.pc = s.items.map(mkP); s.relief = 0; s.wmax = 0; s.drag = null; s.stepN = -1; s.order0 = n; s.bias = (Math.random() < .5 ? -1 : 1) * nmRand(.28, .45);   /* each order leans a little one way, so doing nothing eventually topples */ s.tbl = s.tord[s.done]; s.ph = 'walk'; s.bmp = v.bumps ? { at: nmRand(.25, .6), done: 0, warn: 0 } : null; }
   function geo(W, H) { const G = wkGeo(W, H), bar = wkBar(G, 2, 2), fy = bar.y0 - (G.port ? 14 : 6), k = G.port ? clamp((fy - G.top) / 420, .7, 1.6) : clamp((fy - G.top) / 230, .55, 1.05);
     const magR = G.port ? clamp(28 * Math.min(k, 1.15), 22, 34) : clamp(Math.min(H * .12, W * .07), 16, 24);
     const mag = { R: magR, x: clamp(G.port ? 52 * Math.min(k, 1.2) : magR + 8, magR + 4, W * .3), y: clamp(G.top + magR + (G.port ? 2 : 0), 32 + magR, fy - magR - 8) };
@@ -27255,47 +27258,85 @@ wgAdd('paris_waiter', (() => {
     else { c.fillStyle = '#ffffff'; for (let q = 0; q < 3; q++) { ell(c, 0, y - 2 * sc - q * 2.6 * sc, 22 * sc, 3.6 * sc); c.fill(); c.stroke(); } }
     return h; }
   function th() { return s.items.reduce((a, k) => a + IH[k], 0); }
-  /* v2 balance: the tray itself is lightly self-righting (breathing room); the challenge is the per-item stack.
-     Each stacked piece has its own offset o (item-scale px), velocity v, lean ln (rad, relative to the piece below) and lw. */
+  function mkP() { return { o: 0, v: 0, ln: 0, lw: 0, oy: 0, vy: 0 }; }
+  /* v3 per-item gravity physics. Each stacked piece owns: horizontal slide offset o (ox) + velocity v (vx), lean/rock
+     angle ln (ang) + angular velocity lw (vang), vertical micro-bounce oy / vy. Coordinates are RELATIVE to the piece
+     below (tray for piece 0), so slides and leans accumulate up the tower like a real stacked waiter tray. */
   const TIP = .55;                                   // tray tilt that spills (was .42)
   const SOFT = { cake: 1, pie: 1, soup: 1, shake: 1 };   /* soft / wobbly items jiggle extra */
-  const PHYS = { tallK: 4.6, traySpring: 1.2, trayDamp: 1.6, K: 23, C: 4.0, g: 34, KL: 42, CL: 5.4, /* jiggle: softer springs + lower damping so each item keeps oscillating */ gL: 16, inert: 9, inertL: .35, lev: .5, slip: 11, lmax: .5 };
-  const CTL = { tap: .16, hold: 1.0 };               // was tap .42 / hold 2.4  → gentler left/right
+  /* per-type material: mu = grip/friction, slide = how readily it slides downhill, rock = top-heaviness (tall glasses rock),
+     kb = vertical bounciness (pastries bounce), hw = support half-width, liq = splashes when it hits the floor */
+  const MAT = {
+    plates:    { mu: .78, slide: .72, rock: .45, kb: .22, hw: 21, liq: 0 },
+    pasta:     { mu: .58, slide: .90, rock: .70, kb: .30, hw: 22, liq: 0 },
+    juice:     { mu: .44, slide: 1.05, rock: 1.25, kb: .12, hw: 9, liq: 1 },
+    burger:    { mu: .62, slide: .86, rock: 1.05, kb: .34, hw: 20, liq: 0 },
+    fish:      { mu: .40, slide: 1.12, rock: .60, kb: .20, hw: 22, liq: 0 },
+    cake:      { mu: .60, slide: .90, rock: .95, kb: .42, hw: 17, liq: 0 },
+    soup:      { mu: .52, slide: .95, rock: .80, kb: .18, hw: 16, liq: 1 },
+    fries:     { mu: .64, slide: .82, rock: .90, kb: .38, hw: 12, liq: 0 },
+    salad:     { mu: .56, slide: .90, rock: .70, kb: .30, hw: 16, liq: 0 },
+    shake:     { mu: .42, slide: 1.05, rock: 1.35, kb: .16, hw: 8, liq: 1 },
+    croissant: { mu: .52, slide: .95, rock: .75, kb: .72, hw: 17, liq: 0 },
+    tea:       { mu: .46, slide: 1.00, rock: 1.20, kb: .12, hw: 14, liq: 1 },
+    pie:       { mu: .66, slide: .85, rock: .65, kb: .30, hw: 19, liq: 0 } };
+  const mat = k => MAT[k] || MAT.plates;
+  const PHYS = { tallK: 4.6, traySpring: 1.2, trayDamp: 1.6, g: 40, fricK: 30, fricD: 2.2, centre: 3.2, KL: 40, CL: 3.6, gL: 18, rockO: 1.5, inert: 9, inertL: .35, lev: .55, slip: 11, lmax: .5,
+    gravY: 140 /* vertical bounce gravity, item units */ };
+  const CTL = { tap: .30, kick: .028, hold: 1.9, drag: .0042, key: 2.1 };   // v3: snappier taps / holds (was tap .16 / hold 1.0), plus drag & arrow keys
   const DEAD = .10;                                  // forgiving dead zone: small wobble under 10% of the limit is left alone
-  function wob() { let m = Math.abs(s.a) / TIP; if (s.pc) for (const p of s.pc) m = Math.max(m, Math.abs(p.o) / PHYS.slip, Math.abs(p.ln) / PHYS.lmax); return m; }
-  function expr() { const aa = wob(); if (s.ph === 'spill') return 'upset'; if (s.ph === 'serve') return 'happy'; if (aa > .55) return 'struggle'; return 'happy'; }
+  /* how close each piece is to sliding / tipping off: 0 = safe, 1 = off the edge */
+  function edgeOf(i) { const below = i > 0 ? s.items[i - 1] : 'plates'; return Math.max(10.5, mat(below).hw * .8 + 1.5); }
+  function tipOf(i) { return PHYS.lmax / Math.sqrt(mat(s.items[i]).rock) * 1.05; }
+  function risk(i) { const p = s.pc[i]; return Math.max(Math.abs(p.o) / edgeOf(i), Math.abs(p.ln) / tipOf(i)); }
+  function wob() { let m = Math.abs(s.a) / TIP; if (s.pc) for (let i = 0; i < s.pc.length; i++) m = Math.max(m, risk(i)); return m; }
+  function expr() { const aa = wob(); if (s.ph === 'spill') return 'upset'; if (s.ph === 'serve') return 'happy'; if (aa > .55) return 'struggle'; if (s.relief > 0) return 'relieved'; return 'happy'; }
   function face(t) { const e = expr(), wb = clamp(wob(), 0, 1), o = { t, outfit: 'bowtie' };
     if (e === 'upset') return Object.assign(o, { mood: 'upset', mouthOpen: .9, earsFlat: true, sweat: 1, blink: 0, shakeX: Math.sin(t * 36) * 2.4, tailAmp: .25 });
     if (e === 'struggle') return Object.assign(o, { mood: 'nervous', sweat: 1, earsFlat: wb > .72, blink: .4 + .2 * Math.sin(t * 9), shakeX: Math.sin(t * 26) * (1.2 + wb * 2.2), mouthOpen: .12 + wb * .15, tailAmp: 1.15 });
+    if (e === 'relieved') return Object.assign(o, { mood: 'happy', mouthOpen: .45, blink: 0, tailAmp: 1.3 });
     return Object.assign(o, { mood: 'happy', blink: ((t + 1.4) % 3.1) < .14, tailAmp: .5 }); }
-  /* per-item stack physics, fixed substeps. Coordinates are relative to the piece below (tray for piece 0). */
   /* taller towers are tippier: 0 for ≤4 pieces → 1 for ≥14 pieces */
   function towerFrac() { return clamp((s.items.length - 4) / 10, 0, 1); }
-  /* chain physics: each piece is pushed by the absolute acceleration of the piece below it, so a jolt at the tray
-     ripples up the tower with a lag; higher pieces get a looser spring (sway more) */
+  /* chain physics: each piece feels the absolute sideways acceleration of the piece below it, so a jolt at the tray
+     ripples up the tower with a lag; higher pieces sway more (height factor) */
   function stepStack(dt, dw) { const P = PHYS, n = s.pc.length; if (!n) return; const sub = 4, h = Math.min(dt, .05) / sub;
     for (let q = 0; q < sub; q++) { const imp = q === 0 ? dw : 0;
       let la = s.a;
-      const L = []; for (let i = 0; i < n; i++) { la += s.pc[i].ln; L[i] = la; }
+      const LA = []; for (let i = 0; i < n; i++) { la += s.pc[i].ln; LA[i] = la; }
       let accB = imp / h * .05; // absolute sideways acceleration of the support (tray) this substep
-      for (let i = 0; i < n; i++) { const p = s.pc[i], sup = i > 0 ? L[i - 1] : s.a, above = n - i, lev = 1 + P.lev * Math.min(1, (above - 1) / 6), hi = 1 + .14 * i, v0 = p.v, w0 = p.lw;
-        p.v += (P.g * Math.sin(sup) * lev * hi - (P.K / hi) * p.o - P.C * p.v - accB * P.inert * .55 * hi) * h - imp * P.inert * lev * .025; p.o += p.v * h;
-        p.lw += (P.gL * Math.sin(p.ln) * lev - (P.KL / Math.sqrt(hi)) * p.ln - P.CL * p.lw - accB * .02 * hi) * h - imp * P.inertL * (.6 + .08 * i); p.ln += p.lw * h;
+      for (let i = 0; i < n; i++) { const p = s.pc[i], M = mat(s.items[i]), sup = i > 0 ? LA[i - 1] : s.a, above = n - i, lev = 1 + P.lev * Math.min(1, (above - 1) / 6) + .12 * Math.min(i, 8) / 4, hi = 1 + .14 * i, v0 = p.v, w0 = p.lw;
+        /* gravity along the tilted support: pulls downhill with sin(theta). Static grip holds while the pull is small;
+           past it the piece slides (kinetic friction), and tilting back the other way reverses the pull so a sliding piece can be caught */
+        const cs = Math.max(.3, Math.cos(sup)), drive = P.g * Math.sin(sup) * M.slide * lev * hi, grip = M.mu * P.fricK * cs * .5;
+        let fx;
+        if (Math.abs(p.v) < .8 && Math.abs(drive) < grip) fx = -drive - p.v * 10;
+        else fx = -Math.sign(p.v || drive) * M.mu * P.fricK * .32 * cs - P.fricD * p.v;
+        p.v += (drive + fx - P.centre * p.o * M.mu - accB * P.inert * .55 * hi) * h - imp * P.inert * lev * .025 * M.slide; p.o += p.v * h;
+        /* rocking: gravity tips a leaning piece further (stronger for top-heavy tall items), the offset of its base adds torque,
+           a spring from the stack's contact keeps small rocks bounded */
+        p.lw += (P.gL * Math.sin(p.ln) * M.rock * lev + P.rockO * p.o * M.rock * .12 - (P.KL / Math.sqrt(hi)) * p.ln * (1.25 - .25 * M.rock) - P.CL * p.lw - accB * .02 * hi) * h - imp * P.inertL * M.rock * (.6 + .08 * i); p.ln += p.lw * h;
+        /* vertical micro-bounce: spring back onto the piece below */
+        p.vy += (-P.gravY * p.oy * .5 - 7 * p.vy) * h; p.oy += p.vy * h; if (p.oy > 0) { p.oy = 0; if (p.vy > 0) p.vy = -p.vy * M.kb; }
         accB += (p.v - v0) / h * .05 + (p.lw - w0) / h * .4; } } }
+  /* floor crumbs / droplets where a fallen dish lands */
+  function landBits(f, G) { const M = mat(f.k), n = M.liq ? 7 : 5; s.bits = s.bits || [];
+    for (let q = 0; q < n; q++) s.bits.push({ x: f.x + nmRand(-8, 8) * G.k, y: G.fy - 2, vx: nmRand(-70, 70) * G.k, vy: -nmRand(40, 150) * G.k, t: 0, life: nmRand(.45, .8), r: (M.liq ? 2.6 : 2) * G.k, col: M.liq ? (f.k === 'shake' ? '#e8a8be' : f.k === 'tea' ? '#b98a5a' : f.k === 'soup' ? '#e0a060' : '#f0a850') : ['#e8dcc4', '#d8b88a', '#ffffff', '#c8a27a'][q % 4] });
+    if (s.bits.length > 60) s.bits.splice(0, s.bits.length - 60); }
   /* one piece slides or tips off on its own; the pieces above drop down onto the one below it */
   function dropOne(G, i) { const R = route(G), cx = trayX(G, R), sc = isc(G); let yy = G.fy - 44 * G.k, ox = 0, la = s.a, fx = 0, fy = 0, fl = 0;
     for (let j = 0; j <= i; j++) { const p = s.pc[j]; ox += p.o * sc; la += p.ln; if (j === i) { fx = cx + ox + (G.fy - yy) * Math.sin(la) * .25; fy = yy - IH[s.items[j]] * sc * .4; fl = la; } yy -= IH[s.items[j]] * sc * .84; }
     const p = s.pc[i], dir = Math.sign(p.o * .2 + p.ln * 10 + la) || 1;
-    s.fall.push({ k: s.items[i], x: fx, y: fy, sc, vx: dir * nmRand(90, 170), vy: -nmRand(40, 120), r: fl, vr: dir * nmRand(3, 7), t: 0 });
-    s.items.splice(i, 1); const gone = s.pc.splice(i, 1)[0]; if (s.pc[i]) { s.pc[i].o += gone.o * .5; s.pc[i].v += gone.v * .5 - dir * 4; s.pc[i].lw -= dir * .3; }
+    s.fall.push({ k: s.items[i], x: fx, y: fy, sc, vx: dir * nmRand(60, 120) + p.v * sc * 1.2, vy: -nmRand(20, 70) + Math.min(0, p.vy) * sc, r: fl, vr: dir * nmRand(3, 7) + p.lw, t: 0, landed: 0 });
+    s.items.splice(i, 1); const gone = s.pc.splice(i, 1)[0]; if (s.pc[i]) { s.pc[i].o += gone.o * .5; s.pc[i].v += gone.v * .5 - dir * 4; s.pc[i].lw -= dir * .3; s.pc[i].vy += 10; }
     s.drops = (s.drops || 0) + 1; s.lostNow = (s.lostNow || 0) + 1; Sfx.bad(); nmPop(fx, fy - 20 * G.k, 'Oops! One slid off!', '#ffb0a0'); NM.msg = 'Steady! Keep the rest of the tower up!'; }
   /* signed lean prediction: worst of tray tilt and per-piece offset/lean, plus a little look-ahead */
-  function leanPred() { let m = s.a / TIP + s.w * .18; if (s.pc) for (const p of s.pc) { const q = p.o / PHYS.slip + p.ln / PHYS.lmax + (p.v / PHYS.slip + p.lw / PHYS.lmax) * .2; if (Math.abs(q) > Math.abs(m)) m = q; } return m; }
+  function leanPred() { let m = s.a / TIP + s.w * .12; if (s.pc) for (let i = 0; i < s.pc.length; i++) { const p = s.pc[i], ro = p.o / edgeOf(i), rl = p.ln / tipOf(i), q = (Math.abs(ro) > Math.abs(rl) ? ro : rl) + (p.v / edgeOf(i) + p.lw / tipOf(i)) * .16; if (Math.abs(q) > Math.abs(m)) m = q; } return m; }
   /* spill from piece `from` upward (pieces above topple with it). from = 0 → whole tower. */
   function doSpill(G, from) { if (s.ph === 'spill') return; from = from || 0; s.spills++; s.ph = 'spill'; s.pt = 1.35; Sfx.bad();
     const R = route(G), cx = trayX(G, R), sc = isc(G); let yy = G.fy - 44 * G.k, ox = 0, la = s.a;
-    s.items.forEach((kk, i) => { const p = s.pc[i] || { o: 0, ln: 0 }; ox += p.o * sc; la += p.ln; yy -= IH[kk] * sc * .84;
-      if (i >= from) s.fall.push({ k: kk, x: cx + ox + (G.fy - yy) * Math.sin(la) * .25, y: yy, sc, vx: (la >= 0 ? 1 : -1) * nmRand(50, 200), vy: -nmRand(20, 140), r: la, vr: nmRand(-7, 7), t: 0 }); });
+    s.items.forEach((kk, i) => { const p = s.pc[i] || mkP(); ox += p.o * sc; la += p.ln; yy -= IH[kk] * sc * .84;
+      if (i >= from) { const dir = Math.sign(la) || 1; s.fall.push({ k: kk, x: cx + ox + (G.fy - yy) * Math.sin(la) * .25, y: yy + p.oy * sc, sc, vx: dir * nmRand(40, 170) + p.v * sc, vy: -nmRand(10, 110), r: la, vr: dir * nmRand(2, 6) + p.lw * .6, t: 0, landed: 0 }); } });
     s.items = s.items.slice(0, from); s.pc = s.pc.slice(0, from);
     nmPop(cx, G.fy - 130 * G.k, from > 0 ? 'Whoa! Toppled!' : 'Oh là là! CRASH!', '#ffb0a0'); NM.msg = 'Back to the kitchen for a fresh order!'; }
   function drawPath(c, G, R, x0, x1) { // dotted route on the floor, gently winding between tables (scrolls with the world)
@@ -27427,9 +27468,10 @@ wgAdd('paris_waiter', (() => {
     if (s.ph !== 'spill') {
       c.save(); c.translate(tx, ty); c.rotate(a); c.fillStyle = '#c8c8d8'; ell(c, 0, 0, tw, 4 * k); c.fill(); c.strokeStyle = '#7a7a8a'; c.lineWidth = 2; c.stroke(); c.fillStyle = '#e8e8f0'; ell(c, -8 * k, -1.5 * k, 14 * k, 1.6 * k); c.fill();
       // per-item stack: each piece carries its own offset and lean relative to the piece below
-      s.items.forEach((it, i) => { const p = s.pc[i] || { o: 0, ln: 0, v: 0, lw: 0 }; c.translate(p.o * sc, 0); c.rotate(p.ln); const amp = (SOFT[it] ? .02 : .011) * (1 + .12 * i), sq = clamp((p.v * .6 + p.lw * 6) * amp, -.22, .22); c.save(); c.translate(0, -1 * sc); c.scale(1 + sq, 1 - sq); c.translate(0, 1 * sc); itemDraw(c, it, -2 * k, sc); c.restore(); c.translate(0, -IH[it] * sc * .84); });
+      s.items.forEach((it, i) => { const p = s.pc[i] || { o: 0, ln: 0, v: 0, lw: 0 }; c.translate(p.o * sc, 0); c.rotate(p.ln); const amp = (SOFT[it] ? .02 : .011) * (1 + .12 * i), sq = clamp((p.v * .6 + p.lw * 6) * amp, -.22, .22); c.save(); c.translate(0, -1 * sc + (p.oy || 0) * sc); c.scale(1 + sq, 1 - sq); c.translate(0, 1 * sc); itemDraw(c, it, -2 * k, sc); c.restore(); c.translate(0, -IH[it] * sc * .84); });
       c.restore();
-      paw(c, left.x, left.y, 3.9 * k, a - .4, L); paw(c, right.x, right.y, 3.9 * k, a + .4, L);
+      { const pt = clamp((s.pawT || 0) / .18, 0, 1), hl = s.hold || s.key || 0, push = clamp(a / TIP, -1, 1);   /* paws press / lift crisply with the lean and with the player's input */
+        paw(c, left.x, left.y - (push < 0 ? -push : 0) * 1.2 * k, 3.9 * k * (1 + (hl < 0 ? .16 * pt : 0) + Math.max(0, -push) * .1), a - .4 - push * .25, L); paw(c, right.x, right.y - (push > 0 ? push : 0) * 1.2 * k, 3.9 * k * (1 + (hl > 0 ? .16 * pt : 0) + Math.max(0, push) * .1), a + .4 - push * .25, L); }
     }
     return { tx, ty };
   }
@@ -27465,14 +27507,15 @@ wgAdd('paris_waiter', (() => {
     ticket: 'Tray Waiter!', done: 'Not a single drop spilled!',
     help: 'The waiter cat carries a towering order to the table with the ⬇ arrow. The tower wobbles with every step! Tap LEFT or RIGHT (or hold) to lean the tray back and keep it level.',
     help2: 'The taller the tower, the touchier it gets. Tip past the red zone and everything crashes down! Watch the waiter\'s face in the round window: happy when steady, struggling when it wobbles, upset if it spills.',
-    init() { s = { t: 0, done: 0, spills: 0, fin: 0, hold: 0, fall: [], wind: 0, windT: 3, cats: wgCats('paris', 6), served: [0, 0, 0, 0, 0], tord: nmShuffle([0, 1, 2, 3, 4]), wx: 0 }; newOrder(); NM.msg = 'Tap LEFT or RIGHT to keep the tower level!'; },
+    init() { s = { t: 0, done: 0, spills: 0, fin: 0, hold: 0, fall: [], wind: 0, windT: 3, cats: wgCats('paris', 6), served: [0, 0, 0, 0, 0], tord: nmShuffle([0, 1, 2, 3, 4]), wx: 0, bits: [], key: 0, pawT: 0 }; newOrder(); NM.msg = 'Tap LEFT or RIGHT to keep the tower level!'; },
     bg(c, W, H) { const G = geo(W, H), k = G.k; nmGrad(c, 0, 0, W, G.fy, [[0, '#f4e2d0'], [1, '#ecd0b8']]); for (let x = 0; x < W; x += 36) { c.fillStyle = (x / 36) % 2 ? '#ffffff' : '#e0484e'; c.fillRect(x, 0, 36, 20); } c.fillStyle = '#c8384a'; for (let x = 0; x < W; x += 36) { c.beginPath(); c.arc(x + 18, 20, 18, 0, Math.PI); c.fill(); }
       c.fillStyle = '#8a5a3a'; rr(c, 4, G.fy - 90 * k, 40 * k, 90 * k, 6); c.fill(); c.fillStyle = '#bfe4f6'; circ(c, 4 + 20 * k, G.fy - 66 * k, 9 * k); c.fill(); c.strokeStyle = '#5a3a2a'; c.lineWidth = 3; c.stroke(); nmText(c, 'CUISINE', 4 + 20 * k, G.fy - 98 * k, 8 * k, '#8a5a3a', 'center');
       for (let x = 0, i = 0; x < W; x += 26, i++) { c.fillStyle = i % 2 ? '#c8a07a' : '#b88e68'; c.fillRect(x, G.fy, 26, H - G.fy); }
       const wh = clamp(G.fy * .22, 26, 70), wy0 = G.chrome + 2; for (const fx of [.3, .62]) { c.fillStyle = '#9ad0ec'; rr(c, W * fx, wy0, W * .16, wh, 6); c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 3; rr(c, W * fx, wy0, W * .16, wh, 6); c.stroke(); c.beginPath(); c.moveTo(W * (fx + .08), wy0); c.lineTo(W * (fx + .08), wy0 + wh); c.stroke(); }
       c.fillStyle = '#8a8aa0'; c.beginPath(); c.moveTo(W * .38, wy0 + 5); c.lineTo(W * .36, wy0 + wh); c.lineTo(W * .40, wy0 + wh); c.fill(); },
-    tick(dt) { const v = NM.v, G = geo(NM.w, NM.h), R = route(G), k = G.k; s.t += dt;
-      const camSpd = s.ph === 'walk' ? s.wspd || 0 : 0; for (const f of s.fall) { f.t += dt; f.x += (f.vx - camSpd) * dt; f.y += f.vy * dt; f.vy += 700 * dt; f.r += f.vr * dt; if (f.y > G.fy - 4) { f.y = G.fy - 4; f.vy *= -.3; f.vx *= .6; } } s.fall = s.fall.filter(f => f.t < 1.4);
+    tick(dt) { const v = NM.v, G = geo(NM.w, NM.h), R = route(G), k = G.k; s.t += dt; if (s.pawT > 0) s.pawT -= dt;
+      const camSpd = s.ph === 'walk' ? s.wspd || 0 : 0; for (const f of s.fall) { f.t += dt; f.x += (f.vx - camSpd) * dt; f.y += f.vy * dt; f.vy += 700 * dt; if (f.y < G.fy - 4 || f.vy < 0) f.r += f.vr * dt; if (f.y > G.fy - 4) { f.y = G.fy - 4; if (!f.landed) { f.landed = 1; landBits(f, G); } if (f.vy > 60) { f.vy *= -(mat(f.k).kb * .45 + .12); f.vx *= .6; f.vr *= .5; } else { f.vy = 0; f.vx *= Math.max(0, 1 - 6 * dt); f.vr *= Math.max(0, 1 - 8 * dt); } } } s.fall = s.fall.filter(f => f.t < 1.4);
+      if (s.bits) { for (const b of s.bits) { b.t += dt; b.x += (b.vx - camSpd) * dt; b.y += b.vy * dt; b.vy += 520 * dt; if (b.y > G.fy + 3) { b.y = G.fy + 3; b.vy *= -.25; b.vx *= .6; } } s.bits = s.bits.filter(b => b.t < b.life); }
       if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'Not a single drop spilled!'); return; }
       if (s.ph === 'spill' || s.ph === 'serve') { s.pt -= dt; if (s.pt <= 0) { if (s.ph === 'serve') { s.served[s.tbl] = 1; s.done++; if (s.done >= v.sizes.length) { s.fin = .8; Sfx.mgWin ? Sfx.mgWin() : Sfx.good(); return; } } newOrder(); } return; }
       if (s.pose) return;
@@ -27482,17 +27525,20 @@ wgAdd('paris_waiter', (() => {
       let d = Math.sin(s.t * 8) * v.dist + (v.wind ? s.wind : 0) + Math.sin(s.t * 2.7) * .15 + s.bias;
       if (s.bmp && !s.bmp.done) { if (prog > s.bmp.at - .1) s.bmp.warn = 1; if (prog > s.bmp.at) { s.bmp.done = 1; s.w += (Math.random() < .5 ? -1 : 1) * .55; Sfx.tone(160, .1, 'square', .03); } }
       if (s.hold) d += s.hold * CTL.hold;
+      if (s.key) d += s.key * CTL.key;
       const w0 = s.w;
       s.w += ((-PHYS.traySpring + PHYS.tallK * towerFrac()) * Math.sin(s.a) + d * .7) * dt; s.w *= 1 - PHYS.trayDamp * dt; s.a += s.w * dt;
       const dw = s.w - w0;                                   // change of tray angular velocity = tray "acceleration" felt by the stack
-      s.stepPh = (s.stepPh || 0) + dt * 8; if (Math.floor(s.stepPh / Math.PI) !== s.stepN) { s.stepN = Math.floor(s.stepPh / Math.PI); if (s.pc) for (let i = 0; i < s.pc.length; i++) { const p = s.pc[i], j = nmRand(-1, 1) * (.3 + .1 * i) * (SOFT[s.items[i]] ? 1.5 : 1); p.v += j; p.lw += j * .05; } }   /* small random jostle from each step */
+      s.stepPh = (s.stepPh || 0) + dt * 8; if (Math.floor(s.stepPh / Math.PI) !== s.stepN) { s.stepN = Math.floor(s.stepPh / Math.PI); if (s.pc) for (let i = 0; i < s.pc.length; i++) { const p = s.pc[i], j = nmRand(-1, 1) * (.3 + .1 * i) * (SOFT[s.items[i]] ? 1.5 : 1); p.v += j; p.lw += j * .05; p.vy -= Math.abs(j) * (1.2 + 3 * mat(s.items[i]).kb); } }   /* pastries hop a little on each step */   /* small random jostle from each step */
       stepStack(dt, dw);
       if (Math.abs(s.a) > TIP) { doSpill(G, 0); return; }
-      for (let i = s.pc.length - 1; i >= 0; i--) { const p = s.pc[i]; if (Math.abs(p.o) > PHYS.slip || Math.abs(p.ln) > PHYS.lmax) { if (i === 0 || (s.lostNow || 0) + 1 > Math.floor(s.order0 / 2)) { doSpill(G, i === 0 ? 0 : i); return; } dropOne(G, i); break; } }
+      for (let i = s.pc.length - 1; i >= 0; i--) { const p = s.pc[i]; if (risk(i) > 1) { if (i === 0 || (s.lostNow || 0) + 1 > Math.floor(s.order0 / 2)) { doSpill(G, i === 0 ? 0 : i); return; } dropOne(G, i); break; } }
+      { const wb = wob(); if (wb > .55) s.wmax = Math.max(s.wmax || 0, wb); else if (wb < .3 && (s.wmax || 0) > .55) { s.relief = 1.1; s.wmax = 0; } if (s.relief > 0) s.relief -= dt; }   /* caught a sliding tower → relieved face */
       if (s.wx >= tgtW) { s.ph = 'serve'; s.pt = 1; Sfx.good(); const tx = scrX(G, R, R.tables[s.tbl]); nmPop(tx, G.fy - 120 * k, 'Served ' + s.items.length + ' dishes!', '#ffffff'); nmBurst(tx, G.fy - 70 * k, ['#ffd36a', '#e0484e', '#ffffff'], 8, true); }
     },
-    down(x, y) { if (s.ph !== 'walk' || s.fin > 0) return; const G = geo(NM.w, NM.h); const L = x < G.W / 2; s.w += L ? -CTL.tap : CTL.tap; s.hold = L ? -1 : 1; Sfx.tone(L ? 420 : 470, .03, 'triangle', .02); },
-    up() { s.hold = 0; },
+    down(x, y) { if (s.ph !== 'walk' || s.fin > 0) return; const G = geo(NM.w, NM.h); const L = x < G.W / 2; s.w += L ? -CTL.tap : CTL.tap; s.a += L ? -CTL.kick : CTL.kick; s.hold = L ? -1 : 1; s.pawT = .18; s.drag = { x, moved: 0 }; Sfx.tone(L ? 420 : 470, .03, 'triangle', .02); },
+    move(x, y) { if (!s.drag || s.ph !== 'walk' || s.fin > 0) return; const dx = x - s.drag.x; if (Math.abs(dx) < .5) return; s.drag.x = x; s.drag.moved += Math.abs(dx); if (s.drag.moved > 6) { s.a = clamp(s.a + dx * CTL.drag, -TIP * 1.05, TIP * 1.05); s.hold = 0; s.pawT = .18; } },   /* horizontal drag tilts the tray directly and proportionally */
+    up() { s.hold = 0; s.drag = null; },
     acc() { return clamp(s.done / NM.v.sizes.length - s.spills * .07 - (s.drops || 0) * .025, 0, 1); },
     hud() { return { right: '🍽️ ' + s.done + '/' + NM.v.sizes.length }; },
     timeUp() { nmEnd(g.acc(), 'The bistro closes'); },
@@ -27510,6 +27556,7 @@ wgAdd('paris_waiter', (() => {
         if (s.ph === 'walk' && s.tbl === i) { nmText(c, '⬇', x + 11 * k, G.fy - 40 * k + Math.sin(t * 5) * 3, 16 * k, '#e0484e', 'center', '#ffffff'); nmText(c, 'Table ' + (i + 1), x + 11 * k, G.fy - 58 * k, 10 * k, '#8a3a3a', 'center', '#ffffff'); }
         else nmText(c, 'Table ' + (i + 1), x + 11 * k, G.fy - 28 * k, 8 * k, '#8a3a3a', 'center', '#ffffff'); });
       if (s.bmp && s.bmp.warn && !s.bmp.done) nmText(c, '!', R.wsx + 60 * k, G.fy - 70 * k, 24 * k, '#e0484e', 'center', '#ffffff');
+      if (s.bits) for (const b of s.bits) { c.globalAlpha = clamp(1 - b.t / b.life, 0, 1); c.fillStyle = b.col; circ(c, b.x, b.y, b.r); c.fill(); } c.globalAlpha = 1;
       for (const f of s.fall) { c.save(); c.translate(f.x, f.y); c.rotate(f.r); itemDraw(c, f.k, 0, f.sc); c.restore(); }
       if (s.ph === 'walk' || s.ph === 'serve' || s.ph === 'spill') { const cx = R.wsx, bob = s.ph === 'walk' ? Math.abs(Math.sin(t * 8)) * 2.5 * k : 0;
         const fo = face(t), e = expr();
@@ -27524,8 +27571,15 @@ wgAdd('paris_waiter', (() => {
     },
     plan(win) { if (!s || s.fin > 0) return wkF(.1); if (s.ph !== 'walk') return wkF(s.pt + .02); if (!win) return wkF(60); const G = geo(NM.w, NM.h), p = leanPred(); if (Math.abs(p) > DEAD) { const b = G.bar.btns[p > 0 ? 0 : 1]; return wkTap(b.x + b.w / 2, b.y + b.h / 2, 12); } return { type: 'wait', ms: 10 }; },
     shot(kind) { const G = geo(NM.w, NM.h); s.pose = 1; s.wind = 0; s.w = 0; s.lean = 0; s.hold = 0; if (NM.pop) NM.pop.length = 0; NM.msg = ''; if (kind === 'happy') { s.a = 0; s.ph = 'walk'; s.fall = []; s.pt = 0; } else if (kind === 'struggle') { s.a = .32; s.ph = 'walk'; s.fall = []; s.pt = 0; } else if (kind === 'upset') { s.a = .5; if (s.ph !== 'spill') doSpill(G); } },
-    state() { return { done: s.done, spills: s.spills, a: +s.a.toFixed(2), ph: s.ph, n: s.items.length, expr: expr() }; }
+    state() { return { done: s.done, spills: s.spills, a: +s.a.toFixed(2), ph: s.ph, n: s.items.length, expr: expr(), drops: s.drops || 0, risk: +(s.pc && s.pc.length ? Math.max(...s.pc.map((_, i) => risk(i))) : 0).toFixed(2), pc: (s.pc || []).map(p => [+p.o.toFixed(1), +p.ln.toFixed(2), +(p.oy || 0).toFixed(1)]), fall: s.fall.length }; }
   };
+  if (!window.__waiterKeyBound) {
+    window.__waiterKeyBound = true;
+    const guard = () => NM.active && NM.g === g && NM.phase === 'play' && s;
+    const dirOf = K => (K === 'ArrowLeft' || K === 'a' || K === 'A') ? -1 : (K === 'ArrowRight' || K === 'd' || K === 'D') ? 1 : 0;
+    window.addEventListener('keydown', e => { if (!guard() || e.repeat) return; const d = dirOf(e.key); if (!d || s.ph !== 'walk' || s.fin > 0) return; e.preventDefault(); s.key = d; s.w += d * CTL.tap; s.a += d * CTL.kick; s.pawT = .18; }, true);
+    window.addEventListener('keyup', e => { if (!s) return; const d = dirOf(e.key); if (d && s.key === d) s.key = 0; }, true);
+  }
   return g;
 })());
 
