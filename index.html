@@ -23817,7 +23817,7 @@ wgAdd('neon_drone', (() => {
         for (const q of s.secs) {
           const a = px + pw * clamp(q.x0 / v.dist, 0, 1);
           c.fillStyle = '#1a1430'; c.fillRect(a - 1, py - 1, 2, ph + 2);
-          if (!G.port && pw > 420) nmText(c, SEC_LABEL[q.type] || 'FINISH', a + 5, py + ph / 2 + .5, 8.5, '#ffffff', 'left', '#1a1430');
+          if (!G.port) { const b2 = px + pw * clamp(q.x1 / v.dist, 0, 1); const lab = SEC_LABEL[q.type] || 'FINISH'; c.font = 'bold 8px sans-serif'; if (b2 - a > c.measureText(lab).width + 12) nmText(c, lab, (a + b2) / 2, py + ph / 2 + .5, 8, '#ffffff', 'center', '#1a1430'); }
         }
         // rider marker
         const mx = px + pw * pct;
@@ -23925,7 +23925,7 @@ wgAdd('neon_drone', (() => {
       if (gap && gap.x - s.wx < look * 1.4) return F(.05);
       return F(.1);
     },
-    state() { return { wx: Math.round(s.wx), alt: Math.round(s.alt), vy: Math.round(s.vy), duck: +s.duck.toFixed(2), dist: NM.v.dist, sec: s.sec && s.sec.type, cells: s.cellsGot, score: s.score, strikes: NM.strikes || 0, roofs: s.roofs.map(r=>[r.x0,r.x1,r.h]), skies: s.skies, pads: s.pads.length, sup: s.surf ? [s.surf.base, s.surf.sky||0] : null, air: s.air, secs: s.secs.map(q=>[q.type,q.x0,q.x1]) }; }
+    state() { return { wx: Math.round(s.wx), alt: Math.round(s.alt), vy: Math.round(s.vy), duck: +s.duck.toFixed(2), dist: NM.v.dist, sec: s.sec && s.sec.type, cells: s.cellsGot, score: s.score, strikes: NM.strikes || 0, secs: s.secs.map(q => [q.type, q.x0, q.x1]) }; }
   };
   return g;
 })());
@@ -26342,7 +26342,7 @@ wgAdd('diner_burger', (() => {
     list.forEach((k, i) => { const last = i === list.length - 1, h = ING[k].h * sc; let ly = yy, sx = 1, sy = 1;
       if (last && o.dropNew > 0) ly = yy - o.dropNew * o.dropNew * 70 * sc;
       if (last && o.sq > 0 && !(o.dropNew > 0)) { const q = Math.sin(o.sq * Math.PI) * .28; sx = 1 + q; sy = 1 - q; }
-      c.save(); c.translate(x, ly); c.scale(sx, sy); layer(c, k, 0, 0, w, sc, t); c.restore(); yy -= h; });
+      if (!(o.skipLast && last)) { c.save(); c.translate(x, ly); c.scale(sx, sy); layer(c, k, 0, 0, w, sc, t); c.restore(); } yy -= h; });
     return yy; }
 
   /* ---------- layout ---------- */
@@ -26352,7 +26352,7 @@ wgAdd('diner_burger', (() => {
     const cY = P ? top - 16 : H - 16, counterTop = cY - (P ? 26 : 20) * G.k;
     const px = P ? W * .5 : W * .31;
     const sc = P ? clamp((cY - 40 - (ty + th + 10)) / 150, .9, 2.1) : clamp(H / 250, .8, 1.5);
-    const chefX = P ? W * .85 : W * .49, chefS = P ? clamp(W / 390, .9, 1.5) * 1.15 : clamp(H / 300, .8, 1.4) * 1.35;
+    const chefX = P ? W * .83 : W * .465, chefS = P ? clamp(W / 390, .9, 1.5) * 1.5 : clamp(H / 300, .8, 1.4) * 1.3;
     const custX = P ? W * .17 + tw * .1 : W * .1 + tw * .05;
     return Object.assign(G, { btns, barTop: top, plateY: cY, cY, counterTop, px, sc, tw, th, tx, ty, chefX, chefS, custX }); }
 
@@ -26391,7 +26391,7 @@ wgAdd('diner_burger', (() => {
     c.translate(0, -bob); if (o.lean) c.rotate(o.lean);
     // tail
     const wag = e === 'shock' ? 1 : happy ? 6 : e === 'nervous' ? 1.2 : 2.4, amp = e === 'nervous' ? .12 : happy ? .45 : .25;
-    c.save(); c.translate(26, -18); c.rotate(Math.sin(t * wag) * amp + (e === 'shock' ? .9 : 0)); c.strokeStyle = inkc; c.lineWidth = 15; c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(26, -4, 34, -26, 22, -44); c.stroke(); c.strokeStyle = fur; c.lineWidth = 11.5; c.stroke(); c.strokeStyle = furD; c.lineWidth = 11.5; c.setLineDash([5, 9]); c.stroke(); c.setLineDash([]); c.fillStyle = cream; circ(c, 22, -44, 6); c.fill(); c.strokeStyle = inkc; c.lineWidth = 1.8; c.stroke(); c.restore();
+    c.save(); c.translate(26, -18); c.rotate(Math.sin(t * wag) * amp + (e === 'shock' ? .9 : 0)); c.strokeStyle = inkc; c.lineWidth = 15; c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(22, -4, 30, -24, 19, -42); c.stroke(); c.strokeStyle = fur; c.lineWidth = 11.5; c.stroke(); c.strokeStyle = furD; c.lineWidth = 11.5; c.setLineDash([5, 9]); c.stroke(); c.setLineDash([]); c.fillStyle = cream; circ(c, 19, -42, 6); c.fill(); c.strokeStyle = inkc; c.lineWidth = 1.8; c.stroke(); c.restore();
     // body
     c.fillStyle = fur; c.beginPath(); c.moveTo(-30, 0); c.bezierCurveTo(-36, -40, -24, -58, 0, -58); c.bezierCurveTo(24, -58, 36, -40, 30, 0); c.closePath(); c.fill(); c.strokeStyle = inkc; c.lineWidth = 2.2; c.stroke();
     c.save(); c.beginPath(); c.moveTo(-30, 0); c.bezierCurveTo(-36, -40, -24, -58, 0, -58); c.bezierCurveTo(24, -58, 36, -40, 30, 0); c.closePath(); c.clip(); c.fillStyle = furD; ell(c, 22, -20, 16, 34); c.fill(); c.restore();
@@ -26486,7 +26486,7 @@ wgAdd('diner_burger', (() => {
       if (s.ph === 'look') { s.pt -= dt; if (s.pt <= 0) { s.ph = 'build'; Sfx.tone(420, .08, 'triangle', .04, 300); NM.msg = 'Build it from the bottom up!'; } }
       else if (v.rush) { s.pat -= dt; if (s.pat <= 0) { s.total += s.ord.length - s.built.length; s.fb = 1.2; s.left = true; Sfx.bad(); nmPop(NM.w / 2, NM.h * .3, 'Too slow, customer left!', '#ffb0a0'); } } },
     down(x, y) { if (s.ph !== 'build' || s.fb > 0 || s.fin > 0) return; const G = geo(NM.w, NM.h), j = G.btns.findIndex(b => wkIn(b, x, y, 3)); if (j < 0) return; const want = s.ord[s.built.length], k = BTN[j];
-      if (k === want) { s.built.push(k); s.ok++; s.total++; s.drop = 1; s.streak++; s.proud = 1.1; s.fly = { k, t: 0, from: { x: G.btns[j].x + G.btns[j].w / 2, y: G.btns[j].y } }; s.flyPerfect = true; Sfx.tone(500 + s.built.length * 40, .05, 'triangle', .04);
+      if (k === want) { s.built.push(k); s.ok++; s.total++; s.drop = 1; s.streak++; s.proud = 1.1; s.fly = { k, t: 0, from: { x: G.px + Math.sin(s.t * 1.6) * 16 * G.sc / 1.2, y: G.top + (G.port ? 38 : 24) * G.k } }; s.flyPerfect = true; Sfx.tone(500 + s.built.length * 40, .05, 'triangle', .04);
         if (s.built.length === s.ord.length) { s.fb = 1.2; s.left = false; s.served = { t: 0, list: s.built.slice() }; s.celeb = 1; burst(G.px, G.plateY - 40 - stackH(s.built, G.sc) * .5, 'celeb'); Sfx.good(); nmPop(G.px, G.plateY - 140 * G.sc / 1.2, 'Order up!', '#ffffff'); nmBurst(G.px, G.plateY - 60, ['#ffd36a', '#e0484e', '#5fae4a'], 10, true); } }
       else { s.mist++; s.streak = 0; wkStrike(); s.oops = .5; s.oopsK = k; Sfx.bad(); nmPop(G.px, G.plateY - 120, 'Oops, not ' + ING[k].n + '!', '#ffb0a0'); } },
     acc() { const tot = NM.v.lens.reduce((a, b) => a + b + 1, 0); return clamp(s.ok / tot - s.mist * .05, 0, 1); },
@@ -26529,8 +26529,9 @@ wgAdd('diner_burger', (() => {
         c.save(); c.globalAlpha = 1 - u * .3; top = stack(c, shown, sx, sy, w, sc, t); c.restore(); }
       else { c.save(); c.translate(G.px, py); c.rotate(sway * .006); c.translate(-G.px, -py + bnc * .3);
         const flying = s.fly && s.fly.t < 1; const base = flying ? shown.slice(0, -1) : shown;
-        top = stack(c, base, G.px, py, w, sc, t, { bounce: 0 });
-        if (flying) { const k = shown[shown.length - 1], u = s.fly.t, fy = G.btns ? s.fly.from.y : 0; const landY = top, sy2 = lerp(Math.min(s.fly.from.y, landY - 50 * sc), landY, u * u), sx2 = lerp(s.fly.from.x, G.px, u);
+        const squash = !flying && shown.length && s.sq > 0;
+        top = stack(c, base, G.px, py, w, sc, t, { skipLast: squash });
+        if (flying) { const k = shown[shown.length - 1], u = s.fly.t, fy = G.btns ? s.fly.from.y : 0; const landY = top, sy2 = lerp(Math.min(s.fly.from.y, landY - 40 * sc), landY, u * u), sx2 = lerp(s.fly.from.x, G.px, Math.min(1, u * 1.6));
           c.save(); const st = 1 + Math.sin(u * Math.PI) * .12; c.translate(sx2, sy2); c.scale(1 / Math.sqrt(st) , st); layer(c, k, 0, 0, w, sc, t); c.restore(); top = landY - ING[k].h * sc; }
         else if (shown.length) { const k = shown[shown.length - 1]; if (s.sq > 0) { top += ING[k].h * sc; const q = Math.sin(s.sq * Math.PI) * .3; c.save(); c.translate(G.px, top); c.scale(1 + q, 1 - q); layer(c, k, 0, 0, w, sc, t); c.restore(); top -= ING[k].h * sc * (1 - q); } }
         c.restore(); }
@@ -26541,7 +26542,7 @@ wgAdd('diner_burger', (() => {
       G.btns.forEach((b, j) => wkBtn(c, b, ING[BTN[j]].n, BC[j], { dim: s.ph !== 'build', ly: .8, fs: Math.min(13, b.h * .26), draw: (c2, bb) => { c2.save(); layer(c2, BTN[j], bb.x + bb.w / 2, bb.y + bb.h * .5, Math.min(bb.w * .5, 46), Math.min(1.3, bb.h / 40), 0); c2.restore(); } }));
     },
     plan(win) { if (!s || s.fin > 0) return wkF(.1); if (s.fb > 0) return wkF(s.fb + .02); if (s.ph === 'look') return wkF(s.pt + .02); const G = geo(NM.w, NM.h); if (!s.ord || s.built.length >= s.ord.length) return wkF(.05); let j = BTN.indexOf(s.ord[s.built.length]); if (j < 0) return wkF(.05); if (!win) { if (s.mist >= 8) return wkF(60); j = (j + 1) % 9; } const b = G.btns[j]; return wkTap(b.x + b.w / 2, b.y + b.h / 2, 40); },
-    state() { return { rd: s.rd, ok: s.ok, mist: s.mist, ph: s.ph }; }
+    state() { return { rd: s.rd, ok: s.ok, mist: s.mist, ph: s.ph, fly: s.fly, built: s.built }; }
   };
   return g;
 })());
