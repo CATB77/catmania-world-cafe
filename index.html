@@ -20597,6 +20597,1244 @@ wgAdd('tokyo_lantern', (() => {
   return g;
 })());
 
+/* ---------- Tokyo · Noren Curtain Peek: 20-curtain (10-pair) Tokyo cafe memory game ---------- */
+wgAdd('tokyo_noren', (() => {
+  const VARS = [
+    { name: 'Opening Peek', d: 0, desc: 'All 20 noren curtains flutter open for 4 seconds. Memorize the 10 cat regular pairs before they drop!', dur: 90, peek: 4.0, swapEvery: 0, bell: 0, closeSpd: 6.5 },
+    { name: 'Flash Peek', d: 1, desc: 'A brisk 2.4-second peek, faster curtains, and a tighter 75s clock. Trust your eyes!', dur: 75, peek: 2.4, swapEvery: 0, bell: 0, closeSpd: 9.5 },
+    { name: 'Alley Breeze Swap', d: 1, desc: 'Every 2 pairs matched, a sakura wind gust sweeps across and swaps two closed curtains!', dur: 85, peek: 3.4, swapEvery: 2, bell: 0, closeSpd: 7.5 },
+    { name: 'Service Bell Rush', d: 2, desc: 'The host cat rings the brass bell for a requested cat pair — match that pair for a big Bell Bonus!', dur: 85, peek: 3.4, swapEvery: 0, bell: 1, closeSpd: 7.5 },
+    { name: 'Grand Midnight Rush', d: 2, desc: 'Short 2.0s peek, Alley Breeze Swaps, Service Bell targets, and a 70s clock. Ultimate Tokyo memory test!', dur: 70, peek: 2.0, swapEvery: 2, bell: 1, closeSpd: 10.0 }
+  ];
+
+  /* 4 muted traditional Japanese noren fabric palettes */
+  const FABRICS = [
+    { base: '#495c76', dark: '#334257', hi: '#647996', trim: '#2a3648', crest: '#ebe0cc' }, /* muted indigo */
+    { base: '#99626d', dark: '#734650', hi: '#b57d88', trim: '#59343c', crest: '#f5e8dc' }, /* dusty rose */
+    { base: '#5c7a69', dark: '#425b4d', hi: '#769684', trim: '#32473b', crest: '#ece5d4' }, /* sage green */
+    { base: '#c4b397', dark: '#9b896d', hi: '#dcd0b8', trim: '#786850', crest: '#574238' }  /* warm cream */
+  ];
+
+  /* 10 distinct adorable Tokyo cat regulars */
+  const CATS = [
+    { id: 'calico',  name: 'Kimono Calico',   tint: '#f3e3e6' },
+    { id: 'ramen',   name: 'Ramen Tabby',     tint: '#f2e6d5' },
+    { id: 'maneki',  name: 'Maneki Gold',     tint: '#f5ecd2' },
+    { id: 'sakura',  name: 'Sakura Ragdoll',  tint: '#f2e2ea' },
+    { id: 'taiyaki', name: 'Taiyaki Ginger',  tint: '#f4e4d4' },
+    { id: 'samurai', name: 'Samurai Tuxedo',  tint: '#dfe5ee' },
+    { id: 'boba',    name: 'Boba Siamese',    tint: '#eee4d8' },
+    { id: 'matcha',  name: 'Matcha Blue',     tint: '#dfebe2' },
+    { id: 'tortie',  name: 'Umbrella Tortie', tint: '#eedfd8' },
+    { id: 'taiko',   name: 'Festival Taiko',  tint: '#f0e2df' }
+  ];
+
+  const INK = '#3a2622';
+  let s = null;
+
+  /* ---------- Layout: 5x4 in landscape, 4x5 in portrait, zero overlap with HUD or host cat ---------- */
+  function geo(W, H) {
+    const G = wkGeo(W, H);
+    const cols = G.port ? 4 : 5;
+    const rows = G.port ? 5 : 4;
+    if (G.port) {
+      const topY = G.top + 4;
+      const hostH = clamp(H * 0.165, 108, 134);
+      const counterY = H - hostH;
+      const cab = { x: 10, y: topY, w: W - 20, h: counterY - topY - 8 };
+      const padX = 7, padY = 7, gapX = 6, gapY = 6;
+      const cw = (cab.w - padX * 2 - gapX * (cols - 1)) / cols;
+      const ch = (cab.h - padY * 2 - gapY * (rows - 1)) / rows;
+      return Object.assign(G, {
+        cols, rows, cab, padX, padY, gapX, gapY, cw, ch, counterY,
+        host: { x: 10, y: counterY + 4, w: W - 20, h: hostH - 8 }
+      });
+    } else {
+      const topY = G.top + 8;
+      const counterH = clamp(H * 0.065, 22, 34);
+      const counterY = H - counterH;
+      const hostW = clamp(W * 0.215, 166, 212);
+      const hostX = W - hostW - 10;
+      const cab = { x: 12, y: topY, w: hostX - 22, h: counterY - topY - 6 };
+      const padX = 9, padY = 8, gapX = 8, gapY = 7;
+      const cw = (cab.w - padX * 2 - gapX * (cols - 1)) / cols;
+      const ch = (cab.h - padY * 2 - gapY * (rows - 1)) / rows;
+      return Object.assign(G, {
+        cols, rows, cab, padX, padY, gapX, gapY, cw, ch, counterY,
+        host: { x: hostX, y: topY, w: hostW, h: counterY - topY - 6 }
+      });
+    }
+  }
+
+  function cellRect(G, idx) {
+    const col = idx % G.cols;
+    const row = Math.floor(idx / G.cols);
+    return {
+      x: G.cab.x + G.padX + col * (G.cw + G.gapX),
+      y: G.cab.y + G.padY + row * (G.ch + G.gapY),
+      w: G.cw,
+      h: G.ch
+    };
+  }
+
+  /* ---------- Small painted helpers (zero glow / zero filters) ---------- */
+  function drawWhiskers(c, cx, cy, r, lw) {
+    c.strokeStyle = INK;
+    c.lineWidth = lw || Math.max(1.1, r * 0.065);
+    c.lineCap = 'round';
+    for (const side of [-1, 1]) {
+      for (const ang of [-0.18, 0.04, 0.26]) {
+        const sx = cx + side * r * 0.46;
+        const sy = cy + r * (0.14 + ang * 0.45);
+        const ex = cx + side * r * 1.06;
+        const ey = sy + ang * r * 0.72;
+        c.beginPath();
+        c.moveTo(sx, sy);
+        c.lineTo(ex, ey);
+        c.stroke();
+      }
+    }
+  }
+
+  function drawEyes(c, cx, cy, r, eyeCol, mood) {
+    const ex = r * 0.34, ey = cy - r * 0.04, er = r * 0.19;
+    if (mood === 'cheer') {
+      c.strokeStyle = INK; c.lineWidth = Math.max(1.6, r * 0.09); c.lineCap = 'round';
+      for (const sgn of [-1, 1]) {
+        c.beginPath();
+        c.arc(cx + sgn * ex, ey + er * 0.25, er * 0.85, Math.PI * 1.15, Math.PI * 1.85);
+        c.stroke();
+      }
+      return;
+    }
+    if (mood === 'wince') {
+      c.strokeStyle = INK; c.lineWidth = Math.max(1.6, r * 0.09); c.lineCap = 'round';
+      for (const sgn of [-1, 1]) {
+        const x = cx + sgn * ex;
+        c.beginPath();
+        c.moveTo(x - sgn * er * 0.7, ey - er * 0.55);
+        c.lineTo(x + sgn * er * 0.4, ey);
+        c.lineTo(x - sgn * er * 0.7, ey + er * 0.55);
+        c.stroke();
+      }
+      return;
+    }
+    for (const sgn of [-1, 1]) {
+      const x = cx + sgn * ex;
+      c.fillStyle = eyeCol || '#2b1e1c';
+      circ(c, x, ey, er); c.fill();
+      c.fillStyle = '#221515';
+      circ(c, x, ey + er * 0.05, er * 0.65); c.fill();
+      c.fillStyle = '#ffffff';
+      circ(c, x - er * 0.3, ey - er * 0.32, er * 0.34); c.fill();
+      circ(c, x + er * 0.24, ey + er * 0.24, er * 0.15); c.fill();
+    }
+  }
+
+  function drawNoseMouth(c, cx, cy, r, noseCol) {
+    c.fillStyle = noseCol || '#e48a94';
+    c.beginPath();
+    c.moveTo(cx - r * 0.1, cy + r * 0.12);
+    c.lineTo(cx + r * 0.1, cy + r * 0.12);
+    c.lineTo(cx, cy + r * 0.22);
+    c.closePath();
+    c.fill();
+    c.strokeStyle = INK; c.lineWidth = Math.max(1.2, r * 0.065); c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(cx, cy + r * 0.21);
+    c.quadraticCurveTo(cx - r * 0.09, cy + r * 0.33, cx - r * 0.18, cy + r * 0.25);
+    c.moveTo(cx, cy + r * 0.21);
+    c.quadraticCurveTo(cx + r * 0.09, cy + r * 0.33, cx + r * 0.18, cy + r * 0.25);
+    c.stroke();
+  }
+
+  function drawEars(c, cx, cy, r, leftCol, rightCol, innerCol, flat) {
+    const fl = flat ? 0.32 : 0;
+    for (const sgn of [-1, 1]) {
+      c.save();
+      c.translate(cx + sgn * r * 0.56, cy - r * 0.62);
+      c.rotate(sgn * (0.28 + fl));
+      c.fillStyle = sgn < 0 ? leftCol : rightCol;
+      c.strokeStyle = INK; c.lineWidth = Math.max(1.5, r * 0.085); c.lineJoin = 'round';
+      c.beginPath();
+      c.moveTo(-r * 0.28, r * 0.24);
+      c.lineTo(0, -r * 0.38);
+      c.lineTo(r * 0.28, r * 0.24);
+      c.closePath();
+      c.fill(); c.stroke();
+      c.fillStyle = innerCol || '#efb3bc';
+      c.beginPath();
+      c.moveTo(-r * 0.14, r * 0.16);
+      c.lineTo(0, -r * 0.19);
+      c.lineTo(r * 0.14, r * 0.16);
+      c.closePath();
+      c.fill();
+      c.restore();
+    }
+  }
+
+  function drawSakuraPetal(c, x, y, sc, rot, col) {
+    c.save(); c.translate(x, y); c.rotate(rot); c.scale(sc, sc);
+    c.fillStyle = col || '#f3c6d0';
+    c.beginPath();
+    c.moveTo(0, -6);
+    c.bezierCurveTo(5, -5, 5, 3, 0, 6);
+    c.bezierCurveTo(-5, 3, -5, -5, 0, -6);
+    c.fill();
+    c.fillStyle = '#fce5ea';
+    ell(c, -1, -1.5, 1.8, 2.6); c.fill();
+    c.restore();
+  }
+
+  function drawSparkle(c, x, y, r, col) {
+    c.save(); c.translate(x, y);
+    c.fillStyle = col || '#fff2b0';
+    c.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4;
+      const rad = i % 2 === 0 ? r : r * 0.32;
+      if (i === 0) c.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      else c.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+    }
+    c.closePath(); c.fill();
+    c.restore();
+  }
+
+  function drawPawCrest(c, cx, cy, r, col) {
+    c.fillStyle = col;
+    ell(c, cx, cy + r * 0.22, r * 0.42, r * 0.33); c.fill();
+    for (const [dx, dy] of [[-0.44, -0.14], [-0.16, -0.36], [0.16, -0.36], [0.44, -0.14]]) {
+      ell(c, cx + dx * r, cy + dy * r, r * 0.16, r * 0.2); c.fill();
+    }
+  }
+
+  /* ---------- 10 Distinct Adorable Tokyo Cat Regulars ---------- */
+  function drawCatRegular(c, catIdx, cx, cy, r, t, mood) {
+    const bob = Math.sin(t * 2.6 + catIdx * 1.1) * r * 0.04;
+    const hy = cy - r * 0.14 + bob;
+    const lw = Math.max(1.5, r * 0.085);
+    c.save();
+    c.lineJoin = 'round';
+    c.lineCap = 'round';
+
+    /* Background prop behind shoulders for Umbrella Tortie */
+    if (catIdx === 8) {
+      c.save();
+      c.translate(cx + r * 0.32, hy - r * 0.22);
+      c.rotate(0.32);
+      c.fillStyle = '#c94348'; c.strokeStyle = INK; c.lineWidth = lw * 0.9;
+      c.beginPath(); c.arc(0, 0, r * 0.78, Math.PI, 0); c.closePath(); c.fill(); c.stroke();
+      c.strokeStyle = '#f2d6b3'; c.lineWidth = Math.max(1, r * 0.05);
+      for (const a of [-0.9, -0.45, 0, 0.45, 0.9]) {
+        c.beginPath(); c.moveTo(0, -r * 0.04); c.lineTo(Math.sin(a) * r * 0.74, -Math.cos(a) * r * 0.74); c.stroke();
+      }
+      c.strokeStyle = '#8b5e3c'; c.lineWidth = lw;
+      c.beginPath(); c.moveTo(0, 0); c.lineTo(0, r * 0.85); c.stroke();
+      c.restore();
+    }
+
+    /* Shoulders / outfit */
+    const bodyY = hy + r * 0.82;
+    const outfits = [
+      '#e9a8b8', /* 0 Kimono Calico: pastel pink kimono */
+      '#f2efe8', /* 1 Ramen Tabby: white chef coat */
+      '#f3cf74', /* 2 Maneki Gold: gold body */
+      '#e7b9c8', /* 3 Sakura Ragdoll: soft sakura robe */
+      '#e39758', /* 4 Taiyaki Ginger: ginger body */
+      '#394c6b', /* 5 Samurai Tuxedo: indigo haori */
+      '#e7d9c4', /* 6 Boba Siamese: cream body */
+      '#7c8ea0', /* 7 Matcha Blue: blue-grey body */
+      '#6b4737', /* 8 Umbrella Tortie: tortie body */
+      '#c94848'  /* 9 Festival Taiko: red happi coat */
+    ];
+    c.fillStyle = outfits[catIdx];
+    c.strokeStyle = INK; c.lineWidth = lw;
+    ell(c, cx, bodyY, r * 0.68, r * 0.48); c.fill(); c.stroke();
+
+    /* Kimono / coat V-lapel details */
+    if (catIdx === 0) {
+      c.strokeStyle = '#fff5f7'; c.lineWidth = lw * 1.1;
+      c.beginPath(); c.moveTo(cx - r * 0.28, hy + r * 0.45); c.lineTo(cx, hy + r * 0.82); c.lineTo(cx + r * 0.28, hy + r * 0.45); c.stroke();
+      c.fillStyle = '#e4b756'; rr(c, cx - r * 0.42, hy + r * 0.84, r * 0.84, r * 0.2, 3); c.fill();
+    } else if (catIdx === 2) {
+      c.fillStyle = '#cf3f44'; rr(c, cx - r * 0.44, hy + r * 0.42, r * 0.88, r * 0.16, 4); c.fill(); c.stroke();
+      c.fillStyle = '#f6d25a'; circ(c, cx, hy + r * 0.56, r * 0.13); c.fill(); c.stroke();
+    } else if (catIdx === 7) {
+      c.fillStyle = '#4f8c5b'; c.strokeStyle = INK; c.lineWidth = lw * 0.9;
+      rr(c, cx - r * 0.52, hy + r * 0.4, r * 1.04, r * 0.24, 6); c.fill(); c.stroke();
+      rr(c, cx + r * 0.18, hy + r * 0.54, r * 0.24, r * 0.4, 4); c.fill(); c.stroke();
+    } else if (catIdx === 9) {
+      c.strokeStyle = '#fff8f0'; c.lineWidth = lw * 1.25;
+      c.beginPath(); c.moveTo(cx - r * 0.25, hy + r * 0.46); c.lineTo(cx, hy + r * 0.92); c.lineTo(cx + r * 0.25, hy + r * 0.46); c.stroke();
+    }
+
+    /* Ears */
+    const earL = ['#e48b45', '#e4924c', '#f3cf74', '#7a5c50', '#e39758', '#2f2d34', '#5c4135', '#7c8ea0', '#4d3228', '#faf6f0'][catIdx];
+    const earR = ['#483630', '#e4924c', '#f3cf74', '#7a5c50', '#e39758', '#2f2d34', '#5c4135', '#7c8ea0', '#d88c42', '#faf6f0'][catIdx];
+    drawEars(c, cx, hy, r, earL, earR, '#f0b6c0', false);
+
+    /* Head base */
+    const fur = ['#faf5ee', '#ea9d58', '#f3cf74', '#f6eee4', '#e39758', '#33313a', '#f2e6d4', '#7c8ea0', '#5a3d31', '#faf6f0'][catIdx];
+    c.fillStyle = fur;
+    c.strokeStyle = INK; c.lineWidth = lw;
+    ell(c, cx, hy, r * 0.78, r * 0.68); c.fill();
+
+    /* Painted fur markings clipped to head */
+    c.save();
+    ell(c, cx, hy, r * 0.78, r * 0.68); c.clip();
+    /* Soft lower shading crescent */
+    c.fillStyle = wkShade(fur, -0.14);
+    ell(c, cx + r * 0.14, hy + r * 0.42, r * 0.85, r * 0.55); c.fill();
+    c.fillStyle = fur;
+    ell(c, cx - r * 0.08, hy - r * 0.1, r * 0.72, r * 0.58); c.fill();
+
+    if (catIdx === 0) {
+      /* Calico patches */
+      c.fillStyle = '#e48b45'; ell(c, cx - r * 0.52, hy - r * 0.36, r * 0.42, r * 0.38); c.fill();
+      c.fillStyle = '#483630'; ell(c, cx + r * 0.54, hy - r * 0.28, r * 0.4, r * 0.36); c.fill();
+    } else if (catIdx === 1) {
+      /* Tabby forehead stripes */
+      c.fillStyle = '#b9692d';
+      for (const dx of [-0.18, 0, 0.18]) { rr(c, cx + dx * r - r * 0.05, hy - r * 0.65, r * 0.1, r * 0.26, 3); c.fill(); }
+      c.fillStyle = '#f8ead8'; ell(c, cx, hy + r * 0.34, r * 0.42, r * 0.26); c.fill();
+    } else if (catIdx === 3) {
+      /* Ragdoll seal mask */
+      c.fillStyle = '#8b6e62';
+      ell(c, cx - r * 0.38, hy - r * 0.1, r * 0.34, r * 0.28); c.fill();
+      ell(c, cx + r * 0.38, hy - r * 0.1, r * 0.34, r * 0.28); c.fill();
+    } else if (catIdx === 4) {
+      /* Ginger cream muzzle */
+      c.fillStyle = '#f9ebd8'; ell(c, cx, hy + r * 0.26, r * 0.46, r * 0.3); c.fill();
+    } else if (catIdx === 5) {
+      /* Tuxedo white lower face */
+      c.fillStyle = '#faf6f0';
+      c.beginPath(); c.moveTo(cx, hy - r * 0.08); c.lineTo(cx - r * 0.72, hy + r * 0.68); c.lineTo(cx + r * 0.72, hy + r * 0.68); c.closePath(); c.fill();
+    } else if (catIdx === 6) {
+      /* Siamese cocoa muzzle point */
+      c.fillStyle = '#624538'; ell(c, cx, hy + r * 0.18, r * 0.42, r * 0.3); c.fill();
+    } else if (catIdx === 8) {
+      /* Tortoiseshell warm amber & cream blotches */
+      c.fillStyle = '#d88c42'; ell(c, cx + r * 0.42, hy - r * 0.22, r * 0.38, r * 0.34); c.fill();
+      c.fillStyle = '#f0cfa0'; ell(c, cx - r * 0.36, hy + r * 0.26, r * 0.34, r * 0.28); c.fill();
+    }
+    c.restore();
+
+    /* Head outline */
+    c.strokeStyle = INK; c.lineWidth = lw;
+    ell(c, cx, hy, r * 0.78, r * 0.68); c.stroke();
+
+    /* Rosy cheeks */
+    c.fillStyle = 'rgba(235, 130, 145, 0.36)';
+    ell(c, cx - r * 0.46, hy + r * 0.18, r * 0.16, r * 0.1); c.fill();
+    ell(c, cx + r * 0.46, hy + r * 0.18, r * 0.16, r * 0.1); c.fill();
+
+    /* Eyes, nose, mouth, whiskers */
+    const eyeCols = ['#332422', '#3a2a1e', '#2e221e', '#4b86b8', '#332422', '#3a2a1e', '#4b93c9', '#4f8c5b', '#d18e32', '#332422'];
+    drawEyes(c, cx, hy, r, eyeCols[catIdx], mood);
+    drawNoseMouth(c, cx, hy, r, catIdx === 6 ? '#3a241e' : '#e48a94');
+    drawWhiskers(c, cx, hy, r, Math.max(1, r * 0.06));
+
+    /* Headwear & signature foreground props */
+    if (catIdx === 0) {
+      /* Matcha cup */
+      c.fillStyle = '#6ea36a'; c.strokeStyle = INK; c.lineWidth = lw * 0.85;
+      rr(c, cx + r * 0.16, hy + r * 0.56, r * 0.48, r * 0.44, 5); c.fill(); c.stroke();
+      c.fillStyle = '#92c986'; ell(c, cx + r * 0.4, hy + r * 0.6, r * 0.2, r * 0.08); c.fill();
+    } else if (catIdx === 1) {
+      /* White hachimaki headband + ramen bowl */
+      c.fillStyle = '#ffffff'; c.strokeStyle = INK; c.lineWidth = lw * 0.85;
+      rr(c, cx - r * 0.72, hy - r * 0.52, r * 1.44, r * 0.22, 4); c.fill(); c.stroke();
+      c.fillStyle = '#c94348'; circ(c, cx, hy - r * 0.41, r * 0.08); c.fill();
+      /* Ramen bowl */
+      c.fillStyle = '#c94348';
+      c.beginPath(); c.arc(cx, hy + r * 0.74, r * 0.46, 0, Math.PI); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#f2c86b'; ell(c, cx, hy + r * 0.74, r * 0.42, r * 0.14); c.fill(); c.stroke();
+      c.fillStyle = '#ffffff'; circ(c, cx + r * 0.14, hy + r * 0.72, r * 0.11); c.fill();
+      c.fillStyle = '#e87d98'; circ(c, cx + r * 0.14, hy + r * 0.72, r * 0.05); c.fill();
+    } else if (catIdx === 2) {
+      /* Raised beckoning paw + gold koban coin */
+      c.fillStyle = '#f3cf74'; c.strokeStyle = INK; c.lineWidth = lw * 0.85;
+      ell(c, cx - r * 0.66, hy + r * 0.16, r * 0.2, r * 0.28); c.fill(); c.stroke();
+      c.fillStyle = '#f8d24c';
+      ell(c, cx + r * 0.12, hy + r * 0.82, r * 0.26, r * 0.34); c.fill(); c.stroke();
+      c.strokeStyle = '#9e7018'; c.lineWidth = Math.max(1, r * 0.055);
+      c.beginPath(); c.moveTo(cx + r * 0.12, hy + r * 0.64); c.lineTo(cx + r * 0.12, hy + r * 0.98); c.stroke();
+    } else if (catIdx === 3) {
+      /* Pink sakura flower by ear + tri-color dango */
+      const fx = cx - r * 0.56, fy = hy - r * 0.46;
+      c.fillStyle = '#f5a9be'; c.strokeStyle = INK; c.lineWidth = lw * 0.7;
+      for (let i = 0; i < 5; i++) {
+        const a = i * Math.PI * 2 / 5;
+        circ(c, fx + Math.cos(a) * r * 0.16, fy + Math.sin(a) * r * 0.16, r * 0.12); c.fill();
+      }
+      c.fillStyle = '#f8d24c'; circ(c, fx, fy, r * 0.08); c.fill();
+      /* Dango skewer */
+      c.strokeStyle = '#8b623f'; c.lineWidth = lw * 0.75;
+      c.beginPath(); c.moveTo(cx + r * 0.48, hy + r * 0.36); c.lineTo(cx + r * 0.36, hy + r * 1.12); c.stroke();
+      const dCols = ['#f2a7bc', '#faf6f0', '#7eb87a'];
+      for (let i = 0; i < 3; i++) {
+        c.fillStyle = dCols[i]; c.strokeStyle = INK; c.lineWidth = lw * 0.7;
+        circ(c, cx + r * (0.46 - i * 0.04), hy + r * (0.48 + i * 0.22), r * 0.15); c.fill(); c.stroke();
+      }
+    } else if (catIdx === 4) {
+      /* Golden fish-shaped taiyaki pastry */
+      c.fillStyle = '#d99848'; c.strokeStyle = INK; c.lineWidth = lw * 0.85;
+      c.beginPath();
+      c.ellipse(cx + r * 0.02, hy + r * 0.82, r * 0.38, r * 0.24, -0.1, 0, Math.PI * 2);
+      c.fill(); c.stroke();
+      c.beginPath();
+      c.moveTo(cx + r * 0.34, hy + r * 0.8);
+      c.lineTo(cx + r * 0.56, hy + r * 0.64);
+      c.lineTo(cx + r * 0.54, hy + r * 0.96);
+      c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = INK; circ(c, cx - r * 0.18, hy + r * 0.78, r * 0.05); c.fill();
+    } else if (catIdx === 5) {
+      /* Mini indigo kabuto crest + red/gold fan */
+      c.fillStyle = '#384b6e'; c.strokeStyle = INK; c.lineWidth = lw * 0.8;
+      c.beginPath(); c.arc(cx, hy - r * 0.52, r * 0.44, Math.PI, 0); c.closePath(); c.fill(); c.stroke();
+      c.strokeStyle = '#f2c74e'; c.lineWidth = lw * 1.1;
+      c.beginPath(); c.arc(cx, hy - r * 0.74, r * 0.28, 0.25, Math.PI - 0.25); c.stroke();
+      /* Red/gold fan */
+      c.fillStyle = '#d14a4f'; c.strokeStyle = INK; c.lineWidth = lw * 0.75;
+      c.beginPath(); c.moveTo(cx + r * 0.22, hy + r * 0.98); c.arc(cx + r * 0.22, hy + r * 0.98, r * 0.46, -1.9, -0.4); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#f5cb54'; circ(c, cx + r * 0.34, hy + r * 0.72, r * 0.11); c.fill();
+    } else if (catIdx === 6) {
+      /* Boba milk tea cup */
+      c.fillStyle = '#e5c199'; c.strokeStyle = INK; c.lineWidth = lw * 0.8;
+      rr(c, cx + r * 0.18, hy + r * 0.52, r * 0.42, r * 0.52, 5); c.fill(); c.stroke();
+      c.fillStyle = '#3d2822';
+      for (const [bx, by] of [[0.28, 0.94], [0.4, 0.95], [0.51, 0.93], [0.35, 0.84], [0.46, 0.85]]) {
+        circ(c, cx + bx * r, hy + by * r, r * 0.055); c.fill();
+      }
+      c.strokeStyle = '#d95d74'; c.lineWidth = lw * 1.1;
+      c.beginPath(); c.moveTo(cx + r * 0.39, hy + r * 0.54); c.lineTo(cx + r * 0.46, hy + r * 0.24); c.stroke();
+    } else if (catIdx === 7) {
+      /* Bamboo matcha whisk */
+      c.fillStyle = '#d9b578'; c.strokeStyle = INK; c.lineWidth = lw * 0.75;
+      rr(c, cx - r * 0.54, hy + r * 0.72, r * 0.24, r * 0.3, 4); c.fill(); c.stroke();
+      ell(c, cx - r * 0.42, hy + r * 0.56, r * 0.22, r * 0.2); c.fill(); c.stroke();
+    } else if (catIdx === 9) {
+      /* Crossed taiko drumsticks */
+      c.strokeStyle = '#e3c088'; c.lineWidth = lw * 1.3;
+      c.beginPath();
+      c.moveTo(cx - r * 0.46, hy + r * 0.52); c.lineTo(cx + r * 0.46, hy + r * 1.02);
+      c.moveTo(cx + r * 0.46, hy + r * 0.52); c.lineTo(cx - r * 0.46, hy + r * 1.02);
+      c.stroke();
+      c.strokeStyle = INK; c.lineWidth = lw * 0.5;
+      c.stroke();
+    }
+
+    c.restore();
+  }
+
+  /* ---------- Split Noren Curtain Booth ---------- */
+  function drawBooth(c, card, rect, t, isBellTarget) {
+    const { x, y, w, h } = rect;
+    const fab = FABRICS[card.fab];
+    const open = clamp(card.open, 0, 1);
+    const rodY = y + Math.max(5, h * 0.08);
+    const curY = rodY + 3;
+    const curH = h - (curY - y) - 3;
+
+    c.save();
+
+    /* Booth frame & warm wooden interior */
+    c.fillStyle = '#3c2a22';
+    rr(c, x, y, w, h, 8); c.fill();
+    c.fillStyle = card.matched ? '#5c4637' : '#4a352b';
+    rr(c, x + 3, y + 3, w - 6, h - 6, 6); c.fill();
+
+    /* Soft painted interior backdrop when curtain opens (zero glow!) */
+    if (open > 0.04) {
+      c.save();
+      rr(c, x + 3, curY, w - 6, curH, 5); c.clip();
+      c.fillStyle = CATS[card.cat].tint;
+      c.globalAlpha = 0.25 + open * 0.72;
+      c.fillRect(x + 3, curY, w - 6, curH);
+      c.fillStyle = '#fff9ee';
+      c.globalAlpha = open * 0.32;
+      ell(c, x + w * 0.5, curY + curH * 0.32, w * 0.44, curH * 0.42); c.fill();
+      c.globalAlpha = 1;
+
+      /* Cat regular inside the booth */
+      const catR = Math.min(w * 0.32, curH * 0.32);
+      const mood = card.matched ? 'cheer' : (card.badT > 0 ? 'wince' : 'idle');
+      drawCatRegular(c, card.cat, x + w * 0.5, curY + curH * 0.54, catR, t, mood);
+      c.restore();
+    }
+
+    /* Split Noren Fabric Panels (left & right) */
+    const halfW = (w - 8) * 0.5;
+    const splitGap = 2.5;
+    const fl = Math.sin(t * 9 + card.idx * 0.9) * card.flutter * 4.5;
+    const panW = wkL(halfW - splitGap * 0.5, w * 0.12, open);
+
+    for (const side of [-1, 1]) {
+      const isLeft = side < 0;
+      const anchorX = isLeft ? x + 4 : x + w - 4;
+      const innerX = isLeft ? anchorX + panW : anchorX - panW;
+      const curvePull = open * w * 0.075 * (isLeft ? -1 : 1);
+      const botX = innerX + fl * (isLeft ? -0.6 : 0.6);
+
+      c.save();
+      c.beginPath();
+      c.moveTo(anchorX, curY);
+      c.lineTo(innerX, curY);
+      c.bezierCurveTo(
+        innerX + curvePull, curY + curH * 0.35,
+        botX + curvePull * 0.8, curY + curH * 0.72,
+        botX, curY + curH
+      );
+      c.lineTo(anchorX, curY + curH);
+      c.closePath();
+      c.fillStyle = fab.base;
+      c.fill();
+
+      /* Painted fabric fold shading + highlight clipped to panel */
+      c.save();
+      c.clip();
+      c.fillStyle = fab.hi;
+      c.globalAlpha = 0.28;
+      c.fillRect(Math.min(anchorX, innerX) + 2, curY, Math.max(3, panW * 0.34), curH);
+      c.fillStyle = fab.dark;
+      c.globalAlpha = 0.26 + open * 0.2;
+      c.fillRect(isLeft ? innerX - panW * 0.26 : innerX, curY, panW * 0.26, curH);
+      /* Bottom hem trim */
+      c.globalAlpha = 0.45;
+      c.fillStyle = fab.trim;
+      c.fillRect(x, curY + curH - 5, w, 5);
+      /* Paw-print crest (splits naturally across the two panels!) */
+      if (open < 0.72) {
+        c.globalAlpha = (1 - open * 1.15) * 0.85;
+        drawPawCrest(c, x + w * 0.5, curY + curH * 0.52, Math.min(w, curH) * 0.22, fab.crest);
+      }
+      c.restore();
+
+      c.strokeStyle = fab.trim;
+      c.lineWidth = 1.4;
+      c.stroke();
+      c.restore();
+    }
+
+    /* Wooden lintel rod + hanging fabric loops */
+    c.fillStyle = '#6b4731';
+    c.strokeStyle = '#332016';
+    c.lineWidth = 1.3;
+    rr(c, x + 1, rodY - 3, w - 2, 6, 3); c.fill(); c.stroke();
+    c.fillStyle = '#926749';
+    c.fillRect(x + 4, rodY - 2, w - 8, 2);
+    c.fillStyle = fab.dark;
+    for (const f of [0.16, 0.38, 0.62, 0.84]) {
+      rr(c, x + w * f - 2.2, rodY - 3.5, 4.4, 7.5, 1.5); c.fill();
+    }
+
+    /* Booth outer border highlight for selected / mismatched / matched */
+    if (card.matched) {
+      c.strokeStyle = '#e6bd5c';
+      c.lineWidth = 2.2;
+      rr(c, x + 1, y + 1, w - 2, h - 2, 8); c.stroke();
+      /* Crisp little gold checkmark badge in top-right corner */
+      const bx = x + w - 11, by = y + 11;
+      c.fillStyle = '#e6b84c'; c.strokeStyle = '#5a3a18'; c.lineWidth = 1.5;
+      circ(c, bx, by, 7.5); c.fill(); c.stroke();
+      c.strokeStyle = '#fffaf0'; c.lineWidth = 2.1; c.lineCap = 'round'; c.lineJoin = 'round';
+      c.beginPath(); c.moveTo(bx - 3.5, by); c.lineTo(bx - 1, by + 2.8); c.lineTo(bx + 3.8, by - 2.6); c.stroke();
+    } else if (card.badT > 0) {
+      c.strokeStyle = '#e05252';
+      c.lineWidth = 3;
+      rr(c, x + 1, y + 1, w - 2, h - 2, 8); c.stroke();
+    } else if (s.sel === card.idx) {
+      c.strokeStyle = '#f5d276';
+      c.lineWidth = 2.6;
+      rr(c, x + 1, y + 1, w - 2, h - 2, 8); c.stroke();
+    } else {
+      c.strokeStyle = '#2d1e17';
+      c.lineWidth = 1.6;
+      rr(c, x + 0.5, y + 0.5, w - 1, h - 1, 8); c.stroke();
+    }
+
+    c.restore();
+  }
+
+  /* ---------- Expressive Tuxedo Host Cat & Brass Service Bell ---------- */
+  function drawServiceBell(c, bx, by, sc, ringT) {
+    const bounce = ringT > 0 ? Math.sin(ringT * 32) * Math.min(1, ringT * 2) * 2.5 : 0;
+    c.save();
+    c.translate(bx, by);
+    c.scale(sc, sc);
+    /* Sound wave arcs when ringing */
+    if (ringT > 0) {
+      c.strokeStyle = '#f5d47a';
+      c.lineWidth = 2;
+      c.lineCap = 'round';
+      c.globalAlpha = clamp(ringT * 1.4, 0, 0.9);
+      for (const sgn of [-1, 1]) {
+        for (const rr0 of [22, 29]) {
+          c.beginPath();
+          c.arc(sgn * 6, -14, rr0, sgn < 0 ? Math.PI * 0.85 : -0.35, sgn < 0 ? Math.PI * 1.35 : 0.15);
+          c.stroke();
+        }
+      }
+      c.globalAlpha = 1;
+    }
+    /* Plunger button */
+    c.fillStyle = '#c99738'; c.strokeStyle = INK; c.lineWidth = 1.8;
+    rr(c, -4, -24 + Math.max(0, bounce), 8, 6, 2); c.fill(); c.stroke();
+    /* Brass dome */
+    c.fillStyle = '#e5b84b';
+    c.beginPath(); c.arc(0, -4, 18, Math.PI, 0); c.closePath(); c.fill(); c.stroke();
+    /* Painted highlight crescent */
+    c.fillStyle = '#fae08c';
+    ell(c, -6, -13, 5, 2.8); c.fill();
+    /* Base */
+    c.fillStyle = '#473128';
+    rr(c, -21, -4, 42, 7, 3); c.fill(); c.stroke();
+    c.restore();
+  }
+
+  function drawHostCat(c, cx, cy, r, t, mood, ringT) {
+    const bob = Math.sin(t * 3) * r * 0.035;
+    const hy = cy - r * 0.2 + bob;
+    const lw = Math.max(1.8, r * 0.075);
+    c.save();
+    c.lineJoin = 'round'; c.lineCap = 'round';
+
+    /* Body + dark cafe apron with paw print */
+    c.fillStyle = '#2d2b34'; c.strokeStyle = INK; c.lineWidth = lw;
+    ell(c, cx, hy + r * 0.92, r * 0.72, r * 0.56); c.fill(); c.stroke();
+    /* White tuxedo chest */
+    c.fillStyle = '#faf6f0';
+    ell(c, cx, hy + r * 0.64, r * 0.34, r * 0.26); c.fill();
+    /* Cafe apron */
+    c.fillStyle = '#4a3d42'; c.strokeStyle = INK; c.lineWidth = lw * 0.9;
+    rr(c, cx - r * 0.44, hy + r * 0.74, r * 0.88, r * 0.62, 6); c.fill(); c.stroke();
+    drawPawCrest(c, cx, hy + r * 1.04, r * 0.24, '#eadac4');
+
+    /* Ears (flatten on wince!) */
+    drawEars(c, cx, hy, r, '#2d2b34', '#2d2b34', '#e8a8b4', mood === 'wince');
+
+    /* Tuxedo head */
+    c.fillStyle = '#2d2b34'; c.strokeStyle = INK; c.lineWidth = lw;
+    ell(c, cx, hy, r * 0.82, r * 0.7); c.fill();
+    c.save();
+    ell(c, cx, hy, r * 0.82, r * 0.7); c.clip();
+    c.fillStyle = '#faf6f0';
+    c.beginPath();
+    c.moveTo(cx, hy - r * 0.05);
+    c.lineTo(cx - r * 0.74, hy + r * 0.7);
+    c.lineTo(cx + r * 0.74, hy + r * 0.7);
+    c.closePath(); c.fill();
+    c.restore();
+    c.strokeStyle = INK; c.lineWidth = lw;
+    ell(c, cx, hy, r * 0.82, r * 0.7); c.stroke();
+
+    /* White NEKO headband */
+    c.fillStyle = '#faf5ec'; c.strokeStyle = INK; c.lineWidth = lw * 0.85;
+    rr(c, cx - r * 0.76, hy - r * 0.56, r * 1.52, r * 0.26, 5); c.fill(); c.stroke();
+    nmText(c, 'NEKO', cx, hy - r * 0.42, Math.max(8, r * 0.22), '#4e342e', 'center');
+
+    /* Cheeks, eyes, nose, whiskers */
+    c.fillStyle = mood === 'wince' ? 'rgba(225,85,85,0.45)' : 'rgba(235,130,145,0.34)';
+    ell(c, cx - r * 0.48, hy + r * 0.18, r * 0.16, r * 0.1); c.fill();
+    ell(c, cx + r * 0.48, hy + r * 0.18, r * 0.16, r * 0.1); c.fill();
+    drawEyes(c, cx, hy, r, '#4c8e7a', mood);
+    drawNoseMouth(c, cx, hy, r, '#e68c98');
+    drawWhiskers(c, cx, hy, r, Math.max(1.2, r * 0.06));
+
+    /* Tense sweat drop during swaps */
+    if (mood === 'tense') {
+      wgDrop(c, cx + r * 0.66, hy - r * 0.12, r * 0.11, '#a9daf2', '#5293b5');
+    }
+
+    /* Animated paws (raised on cheer, reaching on bell ring) */
+    c.fillStyle = '#faf6f0'; c.strokeStyle = INK; c.lineWidth = lw * 0.85;
+    if (mood === 'cheer') {
+      ell(c, cx - r * 0.68, hy + r * 0.46, r * 0.2, r * 0.24); c.fill(); c.stroke();
+      ell(c, cx + r * 0.68, hy + r * 0.46, r * 0.2, r * 0.24); c.fill(); c.stroke();
+    } else if (ringT > 0) {
+      ell(c, cx + r * 0.56, hy + r * 0.86, r * 0.22, r * 0.18); c.fill(); c.stroke();
+    }
+
+    c.restore();
+  }
+
+  /* ---------- Muted Twilight Tokyo Wooden Cafe Storefront Backdrop ---------- */
+  function drawBackdrop(c, G, t) {
+    const { W, H, counterY } = G;
+    /* Muted twilight sky gradient */
+    const sky = c.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#323047');
+    sky.addColorStop(0.42, '#49425b');
+    sky.addColorStop(1, '#5e4e5c');
+    c.fillStyle = sky;
+    c.fillRect(0, 0, W, H);
+
+    /* Subtle crescent moon & muted stars in upper twilight sky */
+    c.fillStyle = '#efe2c0';
+    circ(c, W * 0.86, G.top + 18, 12); c.fill();
+    c.fillStyle = '#36334b';
+    circ(c, W * 0.86 + 5, G.top + 15, 11); c.fill();
+    c.fillStyle = 'rgba(245, 232, 200, 0.45)';
+    for (const [sx, sy, sr] of [[0.14, 0.08, 1.6], [0.28, 0.05, 1.3], [0.52, 0.06, 1.5], [0.72, 0.09, 1.4], [0.92, 0.12, 1.5]]) {
+      circ(c, W * sx, H * sy, sr); c.fill();
+    }
+
+    /* Warm muted shoji paper panels in upper background */
+    const shojiH = Math.min(95, H * 0.18);
+    c.fillStyle = 'rgba(210, 192, 168, 0.16)';
+    c.fillRect(0, G.top, W, shojiH);
+    c.strokeStyle = 'rgba(65, 44, 34, 0.35)';
+    c.lineWidth = 2;
+    for (let x = 0; x < W; x += 48) {
+      c.beginPath(); c.moveTo(x, G.top); c.lineTo(x, G.top + shojiH); c.stroke();
+    }
+    for (let y = G.top; y <= G.top + shojiH; y += 26) {
+      c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke();
+    }
+
+    /* Dusk timber eaves / storefront beams */
+    c.fillStyle = '#473126';
+    c.fillRect(0, G.top - 4, W, 8);
+    c.fillStyle = '#5e4132';
+    c.fillRect(0, G.top - 4, W, 3);
+
+    /* Delicate sakura branches framing the top corners (behind cabinet) */
+    for (const sgn of [-1, 1]) {
+      const ox = sgn < 0 ? 0 : W;
+      c.save();
+      c.strokeStyle = '#3b2620'; c.lineWidth = 3.5; c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(ox, G.top + 8);
+      c.quadraticCurveTo(ox - sgn * 48, G.top + 18, ox - sgn * 84, G.top + 38);
+      c.stroke();
+      for (const [bx, by, sc] of [[24, 14, 1], [52, 22, 0.9], [76, 35, 0.85], [38, 30, 0.75]]) {
+        const px = ox - sgn * bx, py = G.top + by;
+        c.fillStyle = '#e6b8c4';
+        for (let i = 0; i < 5; i++) {
+          const a = i * Math.PI * 2 / 5 + t * 0.15;
+          circ(c, px + Math.cos(a) * 4.5 * sc, py + Math.sin(a) * 4.5 * sc, 3.6 * sc); c.fill();
+        }
+        c.fillStyle = '#f3d69a'; circ(c, px, py, 2 * sc); c.fill();
+      }
+      c.restore();
+    }
+
+    /* Wooden 20-curtain cabinet frame */
+    const cab = G.cab;
+    c.fillStyle = '#33221a';
+    rr(c, cab.x - 3, cab.y - 3, cab.w + 6, cab.h + 6, 12); c.fill();
+    c.fillStyle = '#593d2d';
+    rr(c, cab.x, cab.y, cab.w, cab.h, 10); c.fill();
+    c.strokeStyle = '#7c5741'; c.lineWidth = 2;
+    rr(c, cab.x + 1, cab.y + 1, cab.w - 2, cab.h - 2, 10); c.stroke();
+
+    /* Clean wooden counter edge along the bottom (NO floor props on the play area) */
+    c.fillStyle = '#6c4935';
+    c.fillRect(0, counterY, W, H - counterY);
+    c.fillStyle = '#8b6147';
+    c.fillRect(0, counterY, W, 6);
+    c.fillStyle = '#3c261b';
+    c.fillRect(0, counterY + 6, W, 2);
+  }
+
+  /* ---------- Host Panel (Right side in landscape, Bottom strip in portrait) ---------- */
+  function drawHostPanel(c, G, t) {
+    const H = G.host;
+    const v = NM.v;
+    const mood = s.swap ? 'tense' : (s.hostT > 0 ? s.hostMood : 'idle');
+
+    if (G.port) {
+      /* Compact horizontal counter strip below the 20 curtains */
+      const catR = clamp(H.h * 0.27, 22, 31);
+      const catX = H.x + catR * 1.45;
+      const catY = H.y + H.h * 0.56;
+      drawHostCat(c, catX, catY, catR, t, mood, s.bellRingT);
+
+      const bellX = catX + catR * 1.75;
+      const bellY = H.y + H.h * 0.78;
+      drawServiceBell(c, bellX, bellY, clamp(H.h / 120, 0.78, 1.0), s.bellRingT);
+
+      /* Right info card inside host strip: Service Bell target OR Peek / Pairs / Streak */
+      const cardX = bellX + 34;
+      const cardW = Math.max(96, H.x + H.w - cardX - 2);
+      const cardH = H.h - 10;
+      const cardY = H.y + 5;
+      wkCard(c, cardX, cardY, cardW, cardH, 'rgba(252,244,230,0.94)', '#b48a64');
+
+      if (s.phase === 'peek') {
+        nmText(c, 'STUDY PEEK!', cardX + cardW * 0.5, cardY + cardH * 0.34, 13, '#8a4038', 'center');
+        nmText(c, Math.ceil(s.peekT) + 's', cardX + cardW * 0.5, cardY + cardH * 0.68, 22, '#5a342c', 'center');
+      } else if (v.bell && s.targetCat != null) {
+        nmText(c, 'BELL ORDER', cardX + cardW * 0.5, cardY + 13, 10, '#8a4838', 'center');
+        drawCatRegular(c, s.targetCat, cardX + 38, cardY + cardH * 0.62, Math.min(18, cardH * 0.25), t, 'idle');
+        nmText(c, CATS[s.targetCat].name.split(' ')[0], cardX + cardW * 0.68, cardY + cardH * 0.5, 12.5, '#4a2f28', 'center');
+        nmText(c, s.pairs + '/10' + (s.streak >= 2 ? ' · ' + s.streak + '×' : ''), cardX + cardW * 0.68, cardY + cardH * 0.78, 11, '#7a5244', 'center');
+      } else {
+        nmText(c, 'PAIRS', cardX + cardW * 0.5, cardY + 16, 11, '#8a5848', 'center');
+        nmText(c, s.pairs + ' / 10', cardX + cardW * 0.5, cardY + cardH * 0.52, 20, '#4a2f28', 'center');
+        const subTxt = s.streak >= 2 ? ('🔥 ' + s.streak + '× Streak!') : (s.swap ? '🌸 Wind Swap!' : '3× clears 1 strike');
+        nmText(c, subTxt, cardX + cardW * 0.5, cardY + cardH * 0.82, 10.5, s.streak >= 2 ? '#b85028' : '#7a5a4e', 'center');
+      }
+    } else {
+      /* Right-side wooden host panel in landscape */
+      wkCard(c, H.x, H.y, H.w, H.h, 'rgba(66,46,37,0.88)', '#8c6449');
+
+      /* Top status / Bell Target card inside host panel */
+      const topH = Math.min(132, H.h * 0.34);
+      wkCard(c, H.x + 8, H.y + 8, H.w - 16, topH, 'rgba(252,244,230,0.95)', '#c49a70');
+      const cx = H.x + H.w * 0.5;
+      if (s.phase === 'peek') {
+        nmText(c, 'MEMORIZE!', cx, H.y + 30, 14, '#8a3e36', 'center');
+        nmText(c, Math.max(0.1, s.peekT).toFixed(1) + 's', cx, H.y + topH * 0.58, 28, '#4e2e26', 'center');
+        nmText(c, '10 cat pairs', cx, H.y + topH - 12, 11, '#7c5a4c', 'center');
+      } else if (v.bell && s.targetCat != null) {
+        nmText(c, '🔔 BELL ORDER', cx, H.y + 20, 11.5, '#8a4434', 'center');
+        drawCatRegular(c, s.targetCat, cx, H.y + topH * 0.62, Math.min(22, topH * 0.21), t, 'idle');
+        nmText(c, CATS[s.targetCat].name, cx, H.y + topH - 5, 11.5, '#4e2e26', 'center');
+      } else {
+        nmText(c, 'PAIRS FOUND', cx, H.y + 28, 12, '#8a5848', 'center');
+        nmText(c, s.pairs + ' / 10', cx, H.y + topH * 0.58, 26, '#4a2f28', 'center');
+        nmText(c, s.swap ? '🌸 Breeze Swap!' : '3× clears 1 strike', cx, H.y + topH - 12, 11, '#7a5a4e', 'center');
+      }
+
+      /* Streak badge when active */
+      if (s.streak >= 2) {
+        const sy = H.y + topH + 22;
+        nmPill(c, H.x + 18, sy - 11, H.w - 36, 24);
+        nmText(c, '★ ' + s.streak + '× COMBO', cx, sy + 1, 13, '#b85028', 'center');
+      } else if (v.bell) {
+        const sy = H.y + topH + 22;
+        nmText(c, 'Pairs: ' + s.pairs + '/10', cx, sy + 1, 12.5, '#f2e0c8', 'center');
+      }
+
+      /* Expressive Tuxedo Host Cat + Brass Service Bell */
+      const catR = clamp(Math.min(H.w * 0.26, H.h * 0.145), 26, 44);
+      const catY = H.y + H.h - catR * 1.68;
+      drawHostCat(c, cx - catR * 0.12, catY, catR, t, mood, s.bellRingT);
+      drawServiceBell(c, cx + catR * 0.96, H.y + H.h - 14, clamp(catR / 36, 0.8, 1.1), s.bellRingT);
+    }
+  }
+
+  /* ---------- Helpers for gameplay ---------- */
+  function pickBellTarget() {
+    const rem = [];
+    for (let id = 0; id < 10; id++) {
+      if (s.cards.some(cd => cd.cat === id && !cd.matched)) rem.push(id);
+    }
+    if (!rem.length) { s.targetCat = null; return; }
+    s.targetCat = rem[Math.floor(Math.random() * rem.length)];
+    s.bellRingT = 0.85;
+    try { Sfx.tone(1040, 0.12, 'triangle', 0.045, 1320); } catch (_) {}
+  }
+
+  function spawnCelebration(x, y, n) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = nmRand(28, 95);
+      s.fx.push({
+        kind: i % 2 === 0 ? 'petal' : 'spark',
+        x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd - 26,
+        rot: Math.random() * 6, vr: nmRand(-5, 5),
+        sc: nmRand(0.7, 1.25), t: 0, dur: nmRand(0.55, 0.95)
+      });
+    }
+  }
+
+  function startBreezeSwap() {
+    const closed = s.cards.filter(cd => !cd.matched && cd.idx !== s.sel);
+    if (closed.length < 2) return;
+    const sh = nmShuffle(closed.slice());
+    const a = sh[0], b = sh[1];
+    s.swap = { i1: a.idx, i2: b.idx, t: 0, dur: 0.78 };
+    NM.msg = '🌸 Alley breeze! Track the swapping curtains!';
+    try { Sfx.tone(420, 0.22, 'sine', 0.035, 680); } catch (_) {}
+    /* Add drifting sakura petals across the cabinet */
+    const G = geo(NM.w, NM.h);
+    for (let i = 0; i < 14; i++) {
+      s.fx.push({
+        kind: 'petal',
+        x: G.cab.x - 10 + Math.random() * G.cab.w * 0.4,
+        y: G.cab.y + Math.random() * G.cab.h,
+        vx: nmRand(140, 240), vy: nmRand(-25, 35),
+        rot: Math.random() * 6, vr: nmRand(-6, 6),
+        sc: nmRand(0.85, 1.35), t: 0, dur: nmRand(0.65, 1.05)
+      });
+    }
+  }
+
+  /* ---------- Mini-game object ---------- */
+  const g = {
+    cafe: 'tokyo',
+    short: 'Noren Peek',
+    icon: '🏮',
+    title: 'Noren Curtain Peek',
+    wname: 'Noren Curtain Peek',
+    sub: 'Match all 10 Tokyo cat regular pairs behind the 20 curtains',
+    dur: 90,
+    action: '',
+    go: 'Peek & pair!',
+    vars: VARS,
+    strikes: true,
+    ticket: 'Noren Curtain Peek!',
+    done: 'Every Tokyo cat regular paired!',
+    help: 'All 20 noren curtains flutter open for a quick study peek, then drop! Tap two curtains to match all 10 Tokyo cat regular pairs. Chain 3 matches in a row to clear 1 strike!',
+    help2: 'Careful: 3 wrong pairs and you are out!',
+
+    init() {
+      NM.strikes = 0;
+      NM.strikeAt = -9;
+      const v = NM.v || VARS[0];
+      if (v.dur) NM.clock = v.dur;
+      const deck = nmShuffle([0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9]);
+      const cols = geo(NM.w, NM.h).cols;
+      const cards = deck.map((cat, idx) => ({
+        idx,
+        cat,
+        fab: (Math.floor(idx / cols) + (idx % cols)) % FABRICS.length,
+        open: 1,
+        target: 1,
+        flutter: 0.35,
+        matched: false,
+        badT: 0
+      }));
+      s = {
+        t: 0,
+        phase: 'peek',
+        peekT: v.peek,
+        cards,
+        sel: -1,
+        mismatch: null,
+        lockT: 0,
+        pairs: 0,
+        misses: 0,
+        streak: 0,
+        bestStreak: 0,
+        bellHits: 0,
+        targetCat: null,
+        bellRingT: 0.75,
+        hostMood: 'idle',
+        hostT: 0,
+        swap: null,
+        fx: [],
+        fin: 0
+      };
+      NM.msg = 'Memorize the 10 cat regular pairs!';
+    },
+
+    tick(dt) {
+      if (!s) return;
+      const v = NM.v || VARS[0];
+      s.t += dt;
+      s.bellRingT = Math.max(0, s.bellRingT - dt);
+      s.hostT = Math.max(0, s.hostT - dt);
+
+      /* Update celebration petals & sparkles */
+      for (const f of s.fx) {
+        f.t += dt;
+        f.x += f.vx * dt;
+        f.y += f.vy * dt;
+        if (f.kind === 'petal') f.vy += 32 * dt;
+        f.rot += f.vr * dt;
+      }
+      s.fx = s.fx.filter(f => f.t < f.dur);
+
+      /* Animate curtain parting & flutter */
+      for (const cd of s.cards) {
+        const spd = cd.target > cd.open ? 11.5 : v.closeSpd;
+        cd.open += (cd.target - cd.open) * Math.min(1, dt * spd);
+        if (Math.abs(cd.target - cd.open) < 0.008) cd.open = cd.target;
+        cd.flutter = Math.max(0, cd.flutter - dt * 1.9);
+        cd.badT = Math.max(0, cd.badT - dt);
+      }
+
+      if (s.fin > 0) {
+        s.fin -= dt;
+        if (s.fin <= 0) nmEnd(g.acc(), 'All 10 Tokyo cat regulars paired!');
+        return;
+      }
+
+      /* Opening study peek countdown */
+      if (s.phase === 'peek') {
+        s.peekT -= dt;
+        if (s.peekT <= 0) {
+          s.phase = 'play';
+          for (const cd of s.cards) { cd.target = 0; cd.flutter = 0.85; }
+          try { Sfx.tone(360, 0.09, 'sine', 0.03, 240); } catch (_) {}
+          if (v.bell) {
+            pickBellTarget();
+            NM.msg = '🔔 Find ' + CATS[s.targetCat].name + ' for a Bell Bonus!';
+          } else {
+            NM.msg = 'Tap two noren curtains to match each pair!';
+          }
+        }
+        return;
+      }
+
+      /* Mismatch brief peek timer */
+      if (s.lockT > 0) {
+        s.lockT -= dt;
+        if (s.lockT <= 0 && s.mismatch) {
+          for (const i of s.mismatch) {
+            const cd = s.cards[i];
+            if (cd && !cd.matched) { cd.target = 0; cd.flutter = 0.75; }
+          }
+          s.mismatch = null;
+        }
+      }
+
+      /* Alley Breeze Swap animation */
+      if (s.swap) {
+        s.swap.t += dt;
+        if (s.swap.t >= s.swap.dur) {
+          const a = s.cards[s.swap.i1];
+          const b = s.cards[s.swap.i2];
+          const tmpCat = a.cat; a.cat = b.cat; b.cat = tmpCat;
+          const tmpFab = a.fab; a.fab = b.fab; b.fab = tmpFab;
+          a.flutter = 0.9; b.flutter = 0.9;
+          s.swap = null;
+          NM.msg = v.bell && s.targetCat != null
+            ? '🔔 Find ' + CATS[s.targetCat].name + '!'
+            : 'Curtains swapped! Keep matching!';
+        }
+      }
+    },
+
+    tap(x, y) {
+      if (!s || s.phase !== 'play' || s.fin > 0 || s.lockT > 0 || s.swap) return;
+      const G = geo(NM.w, NM.h);
+      let hit = -1;
+      for (let i = 0; i < s.cards.length; i++) {
+        const r = cellRect(G, i);
+        if (wkIn(r, x, y, 2)) { hit = i; break; }
+      }
+      if (hit < 0) return;
+      const cd = s.cards[hit];
+      if (cd.matched || hit === s.sel) return;
+
+      /* Open tapped curtain */
+      cd.target = 1;
+      cd.flutter = 0.65;
+      try { Sfx.tone(540 + cd.cat * 26, 0.06, 'triangle', 0.035, 680); } catch (_) {}
+
+      if (s.sel === -1) {
+        s.sel = hit;
+        return;
+      }
+
+      const first = s.cards[s.sel];
+      const r1 = cellRect(G, first.idx);
+      const r2 = cellRect(G, cd.idx);
+      const midX = (r1.x + r2.x + r1.w) * 0.5;
+      const midY = (r1.y + r2.y + r1.h) * 0.5;
+      s.sel = -1;
+
+      if (first.cat === cd.cat) {
+        /* Match! */
+        first.matched = true;
+        cd.matched = true;
+        s.pairs++;
+        s.streak++;
+        if (s.streak > s.bestStreak) s.bestStreak = s.streak;
+        s.hostMood = 'cheer';
+        s.hostT = 1.15;
+
+        spawnCelebration(r1.x + r1.w * 0.5, r1.y + r1.h * 0.5, 8);
+        spawnCelebration(r2.x + r2.w * 0.5, r2.y + r2.h * 0.5, 8);
+        try { Sfx.tone(660 + s.streak * 45, 0.11, 'triangle', 0.045, 980); } catch (_) {}
+
+        const v = NM.v || VARS[0];
+        let bonusMsg = '';
+        if (v.bell && s.targetCat === cd.cat) {
+          s.bellHits++;
+          s.bellRingT = 0.9;
+          bonusMsg = '🔔 BELL BONUS!';
+          nmPop(midX, midY - 14, '🔔 BELL BONUS!', '#ffe07a');
+          if (s.pairs < 10) pickBellTarget();
+        } else if (s.streak >= 2) {
+          nmPop(midX, midY - 10, '★ ' + s.streak + '× Match!', '#fff0a6');
+        } else {
+          nmPop(midX, midY - 8, '✓ ' + CATS[cd.cat].name, '#d8f5d0');
+        }
+
+        /* 3-streak comeback: clears 1 strike if player has one */
+        if (s.streak > 0 && s.streak % 3 === 0 && (NM.strikes || 0) > 0) {
+          NM.strikes = Math.max(0, NM.strikes - 1);
+          nmPop(NM.w * 0.5, G.top + 30, '★ 3-Streak! -1 Strike', '#b8f2c2');
+          try { Sfx.tone(880, 0.14, 'sine', 0.04, 1240); } catch (_) {}
+        }
+
+        if (s.pairs >= 10) {
+          s.fin = 0.85;
+          s.bellRingT = 0.9;
+          NM.msg = 'All 10 Tokyo cat regulars paired!';
+          return;
+        }
+
+        /* Periodic Alley Breeze Swap (V3 & V5) */
+        if (v.swapEvery > 0 && s.pairs % v.swapEvery === 0) {
+          startBreezeSwap();
+        } else if (v.bell && s.targetCat != null) {
+          NM.msg = (bonusMsg ? bonusMsg + ' ' : '') + 'Next order: ' + CATS[s.targetCat].name + '!';
+        } else {
+          NM.msg = s.pairs + '/10 pairs matched' + (s.streak >= 2 ? ' (' + s.streak + '× streak!)' : '!');
+        }
+      } else {
+        /* Mismatch: brief 0.55s peek + 1 strike */
+        s.streak = 0;
+        s.misses++;
+        first.badT = 0.55;
+        cd.badT = 0.55;
+        s.mismatch = [first.idx, cd.idx];
+        s.lockT = 0.55;
+        s.hostMood = 'wince';
+        s.hostT = 0.95;
+        NM.msg = 'Not a pair — memorize both cats!';
+        wkStrike(midX, midY);
+      }
+    },
+
+    acc() {
+      if (!s) return 0;
+      if (s.pairs >= 10) return clamp(1 - s.misses * 0.05 + s.bellHits * 0.03, 0.78, 1);
+      return clamp(s.pairs / 10 + s.bellHits * 0.03 - s.misses * 0.05, 0, 0.95);
+    },
+
+    draw(c) {
+      if (!s) return;
+      const G = geo(NM.w, NM.h);
+      const t = s.t;
+      drawBackdrop(c, G, t);
+
+      /* Draw non-swapping booths first */
+      const sw = s.swap;
+      for (let i = 0; i < s.cards.length; i++) {
+        if (sw && (i === sw.i1 || i === sw.i2)) continue;
+        drawBooth(c, s.cards[i], cellRect(G, i), t, NM.v && NM.v.bell && s.targetCat === s.cards[i].cat);
+      }
+
+      /* Draw Alley Breeze Swap arcs & sliding booths on top */
+      if (sw) {
+        const u = clamp(sw.t / sw.dur, 0, 1);
+        const e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+        const r1 = cellRect(G, sw.i1);
+        const r2 = cellRect(G, sw.i2);
+        const arcH = Math.sin(u * Math.PI) * 26;
+
+        /* Painted sakura wind gust ribbons */
+        c.save();
+        c.strokeStyle = 'rgba(246, 206, 220, ' + (Math.sin(u * Math.PI) * 0.72).toFixed(2) + ')';
+        c.lineWidth = 3;
+        c.lineCap = 'round';
+        for (const dy of [-14, 0, 14]) {
+          c.beginPath();
+          c.moveTo(r1.x + r1.w * 0.5, r1.y + r1.h * 0.5 + dy);
+          c.quadraticCurveTo(
+            (r1.x + r2.x + r1.w) * 0.5,
+            (r1.y + r2.y + r1.h) * 0.5 - 32 + dy,
+            r2.x + r2.w * 0.5,
+            r2.y + r2.h * 0.5 + dy
+          );
+          c.stroke();
+        }
+        c.restore();
+
+        const pos1 = { x: wkL(r1.x, r2.x, e), y: wkL(r1.y, r2.y, e) - arcH, w: r1.w, h: r1.h };
+        const pos2 = { x: wkL(r2.x, r1.x, e), y: wkL(r2.y, r1.y, e) + arcH, w: r2.w, h: r2.h };
+        drawBooth(c, s.cards[sw.i1], pos1, t, false);
+        drawBooth(c, s.cards[sw.i2], pos2, t, false);
+      }
+
+      /* Host Cat & Brass Service Bell panel */
+      drawHostPanel(c, G, t);
+
+      /* Floating sakura petals & match sparkles */
+      for (const f of s.fx) {
+        const a = clamp(1 - f.t / f.dur, 0, 1);
+        c.save();
+        c.globalAlpha = a;
+        if (f.kind === 'petal') drawSakuraPetal(c, f.x, f.y, f.sc, f.rot, '#f5c2cf');
+        else drawSparkle(c, f.x, f.y, 7 * f.sc * a, '#fff0a6');
+        c.restore();
+      }
+    },
+
+    plan(win) {
+      if (!s || s.fin > 0) return wkF(0.1);
+      if (s.phase === 'peek') return wkF(Math.min(0.45, Math.max(0.06, s.peekT + 0.04)));
+      if (s.swap) return wkF(Math.max(0.08, s.swap.dur - s.swap.t + 0.04));
+      if (s.lockT > 0) return wkF(s.lockT + 0.04);
+
+      const G = geo(NM.w, NM.h);
+      const openList = s.cards.filter(cd => !cd.matched);
+      if (openList.length < 2) return wkF(0.1);
+
+      if (!win) {
+        if (s.sel === -1) {
+          const a = openList[0];
+          const r = cellRect(G, a.idx);
+          return wkTap(r.x + r.w * 0.5, r.y + r.h * 0.5, 45);
+        }
+        const first = s.cards[s.sel];
+        const wrong = openList.find(cd => cd.idx !== first.idx && cd.cat !== first.cat);
+        if (!wrong) return wkF(0.1);
+        const r = cellRect(G, wrong.idx);
+        return wkTap(r.x + r.w * 0.5, r.y + r.h * 0.5, 55);
+      }
+
+      if (s.sel !== -1) {
+        const first = s.cards[s.sel];
+        const partner = openList.find(cd => cd.idx !== first.idx && cd.cat === first.cat);
+        if (partner) {
+          const r = cellRect(G, partner.idx);
+          return wkTap(r.x + r.w * 0.5, r.y + r.h * 0.5, 45);
+        }
+      }
+
+      const v = NM.v || VARS[0];
+      let pick = null;
+      if (v.bell && s.targetCat != null) {
+        pick = openList.find(cd => cd.cat === s.targetCat);
+      }
+      if (!pick) pick = openList[0];
+      const r = cellRect(G, pick.idx);
+      return wkTap(r.x + r.w * 0.5, r.y + r.h * 0.5, 45);
+    },
+
+    shot() {
+      if (!s) return;
+      s.phase = 'play';
+      s.peekT = 0;
+      for (const cd of s.cards) { cd.open = 0; cd.target = 0; cd.matched = false; cd.badT = 0; }
+      /* Open 3 matched pairs + 1 currently peeked curtain for a lively screenshot */
+      for (const catId of [0, 1, 2]) {
+        for (const cd of s.cards) {
+          if (cd.cat === catId) { cd.matched = true; cd.open = 1; cd.target = 1; }
+        }
+      }
+      const peek = s.cards.find(cd => !cd.matched);
+      if (peek) { peek.open = 1; peek.target = 1; s.sel = peek.idx; }
+      s.pairs = 3;
+      s.streak = 3;
+      s.hostMood = 'cheer';
+      s.hostT = 1;
+      if (NM.v && NM.v.bell) pickBellTarget();
+    },
+
+    state() {
+      return {
+        phase: s ? s.phase : '',
+        pairs: s ? s.pairs : 0,
+        goal: 10,
+        streak: s ? s.streak : 0,
+        bellHits: s ? s.bellHits : 0,
+        strikes: NM.strikes || 0
+      };
+    }
+  };
+
+  return g;
+})());
+
 /* ---------- Forest · Owl Hoot Echo ---------- */
 wgAdd('forest_owl', (() => {
   const OWLS = [
@@ -21341,12 +22579,12 @@ NG.forest = (() => {
 
   function kittenX(G, W) {
     const km = s.pn > 0 ? 1 : clamp(s.meter, 0, 1), kk = G.cat;
-    let kx = (W + 60) + (kk.x - (W + 60)) * Math.pow(km, .7);
-    if (s.pn > 0) kx -= (kk.x - (G.jx + G.jw * .55)) * Math.min(1, (1.1 - s.pn) * 4) * .9;
-    kx -= s.boop * kk.s * 70;
+    // always peeking beside the jar; creeps closer as the pounce meter climbs
+    let kx = kk.x + kk.s * 26 * (1 - Math.pow(km, .8));
+    if (s.pn > 0) kx -= (kk.x - (G.jx + G.jw * .62)) * Math.min(1, (1.1 - s.pn) * 4) * .85;
+    kx += s.boop * kk.s * 34;
     return kx;
   }
-
   function pounce() {
     const G = geo(NM.w, NM.h); s.pn = 1.1; s.pounces++; s.dizzy = 1.8; s.meter = .12; s.cork = 1; s.wob = 1;
     if (s.pos > 0) { const ci = s.jarCols.pop(); s.pos--; s.esc.push({ ci, t: 0, x: G.jx, y: G.jy - G.jh - 6 }); }
@@ -21501,7 +22739,6 @@ NG.forest = (() => {
   /* ---------- forest kitten ---------- */
   function drawKitten(c, G, W, t) {
     const km = s.pn > 0 ? 1 : clamp(s.meter, 0, 1), kk = G.cat, kx = kittenX(G, W);
-    if (km < .18 && s.pn <= 0 && s.boop <= 0 && s.cheer <= 0) return;
     const crouch = s.pn > 0 ? 0 : clamp((km - .3) / .6, 0, 1), wig = crouch > 0 && !PERF.on() ? Math.sin(t * 18) * .05 * crouch : 0;
     // eye tracking
     let lx = -1, ly = -.2; const tgt = NM.ptr || s.look; if (tgt) { lx = clamp((tgt.x - kx) / 120, -1, 1); ly = clamp((tgt.y - (kk.y - 103 * kk.s)) / 120, -1, 1); }
@@ -21628,7 +22865,7 @@ NG.forest = (() => {
       const G = geo(NM.w, NM.h), W = NM.w;
       if (s.fin > 0 || s.wait > 0) return { type: 'wait', ms: 80 };
       if (!win && (NM.strikes || 0) >= 3) return { type: 'ff', s: 70 };
-      if (win && s.meter > .55 && s.pn <= 0 && s.meter >= .22) { const kx = kittenX(G, W); if (kx < W - 10 && kx > 10) return { type: 'tap', x: kx, y: G.cat.y - G.cat.s * 60, after: 60 }; }
+      if (win && s.meter > .55 && s.pn <= 0 && s.meter >= .22) { const kx = kittenX(G, W); if (kx < W + 10 && kx > 10) return { type: 'tap', x: kx, y: G.cat.y - G.cat.s * 60, after: 60 }; }
       const want = win ? s.seq[s.pos] : -1;
       let e = s.es.find(e => !e.gone && !e.jar && !e.out && (win ? (e.type === 'fly' && e.ci === want) : e.type === 'moth'));
       if (!win && !e) e = s.es.find(e => !e.gone && !e.jar && !e.out && e.type === 'fly' && e.ci !== s.seq[s.pos]);
