@@ -19997,8 +19997,62 @@ wgAdd('egypt_scarab', (() => {
   function geo(W, H) { const G = wkGeo(W, H), M = s.M, ax = G.port ? 10 : W * .2, ay = G.top + (G.port ? 60 * G.k : 4), aw = W - ax - 10, ah = H - ay - 10, cs = Math.min(aw / M.C, ah / M.Rw); return Object.assign(G, { cs, ox: ax + (aw - cs * M.C) / 2, oy: ay + (ah - cs * M.Rw) / 2 }); }
   function cellXY(G, p) { return { x: G.ox + (p[0] + .5) * G.cs, y: G.oy + (p[1] + .5) * G.cs }; }
   function go(d) { if (s.roll || s.fin > 0 || s.next > 0) return; const cells = slide(s.M, s.pos, d); if (!cells.length) { Sfx.tone(140, .06, 'square', .02); return; } s.moves++; s.dir = d; s.roll = { cells, i: 0, f: 0, from: s.pos.slice() }; Sfx.tone(180, .25, 'triangle', .03, 120); }
-  function beetle(c, x, y, r, dir, t) { const [dx, dy] = DIRS[dir], bx = x - dx * r * 1.45, by = y - dy * r * 1.45; c.save(); c.translate(bx, by); c.rotate(Math.atan2(dy, dx)); c.strokeStyle = '#1a2a2a'; c.lineWidth = 1.6; for (const sd of [-1, 1]) for (let q = 0; q < 3; q++) { c.beginPath(); c.moveTo(-r * .2 + q * r * .3, sd * r * .3); c.lineTo(-r * .3 + q * r * .3 + Math.sin(t * 20 + q) * 2, sd * r * .75); c.stroke(); }
-    wkBlob(c, 0, 0, r * .62, r * .48, '#2a8a8a', { stroke: '#1a3a3a' }); c.strokeStyle = '#1a3a3a'; c.beginPath(); c.moveTo(-r * .55, 0); c.lineTo(r * .3, 0); c.stroke(); c.fillStyle = '#1a4a4a'; circ(c, r * .55, 0, r * .25); c.fill(); c.fillStyle = '#fff'; circ(c, r * .62, -r * .12, r * .1); c.fill(); circ(c, r * .62, r * .12, r * .1); c.fill(); c.restore(); }
+  function beetle(c, x, y, r, dir, t) {
+    const [dx, dy] = DIRS[dir], bx = x - dx * r * 1.55, by = y - dy * r * 1.55, sc = r / 26;
+    c.save(); c.translate(bx, by); c.rotate(Math.atan2(dy, dx));
+    /* soft ground shadow */
+    c.fillStyle = 'rgba(90,55,20,.22)'; c.beginPath(); c.ellipse(0, 3 * sc, r * .82, r * .6, 0, 0, Math.PI * 2); c.fill();
+    /* scurrying teal legs */
+    c.strokeStyle = '#1d5662'; c.lineWidth = Math.max(1.8, 2.6 * sc); c.lineCap = 'round';
+    const wig = s.roll ? Math.sin(t * 28) * 2.5 * sc : Math.sin(t * 5) * .8 * sc;
+    for (const sd of [-1, 1]) for (let q = 0; q < 3; q++) {
+      const lx = -r * .35 + q * r * .34, ly = sd * r * .38, wq = (q % 2 ? 1 : -1) * wig;
+      c.beginPath(); c.moveTo(lx, ly); c.quadraticCurveTo(lx + r * .1, ly + sd * r * .26, lx - r * .06 + q * r * .08 + wq, ly + sd * r * .52); c.stroke();
+    }
+    /* turquoise scarab shell with painted highlight */
+    c.fillStyle = '#2da8a4'; c.beginPath(); c.ellipse(-r * .12, 0, r * .70, r * .56, 0, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#14444a'; c.lineWidth = Math.max(1.4, 2 * sc); c.stroke();
+    c.fillStyle = '#6fe0d6'; c.beginPath(); c.ellipse(-r * .28, -r * .22, r * .32, r * .15, -.15, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#14444a'; c.lineWidth = Math.max(1.2, 1.6 * sc); c.beginPath(); c.moveTo(-r * .78, 0); c.lineTo(r * .32, 0); c.stroke();
+    /* golden cat ears with pink inner ears */
+    for (const sd of [-1, 1]) {
+      c.fillStyle = '#f2c244'; c.beginPath(); c.moveTo(r * .32, sd * r * .18); c.lineTo(r * .18, sd * r * .58); c.lineTo(r * .64, sd * r * .36); c.closePath(); c.fill();
+      c.strokeStyle = '#5c3c08'; c.lineWidth = Math.max(1.2, 1.7 * sc); c.stroke();
+      c.fillStyle = '#f5989d'; c.beginPath(); c.moveTo(r * .35, sd * r * .24); c.lineTo(r * .26, sd * r * .47); c.lineTo(r * .54, sd * r * .34); c.closePath(); c.fill();
+    }
+    /* cute round head + rosy cheeks + big cartoon eyes + tiny pink nose */
+    c.fillStyle = '#227c80'; circ(c, r * .50, 0, r * .36); c.fill();
+    c.strokeStyle = '#14444a'; c.lineWidth = Math.max(1.3, 1.8 * sc); c.stroke();
+    c.fillStyle = 'rgba(255,140,150,.65)'; circ(c, r * .58, -r * .26, r * .13); c.fill(); circ(c, r * .58, r * .26, r * .13); c.fill();
+    for (const sd of [-1, 1]) {
+      const ex = r * .60, ey = sd * r * .23;
+      c.fillStyle = '#ffffff'; circ(c, ex, ey, r * .18); c.fill();
+      c.strokeStyle = '#2a1a10'; c.lineWidth = Math.max(1, 1.3 * sc); c.stroke();
+      c.fillStyle = '#1c120d'; circ(c, ex + r * .045, ey, r * .11); c.fill();
+      c.fillStyle = '#ffffff'; circ(c, ex + r * .075, ey - r * .05, r * .045); c.fill();
+    }
+    c.fillStyle = '#ff98a4'; circ(c, r * .80, 0, r * .095); c.fill();
+    c.restore();
+  }
+  function yarnBall(c, x, y, br, t) {
+    c.save(); c.translate(x, y);
+    c.fillStyle = 'rgba(90,55,20,.22)'; c.beginPath(); c.ellipse(0, br * .18, br * 1.02, br * .78, 0, 0, Math.PI * 2); c.fill();
+    const g = c.createRadialGradient(-br * .28, -br * .28, br * .1, 0, 0, br);
+    g.addColorStop(0, '#ffe898'); g.addColorStop(.55, '#e89d28'); g.addColorStop(1, '#a65c0e');
+    c.fillStyle = g; circ(c, 0, 0, br); c.fill();
+    /* rolling yarn strands clipped inside sphere */
+    c.save(); circ(c, 0, 0, br * .95); c.clip();
+    c.rotate(s.roll ? t * 7 : t * .4);
+    c.strokeStyle = '#7a420c'; c.lineWidth = Math.max(1.2, br * .075);
+    for (let i = -2; i <= 2; i++) {
+      c.beginPath(); c.arc(i * br * .34, -br * .52, br * .92, .2, 2.2); c.stroke();
+      c.beginPath(); c.arc(-br * .52, i * br * .34, br * .92, -.8, 1.1); c.stroke();
+    }
+    c.restore();
+    c.strokeStyle = '#5a3008'; c.lineWidth = Math.max(1.6, br * .09); circ(c, 0, 0, br); c.stroke();
+    c.fillStyle = 'rgba(255,250,210,.55)'; c.beginPath(); c.ellipse(-br * .32, -br * .34, br * .26, br * .15, -.5, 0, Math.PI * 2); c.fill();
+    c.restore();
+  }
   const g = {
     cafe: 'egypt', short: 'Scarab Roll', icon: '🪲', title: 'Scarab Roll', wname: 'Scarab Roll', sub: 'Roll the ball through the tomb maze', dur: 70, action: '', go: 'Push!', vars: VARS,
     ticket: 'Scarab Roll!', done: 'Out of the tomb!',
@@ -20032,7 +20086,7 @@ wgAdd('egypt_scarab', (() => {
         else if (M.pit[k]) { c.fillStyle = '#b8945c'; circ(c, x + cs / 2, y + cs / 2, cs * .4); c.fill(); c.strokeStyle = '#8a6a3a'; c.lineWidth = 2; c.beginPath(); for (let a = 0; a < 12; a += .3) { const rr2 = cs * .04 * a * .9; c.lineTo(x + cs / 2 + Math.cos(a + t * 2) * rr2, y + cs / 2 + Math.sin(a + t * 2) * rr2); } c.stroke(); } }
       for (const k of M.ankh) nmText(c, '☥', G.ox + (k % M.C + .5) * cs, G.oy + (Math.floor(k / M.C) + .5) * cs, cs * .55, '#d8a020', 'center', '#7a5a10');
       let bp = cellXY(G, s.pos); if (s.roll) { const r = s.roll, a = cellXY(G, r.i ? r.cells[r.i - 1] : r.from), b = cellXY(G, r.cells[r.i]); bp = { x: wkL(a.x, b.x, r.f), y: wkL(a.y, b.y, r.f) }; }
-      const br = cs * .32; beetle(c, bp.x, bp.y, br, s.dir, t); wkBlob(c, bp.x, bp.y, br, br, '#8a5a32', { stroke: '#4a2a12' }); c.strokeStyle = 'rgba(74,42,18,.5)'; c.lineWidth = 1.2; const sp = (s.t * 6) % 6; c.beginPath(); c.arc(bp.x, bp.y, br * .6, sp, sp + 2); c.stroke();
+      const br = cs * .34; beetle(c, bp.x, bp.y, br, s.dir, t); yarnBall(c, bp.x, bp.y, br, t);
       const catX = G.port ? W - 40 * G.k : W * .1, catY = G.port ? G.top + 56 * G.k : H - 16; drawCat(c, catX, catY, (G.port ? .38 : .34) * G.k, s.cat, { t, mood: s.next > 0 || s.fin > 0 ? 'happy' : 'normal', outfit: 'crown', tailAmp: .4 });
       if (!G.port) nmText(c, 'Moves ' + s.moves, W * .1, G.top + 20, 13, '#5a3a1a', 'center'); else nmText(c, 'Moves ' + s.moves, 16, G.top + 20, 14, '#5a3a1a', 'left');
     },
