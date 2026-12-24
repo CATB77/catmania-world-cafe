@@ -16298,7 +16298,11 @@ wgAdd('home_yarn', (() => {
     { name: 'Rolling Knot', d: 0, desc: 'The whole knot rolls around the rug while you trace it!', n: 3, len: 185, turn: 1.25, cat: 232, cats: 1, roll: 1 }
   ];
   let s = null;
-  function geo(W, H) { const G = wkGeo(W, H); const r = { x: G.port ? 26 : W * .1, y: G.top + 24 * G.k, w: G.port ? W - 52 : W * .8, h: H - G.top - 24 * G.k - (G.port ? 40 : 18) * G.k }; return Object.assign(G, { r }); }
+  function geo(W, H) { const G = wkGeo(W, H), port = G.port;
+    const r = { x: port ? 26 : W * .1, y: G.top + 24 * G.k, w: port ? W - 52 : W * .8, h: H - G.top - 24 * G.k - (port ? 118 : 18) * G.k };
+    const bs = port ? 1.05 * G.k : .95 * G.k;
+    const bk = { x: port ? W - 58 * bs : W - 46 * bs, y: port ? H - 62 * bs : H - 60 * bs, s: bs };
+    return Object.assign(G, { r, bk }); }
   function makePath() { const v = NM.v, P = []; let x = nmRand(.12, .25), y = nmRand(.25, .75), a = nmRand(-.6, .6), w = 0, tg = [nmRand(.55, .88), nmRand(.15, .85)];
     for (let i = 0; i < v.len; i++) { if (i % 28 === 27 || Math.hypot(tg[0] - x, tg[1] - y) < .12) tg = [nmRand(.1, .9), nmRand(.1, .9)];
       w = clamp(w + nmRand(-.45, .45) * v.turn, -.5 * v.turn, .5 * v.turn); let d = Math.atan2(tg[1] - y, tg[0] - x) - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
@@ -16306,6 +16310,8 @@ wgAdd('home_yarn', (() => {
       x = clamp(x + Math.cos(a) * .016, .03, .97); y = clamp(y + Math.sin(a) * .016, .03, .97); P.push([x, y]); }
     return P; }
   function newStrand() { s.P = makePath(); s.pi = 0; s.hold = false; s.key = ''; s.col = COLS[s.done % COLS.length];
+    const fr = NM.v.name === 'Loose Knot' ? [.5] : [.35, .72], L = s.P.length;
+    s.knots = fr.map(f => ({ idx: Math.round(L * f), taps: 0, loose: false, shake: 0 }));
     s.cats = Array.from({ length: NM.v.cats }, (_, i) => ({ ca: -90 - i * 60, wait: .3 + i * 2.5, spd: NM.v.cat * (i ? .85 : 1), pounce: 0 })); }
   function off(G) { return NM.v.roll ? { x: Math.sin(s.t * .7) * G.r.w * .06, y: Math.cos(s.t * .55) * G.r.h * .05 } : { x: 0, y: 0 }; }
   function pts(G) { const o = off(G), key = G.W + 'x' + G.H + ':' + Math.round(o.x * 2) + ':' + Math.round(o.y * 2);
@@ -16315,61 +16321,166 @@ wgAdd('home_yarn', (() => {
   const ptAt = (P, f) => { const i = Math.floor(f), j = Math.min(P.length - 1, i + 1); return { x: wkL(P[i].x, P[j].x, f - i), y: wkL(P[i].y, P[j].y, f - i) }; };
   function ptAtArc(P, a) { if (a <= 0) { const dx = P[1].x - P[0].x, dy = P[1].y - P[0].y, l = Math.hypot(dx, dy) || 1; return { x: P[0].x + dx / l * a, y: P[0].y + dy / l * a, dir: dx >= 0 ? 1 : -1 }; } const i = Math.min(P.length - 2, idxAtArc(a)), f = clamp((a - s.A[i]) / Math.max(.01, s.A[i + 1] - s.A[i]), 0, 1); return { x: wkL(P[i].x, P[i + 1].x, f), y: wkL(P[i].y, P[i + 1].y, f), dir: P[i + 1].x >= P[i].x ? 1 : -1 }; }
   function idxAtArc(a) { let i = 0; while (i < s.A.length - 1 && s.A[i + 1] < a) i++; return Math.max(0, i); }
-  function yarnBall(c, x, y, r, col) { wkBlob(c, x, y, r, r, col); c.strokeStyle = wkShade(col, -.3); c.lineWidth = Math.max(1.2, r * .12); for (let q = 0; q < 3; q++) { c.beginPath(); c.ellipse(x, y, r * .88, r * (.3 + q * .22), q * .9 + .4, 0, Math.PI * 2); c.stroke(); } }
+  /* first still-locked knot ahead of (or under) the ball */
+  function blockKnot() { if (!s.knots) return null; for (const kn of s.knots) if (!kn.loose && kn.idx >= s.pi - .01) return kn; return null; }
+  function knotActive(kn) { return kn && !kn.loose && kn.idx - s.pi < 14; }
+  function fuzz(x, y, col, n, sp) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = sp * (.4 + Math.random() * .8); if (s.fz.length > 40) s.fz.shift(); s.fz.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - sp * .3, a, t: 0, life: .45 + Math.random() * .35, col: i % 3 ? col : wkShade(col, .45), l: 3 + Math.random() * 4 }); } }
+  function yarnBall(c, x, y, r, col, spin) { spin = spin || 0; wkBlob(c, x, y, r, r, col); c.save(); circ(c, x, y, r * .97); c.clip();
+    c.strokeStyle = wkShade(col, -.3); c.lineWidth = Math.max(1.2, r * .12); for (let q = 0; q < 3; q++) { c.beginPath(); c.ellipse(x, y, r * .88, r * (.3 + q * .22), q * .9 + .4 + spin, 0, Math.PI * 2); c.stroke(); }
+    c.strokeStyle = wkShade(col, .35); c.lineWidth = Math.max(1, r * .07); for (let q = 0; q < 2; q++) { c.beginPath(); c.ellipse(x, y, r * .8, r * (.2 + q * .3), -q * 1.1 - .3 - spin * .8, 0, Math.PI * 2); c.stroke(); }
+    c.strokeStyle = wkShade(col, -.15); c.lineWidth = Math.max(1, r * .06); for (let q = 0; q < 4; q++) { const a = spin * 1.3 + q * Math.PI / 2; c.beginPath(); c.moveTo(x + Math.cos(a) * r * .2, y + Math.sin(a) * r * .2); c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); c.stroke(); }
+    c.restore(); c.fillStyle = 'rgba(255,255,255,.5)'; ell(c, x - r * .36, y - r * .42, r * .26, r * .16); c.fill(); }
+  function knotShape(c, x, y, k, col, kn, t) { const dk = wkShade(col, -.45), sh = kn.shake > 0 ? Math.sin(kn.shake * 60) * 3 * k * kn.shake / .3 : 0;
+    c.save(); c.translate(x + sh, y); c.rotate(kn.loose ? .3 : 0); const sc = kn.loose ? 1.15 : 1 - kn.taps * .12; c.scale(sc * 1.25, sc * 1.25);
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    for (const [lw, cc] of [[9 * k, dk], [6 * k, col]]) { c.strokeStyle = cc; c.lineWidth = lw;
+      c.beginPath(); c.ellipse(-7 * k, -1 * k, 8.5 * k, 5 * k, -.35, 0, Math.PI * 2); c.stroke();
+      c.beginPath(); c.moveTo(-13 * k, 4 * k); c.quadraticCurveTo(-17 * k, 9 * k, -12 * k, 11 * k); c.stroke();
+      c.beginPath(); c.ellipse(7 * k, -1 * k, 8.5 * k, 5 * k, .35, 0, Math.PI * 2); c.stroke();
+      c.beginPath(); c.moveTo(13 * k, 4 * k); c.quadraticCurveTo(17 * k, 9 * k, 12 * k, 11 * k); c.stroke();
+      c.beginPath(); c.moveTo(-3 * k, -6 * k); c.quadraticCurveTo(0, 0, -4 * k, 7 * k); c.moveTo(3 * k, -6 * k); c.quadraticCurveTo(0, 0, 4 * k, 7 * k); c.stroke(); }
+    c.fillStyle = wkShade(col, -.2); ell(c, 0, 0, 3.6 * k, 6.5 * k); c.fill(); c.strokeStyle = dk; c.lineWidth = 1.4 * k; c.stroke();
+    c.strokeStyle = wkShade(col, .45); c.lineWidth = 1.4 * k; c.beginPath(); c.moveTo(-11 * k, -3 * k); c.quadraticCurveTo(-7 * k, -5 * k, -3 * k, -3 * k); c.stroke();
+    c.restore(); }
+  function basket(c, bk, t) { const { x, y, s: b } = bk, W2 = 44 * b, H2 = 34 * b;
+    c.save(); c.translate(x, y);
+    c.fillStyle = 'rgba(90,60,40,.18)'; ell(c, 2 * b, H2 * .5 + 3 * b, W2 * 1.1, 6 * b); c.fill();
+    /* back rim + inside */
+    c.fillStyle = '#8a6240'; ell(c, 0, -H2 * .5, W2, 9 * b); c.fill(); c.strokeStyle = '#5e4028'; c.lineWidth = 2 * b; c.stroke();
+    c.fillStyle = '#5a3e28'; ell(c, 0, -H2 * .5, W2 - 5 * b, 6 * b); c.fill();
+    /* balls inside, stacked */
+    const balls = s.basket, n = balls.length; for (let i = 0; i < n; i++) { const bx = (i - (n - 1) / 2) * 17 * b, by = -H2 * .5 - 11 * b - (n > 3 && i % 2 ? 6 * b : 0); yarnBall(c, bx, by, 12 * b, balls[i], i); }
+    /* body */
+    c.fillStyle = '#b98a58'; c.beginPath(); c.moveTo(-W2, -H2 * .5); c.quadraticCurveTo(-W2 + 3 * b, H2 * .45, -W2 * .78, H2 * .5); c.lineTo(W2 * .78, H2 * .5); c.quadraticCurveTo(W2 - 3 * b, H2 * .45, W2, -H2 * .5); c.quadraticCurveTo(0, -H2 * .5 + 12 * b, -W2, -H2 * .5); c.closePath(); c.fill();
+    c.save(); c.clip();
+    c.strokeStyle = 'rgba(110,72,40,.55)'; c.lineWidth = 1.6 * b; for (let yy = -H2 * .5 + 7 * b; yy < H2 * .5; yy += 6 * b) { c.beginPath(); c.moveTo(-W2, yy); c.quadraticCurveTo(0, yy + 7 * b, W2, yy); c.stroke(); }
+    for (let xx = -W2 + 5 * b, q = 0; xx < W2; xx += 7 * b, q++) { c.strokeStyle = q % 2 ? 'rgba(150,104,60,.6)' : 'rgba(222,180,130,.55)'; c.lineWidth = 3 * b; c.beginPath(); c.moveTo(xx + 2 * b, -H2 * .5); c.lineTo(xx - 2 * b, H2 * .5); c.stroke(); }
+    c.fillStyle = 'rgba(70,45,25,.22)'; c.beginPath(); c.moveTo(-W2, -H2 * .5); c.lineTo(-W2 * .3, H2 * .6); c.lineTo(-W2 * 1.1, H2 * .6); c.closePath(); c.fill();
+    c.restore();
+    c.strokeStyle = '#5e4028'; c.lineWidth = 2 * b; c.beginPath(); c.moveTo(-W2, -H2 * .5); c.quadraticCurveTo(-W2 + 3 * b, H2 * .45, -W2 * .78, H2 * .5); c.lineTo(W2 * .78, H2 * .5); c.quadraticCurveTo(W2 - 3 * b, H2 * .45, W2, -H2 * .5); c.stroke();
+    /* front rim */
+    c.strokeStyle = '#caa070'; c.lineWidth = 5 * b; c.beginPath(); c.ellipse(0, -H2 * .5, W2, 9 * b, 0, 0, Math.PI); c.stroke(); c.strokeStyle = '#6e4c30'; c.lineWidth = 1.4 * b; c.beginPath(); c.ellipse(0, -H2 * .5, W2, 9 * b, 0, 0, Math.PI); c.stroke();
+    c.restore(); }
+  function floor(c, W, H) { nmGrad(c, 0, 0, W, H, [[0, '#cdb294'], [1, '#b8997a']]);
+    const ph = Math.max(26, H / 11), pw = ph * 5.2; let row = 0;
+    for (let y = 0; y < H + ph; y += ph, row++) { c.fillStyle = row % 2 ? 'rgba(120,85,55,.05)' : 'rgba(255,240,220,.06)'; c.fillRect(0, y, W, ph);
+      c.strokeStyle = 'rgba(110,78,50,.22)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke();
+      const o = (row % 2) * pw * .5 + (row % 3) * pw * .17; c.strokeStyle = 'rgba(110,78,50,.18)';
+      for (let x = o - pw; x < W + pw; x += pw) { c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + ph); c.stroke();
+        c.strokeStyle = 'rgba(120,85,55,.09)'; c.lineWidth = 1; for (let q = 1; q <= 2; q++) { const gy = y + ph * q / 3; c.beginPath(); c.moveTo(x + 6, gy); c.quadraticCurveTo(x + pw * .5, gy + (q - 1.5) * 3, x + pw - 8, gy); c.stroke(); } c.strokeStyle = 'rgba(110,78,50,.18)'; c.lineWidth = 1.5; } } }
+  function rug(c, W, H) { const cx = W / 2, cy = H * .55, RX = W * .48, RY = H * .4, ring = ['#c79a98', '#e4d6c2', '#a9b59c', '#d8c3b4'];
+    for (let i = 0; i < 12; i++) { const f = 1 - i / 12.5; c.fillStyle = ring[i % 4]; ell(c, cx, cy, RX * f, RY * f); c.fill();
+      c.strokeStyle = 'rgba(110,80,70,.16)'; c.lineWidth = 1.5; c.stroke();
+      c.strokeStyle = 'rgba(255,250,240,.28)'; c.lineWidth = 1.2; c.setLineDash([3, 6]); c.lineDashOffset = i * 3; ell(c, cx, cy, RX * f - 3, RY * f - 3); c.stroke(); c.setLineDash([]); }
+    c.strokeStyle = 'rgba(120,80,70,.3)'; c.lineWidth = 3; ell(c, cx, cy, RX, RY); c.stroke(); }
   const g = {
     cafe: 'home', short: 'Yarn', icon: '🧶', title: 'Yarn Untangle', wname: 'Yarn Untangle', sub: 'Trace the yarn before the kitten pounces', dur: 60, action: '', go: 'Untangle!', vars: VARS,
     ticket: 'Yarn Untangle!', done: 'All wound up!',
     help: 'Put your finger on the yarn ball at the loose end, then trace along the strand through every loop and crossing to wind it all up.',
-    help2: 'A kitten chases your yarn ball! If it catches up it pounces, tangles some yarn back in and costs you 3 seconds.',
-    init() { s = { t: 0, done: 0, catches: 0, slips: 0, next: 0, fin: 0, kit: wgCats('home', 2) }; newStrand(); NM.msg = 'Grab the yarn ball and trace the strand!'; },
-    bg(c, W, H) { nmGrad(c, 0, 0, W, H, [[0, '#f3e1cf'], [1, '#e8cdb2']]); c.strokeStyle = 'rgba(150,100,70,.12)'; c.lineWidth = 2; for (let x = 0; x < W; x += 46) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); }
-      c.fillStyle = '#d98282'; ell(c, W / 2, H * .55, W * .48, H * .4); c.fill(); c.fillStyle = '#e8a3a0'; ell(c, W / 2, H * .55, W * .42, H * .34); c.fill(); c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 3; c.setLineDash([8, 8]); ell(c, W / 2, H * .55, W * .45, H * .37); c.stroke(); c.setLineDash([]); },
+    help2: 'Tight knots snag the ball: tap a knot twice to loosen it! A kitten chases your yarn ball! If it catches up it pounces, tangles some yarn back in and costs you 3 seconds.',
+    init() { s = { t: 0, done: 0, catches: 0, slips: 0, next: 0, fin: 0, spin: 0, fz: [], fly: [], basket: [], woundCols: [], ktaps: 0, kit: wgCats('home', 2) }; newStrand(); NM.msg = 'Grab the yarn ball and trace the strand!'; },
+    bg(c, W, H) { floor(c, W, H); rug(c, W, H); },
     tick(dt) {
-      const v = NM.v; s.t += dt; if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'All wound up!'); return; }
+      const v = NM.v; s.t += dt;
+      for (const f of s.fz) { f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 60 * dt; } s.fz = s.fz.filter(f => f.t < f.life);
+      for (const kn of s.knots || []) kn.shake = Math.max(0, kn.shake - dt);
+      const G = geo(NM.w, NM.h);
+      for (const f of s.fly) { f.t += dt; if (f.t >= f.dur && !f.landed) { f.landed = true; s.basket.push(f.col); Sfx.tone(660, .08, 'triangle', .04, 880); fuzz(G.bk.x, G.bk.y - 20 * G.bk.s, f.col, 5, 50); } } s.fly = s.fly.filter(f => f.t < f.dur);
+      if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'All wound up!'); return; }
       if (s.next > 0) { s.next -= dt; if (s.next <= 0) newStrand(); return; }
-      const G = geo(NM.w, NM.h), P = pts(G), endA = arcAt(s.pi);
+      const P = pts(G), endA = arcAt(s.pi);
       for (const k of s.cats) { k.pounce = Math.max(0, k.pounce - dt); if (k.wait > 0) { k.wait -= dt; continue; }
         k.ca = Math.min(endA, k.ca + dt * k.spd * G.k);
-        if (endA - k.ca < 16 * G.k && endA > 4) { s.catches++; k.pounce = .7; Sfx.bad(); NM.clock = Math.max(.5, NM.clock - 3); const back = idxAtArc(Math.max(0, endA - 110 * G.k)); s.pi = back; s.hold = false;
+        if (endA - k.ca < 16 * G.k && endA > 4) { s.catches++; k.pounce = 1.1; Sfx.bad(); NM.clock = Math.max(.5, NM.clock - 3); const back = idxAtArc(Math.max(0, endA - 110 * G.k)); s.pi = back; s.hold = false;
           k.ca = arcAt(back) - 170 * G.k; k.wait = .9; const p = ptAt(P, back); nmPop(p.x, p.y - 30, 'Pounce! Re-tangled -3s', '#ffb0a0'); NM.msg = 'Grab the yarn ball again!'; }
         else if (endA <= 4 && k.ca > -30 * G.k) { k.ca = -30 * G.k; } }
     },
-    down(x, y) { if (s.next > 0 || s.fin > 0) return; const G = geo(NM.w, NM.h), p = ptAt(pts(G), s.pi); if (Math.hypot(x - p.x, y - p.y) < 44 * G.k) { s.hold = true; Sfx.tone(420, .05, 'triangle', .03, 520); NM.msg = 'Follow the strand!'; } },
+    tapKnot(kn, G) { const P = pts(G), p = P[kn.idx]; kn.taps++; kn.shake = .3; fuzz(p.x, p.y, s.col, 7, 70 * G.k);
+      if (kn.taps >= 2) { kn.loose = true; s.ktaps++; Sfx.tone(520, .06, 'triangle', .05, 760); Sfx.tone(780, .08, 'sine', .04, 980); nmBurst(p.x, p.y, [s.col, '#ffffff'], 8); nmPop(p.x, p.y - 26 * G.k, 'Untied!', '#ffffff'); NM.msg = 'Knot untied! Keep winding!'; }
+      else { Sfx.tone(340, .05, 'square', .035, 300); NM.msg = 'Tap the knot again to loosen it!'; } },
+    down(x, y) { if (s.next > 0 || s.fin > 0) return; const G = geo(NM.w, NM.h), P = pts(G), p = ptAt(P, s.pi), kn = blockKnot();
+      if (knotActive(kn)) { const kp = P[kn.idx], onKnot = Math.hypot(x - kp.x, y - kp.y) < 46 * G.k, onBall = Math.hypot(x - p.x, y - p.y) < 44 * G.k && s.pi >= kn.idx - 1.5;
+        if (onKnot || onBall) { g.tapKnot(kn, G); if (onBall) s.hold = true; return; } }
+      if (Math.hypot(x - p.x, y - p.y) < 44 * G.k) { s.hold = true; Sfx.tone(420, .05, 'triangle', .03, 520); NM.msg = 'Follow the strand!'; } },
     move(x, y) { if (!s.hold || s.next > 0 || s.fin > 0) return; const G = geo(NM.w, NM.h), P = pts(G), a0 = arcAt(s.pi); let best = -1, bd = 1e9;
       for (let j = Math.floor(s.pi); j < P.length && s.A[j] - a0 < 70 * G.k; j++) { const d = Math.hypot(P[j].x - x, P[j].y - y); if (d < bd) { bd = d; best = j; } }
-      if (best >= 0 && bd < 34 * G.k) { if (best > s.pi) { s.pi = best; if (Math.random() < .25) Sfx.tone(300 + s.pi / P.length * 500, .03, 'sine', .015); } }
-      else { const p = ptAt(P, s.pi); if (Math.hypot(x - p.x, y - p.y) > 90 * G.k) { s.hold = false; s.slips++; NM.msg = 'Slipped off the strand! Grab the ball again.'; } }
-      if (s.pi >= P.length - 1) { s.done++; s.hold = false; Sfx.good(); const p = P[P.length - 1]; nmBurst(p.x, p.y, [s.col, '#ffffff'], 10); nmPop(p.x, p.y - 30, 'Wound up!', '#ffffff');
-        if (s.done >= NM.v.n) { s.fin = 1.2; Sfx.mgWin ? Sfx.mgWin() : Sfx.good(); NM.msg = 'All wound up!'; } else { s.next = .9; NM.msg = 'Next strand!'; } } },
+      const kn = blockKnot(); let blocked = false;
+      if (best >= 0 && bd < 34 * G.k) { if (kn && best > kn.idx) { best = kn.idx; blocked = true; }
+        if (best > s.pi) { const dA = arcAt(best) - a0; s.pi = best; s.spin += dA / (14 * G.k); if (Math.random() < .35) fuzz(ptAt(P, s.pi).x, ptAt(P, s.pi).y, s.col, 1, 40 * G.k); if (Math.random() < .25) Sfx.tone(300 + s.pi / P.length * 500, .03, 'sine', .015); }
+        if (blocked && kn && !kn.warned) { kn.warned = true; const kp = P[kn.idx]; nmPop(kp.x, kp.y - 30 * G.k, 'Snagged! Tap the knot!', '#fff2b0'); NM.msg = 'Tight knot! Tap it twice to loosen it.'; } }
+      else { const p = ptAt(P, s.pi); const onK = kn && Math.hypot(x - P[kn.idx].x, y - P[kn.idx].y) < 50 * G.k; if (!onK && Math.hypot(x - p.x, y - p.y) > 90 * G.k) { s.hold = false; s.slips++; NM.msg = 'Slipped off the strand! Grab the ball again.'; } }
+      if (s.pi >= P.length - 1) { const q = P[P.length - 1], col = s.col; s.done++; s.hold = false; s.woundCols.push(col); Sfx.good(); nmBurst(q.x, q.y, [col, '#ffffff'], 10); nmPop(q.x, q.y - 30, 'Wound up!', '#ffffff');
+        s.fly.push({ col, x0: q.x, y0: q.y, t: 0, dur: .7 });
+        if (s.done >= NM.v.n) { s.fin = 1.6; Sfx.mgWin ? Sfx.mgWin() : Sfx.good(); NM.msg = 'All wound up!'; } else { s.next = .9; NM.msg = 'Next strand!'; } } },
     up() { s.hold = false; },
     acc() { const cur = s.next > 0 || s.fin > 0 || !s.A ? 0 : arcAt(s.pi) / s.A[s.A.length - 1]; return clamp((s.done + cur) / NM.v.n - s.catches * .06, 0, 1); },
     hud() { return { right: '🧶 ' + s.done + '/' + NM.v.n }; },
     timeUp() { nmEnd(g.acc(), 'The kittens want to play now'); },
     draw(c, W, H) {
-      const G = geo(W, H), t = s.t, k = G.k; if (s.next > 0 && s.done) { nmText(c, 'Strand ' + s.done + ' wound!', W / 2, H / 2, 22 * k, '#ffffff', 'center', '#8a4a4a'); return; }
+      const G = geo(W, H), t = s.t, k = G.k;
+      const between = s.next > 0 && s.done; void between;
       const P = pts(G), pi = Math.floor(s.pi), col = s.col, dk = wkShade(col, -.45), li = wkShade(col, .4);
-      // knot anchor at the far end
+      c.lineJoin = 'round'; c.lineCap = 'round';
+      if (!between) {
       // remaining strand: drawn in chunks so later loops lie over earlier ones (reads as crossings)
       for (let i = P.length - 1; i > pi; i -= 5) { const j0 = Math.max(pi, i - 6); c.beginPath(); c.moveTo(P[i].x, P[i].y); for (let j = i - 1; j >= j0; j--) c.lineTo(P[j].x, P[j].y); if (j0 === pi) { const q = ptAt(P, s.pi); c.lineTo(q.x, q.y); }
         c.strokeStyle = dk; c.lineWidth = 10 * k; c.stroke(); c.strokeStyle = col; c.lineWidth = 6.5 * k; c.stroke(); c.strokeStyle = li; c.lineWidth = 1.6 * k; c.setLineDash([4 * k, 5 * k]); c.stroke(); c.setLineDash([]); }
-      { const e = P[P.length - 1]; yarnBall(c, e.x, e.y, 11 * k, col); }
+      { const e = P[P.length - 1]; yarnBall(c, e.x, e.y, 11 * k, col, 0); }
       /* the wound-up part stays on the rug as a thin loose thread: it is the exact track the kittens run on */
       if (pi > 0) { c.beginPath(); c.moveTo(P[0].x, P[0].y); for (let j = 1; j <= pi; j++) c.lineTo(P[j].x, P[j].y); { const q0 = ptAt(P, s.pi); c.lineTo(q0.x, q0.y); }
-        c.lineJoin = 'round'; c.lineCap = 'round'; c.strokeStyle = dk; c.globalAlpha = .55; c.lineWidth = 5 * k; c.stroke(); c.strokeStyle = col; c.lineWidth = 2.6 * k; c.stroke(); c.globalAlpha = 1; }
+        c.strokeStyle = dk; c.globalAlpha = .55; c.lineWidth = 5 * k; c.stroke(); c.strokeStyle = col; c.lineWidth = 2.6 * k; c.stroke(); c.globalAlpha = 1; }
       // kittens
-      for (const kt of s.cats) { const p = ptAtArc(P, kt.ca), pa = ptAtArc(P, kt.ca - 14 * k), pb = ptAtArc(P, kt.ca + 14 * k); if (Math.abs(pb.x - pa.x) > 1.5 * k) kt.fd = pb.x >= pa.x ? 1 : -1; p.dir = kt.fd || p.dir; const near = arcAt(s.pi) - kt.ca < 70 * k, hop = kt.pounce > 0 ? Math.sin(kt.pounce / .7 * Math.PI) * 30 * k : (kt.wait > 0 ? 0 : Math.abs(Math.sin(t * 12)) * 5 * k);
-        c.save(); c.translate(p.x, p.y + 3 * k - hop); c.scale(p.dir, 1); drawCat(c, 0, 0, .36 * k, s.kit[s.cats.indexOf(kt)] || s.kit[0], { t, mood: kt.pounce > 0 ? 'happy' : near ? 'nervous' : 'normal', pawUp: kt.pounce > 0 || near ? 1 : 0, tailAmp: 1.2 }); c.restore(); }
-      // yarn ball at the loose end (grows as you wind)
-      const q = ptAt(P, s.pi), br = (9 + 12 * s.pi / P.length) * k; yarnBall(c, q.x, q.y, br, col);
+      for (const kt of s.cats) { const p = ptAtArc(P, kt.ca), pa = ptAtArc(P, kt.ca - 14 * k), pb = ptAtArc(P, kt.ca + 14 * k); if (Math.abs(pb.x - pa.x) > 1.5 * k) kt.fd = pb.x >= pa.x ? 1 : -1; p.dir = kt.fd || p.dir;
+        const gap = arcAt(s.pi) - kt.ca, near = gap < 70 * k && kt.wait <= 0, caught = kt.pounce > 0, moving = kt.wait <= 0 && !caught;
+        const stride = moving ? Math.abs(Math.sin(t * 12)) * 5 * k : 0, crouch = near && !caught ? 1 : 0, hop = caught ? Math.sin(Math.min(1, (1.1 - kt.pounce) / .7) * Math.PI) * 26 * k : stride;
+        c.save(); c.translate(p.x, p.y + 3 * k - hop); c.scale(p.dir, 1);
+        if (crouch) { c.translate(0, 3 * k); c.scale(1.08, .86 + Math.sin(t * 16) * .03); }
+        drawCat(c, 0, 0, .36 * k, s.kit[s.cats.indexOf(kt)] || s.kit[0], { t, mood: caught ? 'happy' : near ? 'nervous' : 'normal', pawUp: 0, tailAmp: near ? 1.8 : 1.2 });
+        if (near || caught) { /* animated paw-swat lunge */
+          const sw = caught ? 1 : .5 + .5 * Math.sin(t * 14), px = 16 * k + sw * 16 * k, py = -22 * k - sw * 6 * k;
+          c.strokeStyle = '#5a3a2a'; c.lineWidth = 9 * k; c.lineCap = 'round'; c.beginPath(); c.moveTo(8 * k, -14 * k); c.quadraticCurveTo(16 * k, -16 * k - sw * 6 * k, px, py); c.stroke();
+          const kit = s.kit[s.cats.indexOf(kt)] || s.kit[0]; c.strokeStyle = (kit && kit.color) || '#e8a860'; c.lineWidth = 6.5 * k; c.stroke();
+          c.fillStyle = (kit && kit.color) || '#e8a860'; circ(c, px, py, 5 * k); c.fill(); c.strokeStyle = '#5a3a2a'; c.lineWidth = 1.4 * k; c.stroke(); }
+        if (crouch) { const bl = .6 + .4 * Math.sin(t * 10); nmText(c, '!', 4 * k, -58 * k, 20 * k * bl + 4 * k, '#ff5a4a', 'center', '#ffffff'); }
+        if (caught) { /* tangled in yarn */
+          c.lineWidth = 3 * k; for (let q = 0; q < 4; q++) { c.strokeStyle = q % 2 ? wkShade(col, .3) : col; c.beginPath(); c.ellipse(0, -20 * k, (26 - q * 2) * k, (9 + q * 3) * k, q * .7 + Math.sin(t * 6 + q) * .15, 0, Math.PI * 2); c.stroke(); }
+          c.strokeStyle = col; c.lineWidth = 3.5 * k; c.beginPath(); c.moveTo(20 * k, -14 * k); c.quadraticCurveTo(34 * k, -4 * k + Math.sin(t * 9) * 4 * k, 30 * k, 6 * k); c.stroke();
+          yarnBall(c, 30 * k, 8 * k, 7 * k, col, t * 3);
+          c.strokeStyle = '#fff4b0'; c.lineWidth = 1.8 * k; for (let q = 0; q < 3; q++) { const a = t * 3 + q * 2.1, sx = Math.cos(a) * 34 * k, sy = -30 * k + Math.sin(a) * 14 * k; c.beginPath(); c.arc(sx, sy, 4 * k, 0, 4.6); c.stroke(); }
+          for (const [sx, sy] of [[-30, -44], [26, -50]]) { c.fillStyle = '#fff8c8'; c.beginPath(); for (let q = 0; q < 8; q++) { const a = q * Math.PI / 4 + t * 2, rr = q % 2 ? 2 * k : 5.5 * k; c.lineTo(sx * k + Math.cos(a) * rr, sy * k + Math.sin(a) * rr); } c.closePath(); c.fill(); } }
+        c.restore(); }
+      // yarn ball at the loose end (grows and spins as you wind)
+      const q = ptAt(P, s.pi), br = (9 + 12 * s.pi / P.length) * k; yarnBall(c, q.x, q.y, br, col, s.spin);
+      const tailA = s.spin * .0; c.strokeStyle = col; c.lineWidth = 2.4 * k; c.beginPath(); c.moveTo(q.x + Math.cos(s.spin) * br * .8, q.y + Math.sin(s.spin) * br * .8); c.quadraticCurveTo(q.x + br * 1.3, q.y + br * 1.1 + Math.sin(t * 7) * 2 * k, q.x + br * 1.6, q.y + br * .6); c.stroke();
       if (!s.hold) { c.strokeStyle = '#ffffff'; c.lineWidth = 3; c.setLineDash([6, 6]); c.lineDashOffset = -t * 20; circ(c, q.x, q.y, br + 10 * k + Math.sin(t * 6) * 3); c.stroke(); c.setLineDash([]); nmText(c, '👆', q.x + br + 12 * k, q.y + br + 8 * k, 18 * k, '#000', 'center'); }
+      // tight knots
+      const bk0 = blockKnot();
+      for (const kn of s.knots) { if (kn.loose && kn.idx < s.pi - 2) continue; const kp = P[kn.idx], act = kn === bk0 && knotActive(kn);
+        if (kn.loose) { c.globalAlpha = .8; knotShape(c, kp.x, kp.y, k * .8, col, kn, t); c.globalAlpha = 1; continue; }
+        knotShape(c, kp.x, kp.y, k, col, kn, t);
+        if (act) { const pu = Math.sin(t * 8) * 2 * k; c.strokeStyle = '#fff6d8'; c.lineWidth = 3 * k; c.setLineDash([6 * k, 5 * k]); c.lineDashOffset = -t * 24; circ(c, kp.x, kp.y, 20 * k + pu); c.stroke(); c.setLineDash([]);
+          c.strokeStyle = 'rgba(90,50,40,.7)'; c.lineWidth = 1.2 * k; circ(c, kp.x, kp.y, 22 * k + pu); c.stroke();
+          nmText(c, kn.taps ? 'TAP AGAIN!' : 'TAP!', kp.x, kp.y - 32 * k - pu, 14 * k, '#fff8dc', 'center', '#7a3a30'); } }
+      }
+      // fuzz fibers
+      for (const f of s.fz) { c.globalAlpha = 1 - f.t / f.life; c.strokeStyle = f.col; c.lineWidth = 1.4 * k; c.beginPath(); c.moveTo(f.x, f.y); c.quadraticCurveTo(f.x + Math.cos(f.a + f.t * 6) * f.l * k, f.y + Math.sin(f.a) * f.l * k, f.x + Math.cos(f.a) * f.l * 1.6 * k, f.y + f.l * k); c.stroke(); } c.globalAlpha = 1;
+      // wicker basket + flying finished balls
+      basket(c, G.bk, t);
+      for (const f of s.fly) { const u = clamp(f.t / f.dur, 0, 1), tx = G.bk.x, ty = G.bk.y - 24 * G.bk.s, e = u * u * (3 - 2 * u);
+        const x = wkL(f.x0, tx, e), y = wkL(f.y0, ty, e) - Math.sin(u * Math.PI) * 70 * k, pop = 1 + Math.sin(u * Math.PI) * .25; yarnBall(c, x, y, 15 * k * pop, f.col, u * 9); }
+      if (between) nmText(c, 'Strand ' + s.done + ' wound!', W / 2, G.r.y + 26 * k, 22 * k, '#ffffff', 'center', '#8a4a4a');
     },
     plan(win) {
       if (!s || s.fin > 0 || s.next > 0 || !s.P) return wkF(.1); if (!win) return wkF(60);
-      const G = geo(NM.w, NM.h), P = pts(G), a0 = arcAt(s.pi), out = []; const q = ptAt(P, s.pi); out.push([q.x, q.y]);
-      for (let j = Math.floor(s.pi) + 1; j < P.length && s.A[j] - a0 < 320 * G.k; j++) out.push([P[j].x, P[j].y]);
+      const G = geo(NM.w, NM.h), P = pts(G), a0 = arcAt(s.pi), out = [], kn = blockKnot();
+      if (knotActive(kn) && s.pi >= kn.idx - 1.5) { const kp = P[kn.idx]; return { type: 'tap', x: kp.x, y: kp.y }; }
+      const lim = kn ? kn.idx : P.length - 1;
+      const q = ptAt(P, s.pi); out.push([q.x, q.y]);
+      for (let j = Math.floor(s.pi) + 1; j <= lim && s.A[j] - a0 < 320 * G.k; j++) out.push([P[j].x, P[j].y]);
+      if (kn && out.length < 2) out.push([P[kn.idx].x, P[kn.idx].y]);
       return { type: 'drag', pts: out, stepMs: 14 };
     },
-    state() { return { done: s.done, catches: s.catches, slips: s.slips, pi: Math.round(s.pi), n: s.P ? s.P.length : 0, ca: s.cats ? Math.round(s.cats[0].ca) : 0 }; }
+    state() { return { done: s.done, catches: s.catches, slips: s.slips, pi: Math.round(s.pi), n: s.P ? s.P.length : 0, ca: s.cats ? Math.round(s.cats[0].ca) : 0, knots: (s.knots || []).map(k => k.idx + (k.loose ? 'u' : ':' + k.taps)), basket: s.basket.length, fly: s.fly.length, spin: +s.spin.toFixed(2) }; }
   };
   return g;
 })());
