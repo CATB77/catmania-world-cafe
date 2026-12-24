@@ -23183,12 +23183,17 @@ wgAdd('neon_rhythm', (() => {
 /* ---------- Neon · Rooftop Hoverboard (replaces Drone Delivery as neon_drone) ---------- */
 wgAdd('neon_drone', (() => {
   const VARS = [
-    { name: 'Sunset Skyline', d: 0, desc: 'Carve across twilight rooftops on your hoverboard! Jump AC vents & gaps, duck under neon signs, and grab energy cells!', dist: 3400, spd: 320, gapRate: .22, rate: 1.35, dusk: 1 },
-    { name: 'Midtown Rush', d: 0, desc: 'Faster hoverboard run across downtown roofs with wider rooftop gaps and low hanging signs!', dist: 4200, spd: 370, gapRate: .28, rate: 1.15, dusk: 0 },
-    { name: 'Ramen District', d: 1, desc: 'Zoom past glowing noodle billboards! Chain double-jumps and hover-slides for big battery combos!', dist: 4800, spd: 405, gapRate: .30, rate: 1.0, dusk: 0 },
-    { name: 'Midnight Express', d: 1, desc: 'High-speed midnight cyber-sprint with patrol drones swooping low and quick jump-duck combos!', dist: 5400, spd: 440, gapRate: .32, rate: .88, dusk: 0, drone: 1 },
-    { name: 'Hyperboard Cup', d: 2, desc: 'Full-throttle skyline race! Beat the rival hover-cat across tricky gaps and dense rooftop hazards!', dist: 6200, spd: 480, gapRate: .34, rate: .78, dusk: 0, drone: 1, rival: 1 }
+    { name: 'Sunset Skyline', d: 0, desc: 'Long twilight hover-run: rooftop sprints, open skyway traffic with flying cars & neon signs, and upward rooftop-to-rooftop climbs!', dist: 10200, spd: 320, gapRate: .22, rate: 1.35, dusk: 1 },
+    { name: 'Midtown Rush', d: 0, desc: 'Faster 3× skyline cruise over downtown: wider rooftop gaps, busier skyway hover-traffic and taller climbs!', dist: 12600, spd: 370, gapRate: .28, rate: 1.15, dusk: 0 },
+    { name: 'Ramen District', d: 1, desc: 'Zoom past glowing noodle billboards! Chain air-boosts and hover-dives for big battery combos across skyways and climbs!', dist: 14400, spd: 405, gapRate: .30, rate: 1.0, dusk: 0 },
+    { name: 'Midnight Express', d: 1, desc: 'High-speed midnight cyber-sprint with patrol drones, flying coupes and quick boost-duck combos!', dist: 16200, spd: 440, gapRate: .32, rate: .88, dusk: 0, drone: 1 },
+    { name: 'Hyperboard Cup', d: 2, desc: 'Full-throttle 3× skyline race! Beat the rival hover-cat across skyway traffic, rooftop climbs and dense hazards!', dist: 18600, spd: 480, gapRate: .34, rate: .78, dusk: 0, drone: 1, rival: 1 }
   ];
+  const HOVER = 14, AIR = 3, DROP = 46, CAR_TOP = 36, SIGN_BOT = 32, DUCK_TOP = 20, STAND_TOP = 46;
+  const SEC_LABEL = { roof: 'ROOFTOPS', skyway: 'SKYWAY', climb: 'ASCENT' };
+  const SEC_CALL = { roof: '🛹 ROOFTOP SPRINT!', skyway: '✈ SKYWAY TRAFFIC!', climb: '⬆ ROOFTOP CLIMB!' };
+  const SEC_COL = { roof: '#52d6e8', skyway: '#ff6eb8', climb: '#ffd84a' };
+  const STEP = 62;
   let s = null;
   function geo(W, H) {
     const G = wkGeo(W, H), port = W / H < 1.15, k = port ? clamp(W / 380, .82, 1.3) : clamp(H / 360, .75, 1.15);
@@ -23202,78 +23207,146 @@ wgAdd('neon_drone', (() => {
     return Object.assign(G, { port, k, roofY, catX, by, duckBtn, jumpBtn });
   }
   function pop(x, y, txt, col) { s.pops.push({ x, y, txt, col, t: 0 }); }
+  const airNow = () => !s.surf || s.alt > s.hoverBase + 9;
   function doJump() {
     if (!s || NM.phase !== 'play' || s.fin > 0) return;
-    if (s.jumps < 2) {
-      s.vy = s.jumps === 0 ? -560 : -470;
-      s.jumps++;
-      s.duck = 0;
-      Sfx.tone(s.jumps === 1 ? 440 : 620, .09, 'triangle', .04, s.jumps === 1 ? 720 : 940);
-      for (let i = 0; i < 7; i++) s.sparks.push({ x: s.catX - 8 + nmRand(-8, 8), y: s.y + 8, vx: nmRand(-110, -30), vy: nmRand(20, 95), col: s.jumps === 1 ? '#4fe4f4' : '#ff6eb8', t: 0 });
+    if (!airNow()) s.jumps = 0;
+    if (s.jumps < AIR) {
+      s.vy = s.jumps === 0 ? 580 : 470;
+      s.jumps++; s.air = 1; s.duck = 0;
+      Sfx.tone(s.jumps === 1 ? 440 : 540 + s.jumps * 80, .09, 'triangle', .04, s.jumps === 1 ? 740 : 980);
+      for (let i = 0; i < 8; i++) s.sparks.push({ x: s.catX - 8 + nmRand(-10, 10), y: s.alt - 6, vx: nmRand(-120, -30), vy: nmRand(-95, -20), col: ['#4fe4f4', '#ff6eb8', '#ffd84a'][s.jumps - 1], t: 0, w: 1 });
     }
   }
   function doDuck(on) {
     if (!s || NM.phase !== 'play' || s.fin > 0) return;
-    if (on) { s.duck = .58; if (s.y < 0) s.vy = Math.max(s.vy, 380); Sfx.tone(240, .06, 'sine', .03, 170); }
+    if (on) { s.duck = .6; if (s.vy > -120) s.vy = Math.min(s.vy, -120) - 260; Sfx.tone(240, .06, 'sine', .03, 170); }
     else s.duck = 0;
   }
+  /* ---------- track ---------- */
   function buildTrack() {
-    const v = NM.v;
-    s.roofs = []; s.obs = []; s.cells = [];
-    let x = -120;
-    // Opening safe roof
-    s.roofs.push({ x0: x, x1: 660, col: '#3e3658', trim: '#52d6e8' });
-    x = 660;
+    const v = NM.v, D = v.dist;
+    s.roofs = []; s.obs = []; s.cells = []; s.pads = []; s.secs = []; s.skies = [];
     const cols = ['#3e3658', '#463860', '#383d5e', '#4c395c'];
     const trims = ['#52d6e8', '#ff6eb8', '#ffd84a', '#9a7cff'];
-    let idx = 0;
-    while (x < v.dist + 500) {
-      const hasGap = Math.random() < v.gapRate && x < v.dist - 220;
-      if (hasGap) x += Math.round(nmRand(95, 145));
-      const len = Math.round(nmRand(360, 620));
-      const x0 = x, x1 = x + len;
-      s.roofs.push({ x0, x1, col: cols[idx % cols.length], trim: trims[idx % trims.length] });
-      // Spawn obstacles & energy cell arcs along this rooftop
-      let ox = x0 + 135;
-      while (ox < x1 - 120) {
-        const r = Math.random();
-        if (r < .36) {
-          // Jumpable AC vent / holo barrier
-          s.obs.push({ x: ox, kind: Math.random() < .5 ? 'vent' : 'barrier', duck: 0, hit: 0, ok: 0 });
-          // Arc of 3 glowing cells above the jump
-          for (let j = -1; j <= 1; j++) s.cells.push({ x: ox + j * 34, y: -76 - (j === 0 ? 18 : 0), got: 0 });
-        } else if (r < .72) {
-          // Overhead neon sign or patrol drone to duck under!
-          const kind = v.drone && Math.random() < .45 ? 'drone' : 'sign';
-          s.obs.push({ x: ox, kind, duck: 1, hit: 0, ok: 0, txt: ['RAMEN', 'NEKO', 'BOBA', 'CYBER'][idx % 4], col: trims[(idx + 1) % trims.length] });
-          s.cells.push({ x: ox, y: -20, got: 0 });
-        } else {
-          // Pure speed battery line
-          for (let j = 0; j < 3; j++) s.cells.push({ x: ox + j * 36, y: -26, got: 0 });
+    let idx = 0, ci = 0;
+    const roofAt = (x0, x1, h, extra) => { const r = Object.assign({ x0, x1, h, col: cols[idx % cols.length], trim: trims[idx % trims.length] }, extra || {}); idx++; s.roofs.push(r); return r; };
+    // opening safe roof
+    roofAt(-400, 660, 0);
+    const fr = [.15, .18, .17, .17, .16, .17], types = ['roof', 'skyway', 'climb', 'skyway', 'climb', 'final'];
+    let x = 660, hCur = 0;
+    for (let i = 0; i < 6; i++) {
+      const x0 = x, x1 = i === 5 ? D + 900 : Math.round(660 + (D - 660) * fr.slice(0, i + 1).reduce((a, b) => a + b, 0));
+      const type = types[i];
+      s.secs.push({ x0, x1, type, label: SEC_LABEL[type] || 'FINISH' });
+      if (type === 'roof' || type === 'final') {
+        let rx = x0;
+        while (rx < x1) {
+          if (rx > x0 && Math.random() < v.gapRate) rx += Math.round(nmRand(95, 145));
+          const len = Math.round(nmRand(360, 620)), r = roofAt(rx, Math.min(rx + len, x1 + 400), 0);
+          let ox = r.x0 + (rx === x0 ? 150 : 120);
+          while (ox < r.x1 - 120) {
+            const q = Math.random();
+            if (q < .34) {
+              const kind = ['vent', 'barrier', 'dish'][Math.floor(Math.random() * 3)];
+              s.obs.push({ x: ox, kind, duck: 0, hit: 0, ok: 0, h: 0 });
+              for (let j = -1; j <= 1; j++) s.cells.push({ x: ox + j * 34, y: 78 + (j === 0 ? 18 : 0) + HOVER, got: 0 });
+            } else if (q < .70) {
+              const kind = v.drone && Math.random() < .45 ? 'drone' : 'sign';
+              s.obs.push({ x: ox, kind, duck: 1, hit: 0, ok: 0, h: 0, txt: ['RAMEN', 'NEKO', 'BOBA', 'CYBER', '寿司'][ci++ % 5], col: trims[(idx + 1) % trims.length] });
+              s.cells.push({ x: ox, y: 18 + HOVER, got: 0 });
+            } else for (let j = 0; j < 3; j++) s.cells.push({ x: ox + j * 36, y: 26 + HOVER, got: 0 });
+            ox += Math.round(nmRand(210, 290) * v.rate);
+          }
+          rx = r.x1;
         }
-        ox += Math.round(nmRand(210, 290) * v.rate);
+        hCur = 0;
+      } else if (type === 'skyway') {
+        // launch ramp off the last rooftop, then open-air cruise
+        const hStart = hCur, ramp = 260;
+        roofAt(x0, x0 + ramp, hStart, { ramp: 1 });
+        const ax0 = x0 + ramp, glideEnd = ax0 + (hStart > 0 ? 700 : 200);
+        s.skies.push({ x0: ax0, x1: x1, hStart, glideEnd });
+        let ox = ax0 + 330, n = 0;
+        while (ox < x1 - 260) {
+          const alt = skyAlt(ox, { x0: ax0, hStart, glideEnd });
+          const duck = n % 2 === 1;
+          if (duck) {
+            const kind = v.drone && Math.random() < .3 ? 'drone' : (n % 4 === 3 ? 'gantry' : 'hsign');
+            s.obs.push({ x: ox, kind, duck: 1, hit: 0, ok: 0, sky: 1, alt, txt: ['NEKO CAFÉ', 'RAMEN', 'BOBA', 'HOVER', '猫カフェ'][ci++ % 5], col: trims[ci % trims.length] });
+            s.cells.push({ x: ox, y: alt + HOVER - 26, got: 0 });
+          } else {
+            s.obs.push({ x: ox, kind: 'car', duck: 0, hit: 0, ok: 0, sky: 1, alt, col: ['#d8a24a', '#5aa8b8', '#c86a8a', '#8a86c8'][n % 4], taxi: n % 3 === 0 });
+            for (let j = -1; j <= 1; j++) s.cells.push({ x: ox + j * 36, y: alt + 80 + (j === 0 ? 16 : 0) + HOVER, got: 0 });
+          }
+          n++;
+          ox += Math.round(nmRand(230, 300) * v.rate);
+        }
+        hCur = 0;
+      } else if (type === 'climb') {
+        // stepped rising rooftops with gaps, boost pads and energy arcs
+        let rx = x0, h = 0, step = 0;
+        const steps = [];
+        while (rx < x1 - 520) {
+          const len = Math.round(nmRand(300, 420));
+          const r = roofAt(rx, rx + len, h, { climb: 1, step });
+          steps.push(r);
+          // boost pad near the lip
+          s.pads.push({ x: r.x1 - 62, h, used: 0 });
+          if (step > 0 && len > 340 && Math.random() < .5) {
+            const q = Math.random();
+            if (q < .5) s.obs.push({ x: r.x0 + len * .45, kind: 'vent', duck: 0, hit: 0, ok: 0, h });
+            else s.obs.push({ x: r.x0 + len * .45, kind: 'sign', duck: 1, hit: 0, ok: 0, h, txt: ['NEKO', 'RAMEN', 'BOBA'][step % 3], col: trims[step % trims.length] });
+          }
+          const gap = Math.round(nmRand(100, 140));
+          const nh = h + STEP;
+          // energy arc across the gap
+          for (let j = 0; j <= 2; j++) { const f = (j + 1) / 4; s.cells.push({ x: r.x1 + gap * f, y: h + HOVER + 30 + (nh - h) * f + Math.sin(f * Math.PI) * 40, got: 0 }); }
+          rx = r.x1 + gap; h = nh; step++;
+        }
+        // top platform then glide-off into open sky
+        const top = roofAt(rx, Math.min(rx + 380, x1 - 120), h, { climb: 1, step });
+        for (let j = 0; j < 3; j++) s.cells.push({ x: top.x0 + 90 + j * 40, y: h + HOVER + 26, got: 0 });
+        hCur = h;
+        x = x1; continue;
       }
-      x = x1; idx++;
+      x = x1;
     }
+    // finish platform
+    const last = s.roofs[s.roofs.length - 1];
+    if (!last || last.x1 < D + 600) roofAt(D - 260, D + 900, 0);
   }
-  function onRoof(wx) {
-    for (const r of s.roofs) if (wx >= r.x0 - 10 && wx <= r.x1 + 10) return r;
+  function skyAlt(wx, k) {
+    if (!k) k = s.skies.find(q => wx >= q.x0 - 270 && wx <= q.x1 + 10);
+    if (!k) return 0;
+    if (wx <= k.x0) return k.hStart;
+    return k.hStart * (1 - clamp((wx - k.x0) / Math.max(1, k.glideEnd - k.x0), 0, 1));
+  }
+  function roofUnder(wx) { for (const r of s.roofs) if (wx >= r.x0 - 6 && wx <= r.x1 + 6) return r; return null; }
+  function support(wx) {
+    const r = roofUnder(wx);
+    if (r) return { base: r.h, roof: r };
+    const k = s.skies.find(q => wx >= q.x0 - 4 && wx <= q.x1);
+    if (k) return { base: skyAlt(wx, k), sky: 1 };
     return null;
   }
+  function secAt(wx) { for (const q of s.secs) if (wx >= q.x0 && wx < q.x1) return q; return s.secs[s.secs.length - 1]; }
   const g = {
     cafe: 'neon', short: 'Hover', icon: '🛹', title: 'Rooftop Hoverboard', wname: 'Rooftop Hoverboard',
-    sub: 'Jump gaps & vents, duck neon signs on your hoverboard', dur: 75, action: '', go: 'Drop in!', vars: VARS,
+    sub: 'Always flying! Rooftop sprints, skyway traffic & upward rooftop climbs', dur: 195, action: '', go: 'Lift off!', vars: VARS,
     ticket: 'Rooftop Hoverboard!', done: 'Skyline Legend!',
-    help: 'Ride your neon hoverboard across the rooftops! Tap JUMP (or swipe up / Space) to leap over AC vents and rooftop gaps — tap again in mid-air for a double-jump boost! Hold/tap DUCK (or swipe down) to slide under low neon signs and drones.',
-    help2: 'Collect glowing energy cells for bonus points. Three bonks or falls end the run!',
+    help: 'Your hoverboard is always flying! Tap JUMP (or swipe up / Space) to boost upward — up to 3 air-boosts — and hold JUMP to hover-glide. Hold/tap DUCK (or swipe down) to dive and tuck under neon signs. Jump flying cars in the skyway, and boost upward from rooftop to rooftop on the climbs!',
+    help2: 'The course is 3× longer: Rooftops → Skyway → Ascent → Skyway → Ascent → Finish. Collect glowing energy cells and ride the glowing boost pads. Three bonks or falls end the run!',
     init() {
       s = {
-        t: 0, wx: 0, y: 0, vy: 0, jumps: 0, duck: 0, inv: 0, score: 0, cellsGot: 0, dodged: 0,
+        t: 0, wx: 0, alt: HOVER, vy: 0, jumps: 0, air: 0, duck: 0, inv: 0, score: 0, cellsGot: 0, dodged: 0,
         combo: 0, fin: 0, cat: wgCats('neon', 1)[0], rivalCat: wgCats('neon', 2)[1] || randomCat(),
-        rivalX: 110, sparks: [], pops: [], sw: null, catX: 160
+        rivalX: 110, sparks: [], pops: [], sw: null, catX: 160, cam: 0, surf: 1, hoverBase: 0, sec: null, call: null,
+        holdJump: false, holdDuck: false, trail: [], glide: 0
       };
       buildTrack();
-      NM.msg = 'Jump vents & gaps · Duck under neon signs!';
+      s.sec = secAt(0);
+      NM.msg = 'Always flying! Boost over cars · Dive under signs · Climb rooftops!';
     },
     tick(dt) {
       const v = NM.v, G = geo(NM.w, NM.h);
@@ -23282,128 +23355,267 @@ wgAdd('neon_drone', (() => {
       if (s.inv > 0) s.inv = Math.max(0, s.inv - dt);
       if (s.holdDuck) s.duck = Math.max(s.duck, .18); else if (s.duck > 0) s.duck = Math.max(0, s.duck - dt);
       for (const p of s.sparks) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; }
-      s.sparks = s.sparks.filter(p => p.t < .42);
+      s.sparks = s.sparks.filter(p => p.t < .45);
       for (const p of s.pops) { p.t += dt; p.y -= 28 * dt; }
       s.pops = s.pops.filter(p => p.t < .95);
+      if (s.call) { s.call.t += dt; if (s.call.t > 1.8) s.call = null; }
       if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'Skyline Legend!'); return; }
-
-      // Hoverboard trail sparks
-      if (Math.random() < .65) {
-        s.sparks.push({ x: G.catX - 18 * G.k, y: G.roofY + s.y * G.k - 2, vx: -130 - Math.random() * 60, vy: nmRand(-15, 25), col: s.duck > 0 ? '#ffd84a' : '#4fe4f4', t: 0 });
-      }
 
       const spd = v.spd * (s.inv > 0 ? .82 : 1);
       s.wx += spd * dt;
       if (v.rival) s.rivalX += v.spd * .98 * dt;
 
-      // Vertical physics
-      const overRoof = !!onRoof(s.wx);
-      s.vy += 1550 * dt;
-      s.y += s.vy * dt;
-      if (overRoof && s.y >= 0 && s.vy >= 0) {
-        s.y = 0; s.vy = 0; s.jumps = 0;
+      const sec = secAt(s.wx);
+      if (sec !== s.sec) { s.sec = sec; s.call = { txt: SEC_CALL[sec.type] || '🏁 FINAL SPRINT!', t: 0 }; Sfx.tone(520, .12, 'triangle', .035, 880); }
+
+      // Vertical physics: magnetic hover keeps the board flying above every surface
+      const sup = support(s.wx);
+      s.surf = sup;
+      const base = sup ? sup.base : s.hoverBase;
+      if (sup) s.hoverBase = sup.base;
+      let target = base + HOVER;
+      const diving = s.duck > 0;
+      if (sup && diving) target -= sup.sky ? DROP : 5;
+      let grav = 1500;
+      if (s.holdJump && s.vy < 60 && s.air) { grav = 620; s.glide = 1; } else s.glide = 0;
+      if (s.air) {
+        s.vy -= grav * dt;
+        if (diving && sup && sup.sky) s.vy -= 900 * dt;
+        s.alt += s.vy * dt;
+        if (sup && s.vy <= 0 && s.alt <= target) { s.alt = target; s.vy = 0; s.air = 0; s.jumps = 0; }
+        else if (sup && diving && sup.sky && s.alt <= target) { s.alt = target; s.vy = Math.max(s.vy, 0); }
       }
-      // Fell into rooftop gap!
-      if (!overRoof && s.y > 115) {
-        s.y = -50; s.vy = -260; s.jumps = 1; s.combo = 0; s.inv = 1.3;
-        // Nudge forward to next roof if needed
+      if (sup && !s.air) {
+        // locked to the magnetic cushion, gently following the hover height (with bob)
+        const bob = Math.sin(s.t * 8) * 2.2;
+        const want = target + bob;
+        s.alt += (want - s.alt) * Math.min(1, dt * 12);
+        s.vy = 0;
+        if (diving && sup.sky && s.alt > target + 1) { /* settle */ }
+      }
+      if (!sup) s.air = 1;
+      // safety floor just above any surface
+      if (sup && s.alt < base + 4) { s.alt = base + 4; if (s.vy < 0) s.vy = 0; }
+      // boost pads
+      for (const p of s.pads) {
+        if (!p.used && Math.abs(p.x - s.wx) < 26 && s.alt < p.h + HOVER + 30) {
+          p.used = 1; s.vy = Math.max(s.vy, 640); s.air = 1; s.jumps = Math.min(s.jumps, 1);
+          Sfx.tone(700, .14, 'triangle', .04, 1300); pop(G.catX, G.roofY - 70, 'BOOST!', '#7ff0ff');
+          for (let i = 0; i < 10; i++) s.sparks.push({ x: s.catX + nmRand(-14, 14), y: s.alt - 4, vx: nmRand(-80, 40), vy: nmRand(-160, -60), col: '#7ff0ff', t: 0, w: 1 });
+        }
+      }
+      // Climb: bonk into the face of a higher rooftop
+      const rNow = roofUnder(s.wx);
+      if (rNow && s.alt < rNow.h + 2 && s.inv <= 0) {
+        s.alt = rNow.h + HOVER + 40; s.vy = 120; s.air = 1; s.jumps = 1; s.combo = 0; s.inv = 1.3;
+        Sfx.bad(); pop(G.catX, G.roofY - 60, 'Boost higher!', '#ffb0a0');
+        wkStrike(G.catX, G.roofY - 80);
+      }
+      // Fell into a rooftop gap / below the skyway
+      const floor = sup ? base - 120 : s.hoverBase - 110;
+      if (!sup && s.alt < floor || sup && s.alt < base - 130) {
         const nextR = s.roofs.find(r => r.x1 > s.wx + 20);
+        if (nextR && s.wx < nextR.x0 + 20 && !support(nextR.x0 + 30)) { /* keep */ }
         if (nextR && s.wx < nextR.x0 + 20) s.wx = nextR.x0 + 30;
+        const sp2 = support(s.wx);
+        s.hoverBase = sp2 ? sp2.base : 0;
+        s.alt = s.hoverBase + HOVER + 60; s.vy = 0; s.air = 1; s.jumps = 1; s.combo = 0; s.inv = 1.3;
         Sfx.bad(); pop(G.catX, G.roofY - 50, 'Hover Rescue!', '#ffb0a0');
         wkStrike(G.catX, G.roofY - 80);
       }
 
-      // Check obstacles
+      // camera vertical follow
+      const camT = sup ? base : Math.max(s.hoverBase, s.alt - HOVER - 60);
+      s.cam += (camT - s.cam) * Math.min(1, dt * 3.2);
+
+      // trail
+      s.trail.push({ x: s.wx, alt: s.alt });
+      if (s.trail.length > 26) s.trail.shift();
+      if (Math.random() < .7) s.sparks.push({ x: G.catX - 22 * G.k, y: s.alt - 4 + nmRand(-3, 3), vx: -150 - Math.random() * 60, vy: nmRand(-12, 12), col: s.duck > 0 ? '#ffd84a' : (Math.random() < .5 ? '#4fe4f4' : '#ff6eb8'), t: 0, w: 1 });
+
+      // obstacles
+      const pTop = s.alt + (s.duck > 0 ? DUCK_TOP : STAND_TOP);
       for (const o of s.obs) {
         if (o.hit || o.ok) continue;
         const dx = o.x - s.wx;
-        if (Math.abs(dx) < 26) {
-          const cleared = o.duck ? (s.duck > 0 && s.y > -28) : (s.y < -36);
+        const oh = o.sky ? o.alt : o.h;
+        if (Math.abs(dx) < (o.kind === 'car' ? 40 : o.kind === 'gantry' ? 36 : 26)) {
+          let cleared;
+          if (o.duck) cleared = pTop < oh + SIGN_BOT + 8;
+          else cleared = s.alt > oh + (o.kind === 'car' ? CAR_TOP : 36) - 2;
           if (!cleared && s.inv <= 0) {
             o.hit = 1; s.inv = 1.25; s.combo = 0;
-            Sfx.bad(); pop(G.catX, G.roofY + s.y * G.k - 52, o.duck ? 'Duck!' : 'Bonk!', '#ffb0a0');
+            Sfx.bad(); pop(G.catX, G.roofY - 70, o.duck ? 'Dive!' : o.kind === 'car' ? 'Boost over!' : 'Bonk!', '#ffb0a0');
             wkStrike(G.catX, G.roofY - 76);
           }
-        } else if (dx < -30) {
-          o.ok = 1; s.dodged++; s.score += 35;
-        }
+        } else if (dx < -44) { o.ok = 1; s.dodged++; s.score += 35; }
       }
 
-      // Collect energy cells
+      // energy cells
       for (const cl of s.cells) {
         if (cl.got) continue;
-        if (Math.abs(cl.x - s.wx) < 34 && Math.abs(cl.y - (s.y - 24)) < 40) {
+        if (Math.abs(cl.x - s.wx) < 34 && Math.abs(cl.y - (s.alt + 22)) < 40) {
           cl.got = 1; s.cellsGot++; s.combo++;
           const pts = 25 + Math.min(25, s.combo * 5);
           s.score += pts;
           Sfx.tone(660 + Math.min(300, s.combo * 24), .07, 'sine', .035, 920);
-          pop(G.catX + 12, G.roofY + s.y * G.k - 46, '+' + pts, '#ffe27a');
+          pop(G.catX + 12, G.roofY - 56, '+' + pts, '#ffe27a');
         }
       }
 
-      // Finish line reached!
-      if (s.wx >= v.dist) {
-        s.fin = .75;
-        Sfx.good();
-        pop(G.catX, G.roofY - 68, '🏁 ROOFTOP CLEAR!', '#ffe27a');
-      }
+      if (s.wx >= v.dist) { s.fin = .75; Sfx.good(); pop(G.catX, G.roofY - 68, '🏁 SKYLINE CLEAR!', '#ffe27a'); }
     },
+    /* ---------- drawing ---------- */
     draw(c, W, H) {
       const t = s.t;
       const G = geo(W, H), k = G.k, v = NM.v, ry = G.roofY;
-      // Muted cyber-twilight sky (no glow filters / no shadowBlur)
-      nmGrad(c, 0, 0, W, H, v.dusk ? [[0, '#36274a'], [.55, '#683f66'], [1, '#b86c74']] : [[0, '#1e1b38'], [.6, '#2f2954'], [1, '#4c3866']]);
-      // Distant painted stars & crescent moon
-      c.fillStyle = 'rgba(255,244,214,.6)';
-      for (let i = 0; i < 24; i++) { circ(c, ((i * 83) % W), G.top + ((i * 41) % Math.max(40, ry - G.top - 40)), (i % 2) + 1); c.fill(); }
-      c.fillStyle = '#f6e4b4'; circ(c, W * .82, G.top + 38 * k, 18 * k); c.fill();
-      c.fillStyle = v.dusk ? '#4a3156' : '#262144'; circ(c, W * .82 + 7 * k, G.top + 34 * k, 15 * k); c.fill();
-
-      // Parallax distant skyline towers
-      const bgOff = (s.wx * .18) % 160;
-      for (let bx = -bgOff - 160; bx < W + 160; bx += 80) {
-        const bi = Math.abs(Math.round((bx + bgOff) / 80));
-        const bh = (75 + (bi * 37) % 110) * k;
-        c.fillStyle = v.dusk ? '#3c294b' : '#282348';
-        c.fillRect(bx, ry - bh + 24 * k, 66, bh + 180);
-        // Painted lit windows
-        c.fillStyle = bi % 2 === 0 ? 'rgba(255,216,120,.28)' : 'rgba(110,220,240,.24)';
-        for (let wy = ry - bh + 36 * k; wy < ry + 10; wy += 16 * k) {
-          for (let wx2 = bx + 10; wx2 < bx + 54; wx2 += 16) c.fillRect(wx2, wy, 8, 8 * k);
+      const dusk = v.dusk;
+      nmGrad(c, 0, 0, W, H, dusk ? [[0, '#2e2444'], [.5, '#5a3a5e'], [1, '#9a6270']] : [[0, '#171530'], [.55, '#28234a'], [1, '#3e325c']]);
+      // atmospheric bands
+      c.fillStyle = dusk ? 'rgba(255,190,150,.08)' : 'rgba(150,140,210,.06)';
+      c.fillRect(0, ry - 150 * k, W, 40 * k); c.fillRect(0, ry - 80 * k, W, 22 * k);
+      // stars
+      c.fillStyle = 'rgba(255,244,214,.55)';
+      for (let i = 0; i < 26; i++) { circ(c, ((i * 83) % W), G.top + ((i * 41) % Math.max(40, ry - G.top - 60)), (i % 2) + 1); c.fill(); }
+      // moon
+      c.fillStyle = '#f1e0b6'; circ(c, W * .82, G.top + 40 * k, 18 * k); c.fill();
+      c.fillStyle = dusk ? '#4a3156' : '#221e3c'; circ(c, W * .82 + 7 * k, G.top + 36 * k, 15 * k); c.fill();
+      // cyber clouds (muted)
+      for (let i = 0; i < 4; i++) {
+        const cx = ((i * 290 - s.wx * .05) % (W + 300) + W + 300) % (W + 300) - 150, cy = G.top + (34 + (i % 2) * 46) * k;
+        c.fillStyle = dusk ? 'rgba(120,80,110,.45)' : 'rgba(70,62,110,.45)';
+        ell(c, cx, cy, 52 * k, 11 * k); c.fill(); ell(c, cx + 22 * k, cy - 6 * k, 30 * k, 10 * k); c.fill();
+      }
+      const camPx = s.cam * k;
+      // far megatowers
+      {
+        const off = (s.wx * .08) % 140, py = camPx * .12;
+        for (let bx = -off - 140; bx < W + 140; bx += 70) {
+          const bi = Math.abs(Math.round((bx + off) / 70));
+          const bh = (120 + (bi * 53) % 150) * k, top = ry - bh + 30 * k + py;
+          c.fillStyle = dusk ? '#3a2a4a' : '#211d3c';
+          c.fillRect(bx, top, 58, H - top);
+          if (bi % 3 === 0) c.fillRect(bx + 24, top - 26 * k, 6, 26 * k);
+          c.fillStyle = bi % 2 ? 'rgba(255,216,140,.20)' : 'rgba(120,210,230,.18)';
+          for (let wy = top + 12 * k; wy < ry + 40; wy += 15 * k) for (let wx2 = bx + 8; wx2 < bx + 48; wx2 += 13) if ((Math.round(wy + wx2 + bi) % 3) !== 0) c.fillRect(wx2, wy, 6, 7 * k);
+        }
+      }
+      // mid domed towers & monorail
+      {
+        const off = (s.wx * .18) % 220, py = camPx * .3;
+        const railY = ry - 20 * k + py;
+        for (let bx = -off - 220; bx < W + 220; bx += 110) {
+          const bi = Math.abs(Math.round((bx + off) / 110));
+          const bh = (70 + (bi * 41) % 120) * k, top = ry - bh + 40 * k + py;
+          c.fillStyle = dusk ? '#46325a' : '#2a2548';
+          c.fillRect(bx, top, 86, H - top);
+          if (bi % 2) { c.beginPath(); c.moveTo(bx, top); c.quadraticCurveTo(bx + 43, top - 40 * k, bx + 86, top); c.fill(); }
+          else { c.fillRect(bx + 30, top - 30 * k, 5, 30 * k); }
+          c.fillStyle = 'rgba(255,226,160,.22)';
+          for (let wy = top + 14 * k; wy < ry + 60; wy += 18 * k) for (let wx2 = bx + 10; wx2 < bx + 76; wx2 += 18) c.fillRect(wx2, wy, 9, 9 * k);
+          // background water tower / antenna
+          if (bi % 3 === 1) { c.fillStyle = '#3a3156'; c.fillRect(bx + 56, top - 18 * k, 18, 16 * k); c.fillRect(bx + 63, top - 2 * k, 4, 4 * k); }
+        }
+        c.fillStyle = dusk ? '#3a2a4c' : '#231f3e'; c.fillRect(0, railY, W, 7 * k);
+        c.fillStyle = 'rgba(120,210,230,.25)'; c.fillRect(0, railY + 1, W, 1.5 * k);
+        for (let px = -((s.wx * .18) % 160); px < W; px += 160) c.fillRect(px, railY, 5, 200);
+        // monorail train
+        const tx = ((t * 90 - s.wx * .18) % (W + 400) + W + 400) % (W + 400) - 200;
+        c.fillStyle = '#5a5278'; rr(c, tx, railY - 16 * k, 110 * k, 16 * k, 6 * k); c.fill();
+        c.fillStyle = 'rgba(160,230,240,.5)'; for (let i = 0; i < 5; i++) c.fillRect(tx + (10 + i * 20) * k, railY - 12 * k, 12 * k, 6 * k);
+        // faint background air-traffic dots
+        for (let i = 0; i < 5; i++) {
+          const fx = ((i * 230 + t * (30 + i * 9) - s.wx * .25) % (W + 200) + W + 200) % (W + 200) - 100, fy = ry - (90 + (i * 37) % 120) * k + py;
+          c.fillStyle = i % 2 ? 'rgba(255,120,130,.55)' : 'rgba(255,230,160,.5)'; circ(c, fx, fy, 2.2 * k); c.fill();
+          c.fillStyle = 'rgba(255,255,255,.15)'; c.fillRect(fx + 3, fy - 1, 14 * k, 2);
         }
       }
 
       const X = wx => G.catX + (wx - s.wx) * k;
+      const Y = alt => ry - (alt - s.cam) * k;
+      const sec = s.sec || secAt(s.wx);
+
+      // deep city below in skyway sections
+      if (s.skies.length) {
+        const yb = Y(-40);
+        if (yb < H) {
+          c.fillStyle = dusk ? 'rgba(40,26,52,.55)' : 'rgba(20,17,38,.6)';
+          const off = (s.wx * .4) % 90;
+          for (let bx = -off - 90; bx < W + 90; bx += 45) { const bi = Math.abs(Math.round((bx + off) / 45)); const top = Math.max(yb, yb + ((bi * 17) % 40) * k); c.fillRect(bx, top, 38, H - top + 10); }
+        }
+      }
 
       // Rooftops
       for (const r of s.roofs) {
         const x0 = X(r.x0), x1 = X(r.x1);
         if (x1 < -20 || x0 > W + 20) continue;
-        // Building wall
-        c.fillStyle = r.col; c.fillRect(x0, ry, x1 - x0, H - ry + 20);
-        c.strokeStyle = '#211830'; c.lineWidth = 2.5; c.strokeRect(x0, ry, x1 - x0, H - ry + 20);
-        // Painted neon top trim stripe
-        c.fillStyle = r.trim; c.fillRect(x0 + 2, ry + 2, Math.max(0, x1 - x0 - 4), 6 * k);
-        // Building facade windows
-        c.fillStyle = 'rgba(255,240,190,.16)';
-        for (let wx2 = x0 + 18; wx2 < x1 - 24; wx2 += 34) {
-          c.fillRect(wx2, ry + 22 * k, 18, 22 * k);
+        const top = Y(r.h);
+        c.fillStyle = r.col; c.fillRect(x0, top, x1 - x0, H - top + 20);
+        c.strokeStyle = '#211830'; c.lineWidth = 2.5; c.strokeRect(x0, top, x1 - x0, H - top + 20);
+        // concrete ledge + neon trim
+        c.fillStyle = '#5a5078'; c.fillRect(x0, top, x1 - x0, 4 * k);
+        c.fillStyle = r.trim; c.fillRect(x0 + 2, top + 4 * k, Math.max(0, x1 - x0 - 4), 4 * k);
+        // facade windows
+        c.fillStyle = 'rgba(255,240,190,.15)';
+        for (let wy = top + 26 * k; wy < H; wy += 36 * k) for (let wx2 = x0 + 18; wx2 < x1 - 24; wx2 += 34) c.fillRect(wx2, wy, 18, 22 * k);
+        // railing silhouette
+        c.strokeStyle = 'rgba(22,16,36,.75)'; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(x0 + 6, top - 16 * k); c.lineTo(x1 - 6, top - 16 * k); c.stroke();
+        c.lineWidth = 1.4;
+        for (let px = x0 + 10; px < x1 - 6; px += 22) { c.beginPath(); c.moveTo(px, top - 16 * k); c.lineTo(px, top); c.stroke(); }
+        // rooftop billboard / antenna / water tower on longer roofs (behind play)
+        if (r.x1 - r.x0 > 380) {
+          const bxp = x0 + (r.x1 - r.x0) * .62 * k;
+          c.fillStyle = '#2c2546'; c.fillRect(bxp - 2, top - 70 * k, 4, 54 * k);
+          c.fillStyle = '#342b52'; c.strokeStyle = '#1d1730'; c.lineWidth = 2;
+          rr(c, bxp - 34 * k, top - 104 * k, 68 * k, 36 * k, 3); c.fill(); c.stroke();
+          c.strokeStyle = r.trim; c.lineWidth = 2; rr(c, bxp - 28 * k, top - 98 * k, 56 * k, 24 * k, 3); c.stroke();
+          nmText(c, 'CAT-MANIA', bxp, top - 86 * k, 8.5 * k, r.trim, 'center');
+          // AC unit silhouette
+          c.fillStyle = '#332c50'; c.fillRect(x0 + 30 * k, top - 14 * k, 26 * k, 14 * k);
+        }
+        if (r.climb && r.step > 0) {
+          // rising edge marker
+          c.fillStyle = '#ffd84a'; c.fillRect(x0, top, 5 * k, 30 * k);
         }
       }
 
-      // Finish portal arch at v.dist
-      const fx = X(v.dist);
-      if (fx > -40 && fx < W + 60) {
-        c.fillStyle = '#ffd84a'; c.strokeStyle = '#2a1d3a'; c.lineWidth = 2.5;
-        rr(c, fx - 8 * k, ry - 94 * k, 16 * k, 94 * k, 4); c.fill(); c.stroke();
-        c.fillStyle = '#ff6eb8'; rr(c, fx - 34 * k, ry - 102 * k, 68 * k, 24 * k, 6); c.fill(); c.stroke();
-        nmText(c, 'FINISH', fx, ry - 90 * k, 11 * k, '#ffffff', 'center');
+      // skyway lane markers (floating light buoys)
+      for (const q of s.skies) {
+        for (let wx = q.x0 + 60; wx < q.x1; wx += 150) {
+          const sx = X(wx); if (sx < -20 || sx > W + 20) continue;
+          const yy = Y(skyAlt(wx, q) - 26);
+          c.fillStyle = '#3a3358'; c.strokeStyle = '#1d1830'; c.lineWidth = 1.5;
+          rr(c, sx - 5 * k, yy - 5 * k, 10 * k, 10 * k, 3); c.fill(); c.stroke();
+          c.fillStyle = (Math.floor(t * 3 + wx) % 2) ? '#ff6eb8' : '#52d6e8'; circ(c, sx, yy, 2.6 * k); c.fill();
+        }
       }
 
-      // Collectibles (energy cells)
+      // boost pads
+      for (const p of s.pads) {
+        const px = X(p.x); if (px < -30 || px > W + 30) continue;
+        const py = Y(p.h);
+        c.fillStyle = p.used ? '#3d6a78' : '#52d6e8'; c.strokeStyle = '#1d1830'; c.lineWidth = 2;
+        rr(c, px - 24 * k, py - 6 * k, 48 * k, 7 * k, 3); c.fill(); c.stroke();
+        c.fillStyle = p.used ? '#6a8a98' : '#e8ffff';
+        for (let j = 0; j < 2; j++) { const yy = py - (12 + j * 9 + (t * 30) % 9) * k; c.beginPath(); c.moveTo(px - 9 * k, yy + 5 * k); c.lineTo(px, yy - 2 * k); c.lineTo(px + 9 * k, yy + 5 * k); c.lineTo(px + 5 * k, yy + 5 * k); c.lineTo(px, yy + 1 * k); c.lineTo(px - 5 * k, yy + 5 * k); c.closePath(); c.fill(); }
+      }
+
+      // Finish portal arch
+      {
+        const fx = X(v.dist), fb = Y(0);
+        if (fx > -40 && fx < W + 60) {
+          c.fillStyle = '#ffd84a'; c.strokeStyle = '#2a1d3a'; c.lineWidth = 2.5;
+          rr(c, fx - 8 * k, fb - 110 * k, 16 * k, 110 * k, 4); c.fill(); c.stroke();
+          c.fillStyle = '#ff6eb8'; rr(c, fx - 40 * k, fb - 120 * k, 80 * k, 26 * k, 6); c.fill(); c.stroke();
+          nmText(c, 'FINISH', fx, fb - 107 * k, 12 * k, '#ffffff', 'center');
+        }
+      }
+
+      // energy cells
       for (const cl of s.cells) {
         if (cl.got) continue;
-        const cx = X(cl.x), cy = ry + cl.y * k + Math.sin(t * 6 + cl.x * .05) * 4 * k;
+        const cx = X(cl.x), cy = Y(cl.y) + Math.sin(t * 6 + cl.x * .05) * 4 * k;
         if (cx < -30 || cx > W + 30) continue;
         c.fillStyle = '#ffe268'; c.strokeStyle = '#4a3216'; c.lineWidth = 2;
         rr(c, cx - 8 * k, cy - 11 * k, 16 * k, 22 * k, 4 * k); c.fill(); c.stroke();
@@ -23411,100 +23623,221 @@ wgAdd('neon_drone', (() => {
         c.fillStyle = '#ffffff'; c.fillRect(cx - 3 * k, cy - 14 * k, 6 * k, 3 * k);
       }
 
-      // Obstacles
+      // obstacles
       for (const o of s.obs) {
         const ox = X(o.x);
-        if (ox < -60 || ox > W + 60) continue;
+        if (ox < -90 || ox > W + 90) continue;
+        const ob = Y(o.sky ? o.alt : o.h);
         c.save(); if (o.hit) c.globalAlpha = .45;
         if (o.kind === 'vent') {
           c.fillStyle = '#7c8ca8'; c.strokeStyle = '#26243a'; c.lineWidth = 2.2;
-          rr(c, ox - 20 * k, ry - 34 * k, 40 * k, 34 * k, 5 * k); c.fill(); c.stroke();
-          c.fillStyle = '#455068'; for (let i = 0; i < 3; i++) c.fillRect(ox - 13 * k, ry - (27 - i * 8) * k, 26 * k, 4 * k);
+          rr(c, ox - 20 * k, ob - 34 * k, 40 * k, 34 * k, 5 * k); c.fill(); c.stroke();
+          c.fillStyle = '#455068'; for (let i = 0; i < 3; i++) c.fillRect(ox - 13 * k, ob - (27 - i * 8) * k, 26 * k, 4 * k);
+          c.fillStyle = '#9fb0cc'; c.fillRect(ox - 20 * k, ob - 34 * k, 40 * k, 3 * k);
         } else if (o.kind === 'barrier') {
           c.fillStyle = '#ff6078'; c.strokeStyle = '#2a1828'; c.lineWidth = 2.2;
-          rr(c, ox - 16 * k, ry - 38 * k, 32 * k, 38 * k, 6 * k); c.fill(); c.stroke();
-          c.fillStyle = '#ffe268'; c.fillRect(ox - 12 * k, ry - 26 * k, 24 * k, 7 * k); c.fillRect(ox - 12 * k, ry - 12 * k, 24 * k, 7 * k);
+          rr(c, ox - 16 * k, ob - 38 * k, 32 * k, 38 * k, 6 * k); c.fill(); c.stroke();
+          c.fillStyle = '#ffe268'; c.fillRect(ox - 12 * k, ob - 26 * k, 24 * k, 7 * k); c.fillRect(ox - 12 * k, ob - 12 * k, 24 * k, 7 * k);
+        } else if (o.kind === 'dish') {
+          c.strokeStyle = '#2a2438'; c.lineWidth = 3 * k; c.beginPath(); c.moveTo(ox, ob); c.lineTo(ox, ob - 16 * k); c.stroke();
+          c.fillStyle = '#a8b4cc'; c.lineWidth = 2.2;
+          c.beginPath(); c.ellipse(ox, ob - 26 * k, 22 * k, 14 * k, -.5, 0, Math.PI * 2); c.fill(); c.stroke();
+          c.fillStyle = '#7c88a4'; c.beginPath(); c.ellipse(ox + 2 * k, ob - 26 * k, 14 * k, 8 * k, -.5, 0, Math.PI * 2); c.fill();
+          c.strokeStyle = '#2a2438'; c.beginPath(); c.moveTo(ox, ob - 26 * k); c.lineTo(ox + 14 * k, ob - 40 * k); c.stroke();
+          c.fillStyle = '#ff6eb8'; circ(c, ox + 14 * k, ob - 40 * k, 3 * k); c.fill();
         } else if (o.kind === 'sign') {
-          // Overhead hanging neon billboard — DUCK under!
           c.strokeStyle = '#3a3454'; c.lineWidth = 4 * k;
-          c.beginPath(); c.moveTo(ox - 24 * k, ry); c.lineTo(ox - 24 * k, ry - 86 * k); c.moveTo(ox + 24 * k, ry); c.lineTo(ox + 24 * k, ry - 86 * k); c.stroke();
+          c.beginPath(); c.moveTo(ox - 24 * k, ob); c.lineTo(ox - 24 * k, ob - 86 * k); c.moveTo(ox + 24 * k, ob); c.lineTo(ox + 24 * k, ob - 86 * k); c.stroke();
           c.fillStyle = '#2a2244'; c.strokeStyle = o.col; c.lineWidth = 2.8;
-          rr(c, ox - 30 * k, ry - 84 * k, 60 * k, 38 * k, 7 * k); c.fill(); c.stroke();
-          nmText(c, o.txt, ox, ry - 65 * k, 11 * k, o.col, 'center');
-          nmText(c, '▼ DUCK', ox, ry - 94 * k, 9.5 * k, '#ffe27a', 'center', '#261a38');
+          rr(c, ox - 30 * k, ob - 84 * k, 60 * k, 38 * k, 7 * k); c.fill(); c.stroke();
+          c.fillStyle = o.col; c.globalAlpha *= .22; rr(c, ox - 26 * k, ob - 80 * k, 52 * k, 30 * k, 5 * k); c.fill(); c.globalAlpha = o.hit ? .45 : 1;
+          nmText(c, o.txt, ox, ob - 65 * k, 11 * k, o.col, 'center');
+          nmText(c, '▼ DIVE', ox, ob - 94 * k, 9.5 * k, '#ffe27a', 'center', '#261a38');
         } else if (o.kind === 'drone') {
-          const dy = ry - 62 * k + Math.sin(t * 7 + o.x) * 4 * k;
+          const dy = ob - 62 * k + Math.sin(t * 7 + o.x) * 4 * k;
           c.fillStyle = '#4e5878'; c.strokeStyle = '#1e1b30'; c.lineWidth = 2;
           ell(c, ox, dy, 22 * k, 12 * k); c.fill(); c.stroke();
           c.fillStyle = '#ff5a78'; circ(c, ox - 8 * k, dy, 4 * k); c.fill();
           c.strokeStyle = '#d8e8ff'; c.lineWidth = 2;
           c.beginPath(); c.moveTo(ox - 24 * k, dy - 13 * k); c.lineTo(ox - 8 * k, dy - 13 * k); c.moveTo(ox + 8 * k, dy - 13 * k); c.lineTo(ox + 24 * k, dy - 13 * k); c.stroke();
+          if (o.sky) { c.strokeStyle = 'rgba(255,90,120,.35)'; c.lineWidth = 2; c.beginPath(); c.moveTo(ox, dy - 12 * k); c.lineTo(ox, dy - 60 * k); c.stroke(); }
+        } else if (o.kind === 'hsign' || o.kind === 'gantry') {
+          // hanging holographic neon sign from a sky gantry — DIVE under!
+          const bot = ob - SIGN_BOT * k, topY = G.top - 10;
+          const hw = o.kind === 'gantry' ? 52 : 36, hh = o.kind === 'gantry' ? 46 : 40;
+          c.strokeStyle = '#4a4468'; c.lineWidth = 3 * k;
+          c.beginPath(); c.moveTo(ox - hw * .6 * k, topY); c.lineTo(ox - hw * .6 * k, bot - hh * k); c.moveTo(ox + hw * .6 * k, topY); c.lineTo(ox + hw * .6 * k, bot - hh * k); c.stroke();
+          if (o.kind === 'gantry') { c.lineWidth = 6 * k; c.strokeStyle = '#3a3454'; c.beginPath(); c.moveTo(ox - 70 * k, bot - hh * k - 6 * k); c.lineTo(ox + 70 * k, bot - hh * k - 6 * k); c.stroke(); }
+          c.fillStyle = '#241d3e'; c.strokeStyle = '#cfd6ea'; c.lineWidth = 2;
+          rr(c, ox - hw * k, bot - hh * k, hw * 2 * k, hh * k, 6 * k); c.fill(); c.stroke();
+          c.strokeStyle = o.col; c.lineWidth = 2.6; rr(c, ox - (hw - 4) * k, bot - (hh - 4) * k, (hw - 4) * 2 * k, (hh - 8) * k, 4 * k); c.stroke();
+          c.fillStyle = o.col; c.globalAlpha *= .25; rr(c, ox - (hw - 5) * k, bot - (hh - 5) * k, (hw - 5) * 2 * k, (hh - 10) * k, 4 * k); c.fill(); c.globalAlpha = o.hit ? .45 : 1;
+          c.fillStyle = '#ffffff'; c.globalAlpha *= .5; c.fillRect(ox - (hw - 8) * k, bot - (hh - 7) * k, (hw - 8) * 2 * k, 1.6 * k); c.globalAlpha = o.hit ? .45 : 1;
+          nmText(c, o.txt, ox, bot - hh * .5 * k, (o.txt.length > 5 ? 9 : 11) * k, o.col, 'center');
+          // bottom edge marker line showing the dive clearance
+          c.fillStyle = '#ffe27a'; c.fillRect(ox - hw * k, bot - 2 * k, hw * 2 * k, 2.5 * k);
+          nmText(c, '▼ DIVE', ox, bot + 12 * k, 9.5 * k, '#ffe27a', 'center', '#261a38');
+        } else if (o.kind === 'car') {
+          // retro-futuristic flying hover car (faces left, oncoming)
+          const cy = ob - 16 * k + Math.sin(t * 5 + o.x * .01) * 2 * k;
+          // tail light streaks behind (to the right)
+          c.fillStyle = 'rgba(255,80,110,.45)'; c.fillRect(ox + 34 * k, cy - 4 * k, 40 * k, 2.5 * k); c.fillRect(ox + 34 * k, cy + 4 * k, 30 * k, 2.5 * k);
+          // headlight cones ahead (to the left)
+          c.fillStyle = 'rgba(255,244,200,.20)';
+          c.beginPath(); c.moveTo(ox - 34 * k, cy - 2 * k); c.lineTo(ox - 110 * k, cy - 14 * k); c.lineTo(ox - 110 * k, cy + 12 * k); c.closePath(); c.fill();
+          // thruster cushion underneath
+          c.fillStyle = 'rgba(82,214,232,.35)'; ell(c, ox, cy + 20 * k, 30 * k, 5 * k); c.fill();
+          c.fillStyle = 'rgba(255,110,184,.35)'; ell(c, ox - 12 * k, cy + 20 * k, 8 * k, 3 * k); c.fill(); ell(c, ox + 12 * k, cy + 20 * k, 8 * k, 3 * k); c.fill();
+          // body
+          c.fillStyle = o.col; c.strokeStyle = '#1e1830'; c.lineWidth = 2.4;
+          c.beginPath(); c.moveTo(ox - 36 * k, cy + 12 * k); c.lineTo(ox - 38 * k, cy + 2 * k); c.quadraticCurveTo(ox - 34 * k, cy - 6 * k, ox - 20 * k, cy - 7 * k);
+          c.lineTo(ox - 10 * k, cy - 20 * k); c.lineTo(ox + 18 * k, cy - 20 * k); c.lineTo(ox + 28 * k, cy - 7 * k);
+          c.quadraticCurveTo(ox + 38 * k, cy - 5 * k, ox + 37 * k, cy + 6 * k); c.lineTo(ox + 34 * k, cy + 12 * k); c.closePath(); c.fill(); c.stroke();
+          // painted bevel highlight
+          c.fillStyle = 'rgba(255,255,255,.28)'; rr(c, ox - 32 * k, cy + 1 * k, 64 * k, 3 * k, 1.5 * k); c.fill();
+          // windows
+          c.fillStyle = '#9fd8ea'; c.beginPath(); c.moveTo(ox - 8 * k, cy - 17 * k); c.lineTo(ox + 16 * k, cy - 17 * k); c.lineTo(ox + 24 * k, cy - 8 * k); c.lineTo(ox - 16 * k, cy - 8 * k); c.closePath(); c.fill();
+          c.strokeStyle = '#1e1830'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(ox + 4 * k, cy - 17 * k); c.lineTo(ox + 4 * k, cy - 8 * k); c.stroke();
+          // cat passenger ears
+          c.fillStyle = '#f2c27a'; c.beginPath(); c.moveTo(ox + 6 * k, cy - 16 * k); c.lineTo(ox + 8 * k, cy - 22 * k); c.lineTo(ox + 11 * k, cy - 16 * k); c.moveTo(ox + 13 * k, cy - 16 * k); c.lineTo(ox + 16 * k, cy - 22 * k); c.lineTo(ox + 17 * k, cy - 16 * k); c.fill();
+          c.fillStyle = '#f2c27a'; circ(c, ox + 11.5 * k, cy - 13 * k, 5 * k); c.fill();
+          c.fillStyle = '#1e1830'; circ(c, ox + 9.5 * k, cy - 13 * k, 1.3 * k); c.fill(); circ(c, ox + 13.5 * k, cy - 13 * k, 1.3 * k); c.fill();
+          // taxi sign
+          if (o.taxi) { c.fillStyle = '#ffe27a'; c.strokeStyle = '#1e1830'; c.lineWidth = 1.5; rr(c, ox - 4 * k, cy - 28 * k, 20 * k, 8 * k, 2); c.fill(); c.stroke(); nmText(c, 'TAXI', ox + 6 * k, cy - 24 * k, 6 * k, '#3a2a10', 'center'); }
+          // lights
+          c.fillStyle = '#fff6c8'; circ(c, ox - 35 * k, cy + 2 * k, 3.2 * k); c.fill();
+          c.fillStyle = '#ff4a6a'; circ(c, ox + 35 * k, cy + 1 * k, 3 * k); c.fill();
+          // side trim
+          c.fillStyle = '#52d6e8'; c.fillRect(ox - 28 * k, cy + 7 * k, 56 * k, 2.5 * k);
         }
         c.restore();
       }
 
-      // Optional rival hover-cat
+      // rival hover-cat
       if (v.rival) {
         const rx = X(s.rivalX);
         if (rx > -40 && rx < W + 50) {
-          c.save(); c.translate(rx, ry - 12 * k + Math.sin(t * 9) * 3 * k);
+          const rsup = support(s.rivalX);
+          const rb = Y((rsup ? rsup.base : s.hoverBase) + HOVER) + Math.sin(t * 9) * 3 * k;
+          c.save(); c.translate(rx, rb);
+          c.fillStyle = 'rgba(255,110,184,.35)'; ell(c, 0, 6 * k, 22 * k, 4 * k); c.fill();
           c.fillStyle = '#ff6eb8'; c.strokeStyle = '#261a38'; c.lineWidth = 2;
-          rr(c, -22 * k, 0, 44 * k, 8 * k, 4 * k); c.fill(); c.stroke();
-          drawCat(c, 0, -4 * k, .32 * k, s.rivalCat, { t, mood: 'happy', noShadow: true });
-          nmText(c, 'RIVAL', 0, -48 * k, 9.5 * k, '#ffd84a', 'center', '#261a38');
+          rr(c, -22 * k, -6 * k, 44 * k, 8 * k, 4 * k); c.fill(); c.stroke();
+          drawCat(c, 0, -7 * k, .32 * k, s.rivalCat, { t, mood: 'happy', noShadow: true });
+          nmText(c, 'RIVAL', 0, -52 * k, 9.5 * k, '#ffd84a', 'center', '#261a38');
           c.restore();
         }
       }
 
-      // Hover sparks
-      for (const p of s.sparks) {
-        c.globalAlpha = 1 - p.t / .42; c.fillStyle = p.col;
-        circ(c, p.x, p.y, 3.2 * k); c.fill();
+      // jet-stream ribbon trail
+      if (s.trail.length > 1) {
+        for (let i = 1; i < s.trail.length; i++) {
+          const a = s.trail[i - 1], b = s.trail[i], f = i / s.trail.length;
+          const ax = X(a.x) - 22 * k, bx = X(b.x) - 22 * k;
+          c.strokeStyle = i % 2 ? 'rgba(82,214,232,' + (.55 * f).toFixed(3) + ')' : 'rgba(255,110,184,' + (.5 * f).toFixed(3) + ')';
+          c.lineWidth = (1 + 5 * f) * k;
+          c.beginPath(); c.moveTo(ax, Y(a.alt) - 3 * k + Math.sin(t * 12 + i) * 1.5 * k); c.lineTo(bx, Y(b.alt) - 3 * k + Math.sin(t * 12 + i + 1) * 1.5 * k); c.stroke();
+        }
       }
+      for (const p of s.sparks) { c.globalAlpha = 1 - p.t / .45; c.fillStyle = p.col; circ(c, p.x, p.y, 3.2 * k); c.fill(); }
       c.globalAlpha = 1;
 
-      // Player cat on neon hoverboard!
+      // Player cat on neon hoverboard — always hovering
       {
-        const cy = ry + s.y * k + (s.y === 0 ? Math.sin(t * 10) * 2.5 * k : 0);
+        const bob = Math.sin(t * 8) * 2.4 * k;
+        const cy = Y(s.alt) + bob;
+        const surf = s.surf;
         c.save(); c.translate(G.catX, cy);
         if (s.inv > 0 && Math.floor(t * 16) % 2 === 0) c.globalAlpha = .55;
-        const tilt = clamp(s.vy * .00045, -.28, .28);
+        const tilt = clamp(-s.vy * .00055, -.34, .34) + (s.duck > 0 ? .12 : 0);
         c.rotate(tilt);
-        // Painted under-board cyan cushion tint (no shadowBlur!)
-        if (onRoof(s.wx) && s.y > -60) {
-          c.fillStyle = 'rgba(82,214,232,.32)'; ell(c, 0, 5 * k, 22 * k, 5 * k); c.fill();
-        }
-        // Sleek hoverboard deck
+        // thruster cushion: layered translucent ovals down toward the surface
+        const gapPx = surf ? Math.max(6, (s.alt - surf.base) * k) : 70 * k;
+        const pulse = 1 + Math.sin(t * 14) * .08;
+        c.fillStyle = 'rgba(82,214,232,.20)'; ell(c, 0, gapPx * .55, 26 * k * pulse, Math.max(6, gapPx * .5)); c.fill();
+        c.fillStyle = 'rgba(82,214,232,.38)'; ell(c, 0, 6 * k, 24 * k * pulse, 5.5 * k); c.fill();
+        c.fillStyle = 'rgba(255,110,184,.45)'; ell(c, -10 * k, 7 * k, 7 * k, 3 * k); c.fill(); ell(c, 10 * k, 7 * k, 7 * k, 3 * k); c.fill();
+        c.fillStyle = 'rgba(230,255,255,.7)'; ell(c, -10 * k, 7 * k, 3.5 * k, 1.6 * k); c.fill(); ell(c, 10 * k, 7 * k, 3.5 * k, 1.6 * k); c.fill();
+        if (surf && gapPx < 60 * k) { c.fillStyle = 'rgba(82,214,232,.22)'; ell(c, 0, gapPx, 20 * k * pulse, 3.5 * k); c.fill(); }
+        // board underside thruster rings
+        c.fillStyle = '#2b6f86'; rr(c, -22 * k, -2 * k, 44 * k, 5 * k, 2.5 * k); c.fill();
+        // deck with painted bevel
         c.fillStyle = '#52d6e8'; c.strokeStyle = '#1f1834'; c.lineWidth = 2.4;
-        rr(c, -26 * k, -10 * k, 52 * k, 10 * k, 5 * k); c.fill(); c.stroke();
-        c.fillStyle = '#ff6eb8'; rr(c, -16 * k, -8 * k, 32 * k, 4 * k, 2 * k); c.fill();
-        // Cat riding board (squashes smoothly when ducking!)
+        c.beginPath(); c.moveTo(-27 * k, -6 * k); c.quadraticCurveTo(-30 * k, -11 * k, -22 * k, -11 * k); c.lineTo(22 * k, -11 * k); c.quadraticCurveTo(31 * k, -11 * k, 28 * k, -5 * k); c.quadraticCurveTo(26 * k, -1 * k, 20 * k, -1 * k); c.lineTo(-22 * k, -1 * k); c.quadraticCurveTo(-27 * k, -1 * k, -27 * k, -6 * k); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = '#b8f6ff'; rr(c, -22 * k, -10 * k, 44 * k, 2 * k, 1 * k); c.fill();
+        c.fillStyle = '#ff6eb8'; rr(c, -15 * k, -7.5 * k, 30 * k, 3.5 * k, 1.8 * k); c.fill();
+        c.fillStyle = '#ffe27a'; circ(c, 23 * k, -6 * k, 2 * k); c.fill();
+        // scarf flowing behind
+        c.fillStyle = '#ff5a8a'; c.strokeStyle = '#3a1830'; c.lineWidth = 1.6;
+        c.beginPath(); c.moveTo(-6 * k, -34 * k);
+        c.quadraticCurveTo(-22 * k, -36 * k + Math.sin(t * 11) * 4 * k, -40 * k, -30 * k + Math.sin(t * 11 + 1) * 7 * k);
+        c.lineTo(-38 * k, -24 * k + Math.sin(t * 11 + 1.4) * 7 * k);
+        c.quadraticCurveTo(-20 * k, -28 * k + Math.sin(t * 11 + .5) * 4 * k, -4 * k, -28 * k);
+        c.closePath(); c.fill(); c.stroke();
+        // cat (tucks when diving)
         c.save();
-        if (s.duck > 0) { c.translate(0, -4 * k); c.scale(1.12, .62); }
-        drawCat(c, 0, -11 * k, .38 * k, s.cat, { t, mood: s.inv > 0 ? 'dizzy' : s.y < -15 ? 'happy' : 'normal', noShadow: true, tailAmp: .9 });
+        if (s.duck > 0) { c.translate(0, -4 * k); c.scale(1.12, .6); }
+        drawCat(c, 0, -11 * k, .38 * k, s.cat, { t, mood: s.inv > 0 ? 'dizzy' : s.air ? 'happy' : 'normal', noShadow: true, tailAmp: .9 });
+        // cyber visor / goggles
+        {
+          const hy = -11 * k - 30 * .38 * k * 1.0;
+          c.fillStyle = '#2a2440'; c.strokeStyle = '#15101f'; c.lineWidth = 1.4;
+          rr(c, -13 * k, hy - 3 * k, 27 * k, 8 * k, 3.5 * k); c.fill(); c.stroke();
+          c.fillStyle = '#5fe6f4'; rr(c, -11 * k, hy - 1.6 * k, 23 * k, 5.2 * k, 2.4 * k); c.fill();
+          c.fillStyle = 'rgba(255,255,255,.75)'; rr(c, -8 * k, hy - .8 * k, 7 * k, 1.6 * k, .8 * k); c.fill();
+        }
         c.restore();
         c.restore();
       }
 
-      // Floating pops
-      for (const p of s.pops) {
-        c.globalAlpha = 1 - p.t / .95;
-        nmText(c, p.txt, p.x, p.y, 14 * k, p.col, 'center', '#241834');
-      }
+      // pops
+      for (const p of s.pops) { c.globalAlpha = 1 - p.t / .95; nmText(c, p.txt, p.x, p.y, 14 * k, p.col, 'center', '#241834'); }
       c.globalAlpha = 1;
 
-      // Top progress strip (outside play area)
+      // progress bar with section markers
+      let pbBot;
       {
-        const pw = Math.min(220, W * .46), px = W / 2 - pw / 2, py = G.top + 6;
         const pct = clamp(s.wx / v.dist, 0, 1);
-        c.fillStyle = 'rgba(30,22,50,.82)'; rr(c, px, py, pw, 16, 8); c.fill();
-        c.fillStyle = '#52d6e8'; rr(c, px + 2, py + 2, Math.max(8, (pw - 4) * pct), 12, 6); c.fill();
-        nmText(c, '🛹 ' + Math.round(pct * 100) + '% · ⚡' + s.cellsGot, W / 2, py + 8.5, 10.5, '#ffffff', 'center', '#1f1834');
+        let px, pw, py, ph = 14;
+        if (G.port) { pw = Math.min(W - 40, 330); px = W / 2 - pw / 2; py = 34; }
+        else { px = 182; const right = W - 150; pw = Math.max(160, right - px); py = 10; }
+        pbBot = py + ph;
+        c.fillStyle = 'rgba(24,18,42,.85)'; rr(c, px - 2, py - 2, pw + 4, ph + 4, 8); c.fill();
+        // segments
+        c.save(); rr(c, px, py, pw, ph, 7); c.clip();
+        for (const q of s.secs) {
+          const a = px + pw * clamp(q.x0 / v.dist, 0, 1), b = px + pw * clamp(q.x1 / v.dist, 0, 1);
+          c.fillStyle = SEC_COL[q.type] || '#ffffff'; c.globalAlpha = .28; c.fillRect(a, py, b - a, ph); c.globalAlpha = 1;
+        }
+        c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(px, py, pw * pct, ph);
+        c.restore();
+        for (const q of s.secs) {
+          const a = px + pw * clamp(q.x0 / v.dist, 0, 1);
+          c.fillStyle = '#1a1430'; c.fillRect(a - 1, py - 1, 2, ph + 2);
+          if (!G.port && pw > 420) nmText(c, SEC_LABEL[q.type] || 'FINISH', a + 5, py + ph / 2 + .5, 8.5, '#ffffff', 'left', '#1a1430');
+        }
+        // rider marker
+        const mx = px + pw * pct;
+        c.fillStyle = '#ffe27a'; c.strokeStyle = '#2a1d3a'; c.lineWidth = 1.5; circ(c, mx, py + ph / 2, 6); c.fill(); c.stroke();
+        c.fillStyle = '#2a1d3a'; c.fillRect(mx - 3, py + ph / 2 - 1, 6, 2);
+        const lab = G.port ? Math.round(pct * 100) + '% · ' + (SEC_LABEL[(s.sec || {}).type] || 'FINISH') + ' · ⚡' + s.cellsGot : '⚡' + s.cellsGot;
+        if (G.port) { nmText(c, lab, W / 2, py + ph + 9, 9.5, '#ffffff', 'center', '#1a1430'); pbBot = py + ph + 16; }
+        else nmText(c, lab, px + pw + 8, py + ph / 2, 10, '#ffe27a', 'left', '#1a1430');
+      }
+      // section callout (below progress, never blocking play)
+      if (s.call) {
+        const a = Math.min(1, s.call.t * 5, (1.8 - s.call.t) * 3);
+        c.globalAlpha = clamp(a, 0, 1);
+        c.font = 'bold 14px sans-serif';
+        const w = 190, yy = pbBot + 8;
+        c.fillStyle = 'rgba(26,20,48,.88)'; c.strokeStyle = SEC_COL[(s.sec || {}).type] || '#ffe27a'; c.lineWidth = 2;
+        rr(c, W / 2 - w / 2, yy, w, 24, 12); c.fill(); c.stroke();
+        nmText(c, s.call.txt, W / 2, yy + 12.5, 13, '#ffffff', 'center');
+        c.globalAlpha = 1;
       }
 
-      // On-screen DUCK & JUMP buttons (outside play area at bottom)
       wkBtn(c, G.duckBtn, '▼ DUCK', '#9a68e0', { on: s.duck > 0 });
-      wkBtn(c, G.jumpBtn, '▲ JUMP', '#3cc2d8', { on: s.y < -10 });
+      wkBtn(c, G.jumpBtn, '▲ JUMP', '#3cc2d8', { on: s.air });
     },
     down(x, y) {
       if (!s) return;
@@ -23512,24 +23845,84 @@ wgAdd('neon_drone', (() => {
       const hit = (b) => x >= b.x - 10 && x <= b.x + b.w + 10 && y >= b.y - 10 && y <= b.y + b.h + 10;
       s.sw = { x, y };
       if (hit(G.duckBtn)) { s.holdDuck = true; doDuck(true); return; }
-      if (hit(G.jumpBtn)) { doJump(); return; }
+      if (hit(G.jumpBtn)) { s.holdJump = true; doJump(); return; }
       if (x < NM.w * .36 && y > G.by - 24) { s.holdDuck = true; doDuck(true); }
-      else doJump();
+      else { s.holdJump = true; doJump(); }
     },
     move(x, y) {
       if (!s || !s.sw) return;
       const dy = y - s.sw.y;
       if (dy > 24) { doDuck(true); s.sw = null; }
-      else if (dy < -24) { doJump(); s.sw = null; }
+      else if (dy < -24) { doJump(); s.holdJump = true; s.sw = null; }
     },
-    up() { if (s) { s.sw = null; s.holdDuck = false; } },
+    up() { if (s) { s.sw = null; s.holdDuck = false; s.holdJump = false; } },
     key(k) {
       if (k === ' ' || k === 'ArrowUp' || k === 'w' || k === 'W') doJump();
       if (k === 'ArrowDown' || k === 's' || k === 'S') doDuck(true);
     },
-    acc() { return clamp((s.wx / NM.v.dist) * .75 + Math.min(.25, s.cellsGot * .02), 0, 1); },
+    hud() { return { right: '⚡ ' + (s ? s.cellsGot : 0) + '  ★ ' + (s ? s.score : 0) }; },
+    acc() { return clamp((s.wx / NM.v.dist) * .75 + Math.min(.25, s.cellsGot * .012), 0, 1); },
     timeUp() { nmEnd(g.acc(), 'Time up!'); },
-    state() { return { wx: Math.round(s.wx), y: Math.round(s.y), duck: +s.duck.toFixed(2), dist: NM.v.dist, cells: s.cellsGot, score: s.score }; }
+    plan(win) {
+      const F = x => x < .05 ? { type: 'wait', ms: 12 } : { type: 'ff', s: Math.max(.05, x) };
+      if (!s || s.fin > 0) return F(.1);
+      const G = geo(NM.w, NM.h);
+      if (!win) return F(.3);
+      const spd = NM.v.spd * (s.inv > 0 ? .82 : 1);
+      const J = { x: G.jumpBtn.x + G.jumpBtn.w / 2, y: G.jumpBtn.y + G.jumpBtn.h / 2 };
+      const Dk = { x: G.duckBtn.x + G.duckBtn.w / 2, y: G.duckBtn.y + G.duckBtn.h / 2 };
+      const tapJ = { type: 'tap', x: J.x, y: J.y, after: 10 }, tapD = { type: 'tap', x: Dk.x, y: Dk.y, after: 10 };
+      const look = spd * .9;
+      // next gap / higher roof edge ahead
+      let gap = null;
+      {
+        const r = roofUnder(s.wx + 8);
+        if (r) {
+          const nx = s.roofs.find(q => q.x0 > r.x1 - 1);
+          const nextSup = support(r.x1 + 12);
+          if (!nextSup || (nx && nx.x0 > r.x1 + 4 && !support(r.x1 + 8))) gap = { x: r.x1, land: nx ? nx.h : 0, gap: 1 };
+          else if (nx && nx.h > r.h + 10 && nx.x0 <= r.x1 + 4) gap = { x: r.x1, land: nx.h, gap: 0 };
+        }
+      }
+      const obs = s.obs.filter(o => !o.hit && !o.ok && o.x > s.wx - 30 && o.x < s.wx + look).sort((a, b) => a.x - b.x);
+      const o = obs[0];
+      // priority: duck obstacles
+      if (o && o.duck) {
+        const oh = o.sky ? o.alt : o.h;
+        const d = o.x - s.wx, tt = d / spd;
+        if (gap && gap.x < o.x - 40 && gap.x > s.wx) { /* gap first */ }
+        else {
+          const needLow = s.alt + DUCK_TOP > oh + SIGN_BOT + 2;
+          if (tt < .2 && s.duck <= .12 && needLow) return tapD;
+          if (s.duck > .1) return F(Math.min(.06, Math.max(.02, tt)));
+          if (tt < .24) return tapD;
+          // if high in the air, dive
+          if (s.alt > oh + HOVER + 30 && tt < .5) return tapD;
+          return F(Math.min(.2, Math.max(.02, tt - .22)));
+        }
+      }
+      if (gap && gap.x - s.wx < look && (!o || o.x > gap.x - 10)) {
+        const d = gap.x - s.wx, tt = d / spd;
+        const high = gap.land > (roofUnder(s.wx) ? roofUnder(s.wx).h : 0) + 10;
+        const lead = high ? .2 : .26;
+        if (s.air && s.vy < 40 && s.jumps < AIR && s.alt < gap.land + HOVER + 40 && d < spd * .3) return tapJ;
+        if (!s.air && tt < lead) return tapJ;
+        if (s.air && s.jumps < AIR && s.vy < -60 && s.alt < gap.land + HOVER + 10) return tapJ;
+        return F(Math.min(.15, Math.max(.02, tt - lead)));
+      }
+      if (o && !o.duck) {
+        const oh = o.sky ? o.alt : o.h;
+        const need = oh + (o.kind === 'car' ? CAR_TOP : 36) + 4;
+        const d = o.x - s.wx, tt = d / spd;
+        if (s.alt > need + 6 && s.vy > -40) return F(Math.min(.1, Math.max(.02, tt)));
+        if (s.air && s.jumps < AIR && (s.vy < 60 || s.alt < need) && tt < .3) return tapJ;
+        if (!s.air && tt < .36) return tapJ;
+        return F(Math.min(.15, Math.max(.02, tt - .34)));
+      }
+      if (gap && gap.x - s.wx < look * 1.4) return F(.05);
+      return F(.1);
+    },
+    state() { return { wx: Math.round(s.wx), alt: Math.round(s.alt), vy: Math.round(s.vy), duck: +s.duck.toFixed(2), dist: NM.v.dist, sec: s.sec && s.sec.type, cells: s.cellsGot, score: s.score, strikes: NM.strikes || 0, roofs: s.roofs.slice(0,8).map(r=>[r.x0,r.x1,r.h]), sup: s.surf ? [s.surf.base, s.surf.sky||0] : null, air: s.air, secs: s.secs.map(q=>[q.type,q.x0,q.x1]) }; }
   };
   return g;
 })());
@@ -23540,7 +23933,7 @@ wgAdd('neon_taxi', (() => {
     { name: 'Classic Cabinet', d: 0, desc: 'Steer the claw around the 3D glass box (up/down moves it deeper or closer), line up its shadow on the plushie from the ticket, then press GRAB!', req: 5, tol: .46, slip: .35, damp: 3.2, wob: 0, conv: 0 },
     { name: 'Wobbly Claw', d: 0, desc: 'This old claw swings when it moves! Let it settle before you grab.', req: 5, tol: .44, slip: .45, damp: 1.1, wob: 1, conv: 0 },
     { name: 'Slippery Plushies', d: 0, desc: 'Silky plushies slip out of the claw unless its shadow is right in the middle of them!', req: 5, tol: .34, slip: 1.3, damp: 3, wob: 0, conv: 0 },
-    { name: 'Conveyor Belt', d: 0, desc: 'The plushies ride a moving belt across the box. Grab a little ahead of your target!', req: 5, tol: .44, slip: .4, damp: 3, wob: 0, conv: .32 },
+    { name: 'Conveyor Belt', d: 0, desc: 'The plushies ride a moving belt across the box. Grab slightly ahead of your target!', req: 5, tol: .62, slip: .12, damp: 3, wob: 0, conv: .22 },
     { name: 'Neon Rush', d: 0, desc: 'Six tickets and a speedy timer. Quick, steady paws!', req: 6, tol: .44, slip: .5, damp: 2.6, wob: 0, conv: 0, dur: 80 }
   ];
   const N = 6, ZH = 5, PH = .78, ZTOP = 4.3, HOLE = { x0: .25, x1: 1.75, y0: 4.25, y1: 5.75 }, HX = 1.0, HY = 5.0, SPD = 2.4;
@@ -23728,7 +24121,7 @@ wgAdd('neon_taxi', (() => {
     bg(c, W, H) { nmGrad(c, 0, 0, W, H, [[0, '#2a1a48'], [1, '#3a2a5a']]); c.fillStyle = 'rgba(255,255,255,.06)'; for (let x = 0; x < W; x += 40) c.fillRect(x, 0, 20, H); const G = geo(W, H); c.fillStyle = '#4a2a5a'; c.fillRect(0, G.catP.y - 4, W, H); c.fillStyle = 'rgba(0,0,0,.12)'; for (let x = 0; x < W; x += 36) c.fillRect(x, G.catP.y - 4, 18, H); },
     tick(dt) { const v = NM.v; s.t += dt; s.cheer = Math.max(0, s.cheer - dt);
       for (const p of s.pl) if (!p.gone && !p.held && p !== s.drop) { const zt = p.lv * PH; if (p.z > zt) { p.vz -= 30 * dt; p.z = Math.max(zt, p.z + p.vz * dt); if (p.z === zt) p.vz = 0; }
-        if (v.conv) { p.x += v.conv * dt; if (p.x > 5.5) { p.x = .5; } } }
+        if (v.conv) { const pinned = s.ph === 'grab' && Math.hypot(p.x - headX(), p.y - headY()) < v.tol * 1.15; if (!pinned) { p.x += v.conv * dt; if (p.x > 5.5) { p.x = .5; } } } }
       if (s.fly) { const f = s.fly; f.t += dt; if (f.t >= .55 && !f.caught) { f.caught = 1; s.jump = .7; s.cheer = 1.2; score(f.p); } if (f.t > 1.25) s.fly = null; }
       s.jump = Math.max(0, s.jump - dt);
       if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'Jackpot!'); return; }
@@ -23742,7 +24135,7 @@ wgAdd('neon_taxi', (() => {
       s.vx += ax * dt; s.vy += ay * dt; s.cx = clamp(s.cx + s.vx * dt, .45, 5.55); s.cy = clamp(s.cy + s.vy * dt, .45, 5.55);
       /* swing of the claw head (pendulum-ish) */
       const K = v.wob ? 14 : 30; s.swvx += (-K * s.swx - v.damp * 2 * s.swvx - ax * .03 * (v.wob ? 1.6 : .5)) * dt; s.swvy += (-K * s.swy - v.damp * 2 * s.swvy - ay * .03 * (v.wob ? 1.6 : .5)) * dt; s.swx = clamp(s.swx + s.swvx * dt, -.6, .6); s.swy = clamp(s.swy + s.swvy * dt, -.6, .6);
-      if (s.ph === 'down') { s.z -= 4.6 * dt; s.open = Math.min(1, s.open + dt * 4); let stop = .35; for (const p of s.pl) if (!p.gone && !p.held && Math.hypot(p.x - headX(), p.y - headY()) < .5) stop = Math.max(stop, p.z + PH * .85); if (s.z <= stop) { s.z = stop; s.ph = 'grab'; s.pt = .6; Sfx.tone(200, .1, 'square', .03, 140); } }
+      if (s.ph === 'down') { s.z -= (v.conv ? 6.2 : 4.6) * dt; s.open = Math.min(1, s.open + dt * 4); let stop = .35; const sr = v.conv ? .68 : .5; for (const p of s.pl) if (!p.gone && !p.held && Math.hypot(p.x - headX(), p.y - headY()) < sr) stop = Math.max(stop, p.z + PH * .85); if (s.z <= stop) { s.z = stop; s.ph = 'grab'; s.pt = v.conv ? .45 : .6; Sfx.tone(200, .1, 'square', .03, 140); } }
       else if (s.ph === 'grab') { s.pt -= dt; s.open = clamp((s.pt - .25) / .35, 0, 1); s.sq = s.pt < .25 ? Math.sin((.25 - s.pt) / .25 * Math.PI) : 0; if (s.pt <= 0) { let best = null, bd = 1e9; for (const p of s.pl) { if (p.gone || p.held || !isTop(p)) continue; const d = Math.hypot(p.x - headX(), p.y - headY()); if (d < v.tol && Math.abs(p.z + PH * .85 - s.z) < PH * .9 && d < bd) { bd = d; best = p; } }
           if (best) { best.held = 1; s.held = best; s.grip = 1 - bd / v.tol; Sfx.tone(520, .08, 'triangle', .04); } else { s.missT = 1; Sfx.tone(160, .12, 'sine', .03); } s.ph = 'up'; s.sq = 0; s.swvx += (Math.random() < .5 ? -1 : 1) * .9; s.swvy += .5; } }
       else if (s.ph === 'up') { s.z = Math.min(ZTOP, s.z + (1.6 + 3.4 * clamp(s.z / ZTOP, 0, 1)) * dt); if (s.z >= ZTOP) s.ph = s.held ? 'carry' : 'idle'; }
@@ -23819,7 +24212,7 @@ wgAdd('neon_taxi', (() => {
       wkBtn(c, G.grab, 'GRAB', '#e0484e', { dim: s.ph !== 'idle', fs: clamp(G.grab.h * .24, 16, 28) }); },
     plan(win) { if (!s || s.fin > 0) return wkF(.1); if (s.ph !== 'idle' || s.fly) return wkF(.08); const v = NM.v, G = geo(NM.w, NM.h); let p = s.want; if (!p || p.gone || p.held) return wkF(.05);
       if (!win) { if (s.tries >= 3) return wkF(60); p = s.pl.filter(q => !q.gone && !q.held && q !== s.want && isTop(q)).sort((a, b) => Math.hypot(a.x - s.cx, a.y - s.cy) - Math.hypot(b.x - s.cx, b.y - s.cy))[0] || p; }
-      const lead = v.conv ? v.conv * ((ZTOP - (p.z + PH)) / 4.6 + .35) : 0;
+      const lead = v.conv ? v.conv * ((ZTOP - (p.z + PH)) / 6.2) : 0;
       if (v.conv) { const fx = p.x + lead; if (!s.park || s.park.id !== p.id || fx > s.park.x + .15) { const px = fx + .9; if (px > 5.3) { s.park = null; return wkF(.1); } s.park = { x: px, y: p.y, id: p.id }; const q = G.P(px, p.y, 0); return wkTap(q.x, q.y, 30); }
         if (Math.hypot(headX() - s.park.x, headY() - s.park.y) < .08 && Math.abs(fx - headX()) < v.tol * .3 && Math.abs(p.y - headY()) < v.tol * .3) return wkTap(G.grab.x + G.grab.w / 2, G.grab.y + G.grab.h / 2, 30); return { type: 'wait', ms: 25 }; }
       const ax = p.x, ay = p.y;
@@ -27251,9 +27644,9 @@ NG.lodge_snow = (() => {
   const VARS = [
     { name: 'Snowbank Toss', d: 0, desc: 'Classic warm-up: bundled snowbank cats lob snowballs at the lodge window. Tap or flick them away before they frost the glass!', goal: 12, bigRate: 0, wind: false, roof: false, ice: 0, gold: 0, split: 0, dbl: 0, spawn: 1.05, bliz: false },
     { name: 'Giant Slushballs & Wind', d: 0, desc: 'Blustery wind gusts curve shots mid-flight, and giant slushballs take a crisp flick (or two taps) to shatter!', goal: 14, bigRate: .38, wind: true, roof: false, ice: 0, gold: 0, split: 0, dbl: 0, spawn: .96, bliz: false },
-    { name: 'Sneaky Roof Cat', d: 0, desc: 'A sneaky cat on the snowy roof eaves drops surprise snowballs from above, alongside snowbank volleys, gusts and giant slushballs!', goal: 16, bigRate: .3, wind: true, roof: true, ice: 0, gold: .06, split: 0, dbl: 0, spawn: .88, bliz: false },
-    { name: 'Ice-Core Curveballs', d: 0, desc: 'Fast, glinting cyan ice-core curveballs swerve hard in the gusts! Roof-cat drops too — and golden snowballs melt 15% frost for +2.', goal: 18, bigRate: .22, wind: true, roof: true, ice: .3, gold: .1, split: 0, dbl: 0, spawn: .82, bliz: false },
-    { name: 'Blizzard Siege', d: 0, desc: 'Everything at once: snowbank cats, the sneaky roof cat, giant slushballs, ice-core curveballs and splitting double volleys in a fierce alpine blizzard!', goal: 22, bigRate: .22, wind: true, roof: true, ice: .22, gold: .09, split: .2, dbl: .22, spawn: .76, bliz: true }
+    { name: 'Balloon Cat', d: 0, desc: 'A mischievous cat in a hot-air balloon drifts across the sky and lobs surprise snowballs from its wicker basket, alongside snowbank volleys, gusts and giant slushballs!', goal: 16, bigRate: .3, wind: true, roof: true, ice: 0, gold: .06, split: 0, dbl: 0, spawn: .88, bliz: false },
+    { name: 'Ice-Core Curveballs', d: 0, desc: 'Fast, glinting cyan ice-core curveballs swerve hard in the gusts! Balloon-cat lobs too — and golden snowballs melt 15% frost for +2.', goal: 18, bigRate: .22, wind: true, roof: true, ice: .3, gold: .1, split: 0, dbl: 0, spawn: .82, bliz: false },
+    { name: 'Blizzard Siege', d: 0, desc: 'Everything at once: snowbank cats, the hot-air balloon cat, giant slushballs, ice-core curveballs and splitting double volleys in a fierce alpine blizzard!', goal: 22, bigRate: .22, wind: true, roof: true, ice: .22, gold: .09, split: .2, dbl: .22, spawn: .76, bliz: true }
   ];
   let s = null;
   const TAU = Math.PI * 2;
@@ -27274,12 +27667,12 @@ NG.lodge_snow = (() => {
     const bankY = winY + winH - (port ? 34 : 22);  // top of snowbank fort
     const catL = { x: winX + winW * (port ? .24 : .2), y: bankY + 6 };
     const catR = { x: winX + winW * (port ? .76 : .8), y: bankY + 6 };
-    const catT = { x: winX + winW * .5, y: winY + (port ? 66 : 54) };
+    const catT = { x: winX + winW * .5, y: winY + (port ? 104 : 80) };
     return { port, short, W, H, fr, winX, winY, winW, winH, sillY, cols, rows, bankY, catL, catR, catT };
   }
   function roofX(G) { return G.catT.x + Math.sin(s.t * .9) * G.winW * (G.port ? .2 : .26); }
   function srcPos(src, G) {
-    if (src === 2) return { x: roofX(G), y: G.catT.y + 14 };
+    if (src === 2) return { x: roofX(G), y: G.catT.y + Math.sin(s.t * 1.7) * 3.5 + 8 };
     return src === 0 ? { x: G.catL.x, y: G.catL.y - 34 } : { x: G.catR.x, y: G.catR.y - 34 };
   }
   function ballPos(b, G) {
@@ -27773,18 +28166,47 @@ NG.lodge_snow = (() => {
         drawSnowCat(c, G, s.cats[i], pos, csc, i, t);
         drawBank(c, G, pos.x, bw);
       });
-      // sneaky roof cat + snowy eaves with icicles
+      // hot-air balloon cat: striped winter balloon + wicker basket, bobbing across the upper sky
       if (v.roof) {
-        const rt = s.cats[2], rx = roofX(G), wind = rt.throwT > 0 ? Math.sin(clamp(rt.throwT / .5, 0, 1) * Math.PI) : 0;
-        c.save(); c.translate(rx, G.catT.y + wind * 3); drawCat(c, 0, 0, csc * .9, rt.cat, { t, mood: rt.throwT > 0 ? 'happy' : 'normal', noShadow: true }); c.restore();
-        const ey = G.winY;
-        c.fillStyle = '#6b4630'; c.fillRect(G.winX, ey, G.winW, 9);
-        c.fillStyle = '#e3eef7'; c.strokeStyle = '#a9c3d8'; c.lineWidth = 1.5;
-        c.beginPath(); c.moveTo(G.winX, ey); c.lineTo(G.winX + G.winW, ey); c.lineTo(G.winX + G.winW, ey + 12);
-        for (let x = G.winX + G.winW - 16; x > G.winX; x -= 22) { c.quadraticCurveTo(x + 8, ey + 9, x, ey + 13 + (x % 3) * 2); c.quadraticCurveTo(x - 8, ey + 9, x - 16, ey + 11); }
-        c.closePath(); c.fill(); c.stroke();
-        c.fillStyle = 'rgba(170,210,235,.8)';
-        for (let x = G.winX + 30; x < G.winX + G.winW - 10; x += 66) { c.beginPath(); c.moveTo(x, ey + 11); c.lineTo(x + 5, ey + 12); c.lineTo(x + 2.5, ey + 24 + (x % 5)); c.closePath(); c.fill(); }
+        const rt = s.cats[2], rx = roofX(G), bob = Math.sin(t * 1.7) * 3.5;
+        const wind = rt.throwT > 0 ? Math.sin(clamp(rt.throwT / .5, 0, 1) * Math.PI) : 0;
+        const sway = Math.cos(t * .9) * .05;
+        const bs = G.port ? .92 : (G.short ? .78 : .86);
+        const by = G.catT.y + bob;                         // basket centre
+        const bwb = 17 * bs, bhb = 12 * bs;                // basket half sizes
+        const envR = 27 * bs, envH = 30 * bs;              // envelope radii
+        const ecy = by - bhb - 12 * bs - envH * .82;       // envelope centre
+        c.save(); c.translate(rx, 0); c.rotate(sway);
+        const envPath = () => { c.beginPath(); c.moveTo(0, ecy + envH * 1.02); c.bezierCurveTo(-envR * 1.25, ecy + envH * .35, -envR * 1.05, ecy - envH * 1.02, 0, ecy - envH); c.bezierCurveTo(envR * 1.05, ecy - envH * 1.02, envR * 1.25, ecy + envH * .35, 0, ecy + envH * 1.02); c.closePath(); };
+        envPath(); c.fillStyle = '#efe3cf'; c.fill(); c.save(); envPath(); c.clip();
+        const stripes = ['#b5565a', '#efe3cf', '#5f8a86', '#efe3cf', '#c99a55', '#efe3cf', '#b5565a'];
+        for (let k = 0; k < 7; k++) { const x0 = -envR * 1.3 + k * (envR * 2.6 / 7), x1 = x0 + envR * 2.6 / 7; c.fillStyle = stripes[k]; c.beginPath(); c.moveTo(x0 * .25, ecy - envH * 1.1); c.quadraticCurveTo(x0 * 1.15, ecy, x0 * .3, ecy + envH * 1.1); c.lineTo(x1 * .3, ecy + envH * 1.1); c.quadraticCurveTo(x1 * 1.15, ecy, x1 * .25, ecy - envH * 1.1); c.closePath(); c.fill(); }
+        c.fillStyle = 'rgba(60,50,80,.18)'; c.beginPath(); c.ellipse(envR * .72, ecy + envH * .1, envR * .55, envH * 1.1, 0, 0, TAU); c.fill();
+        c.fillStyle = 'rgba(255,255,255,.38)'; c.beginPath(); c.ellipse(-envR * .48, ecy - envH * .38, envR * .2, envH * .34, -.4, 0, TAU); c.fill();
+        c.fillStyle = '#f4f9fd'; c.beginPath(); c.moveTo(-envR * .7, ecy - envH * .62); c.quadraticCurveTo(-envR * .3, ecy - envH * .5, 0, ecy - envH * .64); c.quadraticCurveTo(envR * .35, ecy - envH * .5, envR * .7, ecy - envH * .62); c.quadraticCurveTo(envR * .4, ecy - envH * 1.05, 0, ecy - envH * 1.02); c.quadraticCurveTo(-envR * .4, ecy - envH * 1.05, -envR * .7, ecy - envH * .62); c.closePath(); c.fill();
+        c.restore();
+        envPath(); c.strokeStyle = '#5a3a3a'; c.lineWidth = 2; c.stroke();
+        const fl = Math.sin(t * 6) * 3; c.fillStyle = '#c99a55'; c.beginPath(); c.moveTo(envR * 1.05, ecy - envH * .2); c.lineTo(envR * 1.05 + 14 * bs, ecy - envH * .2 + 3 + fl); c.lineTo(envR * 1.05, ecy - envH * .2 + 8); c.closePath(); c.fill();
+        // ropes
+        c.strokeStyle = '#6b4a32'; c.lineWidth = 1.4;
+        for (const d of [-1, 1]) { c.beginPath(); c.moveTo(d * envR * .42, ecy + envH * .92); c.lineTo(d * bwb * .85, by - bhb + 1); c.stroke(); c.beginPath(); c.moveTo(d * envR * .12, ecy + envH * 1.02); c.lineTo(d * bwb * .35, by - bhb + 1); c.stroke(); }
+        // cat peeking out of the basket (clipped at the basket rim)
+        c.save(); c.beginPath(); c.rect(-envR * 1.4, ecy - envH * 1.2, envR * 2.8, (by - bhb + 3) - (ecy - envH * 1.2)); c.clip();
+        drawCat(c, 0, by - bhb + 9 * bs - wind * 4 * bs, bs * .5, rt.cat, { t, mood: rt.throwT > 0 ? 'happy' : 'normal', noShadow: true });
+        c.restore();
+        if (rt.throwT > .18) { c.fillStyle = '#ffffff'; c.strokeStyle = '#8fb0cc'; c.lineWidth = 1.6; circ(c, bwb * .95, by - bhb - 7 * bs - wind * 5, 6 * bs + 1); c.fill(); c.stroke(); }
+        // woven wicker basket
+        const basketPath = () => { c.beginPath(); c.moveTo(-bwb, by - bhb); c.lineTo(bwb, by - bhb); c.lineTo(bwb * .82, by + bhb); c.lineTo(-bwb * .82, by + bhb); c.closePath(); };
+        basketPath(); c.fillStyle = '#a9784a'; c.fill(); c.strokeStyle = '#5e3d22'; c.lineWidth = 1.8; c.stroke();
+        c.save(); basketPath(); c.clip();
+        c.strokeStyle = 'rgba(80,50,26,.45)'; c.lineWidth = 1;
+        for (let k = 1; k < 4; k++) { const yy = by - bhb + k * (bhb * 2 / 4); c.beginPath(); c.moveTo(-bwb, yy); c.lineTo(bwb, yy); c.stroke(); }
+        for (let k = -3; k <= 3; k++) { const xx = k * bwb / 3.5; c.beginPath(); c.moveTo(xx, by - bhb); c.lineTo(xx * .85, by + bhb); c.stroke(); }
+        c.fillStyle = 'rgba(50,28,14,.22)'; c.fillRect(bwb * .3, by - bhb, bwb, bhb * 2);
+        c.restore();
+        c.fillStyle = '#c08d58'; c.strokeStyle = '#5e3d22'; c.lineWidth = 1.6; rr(c, -bwb - 2, by - bhb - 3, bwb * 2 + 4, 5.5, 2.5); c.fill(); c.stroke();
+        c.fillStyle = '#f4f9fd'; rr(c, -bwb - 1, by - bhb - 4, bwb * 2 + 2, 2.4, 1.2); c.fill();
+        c.restore();
       }
       // mullions
       const mw = 7;
@@ -27813,7 +28235,7 @@ NG.lodge_snow = (() => {
       drawCurtains(c, G);
       // Blizzard Rush banner (inside the top of the window, below the eaves)
       if (s.rushPop > 0) {
-        const a = clamp(s.rushPop / .5, 0, 1), byy = G.winY + (v.roof ? (G.port ? 118 : 104) : 30);
+        const a = clamp(s.rushPop / .5, 0, 1), byy = G.winY + (v.roof ? (G.port ? 150 : 124) : 30);
         c.globalAlpha = a; const bw2 = 190; nmPill(c, W / 2 - bw2 / 2, byy - 13, bw2, 26, 'rgba(70,95,125,.92)', '#d6ecfb');
         nmText(c, '❄️ BLIZZARD RUSH! ❄️', W / 2, byy, 14, '#ffffff'); c.globalAlpha = 1;
       }
