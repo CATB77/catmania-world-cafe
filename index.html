@@ -17699,6 +17699,7 @@ wgAdd('beach_surf', (() => {
 })());
 
 /* ---------- Beach · Turtle Camp Crossing (replaces Memory Shell as beach_shell) ---------- */
+/* SMA-28: layered deep water (riverbed, stones, plants, ambient fish, dapple light), rising tasty vs. refused fish */
 wgAdd('beach_shell', (() => {
   const ITEMS = [
     { icon: '⛺', name: 'Tent' },
@@ -17708,12 +17709,13 @@ wgAdd('beach_shell', (() => {
     { icon: '🎸', name: 'Guitar' }
   ];
   const VARS = [
-    { name: 'Sunny Lagoon', d: 0, desc: 'Hop across 7 marine turtles to haul camping gear to the island! Watch for swimming fish — turtles dive to catch them!', trips: 3, fishRate: 1.55, diveDur: 1.15, warnDur: .95, sunset: 0 },
-    { name: 'Hungry Shoal', d: 0, desc: 'More fish schools swim beneath the turtles, so watch the ripples before you leap!', trips: 3, fishRate: 1.18, diveDur: 1.25, warnDur: .88, sunset: 0 },
-    { name: 'High Tide', d: 1, desc: 'Faster fish and quicker dives! Time each hop carefully to stay dry.', trips: 4, fishRate: .98, diveDur: 1.3, warnDur: .8, sunset: 0 },
-    { name: 'Golden Sunset', d: 1, desc: 'A warm sunset crossing with pairs of hungry turtles diving together!', trips: 4, fishRate: .88, diveDur: 1.25, warnDur: .78, sunset: 1, dbl: 1 },
-    { name: 'Campfire Express', d: 2, desc: 'Haul all 5 camping items across the busy lagoon before nightfall!', trips: 5, fishRate: .75, diveDur: 1.3, warnDur: .72, sunset: 1, dbl: 1 }
+    { name: 'Sunny Lagoon', d: 0, desc: 'Hop across 7 marine turtles to haul camping gear to the island! Fish rise from the riverbed: turtles dive for tasty fish, but refuse the grumpy ones!', trips: 3, fishRate: 1.55, diveDur: 1.15, warnDur: .95, sunset: 0, refuse: .3 },
+    { name: 'Hungry Shoal', d: 0, desc: 'More fish rise beneath the turtles. Watch which kind is coming before you leap!', trips: 3, fishRate: 1.18, diveDur: 1.25, warnDur: .88, sunset: 0, refuse: .36 },
+    { name: 'High Tide', d: 1, desc: 'Faster rising fish and quicker dives! Time each hop carefully to stay dry.', trips: 4, fishRate: .98, diveDur: 1.3, warnDur: .8, sunset: 0, refuse: .4 },
+    { name: 'Golden Sunset', d: 1, desc: 'A warm sunset crossing with pairs of hungry turtles diving together, and tricky fake-out fish!', trips: 4, fishRate: .88, diveDur: 1.25, warnDur: .78, sunset: 1, dbl: 1, refuse: .4 },
+    { name: 'Campfire Express', d: 2, desc: 'Haul all 5 camping items across the busy lagoon before nightfall, dodging dives and reading the fake-outs!', trips: 5, fishRate: .75, diveDur: 1.3, warnDur: .72, sunset: 1, dbl: 1, refuse: .45 }
   ];
+  const RISE = 1.2; // seconds a fish takes to rise from the riverbed into the turtle's warning zone
   let s = null;
 
   function geo(W, H) {
@@ -17730,17 +17732,21 @@ wgAdd('beach_shell', (() => {
       else if (i === 8) xs.push(rightX);
       else xs.push(leftX + (rightX - leftX) * (i / 8));
     }
-    return { port, W, H, k, bar, riverY, leftX, rightX, xs, stepW: (rightX - leftX) / 8 };
+    const floorY = bar.y0 - 6;           // deepest visible point (just above the button bar)
+    const bedY = riverY + (floorY - riverY) * (port ? .5 : .6); // top of the sandy riverbed
+    return { port, W, H, k, bar, riverY, leftX, rightX, xs, stepW: (rightX - leftX) / 8, floorY, bedY, top: H * .44 };
   }
 
   function makeTurtles() {
     return Array.from({ length: 7 }, (_, i) => ({
       i: i + 1,
-      state: 'up', // 'up' | 'warn' | 'down'
+      state: 'up', // 'up' | 'warn' | 'down' | 'refuse'
       timer: 0,
       bob: Math.random() * 6.28,
       fishX: 0,
-      fishDir: Math.random() < .5 ? 1 : -1
+      fishDir: Math.random() < .5 ? 1 : -1,
+      busy: 0, // a rising fish is heading for this turtle
+      react: 0
     }));
   }
 
@@ -17794,49 +17800,150 @@ wgAdd('beach_shell', (() => {
     if (wkStrike(x, y - 40)) return;
   }
 
+  // ---------------- fish art ----------------
+  // side-view fish drawn facing +x, in local units (caller sets translate/scale/flip)
+  function fishBody(c, sp, t, o = {}) {
+    const wig = Math.sin(t * (o.fast ? 14 : 8) + (o.ph || 0));
+    if (sp === 'minnow') {
+      c.fillStyle = '#9fb6c4'; c.beginPath(); c.moveTo(-7, 0); c.lineTo(-12, -4 + wig); c.lineTo(-12, 4 + wig); c.closePath(); c.fill();
+      c.fillStyle = '#c9dbe4'; ell(c, 0, 0, 8, 3.4); c.fill();
+      c.fillStyle = '#eef6fa'; ell(c, 0, 1.4, 6.5, 1.6); c.fill();
+      c.fillStyle = '#7f98a8'; c.beginPath(); c.moveTo(-2, -3); c.lineTo(1, -5.5); c.lineTo(3, -3); c.closePath(); c.fill();
+      c.fillStyle = '#1b1d28'; circ(c, 5, -0.8, 1); c.fill();
+    } else if (sp === 'koi') {
+      c.fillStyle = '#f2b24a'; c.save(); c.rotate(wig * .18); c.beginPath(); c.moveTo(-9, 0); c.quadraticCurveTo(-17, -8, -15, -2); c.quadraticCurveTo(-18, 6, -9, 0); c.fill(); c.restore();
+      c.fillStyle = '#f6c25e'; ell(c, 0, 0, 11, 5.2); c.fill();
+      c.fillStyle = '#fff1cf'; ell(c, 1, 2, 8, 2.4); c.fill();
+      c.fillStyle = '#e8703a'; ell(c, -3, -1.6, 3.2, 2.2); c.fill(); ell(c, 4, -2.2, 2.2, 1.6); c.fill();
+      c.fillStyle = '#ffffff'; circ(c, 7, -1.4, 1.9); c.fill(); c.fillStyle = '#1b1d28'; circ(c, 7.5, -1.4, 1); c.fill();
+      c.strokeStyle = '#e8a23c'; c.lineWidth = 1; c.beginPath(); c.moveTo(10, 1); c.quadraticCurveTo(14, 3, 12, 6); c.stroke();
+    } else if (sp === 'bluegill') {
+      c.fillStyle = '#4f86a8'; c.beginPath(); c.moveTo(-8, 0); c.lineTo(-13, -5.5 + wig * 1.2); c.lineTo(-13, 5.5 + wig * 1.2); c.closePath(); c.fill();
+      c.fillStyle = '#5f97b8'; ell(c, 0, 0, 9.5, 6.6); c.fill();
+      c.fillStyle = '#e2b45a'; ell(c, 1, 3, 6.5, 2.6); c.fill();
+      c.strokeStyle = '#3c6a88'; c.lineWidth = 1.2;
+      for (const bx of [-4, -1, 2]) { c.beginPath(); c.moveTo(bx, -5.4); c.quadraticCurveTo(bx + 1, 0, bx, 3.4); c.stroke(); }
+      c.fillStyle = '#3c6a88'; c.beginPath(); c.moveTo(-5, -6); c.lineTo(-2, -9.5); c.lineTo(4, -6); c.closePath(); c.fill();
+      c.fillStyle = '#1f3444'; circ(c, 8, 2.6, 1.8); c.fill();
+      c.fillStyle = '#ffffff'; circ(c, 6, -2, 2); c.fill(); c.fillStyle = '#1b1d28'; circ(c, 6.4, -2, 1.1); c.fill();
+    } else if (sp === 'trout') { // tasty: plump golden river trout
+      c.fillStyle = '#e8a23a'; c.beginPath(); c.moveTo(-10, 0); c.lineTo(-17, -7 + wig * 1.5); c.lineTo(-15, 0); c.lineTo(-17, 7 + wig * 1.5); c.closePath(); c.fill();
+      c.fillStyle = '#f0b446'; ell(c, 0, 0, 12.5, 6.6); c.fill();
+      c.fillStyle = '#f8d98a'; ell(c, 1, -2.4, 9, 2.6); c.fill();
+      c.fillStyle = '#ffd9c8'; ell(c, 0, 2.6, 9.5, 2.6); c.fill();
+      c.fillStyle = '#d98a2a'; for (const [px, py] of [[-5, -1], [-1, -2.4], [3, -1], [-3, 1], [1, .6]]) { circ(c, px, py, .8); c.fill(); }
+      c.fillStyle = '#ffffff'; circ(c, 7.5, -2, 2.5); c.fill(); c.fillStyle = '#1b1d28'; circ(c, 8, -2, 1.4); c.fill();
+      c.fillStyle = '#ffffff'; circ(c, 8.6, -2.6, .6); c.fill();
+      c.strokeStyle = '#b8702a'; c.lineWidth = 1; c.beginPath(); c.moveTo(12.4, 0); c.quadraticCurveTo(10, 1.8, 8, 1.4); c.stroke();
+      // shiny scale glints
+      c.fillStyle = 'rgba(255,255,255,.7)'; circ(c, -2, -3.6, .9); c.fill(); circ(c, 3, -4, .7); c.fill();
+    } else if (sp === 'salmon') { // tasty: juicy salmon-pink river fish
+      c.fillStyle = '#d8687e'; c.beginPath(); c.moveTo(-10, 0); c.lineTo(-17, -7 + wig * 1.5); c.lineTo(-15, 0); c.lineTo(-17, 7 + wig * 1.5); c.closePath(); c.fill();
+      c.fillStyle = '#8fa6b4'; ell(c, 0, -1.5, 12.5, 5.4); c.fill();
+      c.fillStyle = '#f08a9a'; ell(c, 0, 1.8, 11.5, 3.6); c.fill();
+      c.fillStyle = '#ffc2cc'; ell(c, 1, 3, 8, 1.8); c.fill();
+      c.fillStyle = '#5f7686'; for (const [px, py] of [[-5, -3], [-1, -4], [3, -3.4]]) { circ(c, px, py, .7); c.fill(); }
+      c.fillStyle = '#ffffff'; circ(c, 8, -2, 2.4); c.fill(); c.fillStyle = '#1b1d28'; circ(c, 8.5, -2, 1.3); c.fill();
+      c.fillStyle = 'rgba(255,255,255,.7)'; circ(c, -3, -2, .9); c.fill();
+    } else if (sp === 'puffer') { // refused: spiky olive pufferfish
+      c.fillStyle = '#6f7f3a';
+      for (let a = 0; a < 12; a++) { const an = a / 12 * Math.PI * 2; c.beginPath(); c.moveTo(Math.cos(an - .16) * 8.5, Math.sin(an - .16) * 8.5); c.lineTo(Math.cos(an) * 12.5, Math.sin(an) * 12.5); c.lineTo(Math.cos(an + .16) * 8.5, Math.sin(an + .16) * 8.5); c.closePath(); c.fill(); }
+      c.fillStyle = '#7f8f46'; c.beginPath(); c.moveTo(-8, 0); c.lineTo(-14, -5 + wig); c.lineTo(-14, 5 + wig); c.closePath(); c.fill();
+      c.fillStyle = '#93a454'; circ(c, 0, 0, 9); c.fill();
+      c.fillStyle = '#e6e2b0'; ell(c, 0, 4, 6.5, 3.6); c.fill();
+      c.fillStyle = '#5e6c30'; for (const [px, py] of [[-4, -3], [0, -5], [3, -2], [-2, 0]]) { circ(c, px, py, 1.1); c.fill(); }
+      // grumpy face
+      c.fillStyle = '#ffffff'; circ(c, 4.5, -2, 2.6); c.fill(); c.fillStyle = '#1b1d28'; circ(c, 5, -1.6, 1.4); c.fill();
+      c.strokeStyle = '#2f3418'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(2.4, -5.4); c.lineTo(6.6, -3.8); c.stroke();
+      c.beginPath(); c.moveTo(7, 3); c.quadraticCurveTo(8.4, 1.6, 9.6, 3); c.stroke();
+    } else if (sp === 'catfish') { // refused: grumpy whiskered mud-catfish
+      c.fillStyle = '#5a5246'; c.beginPath(); c.moveTo(-11, 0); c.lineTo(-17, -6 + wig * 1.4); c.lineTo(-17, 6 + wig * 1.4); c.closePath(); c.fill();
+      c.fillStyle = '#6b6254'; ell(c, -1, 0, 12, 5.8); c.fill();
+      c.fillStyle = '#8a8070'; ell(c, 6, 0, 7, 6.2); c.fill(); // broad flat head
+      c.fillStyle = '#a89c88'; ell(c, -1, 2.6, 9, 2.2); c.fill();
+      c.strokeStyle = '#4a443a'; c.lineWidth = 1.1;
+      for (const [ex, ey, cx2, cy2] of [[11, -2, 17, -7], [12, 0, 19, -1], [11, 2, 17, 6], [12, 1, 18, 3]]) { c.beginPath(); c.moveTo(ex, ey); c.quadraticCurveTo((ex + cx2) / 2 + wig, (ey + cy2) / 2, cx2, cy2 + wig); c.stroke(); }
+      c.fillStyle = '#4a443a'; c.beginPath(); c.moveTo(-6, -5); c.lineTo(-4, -9); c.lineTo(-1, -5); c.closePath(); c.fill();
+      // grumpy eyes
+      c.fillStyle = '#f2ead8'; circ(c, 6, -3.4, 2.2); c.fill(); c.fillStyle = '#1b1d28'; circ(c, 6.4, -3, 1.2); c.fill();
+      c.strokeStyle = '#2e2a24'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(3.6, -5.8); c.lineTo(8, -4.6); c.stroke();
+      c.beginPath(); c.moveTo(10.5, 3.4); c.quadraticCurveTo(12, 2.2, 13, 3.4); c.stroke();
+    }
+  }
+
   function drawTurtle(c, x, y, k, tur, t) {
     const bob = Math.sin(t * 3 + tur.bob) * 2.5 * k;
-    // Visible swimming fish below when warning or diving!
-    if (tur.state === 'warn' || tur.state === 'down') {
-      const fy = y + (tur.state === 'warn' ? 28 * k : 18 * k);
-      const fx = x + (tur.state === 'warn' ? Math.sin(t * 8 + tur.bob) * 14 * k : 0);
-      c.save(); c.translate(fx, fy); c.scale(k * tur.fishDir, k);
-      c.fillStyle = '#ff9848'; c.beginPath(); c.ellipse(0, 0, 10, 5.5, 0, 0, Math.PI * 2); c.fill();
-      c.beginPath(); c.moveTo(-8, 0); c.lineTo(-15, -5); c.lineTo(-15, 5); c.closePath(); c.fill();
-      c.fillStyle = '#ffffff'; circ(c, 5, -1.5, 2); c.fill();
-      c.fillStyle = '#1b1d28'; circ(c, 5.5, -1.5, 1); c.fill();
-      c.restore();
-    }
     if (tur.state === 'down') {
       // Water splash rings while turtle is underwater catching the fish
       c.strokeStyle = 'rgba(235,250,255,.78)'; c.lineWidth = 2;
       const r = 12 * k + ((t * 28) % (14 * k));
       c.beginPath(); c.ellipse(x, y + 4 * k, r, r * .42, 0, 0, Math.PI * 2); c.stroke();
+      c.strokeStyle = 'rgba(235,250,255,.4)';
+      c.beginPath(); c.ellipse(x, y + 4 * k, r * 1.5, r * .62, 0, 0, Math.PI * 2); c.stroke();
       return;
     }
-    const dip = tur.state === 'warn' ? Math.sin(t * 26) * 2 * k + 3 * k : 0;
-    c.save(); c.translate(x, y + bob + dip); c.scale(k, k);
+    const warn = tur.state === 'warn', ref = tur.state === 'refuse';
+    const dip = warn ? Math.sin(t * 26) * 2 * k + 3 * k : ref ? 1.5 * k : 0;
+    const shake = ref ? Math.sin(t * 34) * 2.2 * k : 0;
+    c.save(); c.translate(x + shake, y + bob + dip); c.scale(k, k);
     // Water ring around shell
     c.strokeStyle = 'rgba(235,250,255,.45)'; c.lineWidth = 1.6;
     c.beginPath(); c.ellipse(0, 6, 22, 8, 0, 0, Math.PI * 2); c.stroke();
+    if (warn) { // eager warning ripples
+      c.strokeStyle = 'rgba(255,236,170,.7)'; c.lineWidth = 1.8;
+      const rr2 = 24 + ((t * 30) % 10);
+      c.beginPath(); c.ellipse(0, 6, rr2, rr2 * .36, 0, 0, Math.PI * 2); c.stroke();
+    }
     // Flippers
     c.fillStyle = '#5da86a';
     c.beginPath(); c.ellipse(-16, 4, 8, 4, -.3, 0, Math.PI * 2); c.fill();
     c.beginPath(); c.ellipse(16, 4, 8, 4, .3, 0, Math.PI * 2); c.fill();
-    // Head looking down at fish when warning
-    const headY = tur.state === 'warn' ? 5 : -1;
+    // Head: looks down at the fish when warning / refusing
+    const headY = warn || ref ? 5 : -1;
     c.fillStyle = '#6ec27c'; circ(c, 19, headY, 7); c.fill();
-    c.fillStyle = '#ffffff'; circ(c, 21, headY - 2, 2.3); c.fill();
-    c.fillStyle = '#1b1d28'; circ(c, 21.6, headY - 1.5, 1.2); c.fill();
+    c.fillStyle = '#8fd89a'; circ(c, 18, headY - 2, 4.5); c.fill();
+    if (ref) {
+      // disgusted: squinting eyes + tongue out
+      c.strokeStyle = '#1b1d28'; c.lineWidth = 1.4;
+      c.beginPath(); c.moveTo(19, headY - 3); c.lineTo(23.4, headY - 1.6); c.stroke();
+      c.beginPath(); c.moveTo(19.4, headY - .2); c.lineTo(23.2, headY - 1.2); c.stroke();
+      c.fillStyle = '#e87a8a'; ell(c, 25.4, headY + 3.2, 1.8, 2.4); c.fill();
+      c.strokeStyle = '#2d5a36'; c.lineWidth = 1.1; c.beginPath(); c.moveTo(23, headY + 2); c.quadraticCurveTo(24.6, headY + 1.2, 26, headY + 2.2); c.stroke();
+    } else if (warn) {
+      // excited: big wide eyes + open happy mouth
+      c.fillStyle = '#ffffff'; circ(c, 21, headY - 2, 3.3); c.fill();
+      c.fillStyle = '#1b1d28'; circ(c, 21.6, headY - 1.4, 1.9); c.fill();
+      c.fillStyle = '#ffffff'; circ(c, 22.3, headY - 2.2, .8); c.fill();
+      c.fillStyle = '#7a2f3a'; ell(c, 24.6, headY + 2.6, 2, 1.6); c.fill();
+    } else {
+      c.fillStyle = '#ffffff'; circ(c, 21, headY - 2, 2.3); c.fill();
+      c.fillStyle = '#1b1d28'; circ(c, 21.6, headY - 1.5, 1.2); c.fill();
+    }
     // Domed spotted shell
     c.fillStyle = '#3d7e4a'; c.strokeStyle = '#254f2d'; c.lineWidth = 2;
     c.beginPath(); c.arc(0, 4, 18, Math.PI, 0); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#5a9a58'; c.beginPath(); c.arc(0, 4, 18, Math.PI * 1.08, Math.PI * 1.9); c.lineWidth = 3; c.strokeStyle = '#5a9a58'; c.stroke();
     c.fillStyle = '#80c46c';
     circ(c, -7, -3, 4); c.fill(); circ(c, 4, -5, 4.5); c.fill(); circ(c, 11, 0, 3); c.fill();
-    // Warning bubble when about to dive
-    if (tur.state === 'warn') {
+    c.fillStyle = 'rgba(255,255,255,.45)'; ell(c, 2, -7, 4, 1.6); c.fill();
+    // Warning bubble when about to dive for a tasty fish
+    if (warn) {
       nmPill(c, -11, -30, 22, 16, '#f08a24', '#ffffff');
       nmText(c, '🐟', 0, -22, 10, '#ffffff', 'center');
+    }
+    // Refusal reaction: "nope!" bubble with a tiny ✕
+    if (ref) {
+      const pop = clamp(tur.react * 6, 0, 1);
+      c.save(); c.translate(22, -28); c.scale(pop, pop);
+      c.fillStyle = '#ffffff'; c.strokeStyle = '#8a4a5a'; c.lineWidth = 1.6;
+      circ(c, 0, 0, 9); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(-4, 7); c.lineTo(-7, 12); c.lineTo(-1, 8); c.closePath(); c.fillStyle = '#ffffff'; c.fill();
+      c.strokeStyle = '#d8445a'; c.lineWidth = 2.4; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(-3.6, -3.6); c.lineTo(3.6, 3.6); c.moveTo(3.6, -3.6); c.lineTo(-3.6, 3.6); c.stroke();
+      c.restore();
+      // little "yuck" stink wisps
+      c.strokeStyle = 'rgba(150,190,90,.75)'; c.lineWidth = 1.4;
+      for (let i = 0; i < 2; i++) { const yy = headY - 8 - ((t * 14 + i * 6) % 10); c.beginPath(); c.moveTo(24 + i * 5, yy + 4); c.quadraticCurveTo(26 + i * 5, yy + 1, 24 + i * 5, yy - 2); c.stroke(); }
     }
     c.restore();
   }
@@ -17864,16 +17971,225 @@ wgAdd('beach_shell', (() => {
     c.restore();
   }
 
+  // ---------------- deep water scenery ----------------
+  function seeded(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+  function makeScenery() {
+    const stones = [], plants = [], amb = [], logs = [];
+    for (let i = 0; i < 26; i++) stones.push({ u: seeded(i + 1), v: seeded(i + 40), r: .55 + seeded(i + 80) * .8, tone: Math.floor(seeded(i + 120) * 4), moss: seeded(i + 160) < .3 });
+    const kinds = ['kelp', 'pond', 'grass', 'kelp', 'grass', 'pond', 'kelp'];
+    for (let i = 0; i < 9; i++) plants.push({ u: (i + .5) / 9 + (seeded(i + 200) - .5) * .06, kind: kinds[i % kinds.length], h: .7 + seeded(i + 240) * .35, ph: seeded(i + 280) * 6.28, w: .8 + seeded(i + 300) * .5 });
+    const sp = ['minnow', 'koi', 'bluegill', 'trout', 'minnow', 'bluegill', 'koi', 'minnow'];
+    for (let i = 0; i < 8; i++) amb.push({ sp: sp[i], u: seeded(i + 330), v: seeded(i + 370), dir: seeded(i + 400) < .5 ? 1 : -1, spd: .025 + seeded(i + 430) * .04, sz: .55 + seeded(i + 460) * .35, ph: seeded(i + 490) * 6.28, school: sp[i] === 'minnow' });
+    logs.push({ u: .3, v: .62, len: .13, rot: -.12 }, { u: .74, v: .8, len: .1, rot: .18 });
+    return { stones, plants, amb, logs };
+  }
+
+  function drawRiverbed(c, G, t) {
+    const { W, H, riverY, bedY, floorY, k } = G, sun = NM.v && NM.v.sunset;
+    const sc = s.scenery;
+    // deep water column: clear turquoise near the surface -> muted deep teal toward the bed
+    nmGrad(c, 0, G.top, W, H - G.top, sun ? [[0, '#4f8694'], [.45, '#3b6f82'], [1, '#2a5264']] : [[0, '#5cb4c8'], [.4, '#3f93a8'], [1, '#2b6a80']]);
+    // sandy / silty riverbed with soft undulating top edge
+    const bedTop = u => bedY + Math.sin(u * W * .012 + 1) * 5 * k + Math.sin(u * W * .031) * 3 * k;
+    c.fillStyle = sun ? '#7f7a64' : '#8f9170';
+    c.beginPath(); c.moveTo(0, H); c.lineTo(0, bedTop(0));
+    for (let x = 0; x <= W; x += 12) c.lineTo(x, bedTop(x / W));
+    c.lineTo(W, H); c.closePath(); c.fill();
+    c.fillStyle = sun ? '#9a8e6e' : '#b3ab80';
+    c.beginPath(); c.moveTo(0, H); c.lineTo(0, bedTop(0) + 7 * k);
+    for (let x = 0; x <= W; x += 12) c.lineTo(x, bedTop(x / W) + 7 * k + Math.sin(x * .05) * 2);
+    c.lineTo(W, H); c.closePath(); c.fill();
+    // silt ripples on the sand
+    c.strokeStyle = sun ? 'rgba(80,70,50,.28)' : 'rgba(90,84,56,.26)'; c.lineWidth = 1.4 * k;
+    for (let i = 0; i < 7; i++) {
+      const yy = bedY + 16 * k + i * (floorY - bedY) * .16; if (yy > H) break;
+      c.beginPath();
+      for (let x = 0; x <= W; x += 10) { const y2 = yy + Math.sin(x * .035 + i * 1.7 + t * .3) * 2.5 * k; if (x === 0) c.moveTo(x, y2); else c.lineTo(x, y2); }
+      c.stroke();
+    }
+    // sunken driftwood with moss
+    for (const lg of sc.logs) {
+      const lx = lg.u * W, ly = bedY + (floorY - bedY) * lg.v;
+      c.save(); c.translate(lx, ly); c.rotate(lg.rot); c.scale(k, k);
+      c.fillStyle = '#5e4a36'; rr(c, -lg.len * W / k / 2, -5, lg.len * W / k, 10, 5); c.fill();
+      c.fillStyle = '#7a6248'; rr(c, -lg.len * W / k / 2 + 2, -4.5, lg.len * W / k - 4, 4, 2); c.fill();
+      c.fillStyle = '#4f6e3c'; for (let j = 0; j < 4; j++) { ell(c, -lg.len * W / k / 2 + 10 + j * lg.len * W / k / 4.5, -4, 6, 2.6); c.fill(); }
+      c.restore();
+    }
+    // painted river stones / pebbles
+    const tones = [['#8d8a7e', '#6e6c62', '#b3b0a2'], ['#7d8684', '#5f6866', '#a6aeac'], ['#9a8a70', '#786a54', '#c0b094'], ['#6f7a6a', '#55604f', '#98a492']];
+    for (const st of sc.stones) {
+      const sx = st.u * W, sy = bedY + 8 * k + st.v * (H - bedY - 8 * k), r = (7 + st.r * 9) * k * (G.port ? .9 : 1);
+      const tn = tones[st.tone];
+      c.fillStyle = 'rgba(40,60,60,.22)'; ell(c, sx + r * .15, sy + r * .35, r * 1.05, r * .55); c.fill();
+      c.fillStyle = tn[0]; ell(c, sx, sy, r, r * .62); c.fill();
+      c.fillStyle = tn[1]; c.save(); ell(c, sx, sy, r, r * .62); c.clip(); ell(c, sx + r * .2, sy + r * .35, r, r * .5); c.fill(); c.restore();
+      c.fillStyle = tn[2]; ell(c, sx - r * .3, sy - r * .25, r * .38, r * .18); c.fill();
+      if (st.moss) { c.fillStyle = '#5f8a48'; ell(c, sx + r * .25, sy - r * .3, r * .45, r * .2); c.fill(); }
+    }
+    // depth shading: darker toward the very bottom edges
+    nmGrad(c, 0, floorY - 30 * k, W, H - floorY + 30 * k, [[0, 'rgba(16,48,64,0)'], [1, 'rgba(16,48,64,.28)']]);
+  }
+
+  function drawAmbientFish(c, G, t) {
+    const { W, riverY, bedY, k } = G, sc = s.scenery;
+    for (const a of sc.amb) {
+      const span = W + 120, u = ((a.u + t * a.spd * a.dir) % 1 + 1) % 1;
+      const x = u * span - 60, y = riverY + 26 * k + a.v * (bedY - riverY + 10 * k) + Math.sin(t * 1.3 + a.ph) * 4 * k;
+      const n = a.school ? 4 : 1;
+      for (let j = 0; j < n; j++) {
+        const fx = x - a.dir * j * 15 * k, fy = y + (j % 2 ? 6 : -4) * k * (a.school ? 1 : 0) + Math.sin(t * 2 + j) * 1.5 * k;
+        c.save(); c.globalAlpha = .42 + a.v * .1; c.translate(fx, fy); c.scale(a.dir * a.sz * k * (G.port ? .85 : 1), a.sz * k * (G.port ? .85 : 1));
+        if (a.school) fishBody(c, 'minnow', t, { ph: a.ph + j });
+        else { // distant silhouettes tinted by depth
+          fishBody(c, a.sp, t, { ph: a.ph });
+          c.globalAlpha = .22; c.fillStyle = '#1f5468'; ell(c, -1, 0, 15, 8); c.fill();
+        }
+        c.restore();
+      }
+    }
+  }
+
+  function drawPlants(c, G, t, front) {
+    const { W, bedY, floorY, k } = G, sc = s.scenery, cur = t * 1.4;
+    sc.plants.forEach((p, i) => {
+      if ((i % 2 === 0) !== front) return;
+      const px = p.u * W, base = bedY + 10 * k + (i % 3) * 6 * k;
+      const top = Math.min(base - 18 * k, G.riverY + (12 + (1 - p.h) * 50) * k);
+      const sway = ph => Math.sin(cur + p.ph + ph);
+      c.save(); c.globalAlpha = front ? .9 : .62;
+      if (p.kind === 'kelp') {
+        for (let b = 0; b < 2; b++) {
+          const off = (b - .5) * 9 * k, tp = top + b * 14 * k;
+          c.fillStyle = b ? '#3f7a52' : '#4c8c5a';
+          c.beginPath(); c.moveTo(px + off - 3.5 * k, base);
+          const N = 8;
+          for (let j = 1; j <= N; j++) { const q = j / N, yy = base + (tp - base) * q, xx = px + off + sway(q * 3 + b) * 9 * k * q + Math.sin(q * 9 + cur * 1.5 + p.ph) * 3 * k; c.lineTo(xx - (3.5 - q * 1.5) * k * p.w, yy); }
+          for (let j = N; j >= 1; j--) { const q = j / N, yy = base + (tp - base) * q, xx = px + off + sway(q * 3 + b) * 9 * k * q + Math.sin(q * 9 + cur * 1.5 + p.ph) * 3 * k; c.lineTo(xx + (3.5 - q * 1.5) * k * p.w, yy); }
+          c.closePath(); c.fill();
+        }
+      } else if (p.kind === 'pond') {
+        c.strokeStyle = '#4a8450'; c.lineWidth = 2.2 * k;
+        c.beginPath(); c.moveTo(px, base);
+        const N = 8, pts = [];
+        for (let j = 1; j <= N; j++) { const q = j / N, yy = base + (top - base) * q, xx = px + sway(q * 2.5) * 8 * k * q; pts.push([xx, yy]); c.lineTo(xx, yy); }
+        c.stroke();
+        pts.forEach(([xx, yy], j) => {
+          const sd = j % 2 ? 1 : -1;
+          c.fillStyle = j % 3 ? '#5c9a58' : '#6fae62';
+          c.save(); c.translate(xx, yy); c.rotate(sd * (.9 + sway(j) * .15)); ell(c, sd * 6 * k, 0, 7 * k, 3 * k); c.fill();
+          c.fillStyle = 'rgba(255,255,255,.25)'; ell(c, sd * 6 * k, -0.8 * k, 4 * k, 1 * k); c.fill(); c.restore();
+        });
+      } else { // river grass blades
+        for (let b = 0; b < 5; b++) {
+          const off = (b - 2) * 4 * k, tp = top + Math.abs(b - 2) * 9 * k;
+          c.strokeStyle = b % 2 ? '#5a9a52' : '#6aae5c'; c.lineWidth = 2.4 * k; c.lineCap = 'round';
+          c.beginPath(); c.moveTo(px + off, base);
+          c.quadraticCurveTo(px + off + sway(b) * 5 * k, (base + tp) / 2, px + off + sway(b + 1) * 12 * k + (b - 2) * 2 * k, tp);
+          c.stroke();
+        }
+      }
+      c.restore();
+    });
+  }
+
+  function drawDapple(c, G, t) {
+    const { W, riverY, bedY, k } = G;
+    // sunlit ripple bands: soft translucent painted streaks slanting down from the surface
+    for (let i = 0; i < 7; i++) {
+      const bx = ((i * W / 6 + t * 9 + Math.sin(t * .7 + i) * 14) % (W + 120)) - 60;
+      const wdt = (22 + (i % 3) * 12) * k;
+      c.fillStyle = 'rgba(220,248,255,' + (.07 + (i % 2) * .03) + ')';
+      c.beginPath(); c.moveTo(bx, G.top); c.lineTo(bx + wdt, G.top);
+      c.lineTo(bx + wdt * 1.6 + 30 * k, bedY + 10 * k); c.lineTo(bx + wdt * .4 + 30 * k, bedY + 10 * k); c.closePath(); c.fill();
+    }
+    // shimmering caustic patches on the riverbed
+    for (let i = 0; i < 9; i++) {
+      const cx = ((i * W / 8 + t * 6) % (W + 60)) - 30, cy = bedY + 14 * k + (i % 3) * (G.floorY - bedY) * .25;
+      c.strokeStyle = 'rgba(230,250,255,.2)'; c.lineWidth = 2 * k;
+      c.beginPath(); c.ellipse(cx, cy, (16 + Math.sin(t * 1.5 + i) * 4) * k, 4.5 * k, Math.sin(i) * .3, 0, Math.PI * 2); c.stroke();
+    }
+    // rising bubbles from the bed
+    for (let i = 0; i < 10; i++) {
+      const q = ((t * (.12 + seeded(i + 600) * .1) + seeded(i + 640)) % 1);
+      const bx = seeded(i + 680) * W + Math.sin(t * 2 + i) * 3 * k, by = G.floorY - q * (G.floorY - riverY - 6 * k);
+      c.strokeStyle = 'rgba(235,250,255,' + (.5 * (1 - q * .5)) + ')'; c.lineWidth = 1.1 * k;
+      circ(c, bx, by, (1.6 + seeded(i + 700) * 2.2) * k); c.stroke();
+    }
+  }
+
+  // rising interactive fish (tasty or refused), drawn in the water layer in front of plants
+  function drawRising(c, G, t) {
+    const k = G.k;
+    for (const f of s.rf) {
+      const tx = G.xs[f.ti];
+      let x, y, ang, sc, al, dir = f.dir;
+      const bedStart = Math.min(G.floorY - 10 * k, G.bedY + 26 * k), nearY = G.riverY + 24 * k;
+      if (f.ph === 'rise') {
+        const q = clamp(f.t / f.rise, 0, 1), e = q * q * (3 - 2 * q);
+        x = f.x0 + (tx + f.side * 10 * k - f.x0) * e + Math.sin(q * 7 + f.wob) * 6 * k * (1 - q);
+        y = bedStart + (nearY + 8 * k - bedStart) * e;
+        ang = -Math.PI / 2 + Math.sin(q * 7 + f.wob) * .25;
+        sc = .45 + .55 * q; al = .38 + .62 * q;
+      } else if (f.ph === 'warn') {
+        const q = clamp(f.t / f.warn, 0, 1);
+        x = tx + f.side * 10 * k + Math.sin(t * 7 + f.wob) * 9 * k;
+        y = nearY + 8 * k - q * 8 * k;
+        ang = -Math.PI / 2 + Math.sin(t * 7 + f.wob) * .5; sc = 1; al = 1;
+      } else if (f.ph === 'eaten') {
+        const q = clamp(f.t / .45, 0, 1);
+        x = tx + f.side * 10 * k * (1 - q); y = nearY - q * 12 * k;
+        ang = -Math.PI / 2; sc = 1 - q * .8; al = 1 - q;
+      } else { // flee: rejected fish swims away, sulking, back down
+        const q = clamp(f.t / 1.3, 0, 1);
+        x = tx + f.side * 10 * k + f.flee * q * 90 * k;
+        y = nearY + q * q * (bedStart - nearY) * .9;
+        dir = f.flee; ang = f.flee * q * .6; sc = 1 - q * .45; al = 1 - q * .7;
+      }
+      c.save(); c.globalAlpha = al; const FS = G.port ? 1.2 : 1.45;
+      // tasty bubble trail
+      if (f.tasty && (f.ph === 'rise' || f.ph === 'warn')) {
+        c.strokeStyle = 'rgba(240,252,255,.75)'; c.lineWidth = 1.1 * k;
+        for (let j = 1; j <= 3; j++) { const bq = (t * 1.6 + j * .33) % 1; circ(c, x + Math.sin(j * 2 + t * 3) * 3 * k, y + (8 + bq * 22) * k * sc, (1.4 + j * .5) * k * sc); c.stroke(); }
+      }
+      c.translate(x, y); c.rotate(ang); c.scale(k * sc * FS, k * sc * FS);
+      fishBody(c, f.sp, t, { fast: f.ph === 'flee', ph: f.wob });
+      c.restore();
+      if (f.ph === 'flee' && f.t < .9) { // small sulk puff
+        c.save(); c.globalAlpha = .8 * (1 - f.t / .9); c.fillStyle = '#e8f0f4'; circ(c, x - f.flee * 16 * k, y - 8 * k, 3 * k); c.fill(); c.restore();
+      }
+    }
+  }
+
+  function drawSurface(c, G, t) {
+    const { W, H, riverY, k } = G;
+    // surface ripples
+    c.strokeStyle = 'rgba(255,255,255,.26)'; c.lineWidth = 1.6;
+    for (let i = 0; i < 6; i++) {
+      const wx = ((i * 150 + t * 22) % (W + 80)) - 40, wy = riverY - 16 * k + (i % 3) * 9 * k;
+      c.beginPath(); c.moveTo(wx, wy); c.quadraticCurveTo(wx + 18, wy - 4, wx + 36, wy); c.stroke();
+    }
+    // floating foam flecks and leaves drifting with the current
+    for (let i = 0; i < 7; i++) {
+      const fx = ((seeded(i + 800) * W + t * (10 + i * 2)) % (W + 30)) - 15, fy = riverY + (i % 2 ? 12 : -10) * k + Math.sin(t * 1.5 + i) * 2 * k;
+      if (i % 3 === 0) {
+        c.save(); c.translate(fx, fy); c.rotate(Math.sin(t + i) * .5 + i); c.fillStyle = i % 2 ? '#c9a24a' : '#8fb35a';
+        ell(c, 0, 0, 5 * k, 2.4 * k); c.fill(); c.strokeStyle = 'rgba(80,60,30,.5)'; c.lineWidth = .8; c.beginPath(); c.moveTo(-4 * k, 0); c.lineTo(5 * k, 0); c.stroke(); c.restore();
+      } else { c.fillStyle = 'rgba(255,255,255,.55)'; ell(c, fx, fy, 4 * k, 1.5 * k); c.fill(); }
+    }
+  }
+
   const g = {
     cafe: 'beach', short: 'Turtle Camp', icon: '🐢', title: 'Turtle Camp Crossing', wname: 'Turtle Camp Crossing',
     sub: 'Hop across 7 turtles and watch for diving fish', dur: 60, action: '', go: 'Hop on!', vars: VARS,
     ticket: 'Turtle Camp Crossing!', done: 'Camp is all set up!',
-    help: 'Haul camping gear back and forth across 7 marine turtles! Watch the water below each turtle: when a fish swims under, that turtle dives to catch it!',
+    help: 'Haul camping gear back and forth across 7 marine turtles! Fish rise from the riverbed toward the turtles: a tasty golden trout or pink salmon makes that turtle dive to eat it, but a spiky pufferfish or whiskered catfish gets refused, and the turtle stays afloat!',
     help2: 'Tap right/left (or tap a turtle beside you) to hop across safely.',
     init() {
       s = {
         t: 0, pos: 0, fromPos: 0, toPos: 0, hopT: 0, splashT: 0, fin: 0,
-        carrying: ITEMS[0], delivered: [], turtles: makeTurtles(), fishT: .8,
+        carrying: ITEMS[0], delivered: [], turtles: makeTurtles(), fishT: .6,
+        rf: [], scenery: makeScenery(),
         cat: wgCats('beach', 1)[0]
       };
       NM.msg = 'Hop right across the 7 turtles to Camp Island!';
@@ -17884,8 +18200,6 @@ wgAdd('beach_shell', (() => {
       // Distant muted tropical horizon islands
       c.fillStyle = sun ? '#8a7288' : '#8cb8b0';
       c.beginPath(); c.moveTo(0, H * .44); c.quadraticCurveTo(W * .22, H * .34, W * .44, H * .44); c.quadraticCurveTo(W * .75, H * .35, W, H * .44); c.closePath(); c.fill();
-      // Sparkling lagoon river water
-      nmGrad(c, 0, H * .44, W, H * .56, sun ? [[0, '#4f869c'], [1, '#326078']] : [[0, '#58b0c8'], [1, '#3b8aa8']]);
     },
     tick(dt) {
       const v = NM.v;
@@ -17896,35 +18210,54 @@ wgAdd('beach_shell', (() => {
         s.hopT = Math.max(0, s.hopT - dt);
         if (s.hopT === 0) checkLanding();
       }
-      // Spawn fish under random turtles so they telegraph then dive
+      // Spawn fish deep near the riverbed, rising toward random free turtles
       s.fishT -= dt;
       if (s.fishT <= 0) {
         s.fishT = v.fishRate * (.75 + Math.random() * .5);
-        const up = s.turtles.filter(tu => tu.state === 'up');
+        const up = s.turtles.filter(tu => tu.state === 'up' && !tu.busy);
         if (up.length > 2) {
-          const pick = up[Math.floor(Math.random() * up.length)];
-          pick.state = 'warn'; pick.timer = v.warnDur;
-          if (v.dbl && up.length > 3 && Math.random() < .4) {
-            const p2 = up.find(x => x !== pick);
-            if (p2) { p2.state = 'warn'; p2.timer = v.warnDur + .12; }
-          }
+          const picks = [up[Math.floor(Math.random() * up.length)]];
+          if (v.dbl && up.length > 3 && Math.random() < .4) { const p2 = up.find(x => x !== picks[0]); if (p2) picks.push(p2); }
+          picks.forEach((pick, j) => {
+            const tasty = Math.random() >= (v.refuse || .3);
+            const sp = tasty ? (Math.random() < .5 ? 'trout' : 'salmon') : (Math.random() < .5 ? 'puffer' : 'catfish');
+            pick.busy = 1;
+            s.rf.push({ ti: pick.i, tasty, sp, ph: 'rise', t: 0, rise: RISE, warn: v.warnDur + j * .12, x0: 0, side: Math.random() < .5 ? 1 : -1, dir: Math.random() < .5 ? 1 : -1, wob: Math.random() * 6.28, flee: Math.random() < .5 ? 1 : -1, placed: 0 });
+          });
         }
       }
-      for (const tu of s.turtles) {
-        if (tu.state === 'warn') {
-          tu.timer -= dt;
-          if (tu.timer <= 0) {
+      const G = geo(NM.w, NM.h);
+      for (const f of s.rf) {
+        if (!f.placed) { f.placed = 1; f.x0 = G.xs[f.ti] + (Math.random() - .5) * G.stepW * 1.2; }
+        const tu = s.turtles[f.ti - 1];
+        f.t += dt;
+        if (f.ph === 'rise' && f.t >= f.rise) {
+          f.ph = 'warn'; f.t = 0;
+          if (f.tasty) { tu.state = 'warn'; tu.timer = f.warn; }
+        } else if (f.ph === 'warn' && f.t >= f.warn) {
+          if (f.tasty) {
+            f.ph = 'eaten'; f.t = 0;
             tu.state = 'down'; tu.timer = v.diveDur;
+            nmBurst(G.xs[tu.i], G.riverY + 4 * G.k, ['#d8f4ff', '#78d2f4', '#ffffff'], 7);
+            Sfx.tone(300, .1, 'sine', .035, 180);
             // If cat is standing on this turtle when it dives -> splash!
-            if (s.hopT <= 0 && s.splashT <= 0 && s.pos === tu.i) {
-              const G = geo(NM.w, NM.h);
-              splash(G.xs[tu.i], G.riverY);
-              return;
-            }
+            if (s.hopT <= 0 && s.splashT <= 0 && s.pos === tu.i) { splash(G.xs[tu.i], G.riverY); return; }
+          } else {
+            f.ph = 'flee'; f.t = 0;
+            tu.state = 'refuse'; tu.timer = 1.0; tu.react = 0;
+            Sfx.tone(200, .12, 'square', .025, 150);
           }
-        } else if (tu.state === 'down') {
+        } else if (f.ph === 'eaten' && f.t > .45) f.ph = 'gone';
+        else if (f.ph === 'flee' && f.t > 1.3) f.ph = 'gone';
+      }
+      s.rf = s.rf.filter(f => f.ph !== 'gone');
+      for (const tu of s.turtles) {
+        if (tu.state === 'down') {
           tu.timer -= dt;
-          if (tu.timer <= 0) { tu.state = 'up'; tu.timer = 0; }
+          if (tu.timer <= 0) { tu.state = 'up'; tu.timer = 0; tu.busy = 0; }
+        } else if (tu.state === 'refuse') {
+          tu.timer -= dt; tu.react += dt;
+          if (tu.timer <= 0) { tu.state = 'up'; tu.timer = 0; tu.busy = 0; }
         }
       }
     },
@@ -17945,12 +18278,17 @@ wgAdd('beach_shell', (() => {
     timeUp() { nmEnd(g.acc(), 'Camp crossing complete!'); },
     draw(c, W, H) {
       const G = geo(W, H), k = G.k, t = s.t, ry = G.riverY;
-      // Gentle water ripples
-      c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = 1.6;
-      for (let i = 0; i < 6; i++) {
-        const wx = ((i * 150 + t * 22) % (W + 80)) - 40, wy = H * .48 + (i % 3) * (H * .11);
-        c.beginPath(); c.moveTo(wx, wy); c.quadraticCurveTo(wx + 18, wy - 4, wx + 36, wy); c.stroke();
-      }
+      // ---- layered deep water ----
+      c.save(); c.beginPath(); c.rect(0, G.top, W, H - G.top); c.clip();
+      drawRiverbed(c, G, t);
+      drawAmbientFish(c, G, t);
+      drawPlants(c, G, t, false);
+      drawDapple(c, G, t);
+      drawPlants(c, G, t, true);
+      drawRising(c, G, t);
+      drawSurface(c, G, t);
+      c.restore();
+
       // Left supply island
       c.save(); c.translate(G.leftX, ry); c.scale(k, k);
       c.fillStyle = '#ebd4a2'; c.beginPath(); c.ellipse(-18, 10, 56, 26, 0, 0, Math.PI * 2); c.fill();
@@ -17990,11 +18328,11 @@ wgAdd('beach_shell', (() => {
       const G = geo(NM.w, NM.h);
       const wantDir = s.carrying ? 1 : -1;
       const next = clamp(s.pos + wantDir, 0, 8);
-      if (win && next >= 1 && next <= 7 && s.turtles[next - 1].state !== 'up') return wkF(.2);
+      if (win && next >= 1 && next <= 7) { const tu = s.turtles[next - 1]; if (tu.state === 'warn' || tu.state === 'down' || (tu.busy && tu.state !== 'refuse')) return wkF(.2); }
       const b = G.bar.btns[wantDir > 0 ? 1 : 0];
       return wkTap(b.x + b.w / 2, b.y + b.h / 2, 20);
     },
-    state() { return { pos: s.pos, delivered: s.delivered.length, trips: NM.v.trips }; }
+    state() { return { pos: s.pos, delivered: s.delivered.length, trips: NM.v.trips, turtles: s.turtles.map(t => t.state + (t.busy ? '*' : '')).join(','), rf: s.rf.map(f => f.ti + ':' + f.sp + ':' + f.ph + ':' + f.t.toFixed(2)).join(' ') }; }
   };
   return g;
 })());
