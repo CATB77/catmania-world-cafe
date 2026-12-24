@@ -18229,32 +18229,37 @@ wgAdd('beach_shell', (() => {
       const bedStart = Math.min(G.floorY - 10 * k, G.bedY + 26 * k), nearY = G.riverY + 24 * k;
       if (f.ph === 'rise') {
         const q = clamp(f.t / f.rise, 0, 1), e = q * q * (3 - 2 * q);
-        x = f.x0 + (tx + f.side * 10 * k - f.x0) * e + Math.sin(q * 7 + f.wob) * 6 * k * (1 - q);
+        const targetX = tx + f.side * 10 * k;
+        x = f.x0 + (targetX - f.x0) * e + Math.sin(q * 6 + f.wob) * 10 * k * (1 - q);
         y = bedStart + (nearY + 8 * k - bedStart) * e;
-        ang = -Math.PI / 2 + Math.sin(q * 7 + f.wob) * .25;
+        dir = (targetX - f.x0) >= 0 ? 1 : -1;
+        ang = -.14 + Math.sin(q * 6 + f.wob) * .08;
         sc = .45 + .55 * q; al = .38 + .62 * q;
       } else if (f.ph === 'warn') {
         const q = clamp(f.t / f.warn, 0, 1);
-        x = tx + f.side * 10 * k + Math.sin(t * 7 + f.wob) * 9 * k;
+        const vx = Math.cos(t * 6 + f.wob);
+        x = tx + f.side * 10 * k + Math.sin(t * 6 + f.wob) * 11 * k;
         y = nearY + 8 * k - q * 8 * k;
-        ang = -Math.PI / 2 + Math.sin(t * 7 + f.wob) * .5; sc = 1; al = 1;
+        dir = vx >= 0 ? 1 : -1;
+        ang = -.06 + Math.sin(t * 6 + f.wob) * .08; sc = 1; al = 1;
       } else if (f.ph === 'eaten') {
         const q = clamp(f.t / .45, 0, 1);
         x = tx + f.side * 10 * k * (1 - q); y = nearY - q * 12 * k;
-        ang = -Math.PI / 2; sc = 1 - q * .8; al = 1 - q;
-      } else { // flee: rejected fish swims away, sulking, back down
+        dir = f.side >= 0 ? -1 : 1;
+        ang = -.1; sc = 1 - q * .8; al = 1 - q;
+      } else { // flee: rejected fish swims away horizontally, sulking, back down
         const q = clamp(f.t / 1.3, 0, 1);
         x = tx + f.side * 10 * k + f.flee * q * 90 * k;
         y = nearY + q * q * (bedStart - nearY) * .9;
-        dir = f.flee; ang = f.flee * q * .6; sc = 1 - q * .45; al = 1 - q * .7;
+        dir = f.flee >= 0 ? 1 : -1; ang = .22 * q; sc = 1 - q * .45; al = 1 - q * .7;
       }
       c.save(); c.globalAlpha = al; const FS = G.port ? 1.2 : 1.45;
       // tasty bubble trail
       if (f.tasty && (f.ph === 'rise' || f.ph === 'warn')) {
         c.strokeStyle = 'rgba(240,252,255,.75)'; c.lineWidth = 1.1 * k;
-        for (let j = 1; j <= 3; j++) { const bq = (t * 1.6 + j * .33) % 1; circ(c, x + Math.sin(j * 2 + t * 3) * 3 * k, y + (8 + bq * 22) * k * sc, (1.4 + j * .5) * k * sc); c.stroke(); }
+        for (let j = 1; j <= 3; j++) { const bq = (t * 1.6 + j * .33) % 1; circ(c, x - dir * (6 + bq * 16) * k * sc, y + (4 + bq * 14) * k * sc + Math.sin(j * 2 + t * 3) * 2 * k, (1.4 + j * .5) * k * sc); c.stroke(); }
       }
-      c.translate(x, y); c.rotate(ang); c.scale(k * sc * FS, k * sc * FS);
+      c.translate(x, y); c.scale(dir * k * sc * FS, k * sc * FS); c.rotate(ang);
       fishBody(c, f.sp, t, { fast: f.ph === 'flee', ph: f.wob });
       c.restore();
       if (f.ph === 'flee' && f.t < .9) { // small sulk puff
