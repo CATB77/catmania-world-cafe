@@ -19075,8 +19075,87 @@ wgAdd('forest_owl', (() => {
   }
   function newOwls(G) { s.owls = []; for (let i = 0; i < NM.v.n; i++) s.owls.push({ p: G.P[i], hoot: 0, wing: 0, ok: 0, sleep: false, ph: Math.random() * 3, look: 0, mv: null }); }
   function startShow(delay = .8) { s.phase = 'show'; s.si = -1; s.st = -delay; s.pos = 0; NM.msg = 'Listen… ' + s.seq.length + ' hoots'; }
+  let _owlNoiseBuf = null;
+  function playOwlHoot(basePitch) {
+    if (typeof Sfx === 'undefined' || Sfx.muted) return;
+    try { if (Sfx.init) Sfx.init(); } catch (_) {}
+    const ctx = Sfx.ctx;
+    if (!ctx) { Sfx.tone(basePitch * .84, .28, 'sine', .08, basePitch * .76); return; }
+    if (ctx.state === 'suspended') { try { ctx.resume(); } catch (_) {} }
+    const now = ctx.currentTime;
+    const f0 = basePitch * 0.84; /* deep Great Horned warmth while keeping all 5 owl pitches distinct */
+
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.24, now);
+    master.connect(ctx.destination);
+
+    /* Subtle twilight forest echo (from Option 3) */
+    const d1 = ctx.createDelay(0.3), g1 = ctx.createGain();
+    d1.delayTime.value = 0.085; g1.gain.value = 0.22;
+    master.connect(d1); d1.connect(g1); g1.connect(ctx.destination);
+    const d2 = ctx.createDelay(0.4), g2 = ctx.createGain();
+    d2.delayTime.value = 0.17; g2.gain.value = 0.10;
+    master.connect(d2); d2.connect(g2); g2.connect(ctx.destination);
+
+    /* Two-syllable Woodland "hoo-HOOO" envelope (Option 1) + warm Great Horned sustain (Option 3) */
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(0.48, now + 0.042);
+    env.gain.linearRampToValueAtTime(0.14, now + 0.095);
+    env.gain.linearRampToValueAtTime(0.95, now + 0.155);
+    env.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+    env.connect(master);
+
+    /* Gentle throat flutter AM (20 Hz from Option 3) */
+    const flutter = ctx.createOscillator(), flGain = ctx.createGain();
+    flutter.type = 'sine'; flutter.frequency.value = 20;
+    flGain.gain.setValueAtTime(0.075, now);
+    flGain.gain.exponentialRampToValueAtTime(0.005, now + 0.42);
+    flutter.connect(flGain); flGain.connect(env.gain);
+
+    /* Primary hollow fundamental with pitch rise into main syllable & soft settle + 6 Hz vibrato */
+    const osc1 = ctx.createOscillator(), gOsc1 = ctx.createGain();
+    osc1.type = 'sine'; gOsc1.gain.value = 0.80;
+    osc1.frequency.setValueAtTime(f0 * 0.93, now);
+    osc1.frequency.linearRampToValueAtTime(f0 * 1.04, now + 0.15);
+    osc1.frequency.exponentialRampToValueAtTime(f0 * 0.91, now + 0.44);
+
+    const vib = ctx.createOscillator(), vibG = ctx.createGain();
+    vib.type = 'sine'; vib.frequency.value = 6.2;
+    vibG.gain.value = f0 * 0.013;
+    vib.connect(vibG); vibG.connect(osc1.frequency);
+
+    /* Warm 2nd-harmonic chest resonance (Option 3) */
+    const osc2 = ctx.createOscillator(), gOsc2 = ctx.createGain();
+    osc2.type = 'sine'; gOsc2.gain.value = 0.18;
+    osc2.frequency.setValueAtTime(f0 * 1.86, now);
+    osc2.frequency.linearRampToValueAtTime(f0 * 2.08, now + 0.15);
+    osc2.frequency.exponentialRampToValueAtTime(f0 * 1.82, now + 0.44);
+
+    osc1.connect(gOsc1); gOsc1.connect(env);
+    osc2.connect(gOsc2); gOsc2.connect(env);
+
+    /* Breathy woodland air puff (Option 1 + 3) */
+    if (!_owlNoiseBuf || _owlNoiseBuf.sampleRate !== ctx.sampleRate) {
+      const len = Math.floor(ctx.sampleRate * 0.46);
+      _owlNoiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const ch = _owlNoiseBuf.getChannelData(0);
+      for (let k = 0; k < len; k++) ch[k] = Math.random() * 2 - 1;
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = _owlNoiseBuf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.frequency.value = f0 * 2.1; bp.Q.value = 2.6;
+    const nGain = ctx.createGain();
+    nGain.gain.value = 0.13;
+    noise.connect(bp); bp.connect(nGain); nGain.connect(env);
+
+    osc1.start(now); osc2.start(now); vib.start(now); flutter.start(now); noise.start(now);
+    const stopAt = now + 0.46;
+    osc1.stop(stopAt); osc2.stop(stopAt); vib.stop(stopAt); flutter.stop(stopAt); noise.stop(stopAt);
+  }
   function hoot(i, user) {
-    const O = OWLS[i], o = s.owls[i]; o.hoot = 1; o.wing = .6; Sfx.tone(O.pitch, .2, 'sine', .07, O.pitch * .82); Sfx.tone(O.pitch * 1.5, .08, 'triangle', .02);
+    const O = OWLS[i], o = s.owls[i]; o.hoot = 1; o.wing = .6; playOwlHoot(O.pitch);
     const [x, y] = owlXY(i), G = geo(NM.w, NM.h); s.notes.push({ x, y: y - 70 * G.os, t: 0, col: O.body, txt: user ? '♪' : 'HOO' });
   }
   const g = {
