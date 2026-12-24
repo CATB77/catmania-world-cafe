@@ -27282,15 +27282,15 @@ wgAdd('paris_waiter', (() => {
     tea:       { mu: .46, slide: 1.00, rock: 1.20, kb: .12, hw: 14, liq: 1 },
     pie:       { mu: .66, slide: .85, rock: .65, kb: .30, hw: 19, liq: 0 } };
   const mat = k => MAT[k] || MAT.plates;
-  const PHYS = { tallK: 4.6, traySpring: 1.2, trayDamp: 1.6, g: 40, fricK: 30, fricD: 2.2, centre: 3.2, KL: 40, CL: 3.6, gL: 18, rockO: 1.5, inert: 9, inertL: .35, lev: .55, slip: 11, lmax: .5,
+  const PHYS = { tallK: 4.6, traySpring: 1.2, trayDamp: 1.6, K: 23, C: 4.0, g: 34, KL: 42, CL: 5.4, gL: 16, inert: 9, inertL: .35, lev: .5, slip: 11, lmax: .5,
     gravY: 140 /* vertical bounce gravity, item units */ };
-  const CTL = { tap: .30, kick: .028, hold: 1.9, drag: .0042, key: 2.1 };   // v3: snappier taps / holds (was tap .16 / hold 1.0), plus drag & arrow keys
+  const CTL = { tap: .27, kick: .022, hold: 1.9, drag: .0042, key: 1.9 };   // v3: snappier taps / holds (was tap .16 / hold 1.0), plus drag & arrow keys
   const DEAD = .10;                                  // forgiving dead zone: small wobble under 10% of the limit is left alone
   /* how close each piece is to sliding / tipping off: 0 = safe, 1 = off the edge */
   function edgeOf(i) { const below = i > 0 ? s.items[i - 1] : 'plates'; return Math.max(10.5, mat(below).hw * .8 + 1.5); }
   function tipOf(i) { return PHYS.lmax / Math.sqrt(mat(s.items[i]).rock) * 1.05; }
   function risk(i) { const p = s.pc[i]; return Math.max(Math.abs(p.o) / edgeOf(i), Math.abs(p.ln) / tipOf(i)); }
-  function wob() { let m = Math.abs(s.a) / TIP; if (s.pc) for (let i = 0; i < s.pc.length; i++) m = Math.max(m, risk(i)); return m; }
+  function wob() { let m = Math.abs(s.a) / TIP; if (s.pc) for (const p of s.pc) m = Math.max(m, Math.abs(p.o) / PHYS.slip, Math.abs(p.ln) / PHYS.lmax); return m; }
   function expr() { const aa = wob(); if (s.ph === 'spill') return 'upset'; if (s.ph === 'serve') return 'happy'; if (aa > .55) return 'struggle'; if (s.relief > 0) return 'relieved'; return 'happy'; }
   function face(t) { const e = expr(), wb = clamp(wob(), 0, 1), o = { t, outfit: 'bowtie' };
     if (e === 'upset') return Object.assign(o, { mood: 'upset', mouthOpen: .9, earsFlat: true, sweat: 1, blink: 0, shakeX: Math.sin(t * 36) * 2.4, tailAmp: .25 });
@@ -27304,21 +27304,11 @@ wgAdd('paris_waiter', (() => {
   function stepStack(dt, dw) { const P = PHYS, n = s.pc.length; if (!n) return; const sub = 4, h = Math.min(dt, .05) / sub;
     for (let q = 0; q < sub; q++) { const imp = q === 0 ? dw : 0;
       let la = s.a;
-      const LA = []; for (let i = 0; i < n; i++) { la += s.pc[i].ln; LA[i] = la; }
+      const L = []; for (let i = 0; i < n; i++) { la += s.pc[i].ln; L[i] = la; }
       let accB = imp / h * .05; // absolute sideways acceleration of the support (tray) this substep
-      for (let i = 0; i < n; i++) { const p = s.pc[i], M = mat(s.items[i]), sup = i > 0 ? LA[i - 1] : s.a, above = n - i, lev = 1 + P.lev * Math.min(1, (above - 1) / 6) + .12 * Math.min(i, 8) / 4, hi = 1 + .14 * i, v0 = p.v, w0 = p.lw;
-        /* gravity along the tilted support: pulls downhill with sin(theta). Static grip holds while the pull is small;
-           past it the piece slides (kinetic friction), and tilting back the other way reverses the pull so a sliding piece can be caught */
-        const cs = Math.max(.3, Math.cos(sup)), drive = P.g * Math.sin(sup) * M.slide * lev * hi, grip = M.mu * P.fricK * cs * .5;
-        let fx;
-        if (Math.abs(p.v) < .8 && Math.abs(drive) < grip) fx = -drive - p.v * 10;
-        else fx = -Math.sign(p.v || drive) * M.mu * P.fricK * .32 * cs - P.fricD * p.v;
-        p.v += (drive + fx - P.centre * p.o * M.mu - accB * P.inert * .55 * hi) * h - imp * P.inert * lev * .025 * M.slide; p.o += p.v * h;
-        /* rocking: gravity tips a leaning piece further (stronger for top-heavy tall items), the offset of its base adds torque,
-           a spring from the stack's contact keeps small rocks bounded */
-        p.lw += (P.gL * Math.sin(p.ln) * M.rock * lev + P.rockO * p.o * M.rock * .12 - (P.KL / Math.sqrt(hi)) * p.ln * (1.25 - .25 * M.rock) - P.CL * p.lw - accB * .02 * hi) * h - imp * P.inertL * M.rock * (.6 + .08 * i); p.ln += p.lw * h;
-        /* vertical micro-bounce: spring back onto the piece below */
-        p.vy += (-P.gravY * p.oy * .5 - 7 * p.vy) * h; p.oy += p.vy * h; if (p.oy > 0) { p.oy = 0; if (p.vy > 0) p.vy = -p.vy * M.kb; }
+      for (let i = 0; i < n; i++) { const p = s.pc[i], sup = i > 0 ? L[i - 1] : s.a, above = n - i, lev = 1 + P.lev * Math.min(1, (above - 1) / 6), hi = 1 + .14 * i, v0 = p.v, w0 = p.lw;
+        p.v += (P.g * Math.sin(sup) * lev * hi - (P.K / hi) * p.o - P.C * p.v - accB * P.inert * .55 * hi) * h - imp * P.inert * lev * .025; p.o += p.v * h;
+        p.lw += (P.gL * Math.sin(p.ln) * lev - (P.KL / Math.sqrt(hi)) * p.ln - P.CL * p.lw - accB * .02 * hi) * h - imp * P.inertL * (.6 + .08 * i); p.ln += p.lw * h;
         accB += (p.v - v0) / h * .05 + (p.lw - w0) / h * .4; } } }
   /* floor crumbs / droplets where a fallen dish lands */
   function landBits(f, G) { const M = mat(f.k), n = M.liq ? 7 : 5; s.bits = s.bits || [];
@@ -27332,7 +27322,7 @@ wgAdd('paris_waiter', (() => {
     s.items.splice(i, 1); const gone = s.pc.splice(i, 1)[0]; if (s.pc[i]) { s.pc[i].o += gone.o * .5; s.pc[i].v += gone.v * .5 - dir * 4; s.pc[i].lw -= dir * .3; s.pc[i].vy += 10; }
     s.drops = (s.drops || 0) + 1; s.lostNow = (s.lostNow || 0) + 1; Sfx.bad(); nmPop(fx, fy - 20 * G.k, 'Oops! One slid off!', '#ffb0a0'); NM.msg = 'Steady! Keep the rest of the tower up!'; }
   /* signed lean prediction: worst of tray tilt and per-piece offset/lean, plus a little look-ahead */
-  function leanPred() { let m = s.a / TIP + s.w * .12; if (s.pc) for (let i = 0; i < s.pc.length; i++) { const p = s.pc[i], ro = p.o / edgeOf(i), rl = p.ln / tipOf(i), q = (Math.abs(ro) > Math.abs(rl) ? ro : rl) + (p.v / edgeOf(i) + p.lw / tipOf(i)) * .16; if (Math.abs(q) > Math.abs(m)) m = q; } return m; }
+  function leanPred() { let m = s.a / TIP + s.w * .18; if (s.pc) for (const p of s.pc) { const q = p.o / PHYS.slip + p.ln / PHYS.lmax + (p.v / PHYS.slip + p.lw / PHYS.lmax) * .2; if (Math.abs(q) > Math.abs(m)) m = q; } return m; }
   /* spill from piece `from` upward (pieces above topple with it). from = 0 → whole tower. */
   function doSpill(G, from) { if (s.ph === 'spill') return; from = from || 0; s.spills++; s.ph = 'spill'; s.pt = 1.35; Sfx.bad();
     const R = route(G), cx = trayX(G, R), sc = isc(G); let yy = G.fy - 44 * G.k, ox = 0, la = s.a;
@@ -27533,7 +27523,7 @@ wgAdd('paris_waiter', (() => {
       s.stepPh = (s.stepPh || 0) + dt * 8; if (Math.floor(s.stepPh / Math.PI) !== s.stepN) { s.stepN = Math.floor(s.stepPh / Math.PI); if (s.pc) for (let i = 0; i < s.pc.length; i++) { const p = s.pc[i], j = nmRand(-1, 1) * (.3 + .1 * i) * (SOFT[s.items[i]] ? 1.5 : 1); p.v += j; p.lw += j * .05; p.vy -= Math.abs(j) * (1.2 + 3 * mat(s.items[i]).kb); } }   /* pastries hop a little on each step */   /* small random jostle from each step */
       stepStack(dt, dw);
       if (Math.abs(s.a) > TIP) { doSpill(G, 0); return; }
-      for (let i = s.pc.length - 1; i >= 0; i--) { const p = s.pc[i]; if (risk(i) > 1) { if (i === 0 || (s.lostNow || 0) + 1 > Math.floor(s.order0 / 2)) { doSpill(G, i === 0 ? 0 : i); return; } dropOne(G, i); break; } }
+      for (let i = s.pc.length - 1; i >= 0; i--) { const p = s.pc[i]; if (Math.abs(p.o) > PHYS.slip || Math.abs(p.ln) > PHYS.lmax) { if (i === 0 || (s.lostNow || 0) + 1 > Math.floor(s.order0 / 2)) { doSpill(G, i === 0 ? 0 : i); return; } dropOne(G, i); break; } }
       { const wb = wob(); if (wb > .55) s.wmax = Math.max(s.wmax || 0, wb); else if (wb < .3 && (s.wmax || 0) > .55) { s.relief = 1.1; s.wmax = 0; } if (s.relief > 0) s.relief -= dt; }   /* caught a sliding tower → relieved face */
       if (s.wx >= tgtW) { s.ph = 'serve'; s.pt = 1; Sfx.good(); const tx = scrX(G, R, R.tables[s.tbl]); nmPop(tx, G.fy - 120 * k, 'Served ' + s.items.length + ' dishes!', '#ffffff'); nmBurst(tx, G.fy - 70 * k, ['#ffd36a', '#e0484e', '#ffffff'], 8, true); }
     },
