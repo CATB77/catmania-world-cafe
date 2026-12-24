@@ -25200,43 +25200,80 @@ wgAdd('lodge_slalom', (() => {
   return g;
 })());
 
-/* ---------- Lodge · Ice Fishing (reworked): cast, watch the bobber dip, then reel while keeping line tension in the safe band ---------- */
+/* ---------- Lodge · Ice Fishing (bait alignment): cast, drop/raise the line to line the bait up with a swimming fish, hook the bite, then reel while keeping line tension in the safe band ---------- */
 wgAdd('lodge_fish', (() => {
   const FISH = [{ n: 'Minnow', c: '#a8c0d0', s: .75, p: 1, pull: .8 }, { n: 'Trout', c: '#d08a6a', s: 1, p: 2, pull: 1 }, { n: 'Salmon', c: '#e07a5a', s: 1.2, p: 3, pull: 1.2 }, { n: 'Golden Pike', c: '#f2c040', s: 1.45, p: 5, pull: 1.45 }];
   const VARS = [
-    { name: 'Calm Pond', d: 0, desc: 'Tap to cast. When the bobber dips, hold to reel — but let go when the tension needle reaches the red!', goal: 4, band: [.32, .84], tug: .8, boots: 0, crab: 0, crack: 0, lanes: 3 },
+    { name: 'Calm Pond', d: 0, desc: 'Tap to cast, then drop or raise the line to line the bait up with a fish. When it bites, tap to hook, then hold to reel — let go when the tension needle reaches the red!', goal: 4, band: [.32, .84], tug: .8, boots: 0, crab: 0, crack: 0, lanes: 3 },
     { name: 'Busy Pond', d: 0, desc: 'Stronger fish tug harder. Keep the needle in the green band.', goal: 5, band: [.34, .8], tug: 1, boots: 0, crab: 0, crack: 0, lanes: 3 },
-    { name: 'Boot Bay', d: 0, desc: 'Old boots snag the hook and crabs steal the bait — reeling one in is a wrong catch!', goal: 5, band: [.34, .78], tug: 1.05, boots: 1, crab: 1, crack: 0, lanes: 3 },
+    { name: 'Boot Bay', d: 0, desc: 'Old boots snag the hook and crabs steal the bait — lining the bait up with one and reeling it in is a wrong catch!', goal: 5, band: [.34, .78], tug: 1.05, boots: 1, crab: 1, crack: 0, lanes: 3 },
     { name: 'Cracking Ice', d: 0, desc: 'Cracks spread across the ice. A snapped line or a wrong catch is a strike.', goal: 4, band: [.36, .76], tug: 1.15, boots: 1, crab: 1, crack: 1, lanes: 4 },
-    { name: 'Golden Depths', d: 0, desc: 'Big Golden Pike dart and pull hard, the safe band is narrow, and the ice keeps cracking.', goal: 4, band: [.4, .72], tug: 1.3, boots: 1, crab: 1, crack: 1, lanes: 4, big: 1 }
+    { name: 'Golden Depths', d: 0, desc: 'Big Golden Pike swim deep, dart and pull hard, the safe band is narrow, and the ice keeps cracking.', goal: 4, band: [.4, .72], tug: 1.3, boots: 1, crab: 1, crack: 1, lanes: 4, big: 1 }
   ];
   let s = null;
   function geo(W, H) { const G = wkGeo(W, H), port = W / H < 1.2; const iy = port ? G.top + (H - G.top) * .27 : G.top + (H - G.top) * .3; const ox = port ? W * .52 : W * .46;
-    return Object.assign(G, { port, iy, ox, by: H - 6, sk: port ? clamp((H - G.top) / 560, .75, 1.6) : clamp((H - G.top) / 260, .55, 1), meter: port ? { x: W - 34, y: iy + 40, w: 20, h: (H - iy) * .55 } : { x: W - 44, y: iy + 26, w: 20, h: (H - iy) * .62 } }); }
-  function spawnFish() { const v = NM.v, out = []; for (let i = 0; i < v.lanes; i++) { const n = 1 + (i > 1 ? 1 : 0); for (let q = 0; q < n; q++) out.push({ x: Math.random() * 1.2 - .1, y: i, dir: Math.random() < .5 ? -1 : 1, f: v.big && i >= v.lanes - 2 ? 3 : Math.floor(Math.random() * 3), spd: nmRand(.05, .11), ph: Math.random() * 6, kind: 'fish' }); }
-    if (v.boots) out.push({ x: Math.random(), y: Math.floor(Math.random() * v.lanes), dir: 1, spd: .02, ph: 0, kind: 'boot' });
-    if (v.crab) out.push({ x: Math.random(), y: v.lanes - 1, dir: Math.random() < .5 ? -1 : 1, spd: .07, ph: 2, kind: 'crab' });
+    const bh = port ? 46 : 34, bw = port ? 104 : 112, byy = H - bh - 8;
+    return Object.assign(G, { port, iy, ox, by: H - 6, sk: port ? clamp((H - G.top) / 560, .75, 1.6) : clamp((H - G.top) / 260, .55, 1), meter: port ? { x: W - 34, y: iy + 40, w: 20, h: (H - iy) * .55 } : { x: W - 44, y: iy + 26, w: 20, h: (H - iy) * .62 },
+      btnD: { x: 10, y: byy, w: bw, h: bh }, btnU: { x: W - bw - 10, y: byy, w: bw, h: bh }, bh }); }
+  function pickSpecies(i, n, big) { const q = n > 1 ? i / (n - 1) : 0, r = Math.random();
+    if (big && q >= .6) return r < .7 ? 3 : 2;
+    if (q < .34) return r < .7 ? 0 : 1;
+    if (q < .7) return r < .55 ? 1 : r < .85 ? 2 : 0;
+    return r < .5 ? 2 : r < .8 ? 1 : 3; }
+  function spawnFish() { const v = NM.v, out = []; for (let i = 0; i < v.lanes; i++) { const n = 1 + (i > 1 ? 1 : 0); for (let q = 0; q < n; q++) out.push({ x: Math.random() * 1.2 - .1, y: i, dir: Math.random() < .5 ? -1 : 1, f: pickSpecies(i, v.lanes, v.big), spd: nmRand(.05, .11) * (i === 0 ? 1.15 : 1), ph: Math.random() * 6, kind: 'fish', shy: 0, cool: 0, interest: 0 }); }
+    if (v.boots) out.push({ x: Math.random(), y: Math.floor(Math.random() * v.lanes), dir: 1, spd: .02, ph: 0, kind: 'boot', shy: 0, cool: 0, interest: 0 });
+    if (v.crab) out.push({ x: Math.random(), y: v.lanes - 1, dir: Math.random() < .5 ? -1 : 1, spd: .07, ph: 2, kind: 'crab', shy: 0, cool: 0, interest: 0 });
     return out; }
   function strike(msg, x, y) { s.strikesN++; Sfx.bad(); NM.msg = msg; wkStrike(x, y); }
+  const inWater = ph => ['cast', 'lure', 'bite', 'fight'].includes(ph);
+  /* geometry helpers shared by tick/draw */
+  function laneY(G, H, i) { return G.iy + (H - G.iy) * (.22 + .7 * (i + .5) / NM.v.lanes); }
+  function baitRange(G, H) { return [laneY(G, H, 0) - 6, laneY(G, H, NM.v.lanes - 1) + 4]; }
+  function baitPos(G, H) { const [a, b] = baitRange(G, H); const d = ['fight'].includes(s.ph) ? s.depth : s.ph === 'cast' ? s.depth * Math.min(1, 1 - s.pt / .7) : s.depth; return [G.ox + s.hx * W_(G), a + (b - a) * d]; }
+  function W_(G) { return G.W; }
+  function fishPos(G, H, f) { return [f.x * G.W, laneY(G, H, f.y) + Math.sin(s.t * 2.5 + f.ph) * 4]; }
+  function mouthX(G, f, k) { const z = f.kind === 'fish' ? FISH[f.f].s : 1; return f.x * G.W + f.dir * 17 * z * k; }
+  function swayMax(G) { return Math.min(G.W * .11, 46 * G.sk); }
+  function startCast() { s.ph = 'cast'; s.pt = .7; s.cast = 1; s.depth = Math.max(s.depth, .12); s.hx = 0; s.bite = null; s.interest = 0; Sfx.tone(380, .1, 'triangle', .03, 600); NM.msg = 'Line dropped! Line the bait up with a fish.'; }
+  function hookIt() { const b = s.bite; if (!b) return; s.ph = 'fight'; s.tens = (v0 => (v0[0] + v0[1]) / 2)(NM.v.band); s.prog = .12; s.slack = 0; s.tugT = .6; s.tug = 0; s.hold = 1; s.btn = null; Sfx.tone(520, .1, 'sine', .05); NM.msg = b.kind === 'fish' ? 'Hooked! Hold to reel, keep tension green.' : 'Something heavy… hold to reel it up.'; }
+  function btnAt(G, x, y) { const hit = b => x >= b.x - 4 && x <= b.x + b.w + 4 && y >= b.y - 4 && y <= b.y + b.h + 4; return hit(G.btnD) ? 'down' : hit(G.btnU) ? 'up' : null; }
   const g = {
-    cafe: 'lodge', short: 'Ice Fish', icon: '🎣', title: 'Ice Fishing', wname: 'Ice Fishing', sub: 'Cast, hook a fish and reel it in without snapping the line', dur: 90, action: '', go: 'Cast away!', vars: VARS,
+    cafe: 'lodge', short: 'Ice Fish', icon: '🎣', title: 'Ice Fishing', wname: 'Ice Fishing', sub: 'Drop the line, line the bait up with a fish, then hook and reel it in', dur: 90, action: '', go: 'Cast away!', vars: VARS,
     ticket: 'Ice Fishing!', done: 'Fish supper for everyone!',
-    help: 'Tap to cast the line into the hole. Watch the fish swimming under the ice. When a fish bites, the bobber dips — tap to hook it! Then HOLD to reel: reeling raises the tension, letting go lowers it. Keep the needle in the green band. Too tight and the line snaps; too loose for too long and the fish slips away.',
+    help: 'Tap to cast the line into the hole. Then YOU control the bait: drag up or down on the water (or hold the ⬇ DROP / ⬆ RAISE buttons, or use ↓/↑ or S/W keys) to lower and raise the hook, and drag sideways to sway it a little. Line the bait up with a swimming fish — quick Minnows swim shallow, Trout and Salmon in the middle, big Golden Pike deep down. When a fish notices the bait its eyes widen and a ? bubble pops up; keep the bait lined up and it bites — BITE! Tap (or press Space) to hook it! Then HOLD to reel: reeling raises the tension, letting go lowers it. Keep the needle in the green band. Too tight and the line snaps; too loose for too long and the fish slips away.',
     help2: 'Snapped lines and wrong catches (boots, crabs) are strikes.',
-    init() { s = { t: 0, ph: 'idle', pt: 0, caught: 0, pts: 0, strikesN: 0, hold: 0, tens: .5, prog: 0, slack: 0, tugT: 0, tug: 0, dart: 0, bite: null, bob: 0, cast: 0, flop: null, cat: wgCats('lodge', 1)[0], fish: spawnFish(), flakes: [], cracks: [], crackT: 6, ripples: [], hookKind: null, lineY: 0 };
+    init() { s = { t: 0, ph: 'idle', pt: 0, caught: 0, pts: 0, strikesN: 0, hold: 0, tens: .5, prog: 0, slack: 0, tugT: 0, tug: 0, dart: 0, bite: null, bob: 0, cast: 0, flop: null, cat: wgCats('lodge', 1)[0], fish: spawnFish(), flakes: [], cracks: [], crackT: 6, ripples: [], hookKind: null, lineY: 0,
+        depth: .12, hx: 0, drag: null, btn: null, keys: { up: 0, down: 0 }, interest: 0, target: null, biteFlash: 0, nibbles: [] };
       for (let i = 0; i < 40; i++) s.flakes.push({ x: Math.random(), y: Math.random(), r: nmRand(1, 2.5), v: nmRand(.04, .1), ph: Math.random() * 6 }); NM.msg = 'Tap to cast!'; },
-    tick(dt) { const v = NM.v, G = geo(NM.w, NM.h); s.t += dt; s.cast = Math.max(0, s.cast - dt * 1.4);
+    tick(dt) { const v = NM.v, G = geo(NM.w, NM.h), H = NM.h, k = G.sk; s.t += dt; s.cast = Math.max(0, s.cast - dt * 1.4); s.biteFlash = Math.max(0, s.biteFlash - dt);
       for (const r of s.ripples) r.t += dt; s.ripples = s.ripples.filter(r => r.t < 1);
-      for (const f of s.fish) { f.x += f.dir * f.spd * dt * (f === s.bite ? 0 : 1) * (1 + (v.tug - 1) * .5); if (f.x > 1.15) f.dir = -1; if (f.x < -.15) f.dir = 1; }
+      for (const f of s.fish) { f.cool = Math.max(0, (f.cool || 0) - dt); const lure = f === s.target && s.ph === 'lure' && f.interest > 0 && f.kind === 'fish';
+        f.x += f.dir * f.spd * dt * (f === s.bite ? 0 : lure ? .35 : 1) * (1 + (v.tug - 1) * .5) * (f.shy > 0 ? 1.8 : 1); f.shy = Math.max(0, (f.shy || 0) - dt); if (f.x > 1.15) f.dir = -1; if (f.x < -.15) f.dir = 1; }
       if (v.crack) { s.crackT -= dt; if (s.crackT <= 0) { s.crackT = nmRand(4, 7); s.cracks.push({ x: nmRand(.05, .95), y: nmRand(.1, .9), a: Math.random() * 3, t: 0, len: nmRand(.08, .18) }); Sfx.tone(900, .05, 'square', .015, 400); } for (const c of s.cracks) c.t += dt; s.cracks = s.cracks.filter(c => c.t < 9); }
       if (s.flop) { s.flop.t += dt; if (s.flop.t > 2.2) s.flop = null; }
       if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'Fish supper for everyone!'); return; }
-      if (s.ph === 'cast') { s.pt -= dt; if (s.pt <= 0) { s.ph = 'wait'; s.pt = nmRand(.9, 2.0); s.ripples.push({ t: 0 }); } }
-      else if (s.ph === 'wait') { s.pt -= dt; if (s.pt <= 0) { /* choose what bites */
-          const pool = s.fish.filter(f => f.kind === 'fish'); let pick = pool[Math.floor(Math.random() * pool.length)];
-          const hz = s.fish.filter(f => f.kind !== 'fish'); if (hz.length && Math.random() < .28) pick = hz[Math.floor(Math.random() * hz.length)];
-          s.bite = pick; s.ph = 'bite'; s.pt = pick.kind === 'fish' ? 1.5 : 1.8; s.ripples.push({ t: 0 }); Sfx.tone(700, .06, 'sine', .04, 400); NM.msg = 'The bobber dipped! Tap to hook!'; } }
-      else if (s.ph === 'bite') { s.pt -= dt; if (s.pt <= 0) { s.ph = 'wait'; s.pt = nmRand(1, 2); s.bite = null; NM.msg = 'It got away… wait for another bite.'; } }
+      if (s.ph === 'cast') { s.pt -= dt; if (s.pt <= 0) { s.ph = 'lure'; s.ripples.push({ t: 0 }); NM.msg = 'Drop or raise the line to line the bait up with a fish!'; } }
+      else if (s.ph === 'lure') {
+        /* player-controlled bait depth + sway */
+        const kd = (s.keys.down || s.btn === 'down' ? 1 : 0) - (s.keys.up || s.btn === 'up' ? 1 : 0);
+        if (kd) s.depth = clamp(s.depth + kd * dt * .62, 0, 1);
+        const [bx, by] = baitPos(G, H);
+        /* find the fish/hazard most lined up with the bait */
+        let best = null, bestScore = 1e9;
+        for (const f of s.fish) { if (f.cool > 0) continue; const [fxp, fyp] = fishPos(G, H, f); const dy = Math.abs(fyp - by), dx = Math.abs(mouthX(G, f, k) - bx);
+          const tolY = 24 * k, tolX = 54 * k; const near = dy < tolY * 2.1 && dx < tolX * 2.4;
+          f.near = near; f.aligned = dy < tolY && dx < tolX;
+          if (near) { const sc = dy / tolY + dx / tolX * .6; if (sc < bestScore) { bestScore = sc; best = f; } } }
+        for (const f of s.fish) if (f !== best) { f.interest = Math.max(0, (f.interest || 0) - dt * 2); }
+        s.target = best;
+        if (best) { const rate = best.aligned ? (best.kind === 'fish' ? 1 / (best.f === 3 ? 1.15 : best.f === 0 ? .6 : .85) : .8) : -.9;
+          best.interest = clamp((best.interest || 0) + rate * dt, 0, 1);
+          if (best.kind === 'fish' && best.near && !best.turned) { best.turned = 1; }
+          if (best.interest >= 1) { s.bite = best; s.ph = 'bite'; s.pt = best.kind === 'fish' ? 1.4 : 1.7; s.biteFlash = .9; s.ripples.push({ t: 0 }); Sfx.tone(880, .08, 'sine', .05, 520); Sfx.tone(1180, .1, 'sine', .04, 700);
+            NM.msg = best.kind === 'fish' ? 'BITE! Tap to hook!' : best.kind === 'boot' ? 'Something tugged… careful, could be a boot!' : 'Something tugged… careful, could be a crab!'; best.interest = 0; }
+        }
+      }
+      else if (s.ph === 'bite') { s.pt -= dt; if (s.pt <= 0) { const b = s.bite; s.ph = 'lure'; s.bite = null; if (b) { b.cool = 2.2; b.shy = 1.2; b.interest = 0; } Sfx.bad(); NM.msg = 'It spat the bait out — missed the bite! Line it up again.'; nmPop(G.ox, G.iy + 30, 'Missed!', '#ffb0a0'); } }
       else if (s.ph === 'fight') { const F = s.bite.kind === 'fish' ? FISH[s.bite.f] : { pull: .6 };
         s.tugT -= dt; if (s.tugT <= 0) { s.tugT = nmRand(.5, 1.1) / v.tug; s.tug = Math.random() < .6 ? 1 : 0; s.dart = s.tug ? nmRand(.5, 1) : 0; }
         const pull = F.pull * v.tug; s.tapReel = Math.max(0, (s.tapReel || 0) - dt); const reeling = s.hold || s.tapReel > 0;
@@ -25244,19 +25281,34 @@ wgAdd('lodge_fish', (() => {
         else { s.tens -= (.38 + (s.tug ? .05 : .12)) * dt; s.prog -= dt * (s.tug ? .07 : .025) * pull; }
         s.tens = clamp(s.tens, 0, 1.05); s.prog = clamp(s.prog, 0, 1);
         const [lo, hi] = v.band;
-        if (s.tens >= 1) { s.ph = 'snap'; s.pt = 1.2; s.hold = 0; s.ripples.push({ t: 0 }); strike('Snap! The line broke!', G.ox, G.iy + 20); s.bite = null; return; }
+        if (s.tens >= 1) { s.ph = 'snap'; s.pt = 1.2; s.hold = 0; s.ripples.push({ t: 0 }); strike('Snap! The line broke!', G.ox, G.iy + 20); if (s.bite) s.bite.cool = 2; s.bite = null; return; }
         if (s.tens < lo * .6) { s.slack += dt; if (s.slack > 1.6) { s.ph = 'lost'; s.pt = 1; s.hold = 0; NM.msg = 'Too slack — the fish slipped off!'; Sfx.bad(); s.bite = null; return; } } else s.slack = Math.max(0, s.slack - dt * 2);
         if (s.prog >= 1) { const b = s.bite; s.hold = 0;
-          if (b.kind === 'fish') { const FF = FISH[b.f]; s.caught++; s.pts += FF.p; s.ph = 'got'; s.pt = 1.6; s.flop = { t: 0, f: b.f, kind: 'fish' }; Sfx.coin ? Sfx.coin() : Sfx.good(); nmBurst(G.ox, G.iy + 6, ['#ffffff', '#bfe4f6', FF.c], 10, true); NM.msg = FF.n + ' caught!'; if (s.caught >= v.goal) s.finQ = 1; }
-          else { s.ph = 'wrong'; s.pt = 1.4; s.flop = { t: 0, kind: b.kind }; strike(b.kind === 'boot' ? 'An old boot! Wrong catch!' : 'A crab stole the bait!', G.ox, G.iy + 20); }
+          if (b.kind === 'fish') { const FF = FISH[b.f]; s.caught++; s.pts += FF.p; s.ph = 'got'; s.pt = 1.6; s.flop = { t: 0, f: b.f, kind: 'fish' }; Sfx.coin ? Sfx.coin() : Sfx.good(); nmBurst(G.ox, G.iy + 6, ['#ffffff', '#bfe4f6', FF.c], 10, true); NM.msg = FF.n + ' caught!'; if (s.caught >= v.goal) s.finQ = 1;
+            /* respawn the caught fish elsewhere so the pond stays lively */
+            b.x = Math.random() < .5 ? -.12 : 1.12; b.dir = b.x < 0 ? 1 : -1; b.f = pickSpecies(b.y, v.lanes, v.big); b.cool = 1; }
+          else { s.ph = 'wrong'; s.pt = 1.4; s.flop = { t: 0, kind: b.kind }; strike(b.kind === 'boot' ? 'An old boot! Wrong catch!' : 'A crab stole the bait!', G.ox, G.iy + 20); b.cool = 3; }
           s.bite = null; } }
-      else if (['snap', 'lost', 'got', 'wrong'].includes(s.ph)) { s.pt -= dt; if (s.pt <= 0) { if (s.finQ) { s.fin = .6; Sfx.mgWin ? Sfx.mgWin() : Sfx.good(); return; } s.ph = 'idle'; NM.msg = 'Tap to cast!'; } }
+      else if (['snap', 'lost', 'got', 'wrong'].includes(s.ph)) { s.pt -= dt; if (s.pt <= 0) { if (s.finQ) { s.fin = .6; Sfx.mgWin ? Sfx.mgWin() : Sfx.good(); return; } s.ph = 'idle'; s.btn = null; s.drag = null; NM.msg = 'Tap to cast!'; } }
     },
     down(x, y) { if (s.fin > 0) return; const G = geo(NM.w, NM.h);
-      if (s.ph === 'idle') { s.ph = 'cast'; s.pt = .7; s.cast = 1; Sfx.tone(380, .1, 'triangle', .03, 600); NM.msg = 'Cast!'; return; }
-      if (s.ph === 'bite') { const b = s.bite; s.ph = 'fight'; s.tens = (v0 => (v0[0] + v0[1]) / 2)(NM.v.band); s.prog = .12; s.slack = 0; s.tugT = .6; s.tug = 0; s.hold = 1; Sfx.tone(520, .1, 'sine', .05); NM.msg = b.kind === 'fish' ? 'Hooked! Hold to reel, keep tension green.' : 'Something heavy… hold to reel it up.'; return; }
-      if (s.ph === 'fight') { s.hold = 1; s.tapReel = .16; return; } },
-    up() { s.hold = 0; },
+      if (s.ph === 'idle') { startCast(); return; }
+      if (s.ph === 'bite') { hookIt(); return; }
+      if (s.ph === 'fight') { s.hold = 1; s.tapReel = .16; return; }
+      if (s.ph === 'lure' || s.ph === 'cast') { const b = btnAt(G, x, y); if (b) { s.btn = b; s.drag = null; return; }
+        s.drag = { x0: x, y0: y, d0: s.depth, h0: s.hx, moved: 0 }; } },
+    move(x, y) { if (!s.drag || !(s.ph === 'lure' || s.ph === 'cast')) return; const G = geo(NM.w, NM.h), [a, b] = baitRange(G, NM.h);
+      const dy = y - s.drag.y0, dx = x - s.drag.x0; if (Math.abs(dy) + Math.abs(dx) > 3) s.drag.moved = 1;
+      s.depth = clamp(s.drag.d0 + dy / Math.max(40, b - a), 0, 1);
+      const sm = swayMax(G); s.hx = clamp(s.drag.h0 + dx / G.W, -sm / G.W, sm / G.W); },
+    up() { s.hold = 0; s.btn = null; s.drag = null; },
+    act(on) { if (s.fin > 0) return; if (!on) { s.hold = 0; return; }
+      if (s.ph === 'idle') startCast(); else if (s.ph === 'bite') hookIt(); else if (s.ph === 'fight') { s.hold = 1; } },
+    key(key, down) { const K = key.length === 1 ? key.toLowerCase() : key; const up = K === 'ArrowUp' || K === 'w', dn = K === 'ArrowDown' || K === 's';
+      if (up) s.keys.up = down ? 1 : 0; if (dn) s.keys.down = down ? 1 : 0;
+      if (down && (K === 'ArrowLeft' || K === 'a')) s.hx = clamp(s.hx - .012, -swayMax(geo(NM.w, NM.h)) / NM.w, swayMax(geo(NM.w, NM.h)) / NM.w);
+      if (down && (K === 'ArrowRight' || K === 'd')) s.hx = clamp(s.hx + .012, -swayMax(geo(NM.w, NM.h)) / NM.w, swayMax(geo(NM.w, NM.h)) / NM.w);
+      if (down && (K === ' ' || K === 'Enter') && s.ph === 'idle') startCast(); },
     acc() { const v = NM.v; return clamp(s.caught / v.goal - (NM.strikes || 0) * .03, 0, 1); },
     hud() { return { right: '🐟 ' + s.caught + '/' + NM.v.goal }; },
     timeUp() { nmEnd(g.acc(), 'The ice is getting cold'); },
@@ -25268,43 +25320,79 @@ wgAdd('lodge_fish', (() => {
       nmGrad(c, 0, G.iy, W, H - G.iy, [[0, '#cfe8f8'], [.25, '#9fcbe8'], [1, '#5a98c8']]);
       c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(0, G.iy, W, 5);
       /* painted translucent ice sheen */
-      c.fillStyle = 'rgba(255,255,255,.18)'; for (let i = 0; i < 5; i++) { c.beginPath(); c.moveTo(W * (i * .23), G.iy); c.lineTo(W * (i * .23 + .08), G.iy); c.lineTo(W * (i * .23 - .1), H); c.lineTo(W * (i * .23 - .2), H); c.fill(); } },
-    draw(c, W, H) { const v = NM.v, G = geo(W, H), t = s.t, k = G.sk, fx = x => x * W, laneY = i => G.iy + (H - G.iy) * (.22 + .7 * (i + .5) / v.lanes);
+      c.fillStyle = 'rgba(255,255,255,.18)'; for (let i = 0; i < 5; i++) { c.beginPath(); c.moveTo(W * (i * .23), G.iy); c.lineTo(W * (i * .23 + .08), G.iy); c.lineTo(W * (i * .23 - .1), H); c.lineTo(W * (i * .23 - .2), H); c.fill(); }
+      /* depth bands: shallow / mid / deep labels */
+      const n = NM.v ? NM.v.lanes : 3; c.save(); c.font = 'bold ' + Math.round(10 * Math.max(k, .8)) + 'px sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle';
+      for (let i = 0; i < n; i++) { const y = laneY(G, H, i); c.fillStyle = 'rgba(255,255,255,.10)'; c.fillRect(0, y - (laneY(G, H, 1) - laneY(G, H, 0)) / 2, W, 1.5);
+        const lab = i === 0 ? 'SHALLOW' : i === n - 1 ? 'DEEP' : 'MID'; c.fillStyle = 'rgba(20,60,100,.45)'; c.fillText(lab, 6, y - (G.port ? 16 : 11) * Math.max(k, .8)); }
+      c.restore(); },
+    draw(c, W, H) { const v = NM.v, G = geo(W, H), t = s.t, k = G.sk, fx = x => x * W, lY = i => laneY(G, H, i);
       /* cracks */
       for (const cr of s.cracks) { const a = Math.min(1, cr.t * 2) * (cr.t > 7 ? (9 - cr.t) / 2 : 1); c.save(); c.globalAlpha = a * .8; c.strokeStyle = '#f4fbff'; c.lineWidth = 2; c.translate(cr.x * W, G.iy + cr.y * (H - G.iy)); c.rotate(cr.a); const L = cr.len * W * Math.min(1, cr.t); c.beginPath(); c.moveTo(-L, 0); c.lineTo(-L * .3, 3); c.lineTo(0, -2); c.lineTo(L * .4, 4); c.lineTo(L, 0); c.stroke(); c.lineWidth = 1; c.beginPath(); c.moveTo(0, -2); c.lineTo(L * .2, -L * .4); c.moveTo(-L * .3, 3); c.lineTo(-L * .5, L * .4); c.stroke(); c.restore(); }
+      const [bx, by] = baitPos(G, H);
       /* fish under the ice: shadows on the ice + translucent bodies */
       const depth = i => 1 - i / v.lanes * .3;
-      for (const f of s.fish) { const x = fx(f.x), y = laneY(f.y) + Math.sin(t * 2.5 + f.ph) * 4; const hooked = f === s.bite && (s.ph === 'fight');
+      for (const f of s.fish) { const x = fx(f.x), y = lY(f.y) + Math.sin(t * 2.5 + f.ph) * 4; const hooked = f === s.bite && (s.ph === 'fight');
         if (hooked) continue;
+        if (f === s.bite && s.ph === 'bite') continue;
+        const notice = (s.ph === 'lure' && f === s.target && f.near) || false;
+        let face = f.dir; if (notice && f.kind === 'fish') face = bx >= x ? 1 : -1;
         c.fillStyle = 'rgba(30,60,100,.13)'; ell(c, x + 6, y - 14 * k, 22 * k, 5 * k); c.fill();
-        c.save(); c.translate(x, y); c.scale(f.dir, 1); c.globalAlpha = .62 * depth(f.y);
+        c.save(); c.translate(x, y); c.scale(face, 1); c.globalAlpha = .62 * depth(f.y) + (notice ? .25 : 0);
         if (f.kind === 'boot') { c.fillStyle = '#5a3e2e'; rr(c, -10 * k, -20 * k, 13 * k, 22 * k, 3); c.fill(); rr(c, -10 * k, -3 * k, 28 * k, 9 * k, 4); c.fill(); c.strokeStyle = '#2a1a10'; c.lineWidth = 1.5; c.stroke(); }
         else if (f.kind === 'crab') { const wk = Math.sin(t * 10) * 3 * k; c.fillStyle = '#d8503a'; ell(c, 0, 0, 13 * k, 8 * k); c.fill(); c.strokeStyle = '#8a2a1a'; c.lineWidth = 2; for (const sd of [-1, 1]) for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(sd * 10 * k, (i - 1) * 4 * k); c.lineTo(sd * (18 * k), (i - 1) * 6 * k + wk); c.stroke(); } c.fillStyle = '#fff'; circ(c, -4 * k, -9 * k, 3 * k); c.fill(); circ(c, 4 * k, -9 * k, 3 * k); c.fill(); c.fillStyle = '#1a1a2a'; circ(c, -4 * k, -9 * k, 1.6 * k); c.fill(); circ(c, 4 * k, -9 * k, 1.6 * k); c.fill(); }
-        else drawFish(c, f.f, k, t + f.ph, false);
-        c.restore(); }
+        else drawFish(c, f.f, k, t + f.ph, false, notice ? 1 + Math.min(1, (f.interest || 0) + .3) * .45 : 1);
+        c.restore();
+        if (notice) { /* ? / ! bubble above the curious fish */
+          const hot = f.aligned, bxp = x + face * 14 * k, byp = y - 24 * k - Math.sin(t * 6) * 2;
+          c.save(); c.fillStyle = hot ? '#fff3b0' : '#ffffff'; c.strokeStyle = hot ? '#d8902a' : '#3a6a9a'; c.lineWidth = 1.5; circ(c, bxp, byp, 8.5 * k); c.fill(); c.stroke();
+          c.beginPath(); c.moveTo(bxp - 3 * k, byp + 7 * k); c.lineTo(bxp, byp + 12 * k); c.lineTo(bxp + 3 * k, byp + 7 * k); c.closePath(); c.fillStyle = c.strokeStyle; c.fill();
+          nmText(c, hot ? '!' : '?', bxp, byp + 1, Math.round(12 * k), hot ? '#c8501a' : '#2a5a8a', 'center'); c.restore();
+          if (hot) { c.save(); c.strokeStyle = 'rgba(255,240,160,.85)'; c.lineWidth = 1.6; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(x + face * 18 * k, y); c.lineTo(bx, by); c.stroke(); c.restore(); }
+        }
+      }
       /* ice tint over the underwater things (translucent look) */
       c.fillStyle = 'rgba(200,230,250,.22)'; c.fillRect(0, G.iy, W, H - G.iy);
       /* fishing hole */
       c.fillStyle = '#eaf5ff'; ell(c, G.ox, G.iy + 10, 44 * k, 13 * k); c.fill(); c.fillStyle = '#1d4a76'; ell(c, G.ox, G.iy + 11, 34 * k, 9 * k); c.fill();
       for (const r of s.ripples) { c.strokeStyle = 'rgba(255,255,255,' + (.8 - r.t * .8) + ')'; c.lineWidth = 2; c.beginPath(); c.ellipse(G.ox, G.iy + 11, (10 + r.t * 30) * k, (3 + r.t * 8) * k, 0, 0, Math.PI * 2); c.stroke(); }
-      /* line and bobber / hooked thing */
-      const bobDip = s.ph === 'bite' ? 7 * k + Math.sin(t * 18) * 2 : s.ph === 'fight' ? 3 * k + s.tens * 4 * k : 0;
+      /* line and bait / hooked thing */
       const rodTip = rodTipPos(G, k);
-      if (s.ph !== 'idle') { c.strokeStyle = s.ph === 'fight' && s.tens > NM.v.band[1] ? '#ffd0c0' : 'rgba(255,255,255,.9)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(rodTip[0], rodTip[1]); const bx = G.ox + (s.ph === 'fight' ? Math.sin(t * 7) * 5 * k * (s.tug ? 1.6 : .5) : 0); c.quadraticCurveTo((rodTip[0] + bx) / 2 + (s.ph === 'fight' ? 0 : 14 * k * (1 - s.tens)), (rodTip[1] + G.iy) / 2 + (s.ph === 'fight' ? -6 * k * (1 - s.tens) * 3 : 10 * k), bx, G.iy + 8 + bobDip); c.stroke();
-        if (s.ph === 'fight' && s.bite) { const dY = G.iy + 30 * k + (1 - s.prog) * (H - G.iy - 60 * k); c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(bx, G.iy + 10); c.lineTo(G.ox, dY); c.stroke(); c.save(); c.translate(G.ox + Math.sin(t * 9) * 6 * k * (s.tug ? 1 : .3), dY); c.rotate(s.tug ? Math.sin(t * 14) * .3 : 0); c.globalAlpha = .9; if (s.bite.kind === 'fish') drawFish(c, s.bite.f, k, t, s.tug); else { c.fillStyle = s.bite.kind === 'boot' ? '#5a3e2e' : '#d8503a'; rr(c, -12 * k, -12 * k, 24 * k, 22 * k, 5); c.fill(); } c.restore(); }
-        else if (['cast', 'wait', 'bite'].includes(s.ph)) { c.fillStyle = '#e0484e'; c.beginPath(); c.arc(bx, G.iy + 6 + bobDip, 6.5 * k, Math.PI, 0); c.fill(); c.fillStyle = '#ffffff'; c.beginPath(); c.arc(bx, G.iy + 6 + bobDip, 6.5 * k, 0, Math.PI); c.fill(); c.strokeStyle = '#5a2a2a'; c.lineWidth = 1.4; circ(c, bx, G.iy + 6 + bobDip, 6.5 * k); c.stroke(); c.fillStyle = '#e0484e'; c.fillRect(bx - 1.2, G.iy - 2 + bobDip, 2.4, 8 * k); }
+      if (s.ph !== 'idle') { const tense = s.ph === 'fight' && s.tens > NM.v.band[1];
+        c.strokeStyle = tense ? '#ffd0c0' : 'rgba(255,255,255,.9)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(rodTip[0], rodTip[1]); c.quadraticCurveTo((rodTip[0] + G.ox) / 2 + (s.ph === 'fight' ? 0 : 14 * k), (rodTip[1] + G.iy) / 2 + 10 * k, G.ox, G.iy + 9); c.stroke();
+        if (s.ph === 'fight' && s.bite) { const dY = G.iy + 30 * k + (1 - s.prog) * (H - G.iy - 60 * k); c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(G.ox, G.iy + 10); c.lineTo(G.ox, dY); c.stroke(); c.save(); c.translate(G.ox + Math.sin(t * 9) * 6 * k * (s.tug ? 1 : .3), dY); c.rotate(s.tug ? Math.sin(t * 14) * .3 : 0); c.globalAlpha = .9; if (s.bite.kind === 'fish') drawFish(c, s.bite.f, k, t, s.tug); else { c.fillStyle = s.bite.kind === 'boot' ? '#5a3e2e' : '#d8503a'; rr(c, -12 * k, -12 * k, 24 * k, 22 * k, 5); c.fill(); } c.restore(); }
+        else { /* underwater line down to the bait */
+          const nib = s.ph === 'bite' ? Math.sin(t * 30) * 3 * k : 0; const px = bx + nib, py = by;
+          c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(G.ox, G.iy + 10); c.quadraticCurveTo((G.ox + px) / 2 + Math.sin(t * 1.7) * 3, (G.iy + py) / 2, px, py - 7 * k); c.stroke();
+          /* small bobber marker at the hole showing the line is out */
+          c.fillStyle = '#e0484e'; c.beginPath(); c.arc(G.ox, G.iy + 6, 5 * k, Math.PI, 0); c.fill(); c.fillStyle = '#ffffff'; c.beginPath(); c.arc(G.ox, G.iy + 6, 5 * k, 0, Math.PI); c.fill();
+          /* depth guide line across the water at bait depth while lining up */
+          if (s.ph === 'lure' || s.ph === 'cast') { c.save(); c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 1; c.setLineDash([3, 6]); c.beginPath(); c.moveTo(0, py); c.lineTo(W, py); c.stroke(); c.restore(); }
+          /* hook + bait worm */
+          c.strokeStyle = '#d8dde6'; c.lineWidth = 2 * k; c.beginPath(); c.moveTo(px, py - 7 * k); c.lineTo(px, py + 2 * k); c.arc(px - 3 * k, py + 2 * k, 3 * k, 0, Math.PI * .9); c.stroke();
+          c.fillStyle = '#f08a7a'; c.strokeStyle = '#b04a40'; c.lineWidth = 1; c.save(); c.translate(px + 1 * k, py + 4 * k); c.rotate(Math.sin(t * 5) * .3 + (s.ph === 'bite' ? Math.sin(t * 28) * .5 : 0)); ell(c, 0, 3 * k, 3.2 * k, 7 * k); c.fill(); c.stroke(); c.restore();
+          /* alignment ring around the bait */
+          if (s.ph === 'lure') { const tg = s.target, hot = tg && tg.aligned; c.strokeStyle = hot ? 'rgba(255,226,110,.95)' : 'rgba(255,255,255,.55)'; c.lineWidth = hot ? 2.4 : 1.4;
+            circ(c, px, py, (hot ? 15 + Math.sin(t * 10) * 2 : 13) * k); c.stroke();
+            if (tg && tg.interest > 0) { c.strokeStyle = '#ffcf4a'; c.lineWidth = 3; c.beginPath(); c.arc(px, py, 19 * k, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * tg.interest); c.stroke(); } }
+          if (s.ph === 'bite') { const pop = Math.min(1, s.biteFlash * 2 + .2); c.save(); c.translate(px, py - 34 * k); c.scale(pop, pop); c.fillStyle = '#ff5a4a'; rr(c, -30 * k, -13 * k, 60 * k, 26 * k, 8 * k); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke(); nmText(c, 'BITE!', 0, 1, Math.round(16 * k), '#fff', 'center'); c.restore(); }
+        }
       }
-      if (s.ph === 'bite' && s.bite) { const b = s.bite; c.save(); c.globalAlpha = .8; c.translate(G.ox + Math.sin(t * 10) * 3 * k, G.iy + 34 * k); if (b.kind === 'fish') drawFish(c, b.f, k * .9, t, true); else if (b.kind === 'boot') { c.fillStyle = '#5a3e2e'; rr(c, -8 * k, -16 * k, 11 * k, 18 * k, 3); c.fill(); rr(c, -8 * k, -2 * k, 24 * k, 8 * k, 3); c.fill(); } else { c.fillStyle = '#d8503a'; ell(c, 0, 0, 12 * k, 7 * k); c.fill(); c.strokeStyle = '#8a2a1a'; c.lineWidth = 2; for (const sd of [-1, 1]) for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(sd * 9 * k, (i - 1) * 4 * k); c.lineTo(sd * 17 * k, (i - 1) * 6 * k + Math.sin(t * 12) * 2); c.stroke(); } } c.restore(); }
+      if (s.ph === 'bite' && s.bite) { const b = s.bite; c.save(); c.globalAlpha = .9; const side = b.x * W <= bx ? -1 : 1; c.translate(bx - side * 20 * k + Math.sin(t * 22) * 2 * k, by + 2 * k); c.scale(-side, 1); if (b.kind === 'fish') drawFish(c, b.f, k * .95, t, true); else if (b.kind === 'boot') { c.fillStyle = '#5a3e2e'; rr(c, -8 * k, -16 * k, 11 * k, 18 * k, 3); c.fill(); rr(c, -8 * k, -2 * k, 24 * k, 8 * k, 3); c.fill(); } else { c.fillStyle = '#d8503a'; ell(c, 0, 0, 12 * k, 7 * k); c.fill(); c.strokeStyle = '#8a2a1a'; c.lineWidth = 2; for (const sd of [-1, 1]) for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(sd * 9 * k, (i - 1) * 4 * k); c.lineTo(sd * 17 * k, (i - 1) * 6 * k + Math.sin(t * 12) * 2); c.stroke(); } } c.restore(); }
+      /* depth meter on the right edge while the line is in the water */
+      if (['cast', 'lure', 'bite'].includes(s.ph)) { const [a, b2] = baitRange(G, H); const mx = W - 12; c.fillStyle = 'rgba(20,40,70,.45)'; rr(c, mx - 4, a - 6, 8, b2 - a + 12, 4); c.fill();
+        for (let i = 0; i < v.lanes; i++) { const yy = lY(i); c.fillStyle = 'rgba(255,255,255,.7)'; c.fillRect(mx - 6, yy - 1, 12, 2); }
+        const my = a + (b2 - a) * s.depth; c.fillStyle = '#ffd36a'; c.strokeStyle = '#5a3a10'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(mx - 10, my); c.lineTo(mx - 3, my - 5); c.lineTo(mx - 3, my + 5); c.closePath(); c.fill(); c.stroke(); }
       /* caught flopping on the ice */
       if (s.flop) { const f = s.flop, p = f.t, fx0 = G.ox + 62 * k, fy0 = G.iy + 4 - Math.abs(Math.sin(p * 9)) * 14 * k * Math.max(0, 1 - p / 2); c.save(); c.translate(fx0, fy0); c.rotate(Math.sin(p * 12) * .5); if (f.kind === 'fish') drawFish(c, f.f, k, t, true); else { c.fillStyle = f.kind === 'boot' ? '#5a3e2e' : '#d8503a'; rr(c, -12 * k, -12 * k, 24 * k, 20 * k, 4); c.fill(); } c.restore(); }
       /* cat with rod: casting / reeling poses */
       const cx = G.ox - 78 * k, cy = G.iy + 16; const fight = s.ph === 'fight', castP = s.cast;
       const reeling = s.hold || s.tapReel > 0; const lean = fight ? -.12 - s.tens * .12 + (reeling ? Math.sin(t * 16) * .02 : 0) : 0;
       c.save(); c.translate(cx, cy); c.rotate(lean);
-      drawCat(c, 0, 0, .46 * k, s.cat, { t, mood: s.ph === 'got' ? 'happy' : ['snap', 'lost', 'wrong'].includes(s.ph) ? 'sad' : fight ? 'nervous' : 'normal', outfit: 'winter', pawUp: 1, tailAmp: fight ? 1 : .4 });
+      drawCat(c, 0, 0, .46 * k, s.cat, { t, mood: s.ph === 'got' ? 'happy' : ['snap', 'lost', 'wrong'].includes(s.ph) ? 'sad' : fight || s.ph === 'bite' ? 'nervous' : 'normal', outfit: 'winter', pawUp: 1, tailAmp: fight ? 1 : .4 });
       c.restore();
       /* rod and reel */
-      const hand = [cx + 16 * k, cy - 26 * k]; const tip = rodTip; const ang = Math.atan2(tip[1] - hand[1], tip[0] - hand[0]);
+      const hand = [cx + 16 * k, cy - 26 * k]; const tip = rodTip;
       c.strokeStyle = '#8a5a3a'; c.lineWidth = 3.2 * k; c.lineCap = 'round'; c.beginPath(); c.moveTo(hand[0] - 8 * k, hand[1] + 6 * k); c.quadraticCurveTo((hand[0] + tip[0]) / 2, (hand[1] + tip[1]) / 2 + (fight ? s.tens * 10 * k : 0), tip[0], tip[1]); c.stroke();
       c.fillStyle = '#4a4a5a'; circ(c, hand[0] + 2 * k, hand[1] + 7 * k, 5 * k); c.fill(); c.strokeStyle = '#c8c8d0'; c.lineWidth = 1.5; c.beginPath(); const ra = fight && reeling ? t * 14 : 0; c.moveTo(hand[0] + 2 * k, hand[1] + 7 * k); c.lineTo(hand[0] + 2 * k + Math.cos(ra) * 6 * k, hand[1] + 7 * k + Math.sin(ra) * 6 * k); c.stroke();
       /* bucket with catches */
@@ -25316,24 +25404,41 @@ wgAdd('lodge_fish', (() => {
         const ny = yy(clamp(s.tens, 0, 1)); c.fillStyle = '#ffffff'; c.strokeStyle = '#2a2a3a'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(M.x - 7, ny); c.lineTo(M.x + 2, ny - 5); c.lineTo(M.x + 2, ny + 5); c.closePath(); c.fill(); c.stroke(); c.fillRect(M.x, ny - 1.5, M.w, 3);
         nmText(c, 'LINE', M.x + M.w / 2, M.y - 9, 9, '#fff', 'center');
         /* reel progress */
-        const pw = M.h; c.fillStyle = 'rgba(20,40,70,.55)'; rr(c, M.x - 16, M.y - 4, 9, M.h + 8, 4); c.fill(); c.fillStyle = '#ffd36a'; const ph2 = M.h * s.prog; c.fillRect(M.x - 14, M.y + M.h - ph2, 5, ph2); }
+        c.fillStyle = 'rgba(20,40,70,.55)'; rr(c, M.x - 16, M.y - 4, 9, M.h + 8, 4); c.fill(); c.fillStyle = '#ffd36a'; const ph2 = M.h * s.prog; c.fillRect(M.x - 14, M.y + M.h - ph2, 5, ph2); }
+      /* DROP / RAISE buttons while the line is in the water */
+      if (['cast', 'lure', 'bite'].includes(s.ph)) { const fs = G.port ? 16 : 14;
+        for (const [b, lab, id] of [[G.btnD, '⬇ DROP', 'down'], [G.btnU, '⬆ RAISE', 'up']]) { const on = s.btn === id || (id === 'down' ? s.keys.down : s.keys.up);
+          c.fillStyle = on ? '#ffd36a' : 'rgba(18,48,84,.78)'; rr(c, b.x, b.y, b.w, b.h, 12); c.fill(); c.strokeStyle = on ? '#a8701a' : 'rgba(255,255,255,.85)'; c.lineWidth = 2; c.stroke();
+          nmText(c, lab, b.x + b.w / 2, b.y + b.h / 2 + 1, fs, on ? '#3a2a10' : '#ffffff', 'center'); } }
       /* snowflakes */
       c.fillStyle = 'rgba(255,255,255,.9)'; for (const f of s.flakes) { const y = ((f.y + t * f.v) % 1) * H, x = f.x * W + Math.sin(t * .8 + f.ph) * 10; circ(c, x, y, f.r * k * .8); c.fill(); }
-      const tip2 = s.ph === 'idle' ? 'Tap to cast' : s.ph === 'bite' ? 'Tap to hook!' : s.ph === 'fight' ? (reeling ? 'Reeling… let go if the needle nears red' : 'Hold (or tap) to reel!') : '';
-      if (tip2) nmText(c, tip2, W / 2 - (G.port ? 0 : 10), H - 12, 13, '#ffffff', 'center', '#1f4f80'); },
+      const ty = ['cast', 'lure'].includes(s.ph) ? G.iy + 27 * k : s.ph === 'bite' ? G.btnD.y - 12 : H - 12;
+      const tip2 = s.ph === 'idle' ? 'Tap to cast' : s.ph === 'lure' || s.ph === 'cast' ? (G.port ? 'Drag ↕ · DROP / RAISE: line up the bait' : 'Drag ↕ or hold DROP / RAISE to line the bait up with a fish') : s.ph === 'bite' ? 'BITE! Tap to hook!' : s.ph === 'fight' ? (reeling ? 'Reeling… let go if the needle nears red' : 'Hold (or tap) to reel!') : '';
+      if (tip2) nmText(c, tip2, W / 2, ty, G.port ? 12 : 13, '#ffffff', 'center', '#1f4f80'); },
     plan(win) { if (!s || s.fin > 0) return wkF(.1); const G = geo(NM.w, NM.h), cx = G.W / 2, cy = G.iy + 60;
-      if (s.ph === 'idle' || s.ph === 'bite') { if (s.ph === 'bite' && s.bite && ((s.bite.kind === 'fish') !== !!win)) return wkF(.2); return wkTap(cx, cy, 30); }
+      if (s.ph === 'idle') return wkTap(cx, cy, 30);
+      if (s.ph === 'bite') { if (s.bite && ((s.bite.kind === 'fish') !== !!win)) return wkF(.2); return wkTap(cx, cy, 30); }
+      if (s.ph === 'lure') { const pool = s.fish.filter(f => f.kind === 'fish' && !(f.cool > 0)); if (pool.length) { const f = pool[0]; const want = NM.v.lanes > 1 ? f.y / (NM.v.lanes - 1) : 0; s.depth += clamp(want - s.depth, -.05, .05); } return wkF(.05); }
       if (s.ph === 'fight') { const [lo, hi] = NM.v.band; if (!win) return { type: 'tap', x: cx, y: cy, hold: 4000 }; const mid = (lo + hi) / 2; if (s.tens < lo + (hi - lo) * .45 && !s.hold && !(s.tapReel > 0)) return wkTap(cx, cy, 20); return wkF(.03); }
       return wkF(.1); },
-    shot(m) { if (m === 'fight') { s.ph = 'fight'; s.bite = s.fish.find(f => f.kind === 'fish'); s.bite.f = 2; s.tens = .6; s.prog = .45; s.tug = 1; s.hold = 1; } if (m === 'bite') { s.ph = 'bite'; s.pt = 5; s.bite = s.fish[0]; } if (m === 'got') { s.flop = { t: .3, f: 3, kind: 'fish' }; s.ph = 'got'; s.pt = 5; s.caught = 2; } },
-    state() { return { ph: s.ph, caught: s.caught, goal: NM.v.goal, tens: +s.tens.toFixed(2), prog: +s.prog.toFixed(2), hold: s.hold, strikes: NM.strikes || 0, bite: s.bite && s.bite.kind }; }
+    shot(m) { if (m === 'fight') { s.ph = 'fight'; s.bite = s.fish.find(f => f.kind === 'fish'); s.bite.f = 2; s.tens = .6; s.prog = .45; s.tug = 1; s.hold = 1; } if (m === 'bite') { s.ph = 'bite'; s.pt = 5; s.bite = s.fish[0]; s.depth = s.bite.y / Math.max(1, NM.v.lanes - 1); } if (m === 'got') { s.flop = { t: .3, f: 3, kind: 'fish' }; s.ph = 'got'; s.pt = 5; s.caught = 2; } },
+    state() { return { ph: s.ph, caught: s.caught, goal: NM.v.goal, tens: +s.tens.toFixed(2), prog: +s.prog.toFixed(2), hold: s.hold, strikes: NM.strikes || 0, bite: s.bite && s.bite.kind, depth: +s.depth.toFixed(3), hx: +s.hx.toFixed(3), target: s.target ? { kind: s.target.kind, lane: s.target.y, f: s.target.f, interest: +(s.target.interest || 0).toFixed(2), aligned: !!s.target.aligned } : null,
+      fish: s.fish.map(f => ({ kind: f.kind, lane: f.y, f: f.f, x: +f.x.toFixed(3), cool: +(f.cool || 0).toFixed(2) })) }; }
   };
   function rodTipPos(G, k) { const cx = G.ox - 78 * k, cy = G.iy + 16; const fight = s.ph === 'fight'; const cast = s.cast; return [cx + (58 + cast * 10) * k, cy - (78 - (fight ? s.tens * 14 : 0) + cast * 18) * k]; }
-  function drawFish(c, fi, k, t, struggle) { const F = FISH[fi], z = F.s * k, tw = Math.sin(t * (struggle ? 16 : 7)) * .35; c.fillStyle = F.c; c.strokeStyle = 'rgba(40,40,60,.6)'; c.lineWidth = 1.5;
+  function drawFish(c, fi, k, t, struggle, eye) { const F = FISH[fi], z = F.s * k, tw = Math.sin(t * (struggle ? 16 : 7)) * .35, ew = eye || 1; c.fillStyle = F.c; c.strokeStyle = 'rgba(40,40,60,.6)'; c.lineWidth = 1.5;
     c.save(); c.translate(-16 * z, 0); c.rotate(tw); c.beginPath(); c.moveTo(0, 0); c.lineTo(-12 * z, -9 * z); c.lineTo(-12 * z, 9 * z); c.closePath(); c.fill(); c.stroke(); c.restore();
     ell(c, 0, 0, 20 * z, 9.5 * z); c.fill(); c.stroke(); c.fillStyle = wkShade(F.c, -.2); c.beginPath(); c.moveTo(-6 * z, -8 * z); c.lineTo(2 * z, -14 * z); c.lineTo(6 * z, -7.5 * z); c.closePath(); c.fill();
-    c.fillStyle = 'rgba(255,255,255,.4)'; ell(c, 2 * z, -3.5 * z, 10 * z, 2.6 * z); c.fill(); c.fillStyle = '#fff'; circ(c, 11 * z, -2.5 * z, 4.2 * z); c.fill(); c.strokeStyle = 'rgba(40,40,60,.6)'; c.stroke(); c.fillStyle = '#1a1a2a'; circ(c, 12 * z, -2.5 * z, 2.5 * z); c.fill(); c.fillStyle = '#fff'; circ(c, 12.9 * z, -3.4 * z, 1 * z); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.4)'; ell(c, 2 * z, -3.5 * z, 10 * z, 2.6 * z); c.fill(); c.fillStyle = '#fff'; circ(c, 11 * z, -2.5 * z, 4.2 * z * ew); c.fill(); c.strokeStyle = 'rgba(40,40,60,.6)'; c.stroke(); c.fillStyle = '#1a1a2a'; circ(c, 12 * z, -2.5 * z, 2.5 * z * ew); c.fill(); c.fillStyle = '#fff'; circ(c, 12.9 * z, -3.4 * z, 1 * z * ew); c.fill();
     c.strokeStyle = 'rgba(40,40,60,.5)'; c.beginPath(); c.arc(16 * z, 1 * z, 3 * z, .2, 1.6); c.stroke(); }
+  if (!window.__iceFishKeyBound) {
+    window.__iceFishKeyBound = true;
+    const guard = () => NM.active && NM.g === g && NM.phase === 'play' && s;
+    window.addEventListener('keydown', (e) => { if (!guard()) return;
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'w', 'a', 's', 'd', 'W', 'A', 'S', 'D'].includes(e.key)) { e.preventDefault(); g.key(e.key, true); } }, true);
+    window.addEventListener('keyup', (e) => { if (!s) return;
+      if (['ArrowUp', 'ArrowDown', 'w', 's', 'W', 'S'].includes(e.key)) g.key(e.key, false); }, true);
+  }
   return g;
 })());
 
