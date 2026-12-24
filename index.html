@@ -21599,7 +21599,7 @@ wgAdd('tokyo_noren', (() => {
       }
     },
 
-    tap(x, y) {
+    down(x, y) {
       if (!s || s.phase !== 'play' || s.fin > 0 || s.lockT > 0 || s.swap) return;
       const G = geo(NM.w, NM.h);
       let hit = -1;
@@ -22559,7 +22559,7 @@ NG.forest = (() => {
     const seqY = port ? 36 : 6;
     const barY = port ? 68 : 6, barH = port ? 10 : 8;
     const mw = port ? 92 : 104, mx = W - mw - 8;
-    const kx = port ? W - ks * 50 - 2 : Math.min(W - ks * 62 - 6, jx + jw * .5 + ks * 78);
+    const kx = port ? W - ks * 62 - 4 : Math.min(W - ks * 62 - 6, jx + jw * .5 + ks * 78);
     const top = port ? 84 : 40, bot = Math.min(jy - jh - 30, jy - ks * 150 - 12);
     return { port, short, jh, jw, jx, jy, seqY, barY, barH, mw, mx, top, bot, cat: { x: kx, y: H - 2, s: ks } };
   };
