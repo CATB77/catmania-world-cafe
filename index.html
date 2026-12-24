@@ -26919,7 +26919,8 @@ wgAdd('paris_paint', (() => {
       const ts = G.ts / n; c.fillStyle = '#a87c56'; rr(c, G.tx - 7, G.ty - 7, G.ts + 14, G.ts + 14, 5); c.fill(); c.strokeStyle = INK; c.lineWidth = 2.2; c.stroke();
       c.strokeStyle = '#d8b36a'; c.lineWidth = 1.6; rr(c, G.tx - 4, G.ty - 4, G.ts + 8, G.ts + 8, 3); c.stroke();
       drawGrid(c, G.tx, G.ty, ts, false, false);
-      if (!G.port && G.narrow) { const ws = s.art.n.split(' '); let l1 = '', l2 = ''; for (const wd of ws) { if (!l2 && (l1 + ' ' + wd).trim().length <= 11) l1 = (l1 + ' ' + wd).trim(); else l2 = (l2 + ' ' + wd).trim(); } const cx0 = G.tx + G.ts / 2; nmText(c, '“' + l1, cx0, G.ty + G.ts + 13, 9, '#6a4a3a', 'center'); if (l2) nmText(c, l2 + '”', cx0, G.ty + G.ts + 24, 9, '#6a4a3a', 'center'); }
+      if (!G.port && !G.narrow) nmText(c, '“' + s.art.n + '”', G.tx + G.ts / 2 + (s.art.n.length > 15 ? 5 : 0), G.ty + G.ts + 14, s.art.n.length > 15 ? 7 : 10, '#6a4a3a', 'center');
+      else if (!G.port) { const lim = 11; const ws = s.art.n.split(' '); let l1 = '', l2 = ''; for (const wd of ws) { if (!l2 && (l1 + ' ' + wd).trim().length <= lim) l1 = (l1 + ' ' + wd).trim(); else l2 = (l2 + ' ' + wd).trim(); } const cx0 = G.tx + G.ts / 2; nmText(c, '“' + l1, cx0, G.ty + G.ts + 13, 9, '#6a4a3a', 'center'); if (l2) nmText(c, l2 + '”', cx0, G.ty + G.ts + 24, 9, '#6a4a3a', 'center'); }
       else nmText(c, '“' + s.art.n + '”', G.tx + G.ts / 2, G.ty + G.ts + 15, G.port ? 11 : 10, '#6a4a3a', 'center');
       /* countdown ring */
       ring(c, G.ring[0], G.ring[1], G.ringR, s.shT / v.shuf, String(Math.max(1, Math.ceil(s.shT))));
@@ -27571,7 +27572,7 @@ wgAdd('paris_waiter', (() => {
     },
     plan(win) { if (!s || s.fin > 0) return wkF(.1); if (s.ph !== 'walk') return wkF(s.pt + .02); if (!win) return wkF(60); const G = geo(NM.w, NM.h), p = leanPred(); if (Math.abs(p) > DEAD) { const b = G.bar.btns[p > 0 ? 0 : 1]; return wkTap(b.x + b.w / 2, b.y + b.h / 2, 12); } return { type: 'wait', ms: 10 }; },
     shot(kind) { const G = geo(NM.w, NM.h); s.pose = 1; s.wind = 0; s.w = 0; s.lean = 0; s.hold = 0; if (NM.pop) NM.pop.length = 0; NM.msg = ''; if (kind === 'happy') { s.a = 0; s.ph = 'walk'; s.fall = []; s.pt = 0; } else if (kind === 'struggle') { s.a = .32; s.ph = 'walk'; s.fall = []; s.pt = 0; } else if (kind === 'upset') { s.a = .5; if (s.ph !== 'spill') doSpill(G); } },
-    state() { return { done: s.done, spills: s.spills, a: +s.a.toFixed(2), ph: s.ph, n: s.items.length, expr: expr(), drops: s.drops || 0, risk: +(s.pc && s.pc.length ? Math.max(...s.pc.map((_, i) => risk(i))) : 0).toFixed(2), pc: (s.pc || []).map(p => [+p.o.toFixed(1), +p.ln.toFixed(2), +(p.oy || 0).toFixed(1)]), fall: s.fall.length }; }
+    state() { return { done: s.done, spills: s.spills, a: +s.a.toFixed(2), ph: s.ph, n: s.items.length, expr: expr(), hold: s.hold, drops: s.drops || 0, risk: +(s.pc && s.pc.length ? Math.max(...s.pc.map((_, i) => risk(i))) : 0).toFixed(2), pc: (s.pc || []).map(p => [+p.o.toFixed(1), +p.ln.toFixed(2), +(p.oy || 0).toFixed(1)]), fall: s.fall.length }; }
   };
   if (!window.__waiterKeyBound) {
     window.__waiterKeyBound = true;
