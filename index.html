@@ -15414,11 +15414,11 @@ wgAdd('home_bird', (() => {
     { id: 'sparrow', name: 'Sparrow', body: '#b08a62', wing: '#7a5a3a', belly: '#efe0c8', beak: '#d8a860' }
   ];
   const VARS = [
-    { name: 'Morning Feeder', d: 0, desc: 'Birds visit the feeder and branches. Tap each bird before it flies off, but leave the bees alone!', goal: 10, stay: 2.7, every: 1.25, bees: 1, guide: false },
-    { name: 'Busy Bees', d: 0, desc: 'The garden is buzzing! Bees zip around the birds, and birds leave faster. Tap carefully!', goal: 12, stay: 2.1, every: 1.0, bees: 3, guide: false },
-    { name: 'Bird Guide Book', d: 0, desc: 'Only tap the bird shown in the guide book. The wanted bird changes as you spot them, and bees still buzz by!', goal: 10, stay: 2.4, every: .9, bees: 2, guide: true },
-    { name: 'Bee Swarm Guide', d: 0, desc: 'Guide-book birds only, with a whole swarm of bees in the way!', goal: 11, stay: 2.0, every: .85, bees: 3, guide: true },
-    { name: 'Quick Visitors', d: 0, desc: 'Shy birds that barely stop. Be fast, and leave the bee alone!', goal: 12, stay: 1.6, every: .8, bees: 1, guide: false }
+    { name: 'Morning Feeder', d: 0, desc: 'Birds visit the feeder and branches. Tap each bird before it flies off. Bees orbit the perched birds, and tapping a bee is a strike: 3 strikes and you are out! A hummingbird (+2) zips by now and then, and a squirrel may raid the feeder. Chain spots for combos!', goal: 10, stay: 2.7, every: 1.25, bees: 1, guide: false },
+    { name: 'Busy Bees', d: 0, desc: 'The garden is buzzing! Bees orbit the birds, so time your taps between passes. Birds leave faster, and every bee tap is a strike (3 strikes = out). Watch for the hummingbird, the feeder squirrel and combos!', goal: 12, stay: 2.1, every: 1.0, bees: 3, guide: false },
+    { name: 'Bird Guide Book', d: 0, desc: 'Only tap the bird shown in the guide book. The wanted bird changes as you spot them. Bees orbit the birds; tapping a bee or the wrong bird is a strike (3 strikes = out). A hovering hummingbird is a bonus spot worth +2!', goal: 10, stay: 2.4, every: .9, bees: 2, guide: true },
+    { name: 'Bee Swarm Guide', d: 0, desc: 'Guide-book birds only, with a whole swarm of bees orbiting them! Bees and wrong birds are strikes (3 strikes = out). Shoo the feeder squirrel and grab the hummingbird for bonus spots and combos!', goal: 11, stay: 2.0, every: .85, bees: 3, guide: true },
+    { name: 'Quick Visitors', d: 0, desc: 'Shy birds that barely stop. Be fast, time your taps between the orbiting bees, and never tap a bee: each bee tap is a strike (3 strikes = out)! Build combos and catch the hummingbird.', goal: 12, stay: 1.6, every: .8, bees: 1, guide: false }
   ];
   let s = null;
   function geo(W, H) {
@@ -15432,7 +15432,6 @@ wgAdd('home_bird', (() => {
   }
   function perches(G) {
     const { x, y, w, h } = G.win, out = [];
-    // left tree branch, right branch, feeder, fence posts, outer sill
     const by = y + h * .3; for (let i = 0; i < 3; i++) out.push([x + w * (.08 + i * .1), by + i * 6 - 2]);
     const ry = y + h * .2; for (let i = 0; i < 2; i++) out.push([x + w * (.78 + i * .1), ry + i * 8]);
     const fx = x + w * .5, fy = y + h * .44; out.push([fx - 26, fy], [fx + 26, fy]);
@@ -15440,30 +15439,79 @@ wgAdd('home_bird', (() => {
     out.push([x + w * .3, y + h - 8], [x + w * .66, y + h - 8]);
     return out;
   }
+  const FEEDER = [5, 6];
+  function feederPos(G) { return [G.win.x + G.win.w * .5, G.win.y + G.win.h * .44]; }
+  function bathPos(G) { return [G.win.x + G.win.w * .3, G.win.y + G.win.h * .9]; }
   function pickBird() { const v = NM.v; if (v.guide && Math.random() < .42) return BIRDS.findIndex(b => b.id === s.want); return Math.floor(Math.random() * BIRDS.length); }
+  function rushOn() { const v = NM.v; return s.spotted >= v.goal * .7 || NM.clock <= 14; }
   function spawnBird(G) {
-    const P = perches(G), used = new Set(s.birds.map(b => b.pi)), free = P.map((p, i) => i).filter(i => !used.has(i)); if (!free.length) return;
+    const P = perches(G), used = new Set(s.birds.map(b => b.pi)), sqOn = s.sq && s.sq.ph !== 'leave';
+    const free = P.map((p, i) => i).filter(i => !used.has(i) && !(sqOn && FEEDER.includes(i))); if (!free.length) return;
     const pi = free[Math.floor(Math.random() * free.length)], [px, py] = P[pi], fromL = px < G.win.x + G.win.w / 2, sx = fromL ? G.win.x - 30 : G.win.x + G.win.w + 30, sy = G.win.y + nmRand(0, G.win.h * .3);
-    const k = pickBird(), stay = Math.max(1.3, NM.v.stay - s.t * .012 - NM.lvl * .3) * nmRand(.85, 1.15);
-    s.birds.push({ k, pi, x: sx, y: sy, sx, sy, px, py, ph: 'in', t: 0, stay, hop: 0, flip: !fromL, tapped: false, gold: !NM.v.guide && Math.random() < .08, wob: Math.random() * 6 });
+    const k = pickBird(), stay = Math.max(1.2, NM.v.stay - s.t * .012 - NM.lvl * .3) * nmRand(.85, 1.15) * (s.rush ? .8 : 1);
+    s.birds.push({ k, pi, x: sx, y: sy, sx, sy, px, py, ph: 'in', t: 0, stay, hop: 0, flip: !fromL, tapped: false, gold: !NM.v.guide && Math.random() < .08, wob: Math.random() * 6, spook: false });
   }
-  function spawnBee(G) { const { x, y, w, h } = G.win; s.bees.push({ x: x + w + 20, y: y + nmRand(h * .15, h * .8), cx: x + nmRand(w * .2, w * .8), cy: y + nmRand(h * .2, h * .8), t: 0, ph: Math.random() * 6, life: nmRand(5, 8), target: null }); }
+  function spawnBee(G) { const { x, y, w, h } = G.win; s.bees.push({ x: x + w + 20, y: y + nmRand(h * .15, h * .8), cx: x + nmRand(w * .2, w * .8), cy: y + nmRand(h * .2, h * .8), t: 0, ph: Math.random() * 6, life: nmRand(6, 9), target: null, spin: Math.random() < .5 ? 1 : -1 }); }
+  function spawnHum(G) {
+    const { x, y, w, h } = G.win, [fx, fy] = feederPos(G), side = Math.random() < .5 ? -1 : 1;
+    const spot = Math.random() < .5 ? [fx + side * 62, fy + 10] : [x + w * nmRand(.2, .8), y + h * .84];
+    s.hum = { x: side < 0 ? x - 30 : x + w + 30, y: y + h * .3, hx: spot[0], hy: spot[1], ph: 'in', t: 0, hover: 1.7 + nmRand(0, .5), flip: side > 0, side };
+  }
+  function spawnSq(G) { const [fx, fy] = feederPos(G); s.sq = { ph: 'climb', t: 0, x: fx + 52, y: G.win.y + G.win.h + 20, stay: nmRand(4.5, 6), munch: 0, flip: false }; }
+  function sqPos(G) { const q = s.sq, [fx, fy] = feederPos(G); if (!q) return [0, 0];
+    if (q.ph === 'climb') { const k = Math.min(1, q.t / 1.1); return [fx + 52 - 14 * k, G.win.y + G.win.h + 20 + (fy - 2 - (G.win.y + G.win.h + 20)) * wgEase(k)]; }
+    if (q.ph === 'sit') return [fx + 38, fy - 2 + Math.sin(q.t * 3) * .8];
+    const k = q.t / .7; return [fx + 38 + k * 120, fy - 2 - Math.sin(k * Math.PI) * 30 + k * k * 200];
+  }
+  function humPos(m) { return [m.x, m.y + (m.ph === 'hover' ? Math.sin(m.t * 9) * 2.5 : 0)]; }
   function birdPos(b) { return [b.x, b.y - Math.abs(Math.sin(b.hop * 9)) * 6]; }
+  function readyToGo(b) { return b.ph === 'perch' && !b.tapped && b.t > b.stay * .65; }
+
   function drawBird(c, b, bs, t) {
-    const B = BIRDS[b.k], [x, y] = birdPos(b), flying = b.ph !== 'perch', fl = flying ? Math.sin(t * 26 + b.wob) : 0;
-    c.save(); c.translate(x, y); c.scale(bs * (b.flip ? -1 : 1), bs);
-    if (b.gold) { c.fillStyle = '#ffe27a'; c.strokeStyle = '#c99a1e'; c.lineWidth = 1.4; for (let i = 0; i < 3; i++) { nmStarP(c, -16 + i * 16, -30 - (i % 2) * 6, 4, t * 3 + i); c.fill(); c.stroke(); } }
-    const body = b.gold ? '#f7cf3e' : B.body, wing = b.gold ? '#d9a420' : B.wing, belly = b.gold ? '#fff2a8' : B.belly;
+    const B = BIRDS[b.k], [x, y] = birdPos(b), flying = b.ph !== 'perch', fl = flying ? Math.sin(t * 26 + b.wob) : 0, id = B.id, gold = b.gold;
+    const ready = readyToGo(b), crouch = ready ? 2.2 : 0, bob = ready ? Math.sin(t * 24 + b.wob) * 5 : 0;
+    c.save(); c.translate(x, y + crouch); c.scale(bs * (b.flip ? -1 : 1), bs * (ready ? .95 : 1));
+    if (gold) { c.fillStyle = '#ffe27a'; c.strokeStyle = '#c99a1e'; c.lineWidth = 1.4; for (let i = 0; i < 3; i++) { nmStarP(c, -16 + i * 16, -30 - (i % 2) * 6, 4, t * 3 + i); c.fill(); c.stroke(); } }
+    const body = gold ? '#f7cf3e' : B.body, wing = gold ? '#d9a420' : B.wing, belly = gold ? '#fff2a8' : B.belly;
     c.strokeStyle = 'rgba(60,40,50,.75)'; c.lineWidth = 2; c.lineJoin = 'round';
-    c.fillStyle = wing; c.beginPath(); c.moveTo(-12, 0); c.lineTo(-24, 4); c.lineTo(-22, -4); c.closePath(); c.fill(); c.stroke();
+    // tail (with tail-bob when about to leave)
+    c.save(); c.translate(-12, 0); c.rotate(bob * Math.PI / 180 * 1.6 + (id === 'blue' ? .12 : 0));
+    c.fillStyle = id === 'blue' && !gold ? '#2f5fa8' : wing; c.beginPath(); c.moveTo(0, -3); c.lineTo(-15, id === 'blue' ? 0 : 3); c.lineTo(-16, id === 'blue' ? 5 : 1); c.lineTo(-13, -6); c.closePath(); c.fill(); c.stroke();
+    if (id === 'finch' && !gold) { c.strokeStyle = '#fff6d0'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(-4, -3); c.lineTo(-13, -3); c.stroke(); c.strokeStyle = 'rgba(60,40,50,.75)'; c.lineWidth = 2; }
+    c.restore();
+    // body
     c.fillStyle = body; ell(c, 0, -2, 14, 11); c.fill(); c.stroke(); c.fillStyle = belly; ell(c, 3, 2, 8, 6.5); c.fill();
-    circ(c, 9, -11, 8.5); c.fillStyle = body; c.fill(); c.stroke(); if (B.crest && !b.gold) { c.beginPath(); c.moveTo(6, -18); c.lineTo(9, -26); c.lineTo(13, -17); c.closePath(); c.fill(); c.stroke(); }
+    // body markings
+    if (!gold) {
+      if (id === 'robin') { c.fillStyle = 'rgba(120,60,40,.45)'; for (const [dx, dy] of [[-1, 0], [3, -1], [6, 2], [1, 4], [5, 5]]) { circ(c, dx, dy, .9); c.fill(); } }
+      if (id === 'sparrow') { c.fillStyle = '#6a4a30'; c.beginPath(); c.moveTo(3, -8); c.quadraticCurveTo(5, -3, 3, 0); c.quadraticCurveTo(1, -3, 3, -8); c.fill(); }
+    }
+    // head
+    circ(c, 9, -11, 8.5); c.fillStyle = body; c.fill(); c.stroke();
+    if (!gold) {
+      if (B.crest) { c.fillStyle = body; c.beginPath(); c.moveTo(4, -17); c.lineTo(5, -27); c.lineTo(9, -21); c.lineTo(11, -28); c.lineTo(13, -20); c.lineTo(15, -24); c.lineTo(15, -16); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = '#2a2026'; c.beginPath(); c.moveTo(8, -16); c.quadraticCurveTo(14, -17, 17, -11); c.quadraticCurveTo(14, -6, 9, -6.5); c.quadraticCurveTo(6, -11, 8, -16); c.fill(); }
+      if (id === 'finch') { c.fillStyle = '#2f2a30'; c.beginPath(); c.arc(9, -12, 8.2, Math.PI * 1.02, Math.PI * 1.92); c.closePath(); c.fill(); }
+      if (id === 'blue') { c.fillStyle = '#3f78c0'; c.beginPath(); c.moveTo(2, -16); c.quadraticCurveTo(4, -25, 10, -21); c.quadraticCurveTo(7, -18, 6, -16); c.closePath(); c.fill(); c.stroke(); }
+      if (id === 'sparrow') { c.fillStyle = '#7a5536'; c.beginPath(); c.arc(8, -12, 8.2, Math.PI * 1.05, Math.PI * 1.7); c.lineTo(8, -12); c.closePath(); c.fill(); c.fillStyle = '#efe0c8'; ell(c, 6, -9, 3, 2); c.fill(); }
+    }
     c.fillStyle = '#fff'; circ(c, 11, -12, 3.6); c.fill(); c.fillStyle = '#2f2830'; circ(c, 12, -12, 2.3); c.fill(); c.fillStyle = '#fff'; circ(c, 11.3, -13, .8); c.fill();
     c.fillStyle = B.beak; c.beginPath(); c.moveTo(16, -11); c.lineTo(23, -9); c.lineTo(16, -7); c.closePath(); c.fill(); c.stroke();
-    c.save(); c.translate(-2, -4); c.rotate(flying ? -.9 * fl - .3 : .15); c.fillStyle = wing; ell(c, -2, 0, 9, 5.5); c.fill(); c.stroke(); c.restore();
-    if (!flying) { c.strokeStyle = '#c98a3a'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(-1, 8); c.lineTo(-2, 13); c.moveTo(4, 8); c.lineTo(4, 13); c.stroke(); }
+    // wing (ruffled when about to leave)
+    c.save(); c.translate(-2, -4); c.rotate(flying ? -.9 * fl - .3 : ready ? -.1 + Math.sin(t * 30 + b.wob) * .22 : .15); c.fillStyle = wing; ell(c, -2, 0, 9, ready ? 6.5 : 5.5); c.fill(); c.stroke();
+    if (!gold) {
+      if (id === 'finch') { c.strokeStyle = '#fff'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(-8, -1.5); c.lineTo(4, -1.5); c.moveTo(-7, 2); c.lineTo(3, 2); c.stroke(); }
+      if (id === 'sparrow') { c.strokeStyle = '#4a3422'; c.lineWidth = 1.2; c.beginPath(); for (let k = 0; k < 3; k++) { c.moveTo(-8 + k * 4, -2.5); c.lineTo(-6 + k * 4, 3); } c.stroke(); }
+      if (id === 'blue') { c.strokeStyle = '#2f5fa8'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-9, 1); c.lineTo(5, 1.5); c.stroke(); }
+    }
+    c.restore();
+    if (!flying) { c.strokeStyle = '#c98a3a'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(-1, 8); c.lineTo(-2, 13 - crouch); c.moveTo(4, 8); c.lineTo(4, 13 - crouch); c.stroke(); }
     if (b.tapped) { c.fillStyle = '#ff7aa8'; c.font = '14px ' + FONT; c.fillText('♥', 2, -26); }
     c.restore();
+    // painted countdown arc: shows how soon this bird bolts
+    if (ready) { const left = clamp(1 - (b.t - b.stay * .65) / (b.stay * .35), 0, 1); c.save(); c.lineCap = 'round';
+      c.strokeStyle = 'rgba(255,250,240,.9)'; c.lineWidth = 4.5; c.beginPath(); c.arc(x, y + 15 * bs, 8 * bs, 0, 6.283); c.stroke();
+      c.strokeStyle = left < .4 ? '#e2624a' : '#e8a23a'; c.lineWidth = 3; c.beginPath(); c.arc(x, y + 15 * bs, 8 * bs, -Math.PI / 2, -Math.PI / 2 + left * 6.283); c.stroke(); c.restore(); }
   }
   function drawBee(c, e, bs, t) {
     c.save(); c.translate(e.x, e.y); c.scale(bs, bs); c.strokeStyle = '#3a2c20'; c.lineWidth = 1.6;
@@ -15471,75 +15519,152 @@ wgAdd('home_bird', (() => {
     c.fillStyle = '#f7c62e'; ell(c, 0, 0, 11, 8); c.fill(); c.stroke(); c.fillStyle = '#3a2c20'; c.fillRect(-3, -7.5, 3.2, 15); c.fillRect(4, -6.5, 3, 13); c.fillRect(-9, -5, 2.6, 10);
     c.fillStyle = '#3a2c20'; circ(c, 9, -2, 2); c.fill(); c.beginPath(); c.moveTo(-11, 0); c.lineTo(-15, 1); c.lineTo(-11, 2); c.fill(); c.restore();
   }
+  function drawHum(c, m, bs, t) {
+    const [x, y] = humPos(m); c.save(); c.translate(x, y); c.scale(bs * (m.flip ? -1 : 1), bs); c.lineJoin = 'round';
+    // rapid blurred-arc wing flaps (painted motion arcs)
+    const wf = Math.sin(t * 70); c.fillStyle = 'rgba(225,240,235,.55)'; c.strokeStyle = 'rgba(90,130,110,.45)'; c.lineWidth = 1;
+    for (const sd of [-1, 1]) { c.beginPath(); c.moveTo(-1, -5); c.quadraticCurveTo(-4 + sd * 2, -20, 6 + sd * 9, -22 - wf * 3 * sd); c.quadraticCurveTo(2, -12, 1, -5); c.closePath(); c.fill(); c.stroke(); }
+    c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 1.2; c.beginPath(); c.arc(0, -7, 15, Math.PI * 1.15, Math.PI * 1.85); c.stroke();
+    c.strokeStyle = 'rgba(50,60,55,.75)'; c.lineWidth = 1.8;
+    c.fillStyle = '#2f7f6a'; c.beginPath(); c.moveTo(-8, 2); c.lineTo(-20, 8); c.lineTo(-17, 1); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#3fae7a'; ell(c, 0, 0, 11, 7); c.fill(); c.stroke(); c.fillStyle = '#b9d8c8'; ell(c, 2, 3, 6, 3.5); c.fill();
+    c.fillStyle = '#3fae7a'; circ(c, 8, -5, 6); c.fill(); c.stroke();
+    c.fillStyle = '#d8324f'; c.beginPath(); c.moveTo(5, -3); c.quadraticCurveTo(10, 3, 14, -2); c.quadraticCurveTo(10, -4, 5, -3); c.fill(); c.fillStyle = '#f26a7a'; ell(c, 10, -1.5, 2.2, 1.2); c.fill();
+    c.fillStyle = '#fff'; circ(c, 9.5, -6.5, 2.4); c.fill(); c.fillStyle = '#22202a'; circ(c, 10, -6.5, 1.5); c.fill();
+    c.strokeStyle = '#2a2a30'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(13.5, -5); c.lineTo(26, -6.5); c.stroke();
+    c.restore();
+  }
+  function drawSq(c, q, G, t) {
+    const [x, y] = sqPos(G), bs = G.bs * 1.05; c.save(); c.translate(x, y); c.scale(bs * (q.flip ? -1 : 1), bs); c.lineJoin = 'round'; c.strokeStyle = 'rgba(70,45,35,.8)'; c.lineWidth = 2;
+    const fur = '#d8743a', dk = '#a8542a', lite = '#f6d9b0', wig = q.ph === 'leave' ? Math.sin(t * 30) * 4 : Math.sin(t * 4) * 1.5;
+    // fluffy curled tail
+    c.fillStyle = dk; c.beginPath(); c.moveTo(-8, -2); c.bezierCurveTo(-26, -4, -30 + wig, -30, -16 + wig, -36); c.bezierCurveTo(-4 + wig, -40, -2 + wig, -22, -12 + wig, -18); c.bezierCurveTo(-20, -16, -18, -8, -8, -6); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#f0a468'; c.beginPath(); c.moveTo(-11, -6); c.bezierCurveTo(-24, -8, -25 + wig, -28, -15 + wig, -32); c.bezierCurveTo(-8 + wig, -34, -7 + wig, -23, -13 + wig, -21); c.bezierCurveTo(-17, -18, -16, -10, -11, -9); c.closePath(); c.fill();
+    c.fillStyle = fur; ell(c, 0, -10, 10, 12); c.fill(); c.stroke(); c.fillStyle = lite; ell(c, 3, -8, 5.5, 8); c.fill();
+    c.fillStyle = fur; circ(c, 5, -24, 8); c.fill(); c.stroke();
+    for (const dx of [-1, 9]) { c.beginPath(); c.moveTo(dx - 2, -30); c.lineTo(dx + 1, -37); c.lineTo(dx + 4, -30); c.closePath(); c.fill(); c.stroke(); }
+    const ch = 1 + Math.sin(t * 14) * .25 * (q.ph === 'sit' ? 1 : 0); c.fillStyle = lite; ell(c, 10, -21, 5.5 * ch, 4.2 * ch); c.fill();
+    c.fillStyle = '#fff'; circ(c, 7, -26, 3.2); c.fill(); c.fillStyle = '#2a2026'; circ(c, 8, -26, 2); c.fill(); c.fillStyle = '#fff'; circ(c, 7.4, -27, .8); c.fill();
+    c.fillStyle = '#3a2a26'; circ(c, 15, -21.5, 1.4); c.fill();
+    // paws holding a seed
+    c.fillStyle = fur; ell(c, 9, -12, 3.5, 3); c.fill(); c.stroke(); c.fillStyle = '#8a6a3a'; ell(c, 12, -13, 2, 1.4); c.fill();
+    if (q.ph === 'sit' && Math.floor(t * 6) % 3 === 0) { c.fillStyle = '#c9a060'; for (let i = 0; i < 2; i++) { circ(c, 17 + i * 3, -17 + i * 4 + (t * 20 % 4), .9); c.fill(); } }
+    c.restore();
+  }
+  function drawFeeder(c, G, t) {
+    const { x, y } = G.win, [fx, fy] = feederPos(G), sw = Math.sin(t * 1.3) * .035 + Math.sin(t * 2.7) * .012;
+    c.save(); c.translate(fx, y); c.rotate(sw);
+    c.strokeStyle = '#7a6a58'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, fy - y - 30); c.stroke();
+    c.fillStyle = '#b8704f'; c.strokeStyle = '#8a4e36'; c.lineWidth = 2; c.beginPath(); c.moveTo(-34, fy - y - 18); c.lineTo(0, fy - y - 34); c.lineTo(34, fy - y - 18); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#a9bcc4'; c.strokeStyle = '#7a8a92'; rr(c, -16, fy - y - 18, 32, 18, 3); c.fill(); c.stroke();
+    const lvl = clamp(1 - s.t / 70, .25, 1); c.fillStyle = '#c2a06a'; rr(c, -14, fy - y - 2 - 7 * lvl - 3, 28, 7 * lvl + 3, 2); c.fill(); c.fillStyle = '#a3854e'; for (let i = 0; i < 5; i++) { circ(c, -11 + i * 5.5, fy - y - 3 - 5 * lvl, 1); c.fill(); }
+    c.fillStyle = '#b08a66'; c.strokeStyle = '#7e5e42'; rr(c, -36, fy - y, 72, 6, 3); c.fill(); c.stroke();
+    c.restore();
+  }
+
+  // combo / squirrel bookkeeping
+  function addSpot(n) { const v = NM.v; s.combo++; s.best = Math.max(s.best, s.combo); let bonus = 0;
+    if (s.combo >= 3 && s.combo % 3 === 0) { bonus = 1; s.spotted += 1; }
+    s.spotted += n; return bonus; }
+  function breakCombo() { s.combo = 0; }
+  function checkGoal() { if (s.spotted >= NM.v.goal && s.fin <= 0) s.fin = .9; }
+
   const g = {
     cafe: 'home', short: 'Birds', icon: '🐦', title: 'Window Bird Watch', wname: 'Window Bird Watch', sub: 'Tap the birds that land, not the bees', dur: 44, action: '', go: 'Watch!', vars: VARS,
     ticket: 'Window Bird Watch!', done: 'Happy birdwatching!',
-    help: 'Birds land on the branches, feeder and fence outside the window. Tap each one before it flies away so the cat can chirp at it. Never tap the bees!',
-    help2: 'A golden bird is worth 2. Tapping a bee startles the cat (no cat is hurt) and costs points.',
+    help: 'Birds land on the branches, feeder and fence outside the window. Tap each one before it flies away so the cat can chirp "ek-ek-ek!" at it. Bees orbit the perched birds, so tap between passes. Never tap the bees: each bee tap is a strike, and 3 strikes means out!',
+    help2: 'A golden bird and the hovering hummingbird are worth +2. Shoo the feeder squirrel (it scares nearby birds) for a bonus. Chain spots for combos: every 3-streak adds +1. Near the end, Flock Rush brings birds faster!',
     init() {
-      const v = NM.v; s = { t: 0, birds: [], bees: [], spotted: 0, beeTaps: 0, wrong: 0, flown: 0, spawnT: .4, beeT: 1.5, cat: wgCats('home', 1)[0], chirp: 0, startle: 0, look: 0, want: BIRDS[Math.floor(Math.random() * 5)].id, wantN: 0, fin: 0, leaves: [] };
-      NM.msg = v.guide ? 'Find the bird in the guide book!' : 'Tap the birds when they land. Leave the bees alone!';
+      const v = NM.v; NM.strikes = 0; NM.strikeAt = -9;
+      s = { t: 0, birds: [], bees: [], spotted: 0, beeTaps: 0, wrong: 0, flown: 0, spawnT: .4, beeT: 1.5, cat: wgCats('home', 1)[0], chirp: 0, startle: 0, look: 0, want: BIRDS[Math.floor(Math.random() * 5)].id, wantN: 0, fin: 0, leaves: [],
+        hum: null, humT: nmRand(4, 6), humN: 0, sq: null, sqT: nmRand(7, 10), sqN: 0, combo: 0, best: 0, rush: false, rushT: 0, fluff: [] };
+      for (let i = 0; i < 12; i++) s.fluff.push({ x: Math.random(), y: Math.random(), sp: nmRand(.02, .05), ph: Math.random() * 6 });
+      NM.msg = v.guide ? 'Find the bird in the guide book! Bees and wrong birds are strikes.' : 'Tap the birds when they land. Bees are strikes!';
     },
     bg(c, W, H) {
       const G = geo(W, H), { x, y, w, h } = G.win;
-      // room wall
-      nmGrad(c, 0, 0, W, H, [[0, '#fbe9dc'], [1, '#f3d9c8']]); c.fillStyle = 'rgba(230,180,160,.25)'; for (let i = 0; i < W; i += 26) c.fillRect(i, 0, 11, H);
+      // room wall (muted)
+      nmGrad(c, 0, 0, W, H, [[0, '#efe3da'], [1, '#e3d2c6']]); c.fillStyle = 'rgba(200,170,155,.18)'; for (let i = 0; i < W; i += 26) c.fillRect(i, 0, 11, H);
       // outside garden
       c.save(); rr(c, x, y, w, h, 10); c.clip();
-      nmGrad(c, x, y, w, h, [[0, '#9fd6f5'], [.6, '#d8f0fb'], [1, '#e9f7ef']]);
-      wgCloud(c, x + w * .25, y + h * .12, .8); wgCloud(c, x + w * .72, y + h * .08, .6);
-      c.fillStyle = '#a9d68f'; c.beginPath(); c.moveTo(x, y + h * .6); c.quadraticCurveTo(x + w * .3, y + h * .48, x + w * .6, y + h * .6); c.quadraticCurveTo(x + w * .85, y + h * .5, x + w, y + h * .58); c.lineTo(x + w, y + h); c.lineTo(x, y + h); c.fill();
-      c.fillStyle = '#8cc274'; c.fillRect(x, y + h * .8, w, h * .2);
-      // flowers
-      for (let i = 0; i < 14; i++) { const fx = x + (i + .5) * w / 14, fy = y + h * .9 + (i % 2) * 6; c.strokeStyle = '#5f9e5a'; c.lineWidth = 2; c.beginPath(); c.moveTo(fx, fy + 10); c.lineTo(fx, fy); c.stroke(); c.fillStyle = ['#ff9fb8', '#ffe27a', '#b8a2e0', '#ffffff'][i % 4]; for (let k = 0; k < 5; k++) { circ(c, fx + Math.cos(k * 1.256) * 4, fy + Math.sin(k * 1.256) * 4, 3); c.fill(); } c.fillStyle = '#f2a640'; circ(c, fx, fy, 2); c.fill(); }
+      nmGrad(c, x, y, w, h, [[0, '#b3cfe0'], [.6, '#d3e4ea'], [1, '#e2ebdf']]);
+      c.fillStyle = 'rgba(255,250,235,.7)'; circ(c, x + w * .62, y + h * .12, h * .07); c.fill();
+      wgCloud(c, x + w * .25, y + h * .12, .8); wgCloud(c, x + w * .8, y + h * .07, .55);
+      // layered muted sunlit hills
+      c.fillStyle = '#b9c9b0'; c.beginPath(); c.moveTo(x, y + h * .5); c.quadraticCurveTo(x + w * .22, y + h * .36, x + w * .48, y + h * .48); c.quadraticCurveTo(x + w * .74, y + h * .38, x + w, y + h * .47); c.lineTo(x + w, y + h); c.lineTo(x, y + h); c.fill();
+      c.fillStyle = 'rgba(255,248,220,.22)'; c.beginPath(); c.moveTo(x + w * .48, y + h * .48); c.quadraticCurveTo(x + w * .74, y + h * .38, x + w, y + h * .47); c.lineTo(x + w, y + h * .6); c.quadraticCurveTo(x + w * .7, y + h * .5, x + w * .48, y + h * .48); c.fill();
+      // distant soft hedges
+      for (let i = 0; i < 9; i++) { const hx = x + (i + .5) * w / 9, hy = y + h * (.52 + (i % 3) * .012); c.fillStyle = i % 2 ? '#9fb494' : '#93aa89'; ell(c, hx, hy, w / 13, h * .045); c.fill(); c.fillStyle = 'rgba(255,250,225,.18)'; ell(c, hx - w / 40, hy - h * .018, w / 30, h * .015); c.fill(); }
+      c.fillStyle = '#a3bd90'; c.beginPath(); c.moveTo(x, y + h * .62); c.quadraticCurveTo(x + w * .3, y + h * .52, x + w * .6, y + h * .62); c.quadraticCurveTo(x + w * .85, y + h * .55, x + w, y + h * .6); c.lineTo(x + w, y + h); c.lineTo(x, y + h); c.fill();
+      c.fillStyle = '#93b181'; c.fillRect(x, y + h * .82, w, h * .18);
+      c.fillStyle = 'rgba(255,248,215,.14)'; c.beginPath(); c.moveTo(x + w * .2, y + h * .82); c.lineTo(x + w * .5, y + h * .82); c.lineTo(x + w * .7, y + h); c.lineTo(x + w * .3, y + h); c.fill();
+      // stone birdbath on the lawn
+      const [bx, by] = bathPos(G); c.strokeStyle = '#8a847c'; c.lineWidth = 1.8;
+      c.fillStyle = '#a9a39a'; c.beginPath(); c.moveTo(bx - 8, by + 4); c.lineTo(bx - 12, by + 22); c.lineTo(bx + 12, by + 22); c.lineTo(bx + 8, by + 4); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#bdb7ad'; ell(c, bx, by + 22, 18, 4.5); c.fill(); c.stroke();
+      c.fillStyle = '#c4beb4'; ell(c, bx, by, 26, 8); c.fill(); c.stroke(); c.fillStyle = '#9fb6bf'; ell(c, bx, by - 1, 20, 5); c.fill();
+      c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(bx - 9, by - 1); c.lineTo(bx - 2, by - 2); c.stroke();
+      // muted flowers
+      for (let i = 0; i < 14; i++) { if (i === 3 || i === 4 || i === 5) continue; const fx = x + (i + .5) * w / 14, fy = y + h * .93 + (i % 2) * 5; c.strokeStyle = '#6f9468'; c.lineWidth = 2; c.beginPath(); c.moveTo(fx, fy + 10); c.lineTo(fx, fy); c.stroke(); c.fillStyle = ['#d9a3b2', '#e3cf94', '#b3a8cc', '#ece8e0'][i % 4]; for (let k = 0; k < 5; k++) { circ(c, fx + Math.cos(k * 1.256) * 4, fy + Math.sin(k * 1.256) * 4, 3); c.fill(); } c.fillStyle = '#cfa25a'; circ(c, fx, fy, 2); c.fill(); }
       // fence
-      const fy2 = y + h * .74; c.fillStyle = '#fff6ea'; c.strokeStyle = '#c9a98a'; c.lineWidth = 2; c.fillRect(x, fy2 + 14, w, 7); c.strokeRect(x, fy2 + 14, w, 7);
+      const fy2 = y + h * .74; c.fillStyle = '#ece3d6'; c.strokeStyle = '#b8a088'; c.lineWidth = 2; c.fillRect(x, fy2 + 14, w, 7); c.strokeRect(x, fy2 + 14, w, 7);
       for (let i = 0; i < 4; i++) { const px = x + w * (.14 + i * .24); c.beginPath(); c.moveTo(px - 8, fy2 + 46); c.lineTo(px - 8, fy2 + 6); c.lineTo(px, fy2); c.lineTo(px + 8, fy2 + 6); c.lineTo(px + 8, fy2 + 46); c.closePath(); c.fill(); c.stroke(); }
-      // trees + branches
-      c.fillStyle = '#8a6448'; c.strokeStyle = '#5e4230'; c.lineWidth = 2.5;
+      // tree branches
+      c.fillStyle = '#8a6a52'; c.strokeStyle = '#5e4636'; c.lineWidth = 2.5;
       c.beginPath(); c.moveTo(x - 4, y + h * .27); c.quadraticCurveTo(x + w * .2, y + h * .3, x + w * .32, y + h * .34); c.lineTo(x + w * .32, y + h * .36); c.quadraticCurveTo(x + w * .18, y + h * .34, x - 4, y + h * .36); c.closePath(); c.fill(); c.stroke();
       c.beginPath(); c.moveTo(x + w + 4, y + h * .17); c.quadraticCurveTo(x + w * .85, y + h * .2, x + w * .74, y + h * .26); c.lineTo(x + w * .74, y + h * .28); c.quadraticCurveTo(x + w * .86, y + h * .26, x + w + 4, y + h * .26); c.closePath(); c.fill(); c.stroke();
-      c.fillStyle = '#6fb06a'; c.strokeStyle = '#4a8a4e'; c.lineWidth = 1.5; for (const [lx, ly] of [[.05, .22], [.16, .26], [.26, .29], [.82, .14], [.92, .12], [.76, .21]]) { for (let k = 0; k < 3; k++) { ell(c, x + w * lx + k * 7 - 7, y + h * ly - (k % 2) * 6, 7, 4.5); c.fill(); c.stroke(); } }
-      // feeder
-      const fx = x + w * .5, fy = y + h * .44; c.strokeStyle = '#7a5a3a'; c.lineWidth = 2; c.beginPath(); c.moveTo(fx, y); c.lineTo(fx, fy - 30); c.stroke();
-      c.fillStyle = '#e8704f'; c.strokeStyle = '#a84a32'; c.beginPath(); c.moveTo(fx - 34, fy - 18); c.lineTo(fx, fy - 34); c.lineTo(fx + 34, fy - 18); c.closePath(); c.fill(); c.stroke();
-      c.fillStyle = 'rgba(220,240,255,.8)'; c.strokeStyle = '#7a8a99'; rr(c, fx - 16, fy - 18, 32, 18, 3); c.fill(); c.stroke(); c.fillStyle = '#d9b06a'; rr(c, fx - 14, fy - 8, 28, 7, 2); c.fill();
-      c.fillStyle = '#c98a5a'; c.strokeStyle = '#8a5a3a'; rr(c, fx - 36, fy, 72, 6, 3); c.fill(); c.stroke();
       c.restore();
-      // window frame + mullions + sill
-      c.strokeStyle = '#f7f0e6'; c.lineWidth = 12; rr(c, x, y, w, h, 10); c.stroke(); c.strokeStyle = '#c99c86'; c.lineWidth = 2; rr(c, x - 6, y - 6, w + 12, h + 12, 14); c.stroke(); rr(c, x + 6, y + 6, w - 12, h - 12, 6); c.stroke();
-      c.strokeStyle = 'rgba(247,240,230,.95)'; c.lineWidth = 6; c.beginPath(); c.moveTo(x + w / 2, y); c.lineTo(x + w / 2, y + h * .08); c.moveTo(x + w / 2, y + h * .9); c.lineTo(x + w / 2, y + h); c.stroke();
-      const sy = G.sillY; c.fillStyle = '#e7c49e'; c.strokeStyle = '#b48c66'; c.lineWidth = 2; rr(c, x - 10, sy, w + 20, 14, 5); c.fill(); c.stroke();
-      // curtains
-      c.fillStyle = '#f6c3d2'; c.strokeStyle = '#d98fa6'; c.lineWidth = 2;
-      for (const sd of [-1, 1]) { const cx0 = sd < 0 ? x - 8 : x + w + 8; c.beginPath(); c.moveTo(cx0, y - 14); c.lineTo(cx0 - sd * 26, y - 14); c.quadraticCurveTo(cx0 - sd * 8, y + h * .5, cx0 - sd * 22, sy); c.lineTo(cx0, sy); c.closePath(); c.fill(); c.stroke(); c.strokeStyle = 'rgba(200,120,150,.5)'; c.beginPath(); c.moveTo(cx0 - sd * 12, y - 10); c.quadraticCurveTo(cx0 - sd * 2, y + h * .5, cx0 - sd * 10, sy - 4); c.stroke(); c.strokeStyle = '#d98fa6'; }
-      c.fillStyle = '#c99c86'; rr(c, x - 22, y - 20, w + 44, 7, 3); c.fill();
-      // inside: plants on the sill, cushion
-      wgPlant(c, x + 30, sy + 2, .62, '#8fc7d8'); if (G.port) wgPlant(c, x + 80, sy + 2, .5, '#f2b8c6');
-      c.fillStyle = '#c9e4c5'; c.strokeStyle = '#8cbf86'; c.lineWidth = 2; ell(c, G.catX, G.catY - 2, 54 * G.catS, 12 * G.catS); c.fill(); c.stroke();
-      if (G.port) { c.fillStyle = '#d6a77e'; c.strokeStyle = '#a5754f'; rr(c, 10, sy + 14, W - 20, H - sy - 14, 10); c.fill(); c.stroke(); c.fillStyle = 'rgba(255,255,255,.18)'; for (let i = 0; i < 4; i++) c.fillRect(16, sy + 30 + i * 30, W - 32, 3);
-        c.fillStyle = '#c9e4c5'; c.strokeStyle = '#8cbf86'; ell(c, G.catX, G.catY - 2, 54 * G.catS, 12 * G.catS); c.fill(); c.stroke();
-        // binoculars + bird book on the seat
-        const bx = W * .24, by = H - 24; c.fillStyle = '#5a6a7a'; c.strokeStyle = '#2f3a46'; for (const sd of [-1, 1]) { rr(c, bx + sd * 13 - 10, by - 26, 20, 26, 6); c.fill(); c.stroke(); } c.fillStyle = '#9fd6f5'; for (const sd of [-1, 1]) { circ(c, bx + sd * 13, by - 26, 7); c.fill(); }
-        c.fillStyle = '#f2a65e'; c.strokeStyle = '#b8743a'; rr(c, bx + 34, by - 20, 46, 20, 3); c.fill(); c.stroke(); c.fillStyle = '#fff'; rr(c, bx + 40, by - 16, 20, 12, 2); c.fill(); }
+      // window frame + mullions + sill (clean)
+      c.strokeStyle = '#f3ece2'; c.lineWidth = 12; rr(c, x, y, w, h, 10); c.stroke(); c.strokeStyle = '#bfa08c'; c.lineWidth = 2; rr(c, x - 6, y - 6, w + 12, h + 12, 14); c.stroke(); rr(c, x + 6, y + 6, w - 12, h - 12, 6); c.stroke();
+      c.strokeStyle = 'rgba(243,236,226,.95)'; c.lineWidth = 6; c.beginPath(); c.moveTo(x + w / 2, y); c.lineTo(x + w / 2, y + h * .08); c.moveTo(x + w / 2, y + h * .9); c.lineTo(x + w / 2, y + h); c.stroke();
+      const sy = G.sillY; c.fillStyle = '#dcc0a0'; c.strokeStyle = '#ab8766'; c.lineWidth = 2; rr(c, x - 10, sy, w + 20, 14, 5); c.fill(); c.stroke();
+      // soft muted linen curtains
+      c.fillStyle = '#e6dccf'; c.strokeStyle = '#c2b3a2'; c.lineWidth = 2;
+      for (const sd of [-1, 1]) { const cx0 = sd < 0 ? x - 8 : x + w + 8; c.beginPath(); c.moveTo(cx0, y - 14); c.lineTo(cx0 - sd * 26, y - 14); c.quadraticCurveTo(cx0 - sd * 8, y + h * .5, cx0 - sd * 22, sy); c.lineTo(cx0, sy); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = '#dbcfbf'; c.beginPath(); c.moveTo(cx0 - sd * 17, y - 14); c.quadraticCurveTo(cx0 - sd * 5, y + h * .5, cx0 - sd * 15, sy); c.lineTo(cx0 - sd * 22, sy); c.quadraticCurveTo(cx0 - sd * 8, y + h * .5, cx0 - sd * 26, y - 14); c.closePath(); c.fill(); c.fillStyle = '#e6dccf';
+        c.strokeStyle = 'rgba(170,150,130,.45)'; c.beginPath(); c.moveTo(cx0 - sd * 12, y - 10); c.quadraticCurveTo(cx0 - sd * 2, y + h * .5, cx0 - sd * 10, sy - 4); c.stroke(); c.strokeStyle = '#c2b3a2'; }
+      c.fillStyle = '#b8957c'; rr(c, x - 22, y - 20, w + 44, 7, 3); c.fill();
+      // inside floor / seat (no props)
+      c.fillStyle = '#cfe0cc'; c.strokeStyle = '#9cbf98'; c.lineWidth = 2; ell(c, G.catX, G.catY - 2, 54 * G.catS, 12 * G.catS); c.fill(); c.stroke();
+      if (G.port) { c.fillStyle = '#cfa884'; c.strokeStyle = '#a27a58'; rr(c, 10, sy + 14, W - 20, H - sy - 14, 10); c.fill(); c.stroke(); c.fillStyle = 'rgba(255,255,255,.16)'; for (let i = 0; i < 4; i++) c.fillRect(16, sy + 30 + i * 30, W - 32, 3);
+        c.fillStyle = '#cfe0cc'; c.strokeStyle = '#9cbf98'; ell(c, G.catX, G.catY - 2, 54 * G.catS, 12 * G.catS); c.fill(); c.stroke(); }
     },
     tick(dt) {
-      const v = NM.v, G = geo(NM.w, NM.h); s.t += dt; s.chirp = Math.max(0, s.chirp - dt); s.startle = Math.max(0, s.startle - dt);
+      const v = NM.v, G = geo(NM.w, NM.h); s.t += dt; s.chirp = Math.max(0, s.chirp - dt); s.startle = Math.max(0, s.startle - dt); s.rushT = Math.max(0, s.rushT - dt);
       if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'Happy birdwatching!'); }
-      const every = Math.max(.55, v.every - s.t * .007 - NM.lvl * .15);
-      s.spawnT -= dt; if (s.spawnT <= 0 && s.fin <= 0) { s.spawnT = every * nmRand(.7, 1.3); if (s.birds.filter(b => b.ph !== 'out').length < 5) spawnBird(G); }
-      s.beeT -= dt; if (s.beeT <= 0) { s.beeT = nmRand(1.6, 3.2); if (s.bees.length < v.bees + (s.t > 22 ? 1 : 0)) spawnBee(G); }
+      if (!s.rush && s.t > 3 && rushOn()) { s.rush = true; s.rushT = 2; s.spawnT = Math.min(s.spawnT, .2); Sfx.good && Sfx.good(); }
+      const every = Math.max(.5, v.every - s.t * .007 - NM.lvl * .15) * (s.rush ? .62 : 1);
+      s.spawnT -= dt; if (s.spawnT <= 0 && s.fin <= 0) { s.spawnT = every * nmRand(.7, 1.3); if (s.birds.filter(b => b.ph !== 'out').length < (s.rush ? 6 : 5)) spawnBird(G); }
+      s.beeT -= dt; if (s.beeT <= 0) { s.beeT = nmRand(1.6, 3.2); if (s.bees.length < v.bees + (s.t > 22 ? 1 : 0) + (s.rush ? 1 : 0)) spawnBee(G); }
+      // hummingbird
+      if (!s.hum) { s.humT -= dt; if (s.humT <= 0 && s.fin <= 0) { spawnHum(G); s.humN++; s.humT = nmRand(7, 10); } }
+      else { const m = s.hum; m.t += dt; if (m.ph === 'in') { const k = Math.min(1, m.t / .55); m.x = (m.side < 0 ? G.win.x - 30 : G.win.x + G.win.w + 30) + (m.hx - (m.side < 0 ? G.win.x - 30 : G.win.x + G.win.w + 30)) * k; m.y = G.win.y + G.win.h * .3 + (m.hy - G.win.y - G.win.h * .3) * k; if (k >= 1) { m.ph = 'hover'; m.t = 0; } }
+        else if (m.ph === 'hover') { m.x = m.hx + Math.sin(m.t * 2.2) * 6; if (m.t > m.hover) { m.ph = 'out'; m.t = 0; m.ox = m.x; m.oy = m.y; } }
+        else { m.x = m.ox + (m.side < 0 ? 1 : -1) * m.t * 520 * (m.tap ? -1 : 1); m.y = m.oy - m.t * 220; if (m.t > .8) s.hum = null; } }
+      // squirrel
+      if (!s.sq) { s.sqT -= dt; if (s.sqT <= 0 && s.fin <= 0 && s.t < 36) { spawnSq(G); s.sqN++; s.sqT = nmRand(9, 13); } }
+      else { const q = s.sq; q.t += dt; if (q.ph === 'climb' && q.t >= 1.1) { q.ph = 'sit'; q.t = 0; }
+        else if (q.ph === 'sit' && q.t > q.stay) { q.ph = 'leave'; q.t = 0; }
+        else if (q.ph === 'leave' && q.t > .7) s.sq = null; }
+      const sqSit = s.sq && s.sq.ph === 'sit', [fx, fy] = feederPos(G);
       for (const b of s.birds) {
-        b.t += dt;
+        if (b.ph === 'perch') { const near = sqSit && nmDist(b.px, b.py, fx, fy) < G.win.w * .3; b.spook = near; b.t += dt * (near ? 2.2 : 1); } else b.t += dt;
         if (b.ph === 'in') { const k = Math.min(1, b.t / .8), e = wgEase(k); b.x = b.sx + (b.px - b.sx) * e; b.y = b.sy + (b.py - b.sy) * e - Math.sin(k * Math.PI) * 30; if (k >= 1) { b.ph = 'perch'; b.t = 0; } }
-        else if (b.ph === 'perch') { b.hop = Math.max(0, b.hop - dt); if (Math.random() < dt * .8) b.hop = .35; if (Math.random() < dt * .5) b.flip = !b.flip; if (b.t > b.stay) { b.ph = 'out'; b.t = 0; b.ox = b.x; b.oy = b.y; if (!b.tapped && (!v.guide || BIRDS[b.k].id === s.want)) s.flown++; } }
+        else if (b.ph === 'perch') { b.hop = Math.max(0, b.hop - dt); if (Math.random() < dt * .8) b.hop = .35; if (!readyToGo(b) && Math.random() < dt * .5) b.flip = !b.flip; if (b.spook) b.flip = b.px < fx;
+          if (b.t > b.stay) { b.ph = 'out'; b.t = 0; b.ox = b.x; b.oy = b.y; if (!b.tapped && (!v.guide || BIRDS[b.k].id === s.want)) { s.flown++; breakCombo(); } } }
         else { const k = b.t / .9; b.x = b.ox + (b.flip ? -1 : 1) * k * 260 * (b.tapped ? 1 : 1.2); b.y = b.oy - k * 160; }
       }
       s.birds = s.birds.filter(b => !(b.ph === 'out' && b.t > .9));
-      for (const e of s.bees) { e.t += dt; if (v.bees >= 3 && s.birds.length && (!e.target || !s.birds.includes(e.target))) e.target = s.birds[Math.floor(Math.random() * s.birds.length)];
-        const tx = e.target ? e.target.x + Math.cos(e.t * 2.2 + e.ph) * 42 : e.cx + Math.cos(e.t * 1.3 + e.ph) * 60, ty = e.target ? e.target.y - 10 + Math.sin(e.t * 3.1 + e.ph) * 26 : e.cy + Math.sin(e.t * 2.1 + e.ph) * 34;
-        if (e.t > e.life) { e.x += 180 * dt; e.y -= 40 * dt; } else { e.x += (tx - e.x) * Math.min(1, dt * 2.5); e.y += (ty - e.y) * Math.min(1, dt * 2.5) + Math.sin(e.t * 18) * .8; } }
+      // bees orbit perched birds in every variation
+      const perched = s.birds.filter(b => b.ph === 'perch');
+      for (const e of s.bees) { e.t += dt;
+        if (perched.length && (!e.target || !perched.includes(e.target))) e.target = perched[Math.floor(Math.random() * perched.length)];
+        if (e.target && !perched.includes(e.target)) e.target = null;
+        const sp = 2.4 + v.bees * .25, R = (30 + v.bees * 2) * G.bs;
+        const tx = e.target ? e.target.x + Math.cos(e.t * sp * e.spin + e.ph) * R : e.cx + Math.cos(e.t * 1.3 + e.ph) * 60, ty = e.target ? e.target.y - 14 * G.bs + Math.sin(e.t * sp * e.spin + e.ph) * R * .62 : e.cy + Math.sin(e.t * 2.1 + e.ph) * 34;
+        if (e.t > e.life) { e.x += 180 * dt; e.y -= 40 * dt; } else { e.x += (tx - e.x) * Math.min(1, dt * 3.2); e.y += (ty - e.y) * Math.min(1, dt * 3.2) + Math.sin(e.t * 18) * .8; } }
       s.bees = s.bees.filter(e => e.x < G.win.x + G.win.w + 60 && e.t < e.life + 3);
+      for (const f of s.fluff) { f.x += f.sp * dt; f.y -= f.sp * .25 * dt; if (f.x > 1.05) { f.x = -.05; f.y = Math.random(); } if (f.y < -.05) f.y = 1.02; }
       const near = s.birds.filter(b => b.ph === 'perch' && !b.tapped).sort((a, b) => b.t - a.t)[0]; s.look += ((near ? clamp((near.x - G.catX) / 140, -1, 1) : 0) - s.look) * Math.min(1, dt * 6);
     },
     down(x, y) {
@@ -15547,41 +15672,84 @@ wgAdd('home_bird', (() => {
       const hb = 30 * G.bs, he = 22 * G.bs;
       const bird = s.birds.filter(b => b.ph !== 'out' && !b.tapped).map(b => ({ b, d: nmDist(x, y, ...birdPos(b)) - 4 })).sort((a, b) => a.d - b.d)[0];
       const bee = s.bees.map(e => ({ e, d: nmDist(x, y, e.x, e.y) })).sort((a, b) => a.d - b.d)[0];
-      if (bee && bee.d < he && (!bird || bird.d > bee.d)) { s.beeTaps++; s.startle = .9; Sfx.bad(); nmPop(bee.e.x, bee.e.y - 18, 'Bzzz! A bee!', '#ffb0a0'); bee.e.life = 0; NM.msg = 'Oops, that was a bee! Only tap birds.'; return; }
+      const m = s.hum && s.hum.ph !== 'out' ? s.hum : null, hd = m ? nmDist(x, y, ...humPos(m)) : 1e9;
+      let sd = 1e9; if (s.sq && s.sq.ph !== 'leave') { const [qx, qy] = sqPos(G); sd = Math.min(nmDist(x, y, qx, qy - 12 * G.bs), nmDist(x, y, qx - 14 * G.bs, qy - 20 * G.bs)); }
+      const bd = bird ? bird.d : 1e9, ed = bee ? bee.d : 1e9;
+      // bee: real strike
+      if (bee && bee.d < he && bee.d <= bd && bee.d <= hd && bee.d <= sd) { s.beeTaps++; s.startle = .9; breakCombo(); Sfx.bad(); nmPop(bee.e.x, bee.e.y - 18, 'Bzzz! A bee!', '#ffb0a0'); bee.e.life = 0; NM.msg = 'Oops, that was a bee! Bees are strikes.'; wkStrike(bee.e.x, bee.e.y); return; }
+      // squirrel: shoo (never a strike)
+      if (sd < 30 * G.bs && sd <= bd && sd <= hd) { const [qx, qy] = sqPos(G); if (s.sq.ph === 'sit') { s.spotted += 1; nmPop(qx, qy - 44, 'Shoo, squirrel! +1', '#ffe0a8'); } else nmPop(qx, qy - 44, 'Shoo, squirrel!', '#ffe0a8');
+        s.sq.ph = 'leave'; s.sq.t = 0; s.sqShoo = (s.sqShoo || 0) + 1; s.chirp = .6; Sfx.good(); nmBurst(qx, qy - 12, ['#f0a468', '#ffffff', '#ffd95a'], 7, true); checkGoal(); return; }
+      // hummingbird: +2 bonus, counts in guide mode too
+      if (m && hd < 28 * G.bs && hd <= bd) { const [hx, hy] = humPos(m); m.ph = 'out'; m.t = 0; m.ox = m.x; m.oy = m.y; m.tap = true; const bonus = addSpot(2); s.humGot = (s.humGot || 0) + 1; s.chirp = .9; Sfx.good();
+        nmPop(hx, hy - 24, 'Hummingbird! +2' + (bonus ? ' +1 combo' : ''), '#b8f0c8'); nmBurst(hx, hy, ['#3fae7a', '#d8324f', '#ffffff'], 8, true); NM.msg = 'Hummingbird bonus! Spotted ' + Math.min(s.spotted, v.goal) + '/' + v.goal; checkGoal(); return; }
       if (bird && bird.d < hb) { const b = bird.b, B = BIRDS[b.k];
-        if (v.guide && B.id !== s.want) { s.wrong++; wkStrike(b.x, b.y); Sfx.bad(); nmPop(b.x, b.y - 24, 'Not a ' + BIRDS.find(q => q.id === s.want).name + '!', '#ffb0a0'); b.ph = 'out'; b.t = 0; b.ox = b.x; b.oy = b.y; NM.msg = 'Check the guide book: find the ' + BIRDS.find(q => q.id === s.want).name + '.'; return; }
-        b.tapped = true; b.ph = 'out'; b.t = 0; b.ox = b.x; b.oy = b.y; const pts = b.gold ? 2 : 1; s.spotted += pts; s.chirp = .8; Sfx.catTrill ? Sfx.catTrill(s.cat) : Sfx.good(); Sfx.good();
-        nmPop(b.x, b.y - 26, b.gold ? 'Golden! +2' : B.name + '!', b.gold ? '#ffe27a' : '#fff'); nmBurst(b.x, b.y, [B.body, '#ffffff', '#ffd95a'], 7, true);
-        if (v.guide && ++s.wantN >= 3) { s.wantN = 0; const o = BIRDS.filter(q => q.id !== s.want); s.want = o[Math.floor(Math.random() * o.length)].id; NM.msg = 'New page! Now find the ' + BIRDS.find(q => q.id === s.want).name + '.'; } else NM.msg = 'Spotted ' + Math.min(s.spotted, v.goal) + '/' + v.goal + '!';
-        if (s.spotted >= v.goal) s.fin = .9; return; }
+        if (v.guide && B.id !== s.want) { s.wrong++; breakCombo(); wkStrike(b.x, b.y); Sfx.bad(); nmPop(b.x, b.y - 24, 'Not a ' + BIRDS.find(q => q.id === s.want).name + '!', '#ffb0a0'); b.ph = 'out'; b.t = 0; b.ox = b.x; b.oy = b.y; NM.msg = 'Check the guide book: find the ' + BIRDS.find(q => q.id === s.want).name + '.'; return; }
+        b.tapped = true; b.ph = 'out'; b.t = 0; b.ox = b.x; b.oy = b.y; const pts = b.gold ? 2 : 1, prev = s.combo, bonus = addSpot(pts); s.chirp = .9; Sfx.catTrill ? Sfx.catTrill(s.cat) : Sfx.good(); Sfx.good();
+        nmPop(b.x, b.y - 26, (b.gold ? 'Golden! +2' : B.name + '!') + (bonus ? ' +1 combo' : s.combo >= 2 && s.combo > prev ? '' : ''), b.gold ? '#ffe27a' : '#fff'); nmBurst(b.x, b.y, [B.body, '#ffffff', '#ffd95a'], 7, true);
+        if (v.guide && ++s.wantN >= 3) { s.wantN = 0; const o = BIRDS.filter(q => q.id !== s.want); s.want = o[Math.floor(Math.random() * o.length)].id; NM.msg = 'New page! Now find the ' + BIRDS.find(q => q.id === s.want).name + '.'; } else NM.msg = 'Spotted ' + Math.min(s.spotted, v.goal) + '/' + v.goal + '!' + (s.combo >= 2 ? ' Combo ×' + s.combo + '!' : '');
+        checkGoal(); return; }
     },
-    acc() { const v = NM.v; return clamp(Math.min(1, s.spotted / v.goal) * .9 + (s.spotted >= v.goal ? .1 : 0) - s.beeTaps * .1 - s.wrong * .06, 0, 1); },
+    acc() { const v = NM.v; return clamp(Math.min(1, s.spotted / v.goal) * .9 + (s.spotted >= v.goal ? .1 : 0) - s.beeTaps * .05 - s.wrong * .06, 0, 1); },
     hud() { return { right: '🐦 ' + Math.min(s.spotted, NM.v.goal) + '/' + NM.v.goal }; },
     timeUp() { nmEnd(g.acc(), s.spotted >= NM.v.goal ? 'Happy birdwatching!' : 'The birds flew home'); },
     draw(c, W, H) {
       const v = NM.v, G = geo(W, H), t = s.t, { x, y, w, h } = G.win;
       c.save(); rr(c, x + 6, y + 6, w - 12, h - 12, 6); c.clip();
+      // swaying tree foliage
+      c.strokeStyle = '#5d8460'; c.lineWidth = 1.5;
+      for (const [lx, ly, k0] of [[.05, .22, 0], [.16, .26, 1], [.26, .29, 2], [.82, .14, 3], [.92, .12, 4], [.76, .21, 5]]) { const swx = Math.sin(t * 1.6 + k0) * 3; c.save(); c.translate(x + w * lx + swx, y + h * ly); c.rotate(Math.sin(t * 1.6 + k0) * .08);
+        for (let k = 0; k < 3; k++) { c.fillStyle = k % 2 ? '#7fae74' : '#729f6a'; ell(c, k * 7 - 7, -(k % 2) * 6, 7, 4.5); c.fill(); c.stroke(); } c.fillStyle = 'rgba(255,250,220,.25)'; ell(c, -8, -3, 3, 1.6); c.fill(); c.restore(); }
+      drawFeeder(c, G, t);
       // swaying grass tufts
-      for (let i = 0; i < 8; i++) { const gx = x + (i + .3) * w / 8, gy = y + h - 4; c.strokeStyle = '#5f9e5a'; c.lineWidth = 2; c.beginPath(); for (let k = -1; k <= 1; k++) { c.moveTo(gx + k * 4, gy); c.quadraticCurveTo(gx + k * 5 + Math.sin(t * 2 + i) * 3, gy - 10, gx + k * 7 + Math.sin(t * 2 + i) * 5, gy - 16); } c.stroke(); }
+      for (let i = 0; i < 8; i++) { const gx = x + (i + .3) * w / 8, gy = y + h - 4; c.strokeStyle = '#6d9464'; c.lineWidth = 2; c.beginPath(); for (let k = -1; k <= 1; k++) { c.moveTo(gx + k * 4, gy); c.quadraticCurveTo(gx + k * 5 + Math.sin(t * 2 + i) * 3, gy - 10, gx + k * 7 + Math.sin(t * 2 + i) * 5, gy - 16); } c.stroke(); }
+      // squirrel climbing / sitting
+      if (s.sq) drawSq(c, s.sq, G, t);
       for (const b of s.birds) drawBird(c, b, G.bs, t);
+      if (s.hum) drawHum(c, s.hum, G.bs, t);
       for (const e of s.bees) drawBee(c, e, G.bs, t);
+      // spooked marks near birds scared by the squirrel
+      for (const b of s.birds) if (b.spook && b.ph === 'perch' && !b.tapped) { nmText(c, '!', b.x + 12 * G.bs, b.y - 30 * G.bs + Math.sin(t * 12) * 2, 14, '#e2624a', 'center', '#fff'); }
+      // drifting dandelion fluff
+      for (const f of s.fluff) { const fx = x + f.x * w, fy = y + f.y * h + Math.sin(t * 1.5 + f.ph) * 4; c.strokeStyle = 'rgba(120,110,100,.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(fx, fy); c.lineTo(fx - 2, fy + 6); c.stroke();
+        c.fillStyle = 'rgba(255,255,255,.8)'; circ(c, fx, fy, 2.2); c.fill(); c.strokeStyle = 'rgba(255,255,255,.6)'; for (let k = 0; k < 6; k++) { c.beginPath(); c.moveTo(fx, fy); c.lineTo(fx + Math.cos(k * 1.047 + f.ph) * 5, fy + Math.sin(k * 1.047 + f.ph) * 5); c.stroke(); } }
+      // painted windowpane reflections (diagonal, translucent)
+      c.fillStyle = 'rgba(255,255,255,.13)'; for (const [o, wd] of [[.08, .07], [.2, .025], [.55, .05], [.66, .018]]) { c.beginPath(); c.moveTo(x + w * o, y + h); c.lineTo(x + w * (o + .28), y); c.lineTo(x + w * (o + .28 + wd), y); c.lineTo(x + w * (o + wd), y + h); c.closePath(); c.fill(); }
       c.restore();
       // guide book card
-      if (v.guide) { const want = BIRDS.find(q => q.id === s.want), cw = 132, chh = 50, gx = G.port ? x + 14 : x + 14, gy = G.port ? G.sillY + 22 : y + h - chh - 12; rr(c, gx, gy, cw, chh, 10); c.fillStyle = '#fff7e6'; c.fill(); c.strokeStyle = '#c99c86'; c.lineWidth = 2.5; c.stroke(); c.fillStyle = '#f2a65e'; c.fillRect(gx, gy, 8, chh);
-        drawBird(c, { k: BIRDS.indexOf(want), x: gx + 34, y: gy + chh / 2 + 8, ph: 'perch', hop: 0, flip: false, tapped: false, gold: false, wob: 0 }, .9, t); nmText(c, 'Find:', gx + 90, gy + 16, 11, '#9a6a50'); nmText(c, want.name, gx + 90, gy + 33, 13, '#7a4a3a'); }
+      if (v.guide) { const want = BIRDS.find(q => q.id === s.want), cw = 132, chh = 50, gx = x + 14, gy = G.port ? G.sillY + 22 : y + h - chh - 12; rr(c, gx, gy, cw, chh, 10); c.fillStyle = '#fbf3e4'; c.fill(); c.strokeStyle = '#c2a08c'; c.lineWidth = 2.5; c.stroke(); c.fillStyle = '#d9a276'; c.fillRect(gx, gy, 8, chh);
+        drawBird(c, { k: BIRDS.indexOf(want), x: gx + 34, y: gy + chh / 2 + 8, ph: 'perch', hop: 0, flip: false, tapped: false, gold: false, wob: 0, stay: 9 }, .9, t); nmText(c, 'Find:', gx + 90, gy + 16, 11, '#9a6a50'); nmText(c, want.name, gx + 90, gy + 33, 13, '#7a4a3a'); }
+      // combo pill + Flock Rush banner, kept outside the window play area (never behind the cat or over the score)
+      let px, py;
+      if (G.port) { px = v.guide ? x + 80 : W * .27; py = v.guide ? G.sillY + 96 : G.sillY + 44; } else { px = G.catX; py = 70; }
+      if (s.combo >= 2) { const pw = 78; nmPill(c, px - pw / 2, py - 13, pw, 26, s.combo % 3 === 0 ? '#fff0c0' : 'rgba(255,250,240,.95)', '#d9a25e'); nmText(c, 'Combo ×' + s.combo, px, py, 12, '#b8622a'); }
+      if (s.rushT > 0 || s.rush) { const a = s.rushT > 0 ? Math.min(1, s.rushT / .4) : 1, bw = 120, bh = 28; let bx, by;
+        if (G.port) { bx = px; by = s.combo >= 2 ? py + 36 : py; } else { bx = G.catX; by = s.combo >= 2 ? 104 : 70; }
+        c.save(); c.globalAlpha = a; c.translate(bx, by); c.scale(1 + (1 - a) * .2, 1 + (1 - a) * .2);
+        rr(c, -bw / 2, -bh / 2, bw, bh, 12); c.fillStyle = '#f5b544'; c.fill(); c.strokeStyle = '#a86a1e'; c.lineWidth = 2.5; c.stroke();
+        c.fillStyle = '#ffe39a'; rr(c, -bw / 2 + 4, -bh / 2 + 3, bw - 8, 7, 4); c.fill(); nmText(c, 'Flock Rush!', 0, 1, 15, '#6e3a10'); c.restore(); }
       // the watching cat
-      const mood = s.startle > 0 ? 'nervous' : s.chirp > 0 ? 'happy' : 'normal';
-      drawCat(c, G.catX, G.catY, G.catS, s.cat, { t, mood, lookX: s.look, headRot: s.look * .08, earTwitch: s.chirp > 0, tailAmp: s.chirp > 0 ? .5 : .25, breath: Math.sin(t * 2) * .03, noShadow: true, shakeX: s.startle > 0 ? Math.sin(t * 50) * 2 : 0 });
-      if (s.chirp > 0) nmText(c, 'chirp!', G.catX - 40 * G.catS, G.catY - 120 * G.catS, 13, '#9a5a78', 'center', '#fff');
+      const spot = s.chirp > 0, mood = s.startle > 0 ? 'nervous' : spot ? 'happy' : 'normal';
+      c.save(); if (spot) { c.translate(G.catX, G.catY); c.scale(1.05, .93); c.translate(-G.catX + Math.sin(t * 18) * 1.2, -G.catY); }
+      drawCat(c, G.catX, G.catY, G.catS, s.cat, { t, mood, loaf: spot ? 1 : 0, lookX: s.look, lookY: spot ? -.6 : 0, headRot: s.look * .08 + (spot ? Math.sin(t * 20) * .04 : 0), earTwitch: spot || s.startle > 0, tailAmp: spot ? 1 : .25, tailSpeed: spot ? 3 : 1, breath: Math.sin(t * 2) * .03, noShadow: true, shakeX: s.startle > 0 ? Math.sin(t * 50) * 2.5 : 0 });
+      c.restore();
+      if (spot) { const bx = G.catX - 52 * G.catS, by = G.port ? G.sillY + 36 : 146, bw = 70, bh = 24; c.save(); c.globalAlpha = Math.min(1, s.chirp / .25);
+        rr(c, bx - bw / 2, by - bh / 2, bw, bh, 10); c.fillStyle = '#fffaf2'; c.fill(); c.strokeStyle = '#c79ab0'; c.lineWidth = 2; c.stroke();
+        c.fillStyle = '#fffaf2'; c.beginPath(); c.moveTo(bx + 14, by + bh / 2 - 1); c.lineTo(bx + 24, by + bh / 2 + 9); c.lineTo(bx + 24, by + bh / 2 - 1); c.closePath(); c.fill(); c.strokeStyle = '#c79ab0'; c.beginPath(); c.moveTo(bx + 14, by + bh / 2); c.lineTo(bx + 24, by + bh / 2 + 9); c.lineTo(bx + 24, by + bh / 2); c.stroke();
+        nmText(c, 'ek-ek-ek!', bx, by + Math.sin(t * 24) * 1.2, 12, '#9a4a70'); c.restore(); }
+      if (s.startle > 0 && !spot) { nmText(c, 'brr!', G.catX - 52 * G.catS, G.port ? G.sillY + 36 : 146, 12, '#5a7aa8', 'center', '#fff'); }
     },
     plan(win) {
       const v = NM.v, G = geo(NM.w, NM.h); if (!s || s.fin > 0) return { type: 'wait', ms: 80 };
       if (!win) { if (s.t > 7) return { type: 'ff', s: 60 }; const e = s.bees[0]; if (e && e.x < G.win.x + G.win.w - 10) return { type: 'tap', x: e.x, y: e.y }; return { type: 'ff', s: .3 }; }
-      const cand = s.birds.filter(b => b.ph === 'perch' && !b.tapped && (!v.guide || BIRDS[b.k].id === s.want)).sort((a, b) => (b.t - b.stay) - (a.t - a.stay));
-      for (const b of cand) { const [bx, by] = birdPos(b); if (s.bees.every(e => nmDist(bx, by, e.x, e.y) > 34 * G.bs)) return { type: 'tap', x: bx, y: by }; }
+      const clear = (px, py, r) => s.bees.every(e => nmDist(px, py, e.x, e.y) > r);
+      if (s.sq && s.sq.ph === 'sit') { const [qx, qy] = sqPos(G); if (clear(qx, qy - 12 * G.bs, 30 * G.bs)) return { type: 'tap', x: qx, y: qy - 12 * G.bs }; }
+      if (s.hum && s.hum.ph === 'hover') { const [hx, hy] = humPos(s.hum); if (clear(hx, hy, 32 * G.bs)) return { type: 'tap', x: hx, y: hy }; }
+      const cand = s.birds.filter(b => b.ph === 'perch' && !b.tapped && (!v.guide || BIRDS[b.k].id === s.want)).sort((a, b) => (b.t / b.stay) - (a.t / a.stay));
+      for (const b of cand) { const [bx, by] = birdPos(b); if (clear(bx, by, 34 * G.bs)) { if (s.sq && s.sq.ph !== 'leave') { const [qx, qy] = sqPos(G); if (nmDist(bx, by, qx, qy - 12 * G.bs) < 30 * G.bs) continue; } return { type: 'tap', x: bx, y: by }; } }
       return { type: 'wait', ms: 40 };
     },
-    state() { return { spotted: s.spotted, goal: NM.v.goal, bees: s.beeTaps, wrong: s.wrong, flown: s.flown, birds: s.birds.length, want: s.want }; }
+    state() { return { spotted: s.spotted, goal: NM.v.goal, bees: s.beeTaps, wrong: s.wrong, flown: s.flown, birds: s.birds.length, want: s.want, combo: s.combo, best: s.best, rush: s.rush, hum: s.hum ? s.hum.ph : null, humN: s.humN, humGot: s.humGot || 0, sq: s.sq ? s.sq.ph : null, sqN: s.sqN, sqShoo: s.sqShoo || 0, strikes: NM.strikes || 0, rushT: s.rushT, chirp: s.chirp > 0, clock: NM.clock, phase: NM.phase, ready: s.birds.filter(readyToGo).length }; }
   };
   return g;
 })());
@@ -27077,6 +27245,608 @@ wgAdd('lodge', (() => {
   };
   return g;
 })());
+
+/* ============ LODGE — Snowball Window Defense (richer alpine lodge window, 5 variations, ice-core curveballs, split volleys, golden snowballs, combo & Blizzard Rush) ============ */
+NG.lodge_snow = (() => {
+  const VARS = [
+    { name: 'Snowbank Toss', d: 0, desc: 'Classic warm-up: bundled snowbank cats lob snowballs at the lodge window. Tap or flick them away before they frost the glass!', goal: 12, bigRate: 0, wind: false, roof: false, ice: 0, gold: 0, split: 0, dbl: 0, spawn: 1.05, bliz: false },
+    { name: 'Giant Slushballs & Wind', d: 0, desc: 'Blustery wind gusts curve shots mid-flight, and giant slushballs take a crisp flick (or two taps) to shatter!', goal: 14, bigRate: .38, wind: true, roof: false, ice: 0, gold: 0, split: 0, dbl: 0, spawn: .96, bliz: false },
+    { name: 'Sneaky Roof Cat', d: 0, desc: 'A sneaky cat on the snowy roof eaves drops surprise snowballs from above, alongside snowbank volleys, gusts and giant slushballs!', goal: 16, bigRate: .3, wind: true, roof: true, ice: 0, gold: .06, split: 0, dbl: 0, spawn: .88, bliz: false },
+    { name: 'Ice-Core Curveballs', d: 0, desc: 'Fast, glinting cyan ice-core curveballs swerve hard in the gusts! Roof-cat drops too — and golden snowballs melt 15% frost for +2.', goal: 18, bigRate: .22, wind: true, roof: true, ice: .3, gold: .1, split: 0, dbl: 0, spawn: .82, bliz: false },
+    { name: 'Blizzard Siege', d: 0, desc: 'Everything at once: snowbank cats, the sneaky roof cat, giant slushballs, ice-core curveballs and splitting double volleys in a fierce alpine blizzard!', goal: 22, bigRate: .22, wind: true, roof: true, ice: .22, gold: .09, split: .2, dbl: .22, spawn: .76, bliz: true }
+  ];
+  let s = null;
+  const TAU = Math.PI * 2;
+  function snowCat(idx) {
+    const lc = typeof themeCatsAt === 'function' ? themeCatsAt('lodge') : [];
+    const base = lc[idx % Math.max(1, lc.length)] ? { ...lc[idx % lc.length] } : randomCat();
+    base.outfit = null;
+    if (!base.acc || !base.acc.length) base.acc = [['knitTeal', 'bobble'], ['knitRed', 'earmuffs'], ['knitTeal', 'bobble']][idx % 3];
+    return base;
+  }
+  /* ---------- geometry ---------- */
+  function geo(W, H) {
+    const port = W / H < 1.2, short = H < 275;
+    const fr = port ? 16 : 18;                 // timber frame thickness
+    const winX = fr, winY = 36 + fr - 4, winW = W - fr * 2, winH = H - winY - fr - 26;
+    const sillY = winY + winH + fr - 4;        // top of wooden sill
+    const cols = port ? 2 : 3, rows = port ? 3 : 2;
+    const bankY = winY + winH - (port ? 34 : 22);  // top of snowbank fort
+    const catL = { x: winX + winW * (port ? .24 : .2), y: bankY + 6 };
+    const catR = { x: winX + winW * (port ? .76 : .8), y: bankY + 6 };
+    const catT = { x: winX + winW * .5, y: winY + (port ? 66 : 54) };
+    return { port, short, W, H, fr, winX, winY, winW, winH, sillY, cols, rows, bankY, catL, catR, catT };
+  }
+  function roofX(G) { return G.catT.x + Math.sin(s.t * .9) * G.winW * (G.port ? .2 : .26); }
+  function srcPos(src, G) {
+    if (src === 2) return { x: roofX(G), y: G.catT.y + 14 };
+    return src === 0 ? { x: G.catL.x, y: G.catL.y - 34 } : { x: G.catR.x, y: G.catR.y - 34 };
+  }
+  function ballPos(b, G) {
+    const k = clamp(b.z, 0, 1.02);
+    const arc = Math.sin(Math.min(1, k) * Math.PI) * (b.src === 2 ? -22 : 36);
+    const curveK = b.kind === 'ice' ? 1.75 : 1;
+    const windOff = Math.sin(Math.min(1, k) * Math.PI) * b.wind * 52 * curveK;
+    const x = clamp(b.x0 + (b.tx - b.x0) * k + windOff, G.winX + 22, G.winX + G.winW - 22);
+    const y = clamp(b.y0 + (b.ty - b.y0) * k - arc, G.winY + 18, G.winY + G.winH - 14);
+    const base = b.kind === 'big' || b.kind === 'split' ? 17 : b.kind === 'gold' ? 12 : b.kind === 'ice' ? 10 : 11;
+    const grow = b.kind === 'big' || b.kind === 'split' ? 20 : b.kind === 'gold' ? 13 : 15;
+    const r = base + Math.min(1, k) * grow;
+    return { x, y, r };
+  }
+  /* ---------- spawning ---------- */
+  function pickKind(v, src) {
+    const r = Math.random();
+    let a = 0;
+    if (v.gold && s.t > 4 && s.t - s.lastGold > 6 && r < (a += v.gold) ) return 'gold';
+    if (v.split && src !== 2 && r < (a += v.split)) return 'split';
+    if (v.ice && r < (a += v.ice)) return 'ice';
+    if (v.bigRate && r < (a += v.bigRate)) return 'big';
+    return 'normal';
+  }
+  function makeBall(src, kind, G, v, txOff) {
+    const p = srcPos(src, G);
+    const tx = clamp(nmRand(G.winX + 46, G.winX + G.winW - 46) + (txOff || 0), G.winX + 40, G.winX + G.winW - 40);
+    const ty = nmRand(G.winY + (v.roof ? 96 : 40), G.winY + G.winH - (G.port ? 110 : 70));
+    const rush = s.rush ? 1.18 : 1;
+    let spd = nmRand(.42, .54) + NM.lvl * .08;
+    if (kind === 'ice') spd = nmRand(.66, .78) + NM.lvl * .08;
+    if (kind === 'big') spd *= .86;
+    if (kind === 'split') spd *= .8;
+    if (kind === 'gold') spd = .4;
+    if (src === 2) spd *= 1.08;
+    spd *= rush;
+    const wind = v.wind && kind !== 'gold' ? s.windDir * nmRand(.5, 1.1) : 0;
+    return { src, kind, x0: p.x, y0: p.y, tx, ty, z: .05, spd, hp: kind === 'big' ? 2 : 1, cracked: false, wind, dead: false, splitDone: false, spin: Math.random() * TAU, born: s.t };
+  }
+  function spawn() {
+    const v = NM.v, G = geo(NM.w, NM.h);
+    if (s.balls.length >= (PERF.on() ? 6 : 9)) return;
+    const srcs = v.roof ? [0, 1, 2] : [0, 1];
+    const src = pick(srcs);
+    if (v.dbl && src !== 2 && Math.random() < v.dbl * (s.rush ? 1.4 : 1) && s.balls.length <= 6) {
+      // coordinated double volley from both snowbank forts
+      s.cats[0].throwT = .5; s.cats[1].throwT = .5;
+      s.balls.push(makeBall(0, 'normal', G, v, -G.winW * .12));
+      s.balls.push(makeBall(1, Math.random() < v.bigRate ? 'big' : 'normal', G, v, G.winW * .12));
+      s.dblN++;
+      return;
+    }
+    const kind = pickKind(v, src);
+    if (kind === 'gold') s.lastGold = s.t;
+    s.cats[src].throwT = .5;
+    s.balls.push(makeBall(src, kind, G, v, 0));
+  }
+  function burstChips(x, y, cols, n, spd = 150) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * TAU, v = spd * nmRand(.35, 1);
+      s.chips.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, r: nmRand(2.5, 6), rot: Math.random() * TAU, vr: nmRand(-8, 8), life: nmRand(.45, .75), t: 0, col: pick(cols), star: Math.random() < .3 });
+    }
+  }
+  function melt(frac) { s.frost = Math.max(0, s.frost - frac); for (const sp of s.splats) sp.life -= frac * 2.2; s.splats = s.splats.filter(sp => sp.life > 0); }
+  function comboMul() { return s.combo >= 12 ? 4 : s.combo >= 8 ? 3 : s.combo >= 4 ? 2 : 1; }
+  function block(b, bp, isFlick) {
+    const v = NM.v;
+    b.dead = true;
+    if (b.kind === 'gold') {
+      s.blocked += 2; s.goldN++; melt(.15);
+      burstChips(bp.x, bp.y, ['#ffd95a', '#fff1b0', '#ffffff', '#f2b93a'], 12);
+      Sfx.coin(); nmPop(bp.x, bp.y - 20, 'Golden! +2 · frost melt', '#ffe27a');
+      NM.msg = 'Golden snowball! +2 and 15% frost melted.';
+      return;
+    }
+    s.combo++; s.bestCombo = Math.max(s.bestCombo, s.combo);
+    const mul = comboMul();
+    s.blocked += 1;
+    if (mul >= 2 && s.combo % 4 === 0) { s.blocked += 1; s.bonus++; }
+    if (b.kind === 'ice') {
+      s.iceN++; burstChips(bp.x, bp.y, ['#bff0ff', '#ffffff', '#7fd4ee', '#e6fbff'], 12, 190);
+      Sfx.tone(1568, .22, 'sine', .07); Sfx.tone(2093, .3, 'sine', .05, null, .05); Sfx.noise(.08, .05, 5000);
+      nmPop(bp.x, bp.y - 20, mul >= 2 ? 'Chime! ×' + mul : 'Chime!', '#bff0ff');
+    } else {
+      burstChips(bp.x, bp.y, ['#ffffff', '#d6ecfb', '#b9d9f0', '#eef8ff'], b.kind === 'big' ? 14 : 9, b.kind === 'big' ? 190 : 150);
+      Sfx.good(); Sfx.noise(.07, .035, 3500);
+      nmPop(bp.x, bp.y - 20, (isFlick ? 'Flick!' : 'Blocked!') + (mul >= 2 ? ' ×' + mul : ''), '#fff');
+    }
+    NM.msg = 'Blocked ' + Math.min(v.goal, s.blocked) + '/' + v.goal + (mul >= 2 ? ' · combo ×' + mul + '!' : '!');
+  }
+  function land(b, bp) {
+    const v = NM.v;
+    b.dead = true;
+    if (b.kind === 'gold') {
+      s.goldN++; melt(.08); burstChips(bp.x, bp.y, ['#ffd95a', '#fff1b0'], 6, 80);
+      nmPop(bp.x, bp.y - 16, 'Warm glow…', '#ffe27a'); return;
+    }
+    s.hits++; s.combo = 0;
+    s.frost = Math.min(1, s.frost + (b.kind === 'big' ? .2 : b.kind === 'ice' ? .16 : .12));
+    s.splats.push({ x: bp.x, y: bp.y, r: b.kind === 'big' ? 34 : 24, life: 1, ice: b.kind === 'ice', seed: Math.random() * 10 });
+    burstChips(bp.x, bp.y, ['#e8f6ff', '#ffffff', '#c5def0'], 7, 110);
+    Sfx.bad(); nmPop(bp.x, bp.y - 16, 'Splat!', '#bfe4ff');
+    NM.msg = 'Glass frosted ' + Math.round(s.frost * 100) + '%! Block those snowballs!';
+  }
+
+  /* ---------- drawing helpers ---------- */
+  function woodLogs(c, W, H) {
+    nmGrad(c, 0, 0, W, H, [[0, '#6e4934'], [1, '#543523']]);
+    const lh = 30;
+    for (let y = 0, i = 0; y < H; y += lh, i++) {
+      c.fillStyle = i % 2 ? 'rgba(255,220,185,.045)' : 'rgba(40,20,10,.07)'; c.fillRect(0, y, W, lh - 3);
+      c.fillStyle = 'rgba(35,18,10,.45)'; c.fillRect(0, y + lh - 3, W, 3);
+      c.strokeStyle = 'rgba(40,22,12,.22)'; c.lineWidth = 1.2;
+      for (let k = 0; k < 3; k++) { const gy = y + 7 + k * 7, gx = ((i * 53 + k * 97) % 140); c.beginPath(); c.moveTo(gx, gy); c.quadraticCurveTo(gx + 60, gy + (k - 1) * 2, gx + 130, gy); c.stroke(); c.beginPath(); c.moveTo(gx + 260, gy + 2); c.quadraticCurveTo(gx + 330, gy - 2, gx + 420, gy + 1); c.stroke(); }
+    }
+  }
+  function pineTree(c, x, y, h, w, dark) {
+    c.fillStyle = '#4a3426'; c.fillRect(x - w * .07, y - h * .12, w * .14, h * .14);
+    for (let i = 0; i < 3; i++) {
+      const ty = y - h * (.1 + i * .27), tw = w * (1 - i * .26), th = h * .42;
+      c.fillStyle = i === 0 ? dark : (i === 1 ? '#3f6152' : '#476b5a');
+      c.beginPath(); c.moveTo(x - tw / 2, ty); c.lineTo(x, ty - th); c.lineTo(x + tw / 2, ty); c.closePath(); c.fill();
+      c.fillStyle = '#c9dbea'; c.beginPath(); c.moveTo(x - tw * .26, ty - th * .48); c.quadraticCurveTo(x - tw * .1, ty - th * .36, x, ty - th * .5); c.quadraticCurveTo(x + tw * .12, ty - th * .36, x + tw * .27, ty - th * .47); c.lineTo(x, ty - th); c.closePath(); c.fill();
+    }
+  }
+  function drawScene(c, G, v) {
+    const { winX, winY, winW, winH } = G;
+    const bliz = s && s.rush;
+    // muted twilight alpine sky
+    nmGrad(c, winX, winY, winW, winH, v && v.bliz ? [[0, '#4d6480'], [.55, '#6e87a3'], [1, '#93aac1']] : [[0, '#556e8c'], [.5, '#7893ae'], [1, '#a3b9cc']]);
+    // first stars
+    c.fillStyle = 'rgba(255,250,230,.7)';
+    for (let i = 0; i < 9; i++) { const sx = winX + ((i * 97 + 31) % 100) / 100 * winW, sy = winY + ((i * 37 + 11) % 22) / 100 * winH; circ(c, sx, sy, i % 3 ? 1.1 : 1.6); c.fill(); }
+    // far peaks
+    const hz = winY + winH * (G.port ? .5 : .58);
+    const peak = (fx, top, col, snow) => {
+      const px = winX + winW * fx, py = winY + winH * top;
+      c.fillStyle = col; c.beginPath(); c.moveTo(px - winW * .3, hz + 30); c.lineTo(px, py); c.lineTo(px + winW * .32, hz + 30); c.closePath(); c.fill();
+      c.fillStyle = snow; c.beginPath(); c.moveTo(px - winW * .075, py + (hz - py) * .26); c.lineTo(px, py); c.lineTo(px + winW * .085, py + (hz - py) * .28);
+      c.lineTo(px + winW * .05, py + (hz - py) * .2); c.lineTo(px + winW * .02, py + (hz - py) * .27); c.lineTo(px - winW * .03, py + (hz - py) * .19); c.closePath(); c.fill();
+      c.fillStyle = 'rgba(70,95,125,.28)'; c.beginPath(); c.moveTo(px, py); c.lineTo(px + winW * .32, hz + 30); c.lineTo(px + winW * .04, hz + 30); c.closePath(); c.fill();
+    };
+    peak(.3, G.port ? .2 : .16, '#7f97b2', '#d5e2ee');
+    peak(.72, G.port ? .24 : .2, '#879eb8', '#dbe6f0');
+    peak(.52, G.port ? .3 : .27, '#6f89a6', '#cddcea');
+    // far ridge
+    c.fillStyle = '#8ea5bc'; c.beginPath(); c.moveTo(winX, hz + 6); c.quadraticCurveTo(winX + winW * .3, hz - 18, winX + winW * .55, hz + 2); c.quadraticCurveTo(winX + winW * .8, hz + 20, winX + winW, hz - 6); c.lineTo(winX + winW, winY + winH); c.lineTo(winX, winY + winH); c.closePath(); c.fill();
+    // evergreen silhouettes
+    const n = G.port ? 5 : 8;
+    for (let i = 0; i < n; i++) { const px = winX + (i + .5) * winW / n + (i % 2) * 8, h = (G.port ? 70 : 62) + (i % 3) * 16; pineTree(c, px, hz + winH * .14, h, h * .55, '#3a5a4c'); }
+    // snowy ground with soft drifts
+    const gy = winY + winH * (G.port ? .66 : .72);
+    c.fillStyle = '#cfddea'; c.beginPath(); c.moveTo(winX, gy); c.quadraticCurveTo(winX + winW * .3, gy - 14, winX + winW * .6, gy + 2); c.quadraticCurveTo(winX + winW * .85, gy + 12, winX + winW, gy - 4); c.lineTo(winX + winW, winY + winH); c.lineTo(winX, winY + winH); c.closePath(); c.fill();
+    c.fillStyle = '#bccfe0'; c.beginPath(); c.moveTo(winX, gy + winH * .12); c.quadraticCurveTo(winX + winW * .4, gy + winH * .06, winX + winW, gy + winH * .14); c.lineTo(winX + winW, winY + winH); c.lineTo(winX, winY + winH); c.closePath(); c.fill();
+  }
+  function drawBank(c, G, x, w) {
+    const by = G.bankY, bot = G.winY + G.winH + 10;
+    // snowbank fort: stacked snow blocks with a rounded parapet
+    c.fillStyle = '#dbe8f3'; c.strokeStyle = '#9fb8cd'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(x - w / 2, bot); c.lineTo(x - w / 2, by + 10); c.quadraticCurveTo(x - w * .3, by - 6, x, by - 2); c.quadraticCurveTo(x + w * .35, by - 8, x + w / 2, by + 12); c.lineTo(x + w / 2, bot); c.closePath(); c.fill(); c.stroke();
+    c.strokeStyle = 'rgba(140,168,192,.55)'; c.lineWidth = 1.6;
+    for (let r = 0; r < 2; r++) { const yy = by + 24 + r * 18; c.beginPath(); c.moveTo(x - w / 2 + 4, yy); c.lineTo(x + w / 2 - 4, yy); c.stroke();
+      for (let k = 0; k < 4; k++) { const bx = x - w / 2 + (k + (r % 2) * .5) * (w / 4); if (bx > x - w / 2 + 2 && bx < x + w / 2 - 2) { c.beginPath(); c.moveTo(bx, yy); c.lineTo(bx, yy + 18); c.stroke(); } } }
+    c.fillStyle = 'rgba(255,255,255,.7)'; c.beginPath(); c.moveTo(x - w * .44, by + 12); c.quadraticCurveTo(x - w * .2, by - 2, x + w * .05, by + 3); c.quadraticCurveTo(x - w * .2, by + 6, x - w * .44, by + 16); c.closePath(); c.fill();
+  }
+  function drawSnowCat(c, G, ct, pos, sc, i, t) {
+    const wind = ct.throwT > 0 ? Math.sin(clamp(ct.throwT / .5, 0, 1) * Math.PI) : 0;
+    const bob = Math.sin(t * 2 + i * 2) * 2 - wind * 5;
+    c.save(); c.translate(pos.x, pos.y + bob); c.rotate((i === 1 ? -1 : 1) * wind * .12);
+    drawCat(c, 0, 0, sc, ct.cat, { t, mood: ct.throwT > 0 ? 'happy' : 'normal', noShadow: true });
+    // little packed snowball held up while winding up
+    if (ct.throwT > .18) { const hx = (i === 1 ? -1 : 1) * 22; c.fillStyle = '#ffffff'; c.strokeStyle = '#8fb0cc'; c.lineWidth = 1.8; circ(c, hx, -50 - wind * 8, 8); c.fill(); c.stroke(); c.fillStyle = '#d4e6f4'; ell(c, hx + 2, -48 - wind * 8, 5, 3.4); c.fill(); }
+    c.restore();
+  }
+  function drawFrame(c, G) {
+    const { W, H, winX, winY, winW, winH, fr } = G;
+    const ox = winX - fr, oy = winY - fr, ow = winW + fr * 2, oh = winH + fr * 2;
+    // outer timber frame
+    nmGrad(c, ox, oy, ow, oh, [[0, '#8a5a3a'], [1, '#6a4229']]);
+    c.fillStyle = '#8a5a3a'; rr(c, ox, oy, ow, oh, 8); c.fill();
+    c.strokeStyle = '#45281a'; c.lineWidth = 3; rr(c, ox, oy, ow, oh, 8); c.stroke();
+    // wood grain on frame
+    c.strokeStyle = 'rgba(60,32,18,.28)'; c.lineWidth = 1.2;
+    for (let x = ox + 8; x < ox + ow; x += 34) { c.beginPath(); c.moveTo(x, oy + 3); c.lineTo(x + 6, oy + fr - 5); c.stroke(); c.beginPath(); c.moveTo(x + 10, winY + winH + 5); c.lineTo(x + 4, oy + oh - 3); c.stroke(); }
+    for (let y = oy + 6; y < oy + oh; y += 30) { c.beginPath(); c.moveTo(ox + 3, y); c.lineTo(ox + fr - 5, y + 5); c.stroke(); c.beginPath(); c.moveTo(winX + winW + 5, y + 4); c.lineTo(ox + ow - 3, y); c.stroke(); }
+    // recessed bevel: light lip outside, dark inset shadow next to glass
+    c.strokeStyle = 'rgba(255,215,175,.35)'; c.lineWidth = 2; rr(c, ox + 3, oy + 3, ow - 6, oh - 6, 6); c.stroke();
+    c.strokeStyle = '#4a2c1c'; c.lineWidth = 4; c.strokeRect(winX - 2, winY - 2, winW + 4, winH + 4);
+    c.strokeStyle = 'rgba(30,16,8,.55)'; c.lineWidth = 2; c.strokeRect(winX + 1, winY + 1, winW - 2, winH - 2);
+    // corner pegs
+    c.fillStyle = '#5a3722';
+    for (const [px, py] of [[ox + fr / 2, oy + fr / 2], [ox + ow - fr / 2, oy + fr / 2], [ox + fr / 2, oy + oh - fr / 2], [ox + ow - fr / 2, oy + oh - fr / 2]]) { circ(c, px, py, 3.2); c.fill(); c.fillStyle = '#a8744e'; circ(c, px - .8, py - .8, 1.3); c.fill(); c.fillStyle = '#5a3722'; }
+  }
+  function plaidCurtain(c, x, y, w, h, flip) {
+    c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
+    c.fillStyle = '#8e4a4a'; c.fillRect(x, y, w, h);
+    c.fillStyle = 'rgba(60,30,30,.35)'; for (let k = 0; k < w; k += 12) c.fillRect(x + k, y, 4, h);
+    c.fillStyle = 'rgba(225,205,170,.35)'; for (let k = 0; k < h; k += 14) c.fillRect(x, y + k, w, 3);
+    c.fillStyle = 'rgba(40,60,50,.35)'; for (let k = 6; k < w; k += 12) c.fillRect(x + k, y, 2, h);
+    // folds shading
+    for (let k = 0; k < 3; k++) { const fx = x + (k + .5) * w / 3; c.fillStyle = 'rgba(255,230,210,.12)'; c.fillRect(fx - 2, y, 3, h); c.fillStyle = 'rgba(30,10,10,.18)'; c.fillRect(fx + 3, y, 3, h); }
+    c.restore();
+    // scalloped inner edge
+    c.fillStyle = '#8e4a4a'; c.beginPath();
+    const ex = flip ? x : x + w; c.moveTo(ex, y);
+    for (let yy = y; yy < y + h; yy += 18) { c.quadraticCurveTo(ex + (flip ? -5 : 5), yy + 9, ex, yy + 18); }
+    c.lineTo(ex, y + h); c.closePath(); c.fill();
+  }
+  function drawCurtains(c, G) {
+    const { winX, winY, winW, winH } = G;
+    const cw = G.port ? 18 : 26, ch = winH * (G.port ? .62 : .7);
+    plaidCurtain(c, winX, winY, cw, ch, false);
+    plaidCurtain(c, winX + winW - cw, winY, cw, ch, true);
+    // tie-backs
+    c.fillStyle = '#c9a45c'; c.strokeStyle = '#7d6232'; c.lineWidth = 1.4;
+    for (const [tx, d] of [[winX + cw * .5, 1], [winX + winW - cw * .5, -1]]) { rr(c, tx - cw * .55, winY + ch * .55, cw * 1.1, 7, 3); c.fill(); c.stroke(); }
+  }
+  function drawGarland(c, G) {
+    const { winX, winY, winW, fr } = G;
+    const y = winY - fr * .5 - 1;
+    c.strokeStyle = '#3f5e46'; c.lineWidth = 5; c.beginPath();
+    c.moveTo(winX - 4, y - 2); for (let x = winX; x <= winX + winW; x += 20) c.quadraticCurveTo(x + 10, y + 5 + ((x / 20) % 2) * 2, x + 20, y - 1); c.stroke();
+    c.strokeStyle = '#547a58'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(winX - 4, y - 3); for (let x = winX; x <= winX + winW; x += 20) c.quadraticCurveTo(x + 10, y + 4, x + 20, y - 2); c.stroke();
+    for (let x = winX + 14, i = 0; x < winX + winW - 8; x += G.port ? 34 : 40, i++) {
+      if (i % 3 === 1) { c.fillStyle = '#a8433f'; circ(c, x, y + 5, 2.6); c.fill(); circ(c, x + 4, y + 7, 2.2); c.fill(); c.fillStyle = 'rgba(255,220,210,.6)'; circ(c, x - .6, y + 4.2, .9); c.fill(); }
+      else if (i % 3 === 2) { c.fillStyle = '#b8924a'; c.strokeStyle = '#7a5e2a'; c.lineWidth = 1; circ(c, x, y + 6, 3.4); c.fill(); c.stroke(); c.fillStyle = '#d8b870'; circ(c, x - 1, y + 5, 1.3); c.fill(); }
+      else { c.fillStyle = '#d6e4ef'; ell(c, x, y - 3, 6, 2.4); c.fill(); }
+    }
+    // small wreath centred on the top frame
+    const wx = G.W / 2, wy = y + 1;
+    c.strokeStyle = '#3f5e46'; c.lineWidth = 5; circ(c, wx, wy, 8); c.stroke();
+    c.strokeStyle = '#5a8060'; c.lineWidth = 2; circ(c, wx, wy, 8); c.stroke();
+    c.fillStyle = '#a8433f'; for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + .4; circ(c, wx + Math.cos(a) * 8, wy + Math.sin(a) * 8, 1.8); c.fill(); }
+    c.fillStyle = '#9c3c3c'; c.beginPath(); c.moveTo(wx, wy + 7); c.lineTo(wx - 5, wy + 14); c.lineTo(wx - 1, wy + 12); c.lineTo(wx + 1, wy + 15); c.lineTo(wx + 5, wy + 13); c.closePath(); c.fill();
+  }
+  function drawSill(c, G) {
+    const { W, H, sillY } = G;
+    nmGrad(c, 0, sillY, W, H - sillY, [[0, '#a9724a'], [1, '#74492c']]);
+    c.fillStyle = '#4d2e1c'; c.fillRect(0, sillY, W, 3);
+    c.fillStyle = 'rgba(255,220,180,.28)'; c.fillRect(0, sillY + 3, W, 2);
+    c.strokeStyle = 'rgba(50,26,14,.25)'; c.lineWidth = 1.2;
+    for (let x = 10; x < W; x += 70) { c.beginPath(); c.moveTo(x, sillY + 9); c.quadraticCurveTo(x + 30, sillY + 7, x + 60, sillY + 10); c.stroke(); }
+    // steaming mug of hot cocoa on the left corner
+    const mx = G.port ? 26 : 40, my = H - 6, mw = 20, mh = Math.min(19, H - sillY - 8);
+    const top = my - mh;
+    c.fillStyle = '#9e4a4e'; c.strokeStyle = '#5e2a2e'; c.lineWidth = 1.6;
+    rr(c, mx - mw / 2, top, mw, mh, 4); c.fill(); c.stroke();
+    c.strokeStyle = '#5e2a2e'; c.lineWidth = 2.2; c.beginPath(); c.arc(mx + mw / 2 + 2, top + mh * .5, 4.5, -1.3, 1.3); c.stroke();
+    c.fillStyle = '#5a3526'; ell(c, mx, top + 1.5, mw / 2 - 1.5, 3); c.fill();
+    c.fillStyle = '#fbf3e4'; circ(c, mx - 4, top + 1, 2.4); c.fill(); circ(c, mx + 2.5, top + 1.8, 2.2); c.fill(); circ(c, mx + .5, top - .6, 2.2); c.fill();
+    c.fillStyle = 'rgba(255,220,210,.35)'; rr(c, mx - mw / 2 + 3, top + 5, 3, mh - 8, 1.5); c.fill();
+    // painted curling steam wisps
+    const t = s ? s.t : 0;
+    c.strokeStyle = 'rgba(245,240,235,.62)'; c.lineWidth = 1.8;
+    for (let k = 0; k < 2; k++) {
+      const sx = mx - 4 + k * 8, ph = t * 2.2 + k * 2;
+      c.beginPath(); c.moveTo(sx, top - 3);
+      for (let j = 1; j <= 8; j++) { const yy = top - 3 - j * 2.6; c.lineTo(sx + Math.sin(ph + j * .8) * 3.2, yy); }
+      c.stroke();
+    }
+  }
+  function drawFrost(c, G) {
+    const f = s.frost; if (f <= 0.001) return;
+    const L = f * (G.port ? 150 : 190) + 10;
+    const corners = [[G.winX, G.winY, 1, 1], [G.winX + G.winW, G.winY, -1, 1], [G.winX, G.winY + G.winH, 1, -1], [G.winX + G.winW, G.winY + G.winH, -1, -1]];
+    corners.forEach(([cx, cy, sx, sy], ci) => {
+      c.fillStyle = 'rgba(222,240,252,' + (.22 + f * .3).toFixed(2) + ')';
+      c.beginPath(); c.moveTo(cx, cy);
+      for (let k = 0; k <= 6; k++) { const a = k / 6 * Math.PI / 2, rr2 = L * (.75 + .25 * Math.abs(Math.sin(k * 2.3 + ci))); c.lineTo(cx + sx * Math.cos(a) * rr2, cy + sy * Math.sin(a) * rr2); }
+      c.closePath(); c.fill();
+      // crystalline frost fractures
+      c.lineCap = 'round';
+      const branch = (x, y, ang, len, d) => {
+        if (d <= 0 || len < 5) return;
+        const x2 = x + Math.cos(ang) * len * sx * (sx * sx), y2 = y + Math.sin(ang) * len;
+        c.strokeStyle = 'rgba(240,250,255,' + (.55 + f * .35).toFixed(2) + ')'; c.lineWidth = d * .9;
+        c.beginPath(); c.moveTo(x, y); c.lineTo(x2, y2); c.stroke();
+        // side needles
+        c.lineWidth = 1; const mx = (x + x2) / 2, my = (y + y2) / 2;
+        c.beginPath(); c.moveTo(mx, my); c.lineTo(mx + Math.cos(ang - .9) * len * .3, my + Math.sin(ang - .9) * len * .3); c.moveTo(mx, my); c.lineTo(mx + Math.cos(ang + .9) * len * .3, my + Math.sin(ang + .9) * len * .3); c.stroke();
+        branch(x2, y2, ang - .42, len * .62, d - 1); branch(x2, y2, ang + .4, len * .58, d - 1);
+      };
+      const base = Math.atan2(sy, sx);
+      for (let k = -1; k <= 1; k++) branch(cx, cy, base + k * .38, L * .42, 3);
+    });
+  }
+  function drawSplat(c, sp) {
+    c.globalAlpha = clamp(sp.life, 0, 1);
+    c.fillStyle = sp.ice ? 'rgba(205,238,250,.82)' : 'rgba(236,247,255,.82)'; c.strokeStyle = sp.ice ? '#86c3dc' : '#a3c6e0'; c.lineWidth = 2;
+    circ(c, sp.x, sp.y, sp.r); c.fill(); c.stroke();
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + sp.seed; circ(c, sp.x + Math.cos(a) * sp.r * .88, sp.y + Math.sin(a) * sp.r * .88, sp.r * .3); c.fill(); }
+    c.fillStyle = 'rgba(255,255,255,.75)'; ell(c, sp.x - sp.r * .3, sp.y - sp.r * .35, sp.r * .35, sp.r * .2); c.fill();
+    // little drip
+    c.fillStyle = sp.ice ? 'rgba(205,238,250,.8)' : 'rgba(236,247,255,.8)'; ell(c, sp.x + sp.r * .2, sp.y + sp.r * 1.15, 3, 6); c.fill();
+    c.globalAlpha = 1;
+  }
+  function star4(c, x, y, r) { c.beginPath(); c.moveTo(x, y - r); c.quadraticCurveTo(x, y, x + r, y); c.quadraticCurveTo(x, y, x, y + r); c.quadraticCurveTo(x, y, x - r, y); c.quadraticCurveTo(x, y, x, y - r); c.closePath(); }
+  function drawBall(c, b, G, t) {
+    const bp = ballPos(b, G), k = clamp(b.z, 0, 1);
+    // target ring on the glass: expands and firms up as the snowball nears
+    if (b.kind !== 'gold') {
+      const tr = 10 + k * 22;
+      c.strokeStyle = b.kind === 'ice' ? 'rgba(150,235,255,' + (.45 + k * .5).toFixed(2) + ')' : b.kind === 'big' || b.kind === 'split' ? 'rgba(255,214,90,' + (.5 + k * .45).toFixed(2) + ')' : 'rgba(255,255,255,' + (.4 + k * .5).toFixed(2) + ')';
+      c.lineWidth = 2 + k * 1.4; c.setLineDash([5, 4]); circ(c, b.tx, b.ty, tr); c.stroke(); c.setLineDash([]);
+      c.lineWidth = 2; c.beginPath(); c.moveTo(b.tx - 5, b.ty); c.lineTo(b.tx + 5, b.ty); c.moveTo(b.tx, b.ty - 5); c.lineTo(b.tx, b.ty + 5); c.stroke();
+    } else {
+      c.strokeStyle = 'rgba(255,220,110,.85)'; c.lineWidth = 2.4; c.setLineDash([3, 4]); circ(c, b.tx, b.ty, 16 + k * 10); c.stroke(); c.setLineDash([]);
+    }
+    // curved trajectory arc (faint dotted trail behind the ball)
+    c.strokeStyle = b.kind === 'ice' ? 'rgba(170,240,255,.55)' : 'rgba(255,255,255,.38)'; c.lineWidth = 2; c.setLineDash([2, 6]);
+    c.beginPath();
+    for (let j = 0; j <= 8; j++) { const kk = Math.max(0, b.z - .42 + j * .05); const q = ballPos({ ...b, z: kk }, G); if (j === 0) c.moveTo(q.x, q.y); else c.lineTo(q.x, q.y); }
+    c.stroke(); c.setLineDash([]);
+    const { x, y, r } = bp;
+    c.save(); c.translate(x, y);
+    if (b.kind === 'ice') {
+      // speed streaks
+      const p0 = ballPos({ ...b, z: Math.max(0, b.z - .06) }, G);
+      const dx = x - p0.x, dy = y - p0.y, dl = Math.hypot(dx, dy) || 1, ux = dx / dl, uy = dy / dl;
+      c.strokeStyle = 'rgba(190,245,255,.75)'; c.lineWidth = 2.2;
+      for (let j = -1; j <= 1; j++) { const ox = -uy * j * r * .55, oy = ux * j * r * .55; c.beginPath(); c.moveTo(ox - ux * r * 1.1, oy - uy * r * 1.1); c.lineTo(ox - ux * r * (2.1 + j * .2), oy - uy * r * (2.1 + j * .2)); c.stroke(); }
+      // faceted pale-cyan ice core
+      c.rotate(b.spin + t * 3);
+      c.fillStyle = '#bfeaf7'; c.strokeStyle = '#4f9fc4'; c.lineWidth = 2.4;
+      c.beginPath(); for (let j = 0; j < 8; j++) { const a = j / 8 * TAU, rr2 = j % 2 ? r * .9 : r; c.lineTo(Math.cos(a) * rr2, Math.sin(a) * rr2); } c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#e8fbff'; c.beginPath(); c.moveTo(0, 0); c.lineTo(-r * .38, -r * .92); c.lineTo(r * .38, -r * .92); c.closePath(); c.fill();
+      c.fillStyle = '#8fd3ea'; c.beginPath(); c.moveTo(0, 0); c.lineTo(r * .92, -r * .38); c.lineTo(r * .92, r * .38); c.closePath(); c.fill();
+      c.fillStyle = '#a3dcf0'; c.beginPath(); c.moveTo(0, 0); c.lineTo(-r * .92, r * .38); c.lineTo(-r * .38, r * .92); c.closePath(); c.fill();
+      c.strokeStyle = 'rgba(60,130,165,.7)'; c.lineWidth = 1.4; c.beginPath(); for (let j = 0; j < 4; j++) { const a = j / 4 * TAU; c.moveTo(0, 0); c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.stroke();
+      c.fillStyle = '#ffffff'; const tw = .6 + .4 * Math.sin(t * 12 + b.spin); star4(c, -r * .3, -r * .35, r * .42 * tw); c.fill();
+    } else if (b.kind === 'gold') {
+      c.rotate(Math.sin(t * 3 + b.spin) * .15);
+      c.fillStyle = '#f2c14a'; c.strokeStyle = '#a8781e'; c.lineWidth = 2.4; circ(c, 0, 0, r); c.fill(); c.stroke();
+      c.fillStyle = '#ffd970'; circ(c, -r * .12, -r * .12, r * .72); c.fill();
+      c.fillStyle = '#fff3c0'; ell(c, -r * .32, -r * .36, r * .3, r * .18); c.fill();
+      c.fillStyle = '#ffffff'; star4(c, r * .35, -r * .3, r * .34 * (.7 + .3 * Math.sin(t * 9))); c.fill();
+      c.fillStyle = '#a8781e'; star4(c, 0, r * .1, r * .3); c.fill(); c.fillStyle = '#fff3c0'; star4(c, 0, r * .1, r * .18); c.fill();
+    } else if (b.kind === 'big') {
+      c.rotate(b.spin * .3 + t * .8);
+      // lumpy blue-white slushball
+      c.fillStyle = '#e6f1fa'; c.strokeStyle = '#4f7699'; c.lineWidth = 2.6;
+      c.beginPath(); for (let j = 0; j < 14; j++) { const a = j / 14 * TAU, rr2 = r * (j % 2 ? .9 : 1.02); c.lineTo(Math.cos(a) * rr2, Math.sin(a) * rr2); } c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#c3dcef'; c.beginPath(); c.moveTo(-r * .8, r * .2); c.quadraticCurveTo(-r * .2, r * 1.0, r * .7, r * .45); c.quadraticCurveTo(r * .2, r * .7, -r * .8, r * .2); c.closePath(); c.fill();
+      c.fillStyle = '#ffffff'; ell(c, -r * .3, -r * .38, r * .38, r * .22); c.fill();
+      c.fillStyle = '#a9c9e0'; for (const [px, py] of [[.3, -.2], [.45, .15], [-.45, .35], [.05, .4]]) { circ(c, px * r, py * r, r * .08); c.fill(); }
+      if (b.cracked) { c.strokeStyle = '#3d6486'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(-r * .55, -r * .35); c.lineTo(-r * .15, -r * .05); c.lineTo(-r * .3, r * .25); c.lineTo(r * .1, r * .35); c.moveTo(-r * .15, -r * .05); c.lineTo(r * .25, -r * .3); c.lineTo(r * .5, -r * .1); c.moveTo(r * .1, r * .35); c.lineTo(r * .35, r * .6); c.stroke();
+        c.fillStyle = '#ffffff'; c.strokeStyle = '#5a82a6'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(r * .55, -r * .7); c.lineTo(r * .85, -r * .55); c.lineTo(r * .62, -r * .4); c.closePath(); c.fill(); c.stroke(); }
+      else { c.strokeStyle = 'rgba(79,118,153,.6)'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(-r * .2, -r * .1); c.lineTo(r * .15, r * .1); c.stroke(); }
+    } else if (b.kind === 'split') {
+      c.rotate(t * 2 + b.spin);
+      // twin-packed snowball: two lobes bound together
+      for (const d of [-1, 1]) {
+        c.fillStyle = d < 0 ? '#ffffff' : '#f2f8fd'; c.strokeStyle = '#5f7fa0'; c.lineWidth = 2.4;
+        circ(c, d * r * .45, 0, r * .68); c.fill(); c.stroke();
+        c.fillStyle = '#cfe2f1'; ell(c, d * r * .45 + r * .15, r * .22, r * .4, r * .26); c.fill();
+      }
+      c.strokeStyle = '#c25b6a'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, -r * .62); c.lineTo(0, r * .62); c.stroke();
+      c.fillStyle = '#c25b6a'; c.beginPath(); c.moveTo(0, -r * .62); c.lineTo(r * .34, -r * .86); c.lineTo(r * .3, -r * .56); c.closePath(); c.fill();
+    } else {
+      c.rotate(b.spin + t * 2.2);
+      c.fillStyle = '#ffffff'; c.strokeStyle = '#6c90b0'; c.lineWidth = 2.4; circ(c, 0, 0, r); c.fill(); c.stroke();
+      c.fillStyle = '#d3e5f3'; c.beginPath(); c.arc(0, 0, r * .92, .25, Math.PI * .95); c.quadraticCurveTo(-r * .2, r * .25, r * .88, r * .22); c.closePath(); c.fill();
+      c.fillStyle = '#ffffff'; ell(c, -r * .32, -r * .36, r * .32, r * .18); c.fill();
+      c.fillStyle = '#bcd5e8'; circ(c, r * .3, -r * .1, r * .08); c.fill(); circ(c, -r * .1, r * .35, r * .07); c.fill();
+      c.strokeStyle = 'rgba(108,144,176,.45)'; c.lineWidth = 1.3; c.beginPath(); c.arc(0, 0, r * .62, 3.6, 5.2); c.stroke();
+    }
+    c.restore();
+  }
+  function drawWind(c, G, v, t) {
+    if (!v.wind && !s.rush) return;
+    const n = s.rush ? 8 : 4, dir = s.windDir;
+    for (let i = 0; i < n; i++) {
+      const wy = G.winY + 40 + i * (G.winH - 60) / n + Math.sin(t * 2 + i) * 4;
+      const span = G.winW + 160;
+      const wx = G.winX - 80 + (((t * (s.rush ? 230 : 140) * dir + i * 150) % span) + span) % span;
+      const len = s.rush ? 64 : 46;
+      c.strokeStyle = s.rush ? 'rgba(235,246,255,.62)' : 'rgba(235,246,255,.45)'; c.lineWidth = s.rush ? 3 : 2.2;
+      c.beginPath(); c.moveTo(wx - len * dir, wy); c.bezierCurveTo(wx - len * .3 * dir, wy - 10, wx + len * .3 * dir, wy + 10, wx + len * dir, wy - 2); c.stroke();
+      c.beginPath(); c.moveTo(wx + len * dir, wy - 2); c.lineTo(wx + (len - 9) * dir, wy - 8); c.stroke();
+      if (s.rush) { c.lineWidth = 1.6; c.beginPath(); c.moveTo(wx - len * .6 * dir, wy + 9); c.quadraticCurveTo(wx, wy + 14, wx + len * .5 * dir, wy + 8); c.stroke(); }
+    }
+  }
+
+  const g = {
+    id: 'lodge_snow', cafe: 'lodge', short: 'Snowball', icon: '❄️', title: 'Snowball Window Defense', sub: 'Tap or flick snowballs away before the window frosts over!', dur: 44, action: '', go: 'Defend!', vars: VARS,
+    ticket: 'Snowball Window Defense bonus ready! Tap the glowing button.', done: 'Window clear!',
+    help: 'Bundled cats outside lob snowballs at the lodge window. Tap normal snowballs or flick across giant slushballs to shatter them! Ice-core curveballs are fast but worth blocking, twin snowballs split into two mid-flight, and golden snowballs give +2 and melt frost. Chain clean blocks for combo bonuses, and swipe frosted splats to wipe a little ice away.',
+    init() {
+      const v = NM.v || VARS[0];
+      s = { t: 0, blocked: 0, hits: 0, frost: 0, balls: [], splats: [], flakes: [], chips: [], wipes: [], spawnT: .5, windDir: 1, windT: 4.5, fin: 0, combo: 0, bestCombo: 0, bonus: 0, goldN: 0, iceN: 0, splitN: 0, dblN: 0, lastGold: -9, rush: false, rushPop: 0, ptr: null, cats: [0, 1, 2].map(i => ({ cat: snowCat(i), throwT: 0 })) };
+      for (let i = 0; i < (PERF.on() ? 14 : 30); i++) s.flakes.push({ x: Math.random() * 640, y: Math.random() * 800, r: nmRand(1.6, 3.4), sp: nmRand(18, 40), ph: Math.random() * TAU });
+      NM.msg = v.wind ? 'Watch the wind gusts! Flick giant slushballs or tap them twice.' : 'Tap or flick the snowballs before they hit the glass!';
+    },
+    layout() {},
+    bg(c, W, H) {
+      const G = geo(W, H);
+      woodLogs(c, W, H);
+      drawScene(c, G, null);
+      drawFrame(c, G);
+      drawGarland(c, G);
+      drawSill(c, G);
+    },
+    tick(dt) {
+      const v = NM.v, G = geo(NM.w, NM.h);
+      if (s.fin > 0) { s.fin -= dt; s.t += dt; if (s.fin <= 0) nmEnd(g.acc(), s.blocked >= v.goal ? 'Window clear!' : s.frost >= 1 ? 'Frosted over!' : 'Snowy truce!'); return; }
+      s.t += dt;
+      for (const c0 of s.cats) c0.throwT = Math.max(0, c0.throwT - dt);
+      const wf = (v.wind ? s.windDir * 22 : 6) * (s.rush ? 2.2 : 1);
+      for (const f of s.flakes) { f.y += f.sp * (s.rush ? 1.8 : 1) * dt; f.x += (wf + Math.sin(s.t * 2 + f.ph) * 8) * dt; if (f.y > G.winY + G.winH) { f.y = G.winY + 2; f.x = G.winX + Math.random() * G.winW; } if (f.x > G.winX + G.winW) f.x = G.winX + 2; if (f.x < G.winX) f.x = G.winX + G.winW - 2; }
+      if (v.wind) { s.windT -= dt; if (s.windT <= 0) { s.windDir *= -1; s.windT = (s.rush ? 2.6 : 4) + Math.random() * 2.2; NM.msg = s.windDir > 0 ? 'Gust blowing right!' : 'Gust blowing left!'; } }
+      if (!s.rush && (s.blocked >= v.goal * .68 || (v.bliz && s.t > 26))) { s.rush = true; s.rushPop = 2.2; NM.msg = 'Blizzard Rush! Faster volleys incoming!'; Sfx.tone(300, .5, 'sawtooth', .04, 600); }
+      if (s.rushPop > 0) s.rushPop -= dt;
+      s.spawnT -= dt;
+      if (s.spawnT <= 0) { spawn(); s.spawnT = clamp(v.spawn - NM.lvl * .14, .46, 1.1) * (s.rush ? .72 : 1); }
+      const add = [];
+      for (const b of s.balls) {
+        if (b.dead) continue;
+        b.z += b.spd * dt;
+        if (b.kind === 'split' && !b.splitDone && b.z >= .46) {
+          b.splitDone = true; b.dead = true; s.splitN++;
+          const bp = ballPos(b, G), off = G.winW * (G.port ? .2 : .14);
+          for (const d of [-1, 1]) add.push({ ...b, kind: 'normal', dead: false, splitDone: true, x0: bp.x, y0: bp.y, z: 0, spd: b.spd * 1.25, tx: clamp(b.tx + d * off, G.winX + 40, G.winX + G.winW - 40), ty: clamp(b.ty + d * 18, G.winY + 40, G.winY + G.winH - 60), wind: b.wind * .6 });
+          burstChips(bp.x, bp.y, ['#ffffff', '#d6ecfb'], 6, 90); Sfx.pop(); nmPop(bp.x, bp.y - 22, 'Split!', '#ffd1d8');
+        }
+        if (b.z >= 1 && !b.dead) land(b, ballPos(b, G));
+      }
+      for (const a of add) s.balls.push(a);
+      s.balls = s.balls.filter(b => !b.dead);
+      for (const ch of s.chips) { ch.t += dt; ch.x += ch.vx * dt; ch.y += ch.vy * dt; ch.vy += 420 * dt; ch.rot += ch.vr * dt; }
+      s.chips = s.chips.filter(ch => ch.t < ch.life);
+      for (const w of s.wipes) w.t += dt;
+      s.wipes = s.wipes.filter(w => w.t < .5);
+      for (const sp of s.splats) sp.life -= dt * .035;
+      s.splats = s.splats.filter(sp => sp.life > 0);
+      if (s.frost >= 1 && s.fin <= 0) { s.fin = .9; Sfx.hiss(); NM.msg = 'The window froze over!'; }
+      else if (s.blocked >= v.goal && s.fin <= 0) { s.fin = 1.0; Sfx.coin(); NM.msg = 'Window defended!'; }
+    },
+    hitAt(x, y, isFlick) {
+      if (s.fin > 0 || NM.phase !== 'play') return false;
+      const G = geo(NM.w, NM.h);
+      let best = null, bd = 1e9;
+      for (const b of s.balls) {
+        if (b.dead || b.z < .1) continue;
+        const bp = ballPos(b, G), d = nmDist(x, y, bp.x, bp.y);
+        if (d < bp.r + 22 && d < bd) { bd = d; best = { b, bp }; }
+      }
+      if (best) {
+        const { b, bp } = best;
+        if (b.kind === 'big' && b.hp > 1 && !isFlick) {
+          b.hp = 1; b.cracked = true; b.spd *= .75;
+          Sfx.click(); burstChips(bp.x, bp.y, ['#ffffff', '#cce8fa'], 4, 80);
+          nmPop(bp.x, bp.y - 18, 'Cracked! Tap again or flick', '#fff');
+        } else block(b, bp, isFlick);
+        return true;
+      }
+      if (isFlick && s.splats.length) {
+        const si = s.splats.findIndex(sp => nmDist(x, y, sp.x, sp.y) < sp.r + 16);
+        if (si >= 0) {
+          const sp = s.splats[si]; s.splats.splice(si, 1); s.frost = Math.max(0, s.frost - .04);
+          burstChips(sp.x, sp.y, ['#e8f6ff', '#ffffff'], 4, 70);
+          return true;
+        }
+      }
+      return false;
+    },
+    down(x, y) { s.ptr = { x, y, moved: 0 }; this.hitAt(x, y, false); },
+    move(x, y) {
+      if (!s.ptr) s.ptr = { x, y, moved: 0 };
+      const d = nmDist(x, y, s.ptr.x, s.ptr.y); s.ptr.moved += d;
+      if (d > 1.5) s.wipes.push({ x0: s.ptr.x, y0: s.ptr.y, x1: x, y1: y, t: 0 });
+      s.ptr.x = x; s.ptr.y = y;
+      this.hitAt(x, y, s.ptr.moved > 9);
+    },
+    up() { if (s) s.ptr = null; },
+    acc() { const v = NM.v; return clamp((s.blocked / v.goal) * .9 + (s.blocked >= v.goal ? .1 : 0) - s.hits * .08 - s.frost * .2, 0, 1); },
+    hud() { const m = comboMul(); return { right: '❄️ ' + Math.min(NM.v.goal, s.blocked) + '/' + NM.v.goal + (s.combo >= 2 ? '  ×' + m : '') }; },
+    timeUp() { nmEnd(g.acc(), s.blocked >= NM.v.goal ? 'Window clear!' : 'Snowy truce!'); },
+    draw(c, W, H) {
+      const G = geo(W, H), v = NM.v, t = s.t;
+      // refresh outside scene with the variation's sky (blizzard variations are moodier)
+      c.save(); c.beginPath(); c.rect(G.winX, G.winY, G.winW, G.winH); c.clip();
+      drawScene(c, G, v);
+      // falling background snow
+      c.fillStyle = 'rgba(255,255,255,.85)';
+      for (const f of s.flakes) { circ(c, f.x, f.y, f.r); c.fill(); }
+      drawWind(c, G, v, t);
+      // snowbank forts + bundled cats
+      const csc = G.short ? .55 : G.port ? .62 : .66;
+      const bw = G.winW * (G.port ? .5 : .36);
+      [[G.catL, 0], [G.catR, 1]].forEach(([pos, i]) => {
+        drawSnowCat(c, G, s.cats[i], pos, csc, i, t);
+        drawBank(c, G, pos.x, bw);
+      });
+      // sneaky roof cat + snowy eaves with icicles
+      if (v.roof) {
+        const rt = s.cats[2], rx = roofX(G), wind = rt.throwT > 0 ? Math.sin(clamp(rt.throwT / .5, 0, 1) * Math.PI) : 0;
+        c.save(); c.translate(rx, G.catT.y + wind * 3); drawCat(c, 0, 0, csc * .9, rt.cat, { t, mood: rt.throwT > 0 ? 'happy' : 'normal', noShadow: true }); c.restore();
+        const ey = G.winY;
+        c.fillStyle = '#6b4630'; c.fillRect(G.winX, ey, G.winW, 9);
+        c.fillStyle = '#e3eef7'; c.strokeStyle = '#a9c3d8'; c.lineWidth = 1.5;
+        c.beginPath(); c.moveTo(G.winX, ey); c.lineTo(G.winX + G.winW, ey); c.lineTo(G.winX + G.winW, ey + 12);
+        for (let x = G.winX + G.winW - 16; x > G.winX; x -= 22) { c.quadraticCurveTo(x + 8, ey + 9, x, ey + 13 + (x % 3) * 2); c.quadraticCurveTo(x - 8, ey + 9, x - 16, ey + 11); }
+        c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = 'rgba(170,210,235,.8)';
+        for (let x = G.winX + 30; x < G.winX + G.winW - 10; x += 66) { c.beginPath(); c.moveTo(x, ey + 11); c.lineTo(x + 5, ey + 12); c.lineTo(x + 2.5, ey + 24 + (x % 5)); c.closePath(); c.fill(); }
+      }
+      // mullions
+      const mw = 7;
+      for (let i = 1; i < G.cols; i++) { const mx = G.winX + G.winW * i / G.cols; c.fillStyle = '#6c4129'; c.fillRect(mx - mw / 2, G.winY, mw, G.winH); c.fillStyle = 'rgba(255,215,175,.25)'; c.fillRect(mx - mw / 2 + 1, G.winY, 1.6, G.winH); }
+      for (let j = 1; j < G.rows; j++) { const my = G.winY + G.winH * j / G.rows; c.fillStyle = '#6c4129'; c.fillRect(G.winX, my - mw / 2, G.winW, mw); c.fillStyle = 'rgba(255,215,175,.25)'; c.fillRect(G.winX, my - mw / 2 + 1, G.winW, 1.6); }
+      // diagonal glass reflections
+      c.fillStyle = 'rgba(255,255,255,.07)';
+      c.beginPath(); c.moveTo(G.winX + G.winW * .18, G.winY); c.lineTo(G.winX + G.winW * .3, G.winY); c.lineTo(G.winX + G.winW * .08, G.winY + G.winH); c.lineTo(G.winX, G.winY + G.winH); c.lineTo(G.winX, G.winY + G.winH * .8); c.closePath(); c.fill();
+      c.beginPath(); c.moveTo(G.winX + G.winW * .34, G.winY); c.lineTo(G.winX + G.winW * .38, G.winY); c.lineTo(G.winX + G.winW * .16, G.winY + G.winH); c.lineTo(G.winX + G.winW * .12, G.winY + G.winH); c.closePath(); c.fill();
+      // splats
+      for (const sp of s.splats) drawSplat(c, sp);
+      // swipe-wipe trails
+      c.lineCap = 'round';
+      for (const w of s.wipes) { const a = 1 - w.t / .5; c.strokeStyle = 'rgba(255,255,255,' + (.55 * a).toFixed(2) + ')'; c.lineWidth = 16; c.beginPath(); c.moveTo(w.x0, w.y0); c.lineTo(w.x1, w.y1); c.stroke(); c.strokeStyle = 'rgba(200,228,246,' + (.5 * a).toFixed(2) + ')'; c.lineWidth = 2; c.beginPath(); c.moveTo(w.x0, w.y0 + 6); c.lineTo(w.x1, w.y1 + 6); c.stroke(); }
+      drawFrost(c, G);
+      // snowballs (far ones first)
+      const order = s.balls.slice().sort((a, b) => a.z - b.z);
+      for (const b of order) if (!b.dead) drawBall(c, b, G, t);
+      // ice chips / shatter bits
+      for (const ch of s.chips) {
+        c.save(); c.globalAlpha = clamp(1 - ch.t / ch.life, 0, 1); c.translate(ch.x, ch.y); c.rotate(ch.rot); c.fillStyle = ch.col;
+        if (ch.star) { star4(c, 0, 0, ch.r * 1.3); c.fill(); } else { c.beginPath(); c.moveTo(-ch.r, ch.r * .6); c.lineTo(0, -ch.r); c.lineTo(ch.r, ch.r * .5); c.closePath(); c.fill(); }
+        c.restore();
+      }
+      c.globalAlpha = 1;
+      drawCurtains(c, G);
+      // Blizzard Rush banner (inside the top of the window, below the eaves)
+      if (s.rushPop > 0) {
+        const a = clamp(s.rushPop / .5, 0, 1), byy = G.winY + (v.roof ? (G.port ? 118 : 104) : 30);
+        c.globalAlpha = a; const bw2 = 190; nmPill(c, W / 2 - bw2 / 2, byy - 13, bw2, 26, 'rgba(70,95,125,.92)', '#d6ecfb');
+        nmText(c, '❄️ BLIZZARD RUSH! ❄️', W / 2, byy, 14, '#ffffff'); c.globalAlpha = 1;
+      }
+      c.restore();
+      // frost meter + combo badge on the wooden sill (never over the play area)
+      const fw = Math.min(190, W * .4), fx = W / 2 - fw / 2 + (G.port ? 8 : 0), fy = H - 20;
+      rr(c, fx, fy, fw, 12, 6); c.fillStyle = '#47281a'; c.fill();
+      if (s.frost > 0) { rr(c, fx + 2, fy + 2, Math.max(4, (fw - 4) * s.frost), 8, 4); c.fillStyle = s.frost > .65 ? '#e88a92' : '#9ed4f5'; c.fill(); }
+      nmText(c, 'Frost ' + Math.round(s.frost * 100) + '%', fx + fw / 2, fy + 6.5, 9.5, '#fff7ec');
+      const m = comboMul();
+      if (s.combo >= 2) {
+        const txt = 'Combo ×' + m + ' (' + s.combo + ')', cw2 = G.port ? 78 : 96, cx = W - cw2 - 8;
+        rr(c, cx, fy - 3, cw2, 18, 9); c.fillStyle = m >= 3 ? '#b8862f' : '#8a5a3a'; c.fill(); c.strokeStyle = '#f0d9a8'; c.lineWidth = 1.5; c.stroke();
+        nmText(c, txt, cx + cw2 / 2, fy + 6, G.port ? 9.5 : 10.5, '#fff7e0');
+      }
+    },
+    plan(win) {
+      const v = NM.v, G = geo(NM.w, NM.h); if (!s || s.fin > 0) return { type: 'wait', ms: 80 };
+      if (!win && (s.hits >= 3 || s.frost >= .45 || s.t > 8)) return { type: 'ff', s: 60 };
+      if (win && s.blocked >= v.goal) return { type: 'wait', ms: 80 };
+      if (win) {
+        const live = s.balls.filter(b => !b.dead && b.z >= .16 && !(b.kind === 'split' && b.z < .44)).sort((a, b) => (b.z * b.spd) - (a.z * a.spd));
+        if (!live.length) return { type: 'wait', ms: 50 };
+        const b = live[0], bp = ballPos(b, G);
+        if (b.kind === 'big' && b.hp > 1) return { type: 'drag', pts: [[bp.x, bp.y], [bp.x + 28, bp.y - 24]], stepMs: 8 };
+        return { type: 'tap', x: bp.x, y: bp.y };
+      }
+      return { type: 'wait', ms: 120 };
+    },
+    state() { return { blocked: s.blocked, goal: NM.v.goal, hits: s.hits, frost: +s.frost.toFixed(2), n: s.balls.length, combo: s.combo, bestCombo: s.bestCombo, rush: s.rush, gold: s.goldN, ice: s.iceN, splits: s.splitN, dbl: s.dblN, kinds: s.balls.map(b => b.kind + ':' + b.z.toFixed(2)), t: +s.t.toFixed(1) }; }
+  };
+  return g;
+})();
 
 /* ---------- Egypt · Hieroglyph Order upgrade (16 authentic Egyptian cat hieroglyphs + 10-12 tile options & longer scrolls, preserving original art/characters) ---------- */
 (function () {
