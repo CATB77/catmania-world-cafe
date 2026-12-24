@@ -17746,6 +17746,7 @@ wgAdd('beach_shell', (() => {
       fishX: 0,
       fishDir: Math.random() < .5 ? 1 : -1,
       busy: 0, // a rising fish is heading for this turtle
+      diveDur: 1.2, upAt: null,
       react: 0
     }));
   }
@@ -17871,81 +17872,182 @@ wgAdd('beach_shell', (() => {
     }
   }
 
+  // ---------------- redesigned river turtle (SMA-29) ----------------
+  const SHELLS = [
+    ['#3f9a5e', '#27693f', '#7ccb7a', '#e2b454'],
+    ['#3a9270', '#236350', '#78c8a0', '#e8bc5a'],
+    ['#4a9a4a', '#2f6a30', '#8ccc6e', '#dcae4c'],
+    ['#358a66', '#205c46', '#70c294', '#e6b856'],
+    ['#44965a', '#2a663c', '#82c876', '#e0b050'],
+    ['#3c8e78', '#255e52', '#7cc6aa', '#e8ba58'],
+    ['#4c9a52', '#306a36', '#8ccc74', '#dcac4a']
+  ];
+  function hexPath(c, x, y, r) { c.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r * .82; if (i) c.lineTo(px, py); else c.moveTo(px, py); } c.closePath(); }
+  function flipper(c, x, y, rot, len, wid, skin, skinD, kick) {
+    c.save(); c.translate(x, y); c.rotate(rot + kick);
+    c.fillStyle = skinD; ell(c, len * .5, .6, len * .55, wid); c.fill();
+    c.fillStyle = skin; ell(c, len * .48, -.3, len * .52, wid * .86); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.28)'; ell(c, len * .42, -wid * .4, len * .3, wid * .25); c.fill();
+    c.fillStyle = skinD; for (let j = 0; j < 3; j++) { circ(c, len * .82, (j - 1) * wid * .5, wid * .16); c.fill(); }
+    c.strokeStyle = 'rgba(30,70,40,.35)'; c.lineWidth = .8; c.beginPath(); c.moveTo(len * .25, -wid * .5); c.quadraticCurveTo(len * .35, 0, len * .25, wid * .5); c.stroke();
+    c.restore();
+  }
+  function drawTurtleArt(c, tur, t, o) {
+    const pal = SHELLS[(tur.i - 1) % SHELLS.length], [base, dark, light, rim] = pal;
+    const skin = '#6fb872', skinD = '#4d8e54', skinL = '#93d493';
+    const ph = t * o.kick + tur.bob;
+    const sw = Math.sin(ph), sw2 = Math.sin(ph + 1.6);
+    c.fillStyle = skinD; c.beginPath(); c.moveTo(-19, 3); c.quadraticCurveTo(-27, 4 + sw * 1.2, -31, 6 + sw * 1.8); c.quadraticCurveTo(-26, 7, -19, 7); c.closePath(); c.fill();
+    c.fillStyle = skin; c.beginPath(); c.moveTo(-19, 3.6); c.quadraticCurveTo(-26, 4.4 + sw * 1.2, -29.5, 6 + sw * 1.8); c.quadraticCurveTo(-25, 6.2, -19, 6.2); c.closePath(); c.fill();
+    flipper(c, -12, -2, -2.5, 11, 3.6, skinD, '#3f7a48', sw2 * .35);
+    flipper(c, 11, -3, -.7, 12, 3.8, skinD, '#3f7a48', -sw * .35);
+    flipper(c, -13, 6, 2.55, 12, 4.4, skin, skinD, -sw2 * .45);
+    c.fillStyle = '#caa25a'; c.beginPath(); c.ellipse(0, 6.5, 21, 5.2, 0, 0, Math.PI); c.lineTo(-21, 6.5); c.closePath(); c.fill();
+    c.fillStyle = '#a8823e'; c.beginPath(); c.ellipse(0, 8.2, 19, 3.2, 0, 0, Math.PI); c.fill();
+    c.fillStyle = rim; c.strokeStyle = '#8a6428'; c.lineWidth = 1.4;
+    c.beginPath(); c.ellipse(0, 5, 23, 7.2, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.strokeStyle = 'rgba(120,84,30,.55)'; c.lineWidth = .9;
+    for (let i = 0; i <= 8; i++) { const a = Math.PI + i * Math.PI / 8; c.beginPath(); c.moveTo(Math.cos(a) * 19.5, 5 + Math.sin(a) * 4.6); c.lineTo(Math.cos(a) * 23, 5 + Math.sin(a) * 7.2); c.stroke(); }
+    c.fillStyle = dark; c.beginPath(); c.moveTo(-20.5, 4.5); c.bezierCurveTo(-20, -17, 20, -17, 20.5, 4.5); c.closePath(); c.fill();
+    c.fillStyle = base; c.beginPath(); c.moveTo(-19, 3.6); c.bezierCurveTo(-18.5, -15.2, 18.5, -15.2, 19, 3.6); c.closePath(); c.fill();
+    c.save(); c.beginPath(); c.moveTo(-19, 3.6); c.bezierCurveTo(-18.5, -15.2, 18.5, -15.2, 19, 3.6); c.closePath(); c.clip();
+    c.fillStyle = 'rgba(20,60,40,.28)'; c.beginPath(); c.ellipse(3, 7, 22, 6.5, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.16)'; c.beginPath(); c.ellipse(-5, -10, 12, 5, -.2, 0, Math.PI * 2); c.fill();
+    c.restore();
+    const scutes = [[0, -8.6, 5.2], [-8.6, -5.2, 4.6], [8.6, -5.2, 4.6], [-5.2, 0.2, 4.4], [5.2, 0.2, 4.4], [-14.2, -0.6, 3.4], [14.2, -0.6, 3.4], [0, -1.2, 4.2]];
+    for (const [hx, hy, hr] of scutes) {
+      hexPath(c, hx, hy, hr); c.fillStyle = dark; c.fill();
+      hexPath(c, hx, hy - .5, hr * .78); c.fillStyle = (hx + hy) % 2 ? light : base; c.fill();
+      c.fillStyle = 'rgba(255,255,255,.22)'; ell(c, hx - hr * .25, hy - hr * .45, hr * .35, hr * .16); c.fill();
+    }
+    c.fillStyle = 'rgba(255,255,255,.5)'; c.save(); c.rotate(-.35); ell(c, -6, -12.2, 5.2, 1.5); c.fill(); c.restore();
+    flipper(c, 12, 5, .55, 15, 5, skin, skinD, sw * .5);
+    const look = o.face === 'warn' || o.face === 'refuse' || o.face === 'dive';
+    const hx = 24, hy = look ? 2.5 : -3.5;
+    c.fillStyle = skinD; c.beginPath(); c.moveTo(15, -2); c.quadraticCurveTo(20, hy - 2, hx - 3, hy - 3); c.lineTo(hx - 2, hy + 5); c.quadraticCurveTo(18, 7, 15, 5); c.closePath(); c.fill();
+    c.fillStyle = skin; circ(c, hx, hy, 8); c.fill();
+    c.fillStyle = skinL; circ(c, hx - 1.5, hy - 2.5, 5.2); c.fill();
+    c.fillStyle = skin; ell(c, hx + 6.6, hy + 2.2, 3.6, 3); c.fill();
+    c.fillStyle = skinD; circ(c, hx + 8.2, hy + 1.2, .6); c.fill();
+    c.fillStyle = 'rgba(240,130,130,.45)'; ell(c, hx + 2.4, hy + 3.4, 2.2, 1.3); c.fill();
+    const ex = hx + 1.2, ey = hy - 2.6;
+    const blink = o.face === 'calm' && ((t * .8 + tur.bob) % 3.4) < .12;
+    if (o.face === 'refuse') {
+      c.strokeStyle = '#1b1d28'; c.lineWidth = 1.5; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(ex - 3, ey - 1.2); c.lineTo(ex + 2.8, ey + .6); c.stroke();
+      c.beginPath(); c.moveTo(ex - 2.6, ey + 2.6); c.lineTo(ex + 2.6, ey + 1.4); c.stroke();
+      c.strokeStyle = '#2a4a2c'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(ex - 3.4, ey - 4.6); c.lineTo(ex + 3, ey - 2.6); c.stroke();
+    } else if (blink) {
+      c.strokeStyle = '#1b1d28'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(ex - 3, ey); c.quadraticCurveTo(ex, ey + 1.6, ex + 3, ey); c.stroke();
+    } else {
+      const big = o.face === 'warn' || o.face === 'dive' ? 4.4 : 3.6;
+      c.fillStyle = '#ffffff'; ell(c, ex, ey, big * .86, big); c.fill();
+      c.strokeStyle = '#2c5a36'; c.lineWidth = .8; ell(c, ex, ey, big * .86, big); c.stroke();
+      c.fillStyle = o.face === 'warn' ? '#c8862a' : '#3f8a5a'; ell(c, ex + .6, ey + .3, big * .55, big * .7); c.fill();
+      c.fillStyle = '#14161f'; ell(c, ex + .8, ey + .3, big * .3, big * .45); c.fill();
+      c.fillStyle = '#ffffff'; circ(c, ex + 1.6, ey - 1.3, big * .27); c.fill();
+      c.fillStyle = 'rgba(255,255,255,.8)'; circ(c, ex - .4, ey + 1.6, big * .12); c.fill();
+      if (o.face === 'warn') { c.fillStyle = '#fff6c0'; circ(c, ex - 1.4, ey - .6, .7); c.fill(); }
+      c.strokeStyle = '#2a4a2c'; c.lineWidth = 1.1;
+      if (o.face === 'warn') { c.beginPath(); c.moveTo(ex - 3, ey - big - 1.8); c.quadraticCurveTo(ex, ey - big - 3.2, ex + 3, ey - big - 1.6); c.stroke(); }
+    }
+    c.strokeStyle = '#2d5a36'; c.lineWidth = 1.1; c.lineCap = 'round';
+    if (o.face === 'warn' || o.face === 'dive') {
+      c.fillStyle = '#8a3340'; c.beginPath(); c.moveTo(hx + 3.4, hy + 3); c.quadraticCurveTo(hx + 6.4, hy + 6.6, hx + 9.2, hy + 3.2); c.closePath(); c.fill();
+      c.fillStyle = '#f08a98'; ell(c, hx + 6.4, hy + 4.8, 1.6, .9); c.fill();
+    } else if (o.face === 'refuse') {
+      c.beginPath(); c.moveTo(hx + 4, hy + 4.4); c.quadraticCurveTo(hx + 6.4, hy + 3, hx + 8.8, hy + 4.2); c.stroke();
+      c.fillStyle = '#e87a8a'; ell(c, hx + 7.6, hy + 5.8, 1.7, 2.3); c.fill();
+    } else {
+      c.beginPath(); c.moveTo(hx + 4.2, hy + 3.6); c.quadraticCurveTo(hx + 6.4, hy + 5.2, hx + 8.6, hy + 3.4); c.stroke();
+    }
+  }
+  // dive progress helpers: returns depth fraction d (0 surface .. 1 deepest), pitch, scale
+  function divePose(tur, G, k) {
+    const D = tur.diveDur || 1.2, e = clamp(D - tur.timer, 0, D), u = e / D;
+    const deep = Math.min((G.bedY - G.riverY) * .62, 70 * k);
+    let d, pitch;
+    if (u < .3) { const q = u / .3, s2 = q * q * (3 - 2 * q); d = s2; pitch = Math.sin(q * Math.PI * .5) * 1.05; }
+    else if (u < .62) { const q = (u - .3) / .32; d = 1 - .06 * Math.sin(q * Math.PI * 2); pitch = 1.05 * (1 - q) + .12; }
+    else { const q = (u - .62) / .38, s2 = q * q * (3 - 2 * q); d = 1 - s2; pitch = .12 * (1 - s2) - Math.sin(q * Math.PI) * .55; }
+    return { u, e, d, pitch, deep };
+  }
+  function drawSplashFx(c, x, y, k, age, strength) {
+    if (age < 0 || age > .7) return;
+    const q = age / .7, a = (1 - q) * strength;
+    for (let i = 0; i < 3; i++) { const rr = (8 + q * 34 + i * 7) * k; c.strokeStyle = 'rgba(240,252,255,' + (a * (.85 - i * .22)) + ')'; c.lineWidth = (2.2 - i * .5) * k; c.beginPath(); c.ellipse(x, y, rr, rr * .34, 0, 0, Math.PI * 2); c.stroke(); }
+    if (age < .5) {
+      const cq = age / .5;
+      c.fillStyle = 'rgba(245,253,255,' + (.9 * (1 - cq)) + ')';
+      for (let i = -3; i <= 3; i++) { const hgt = (16 - Math.abs(i) * 3) * k * Math.sin(Math.min(1, cq * 1.6) * Math.PI) * strength; const dx = i * 5.5 * k * (1 + cq); c.beginPath(); c.moveTo(x + dx - 2.4 * k, y); c.quadraticCurveTo(x + dx * 1.2, y - hgt, x + dx + 2.4 * k, y); c.closePath(); c.fill(); }
+      for (let i = 0; i < 8; i++) { const sd = i % 2 ? 1 : -1, sp = 14 + (i * 5) % 22; const dx = sd * sp * k * cq * 1.6, dy = -(26 + (i * 7) % 14) * k * cq + 60 * k * cq * cq; c.fillStyle = 'rgba(235,250,255,' + (.95 * (1 - cq)) + ')'; circ(c, x + dx, y + dy, (1.4 + (i % 3) * .6) * k); c.fill(); }
+    }
+  }
+  // surfaced turtle (up / warn / refuse) with water ring, bubbles & reaction icons
   function drawTurtle(c, x, y, k, tur, t) {
     const bob = Math.sin(t * 3 + tur.bob) * 2.5 * k;
-    if (tur.state === 'down') {
-      // Water splash rings while turtle is underwater catching the fish
-      c.strokeStyle = 'rgba(235,250,255,.78)'; c.lineWidth = 2;
-      const r = 12 * k + ((t * 28) % (14 * k));
-      c.beginPath(); c.ellipse(x, y + 4 * k, r, r * .42, 0, 0, Math.PI * 2); c.stroke();
-      c.strokeStyle = 'rgba(235,250,255,.4)';
-      c.beginPath(); c.ellipse(x, y + 4 * k, r * 1.5, r * .62, 0, 0, Math.PI * 2); c.stroke();
-      return;
-    }
     const warn = tur.state === 'warn', ref = tur.state === 'refuse';
     const dip = warn ? Math.sin(t * 26) * 2 * k + 3 * k : ref ? 1.5 * k : 0;
     const shake = ref ? Math.sin(t * 34) * 2.2 * k : 0;
-    c.save(); c.translate(x + shake, y + bob + dip); c.scale(k, k);
-    // Water ring around shell
-    c.strokeStyle = 'rgba(235,250,255,.45)'; c.lineWidth = 1.6;
-    c.beginPath(); c.ellipse(0, 6, 22, 8, 0, 0, Math.PI * 2); c.stroke();
-    if (warn) { // eager warning ripples
-      c.strokeStyle = 'rgba(255,236,170,.7)'; c.lineWidth = 1.8;
-      const rr2 = 24 + ((t * 30) % 10);
-      c.beginPath(); c.ellipse(0, 6, rr2, rr2 * .36, 0, 0, Math.PI * 2); c.stroke();
-    }
-    // Flippers
-    c.fillStyle = '#5da86a';
-    c.beginPath(); c.ellipse(-16, 4, 8, 4, -.3, 0, Math.PI * 2); c.fill();
-    c.beginPath(); c.ellipse(16, 4, 8, 4, .3, 0, Math.PI * 2); c.fill();
-    // Head: looks down at the fish when warning / refusing
-    const headY = warn || ref ? 5 : -1;
-    c.fillStyle = '#6ec27c'; circ(c, 19, headY, 7); c.fill();
-    c.fillStyle = '#8fd89a'; circ(c, 18, headY - 2, 4.5); c.fill();
-    if (ref) {
-      // disgusted: squinting eyes + tongue out
-      c.strokeStyle = '#1b1d28'; c.lineWidth = 1.4;
-      c.beginPath(); c.moveTo(19, headY - 3); c.lineTo(23.4, headY - 1.6); c.stroke();
-      c.beginPath(); c.moveTo(19.4, headY - .2); c.lineTo(23.2, headY - 1.2); c.stroke();
-      c.fillStyle = '#e87a8a'; ell(c, 25.4, headY + 3.2, 1.8, 2.4); c.fill();
-      c.strokeStyle = '#2d5a36'; c.lineWidth = 1.1; c.beginPath(); c.moveTo(23, headY + 2); c.quadraticCurveTo(24.6, headY + 1.2, 26, headY + 2.2); c.stroke();
-    } else if (warn) {
-      // excited: big wide eyes + open happy mouth
-      c.fillStyle = '#ffffff'; circ(c, 21, headY - 2, 3.3); c.fill();
-      c.fillStyle = '#1b1d28'; circ(c, 21.6, headY - 1.4, 1.9); c.fill();
-      c.fillStyle = '#ffffff'; circ(c, 22.3, headY - 2.2, .8); c.fill();
-      c.fillStyle = '#7a2f3a'; ell(c, 24.6, headY + 2.6, 2, 1.6); c.fill();
-    } else {
-      c.fillStyle = '#ffffff'; circ(c, 21, headY - 2, 2.3); c.fill();
-      c.fillStyle = '#1b1d28'; circ(c, 21.6, headY - 1.5, 1.2); c.fill();
-    }
-    // Domed spotted shell
-    c.fillStyle = '#3d7e4a'; c.strokeStyle = '#254f2d'; c.lineWidth = 2;
-    c.beginPath(); c.arc(0, 4, 18, Math.PI, 0); c.closePath(); c.fill(); c.stroke();
-    c.fillStyle = '#5a9a58'; c.beginPath(); c.arc(0, 4, 18, Math.PI * 1.08, Math.PI * 1.9); c.lineWidth = 3; c.strokeStyle = '#5a9a58'; c.stroke();
-    c.fillStyle = '#80c46c';
-    circ(c, -7, -3, 4); c.fill(); circ(c, 4, -5, 4.5); c.fill(); circ(c, 11, 0, 3); c.fill();
-    c.fillStyle = 'rgba(255,255,255,.45)'; ell(c, 2, -7, 4, 1.6); c.fill();
-    // Warning bubble when about to dive for a tasty fish
-    if (warn) {
-      nmPill(c, -11, -30, 22, 16, '#f08a24', '#ffffff');
-      nmText(c, '🐟', 0, -22, 10, '#ffffff', 'center');
-    }
-    // Refusal reaction: "nope!" bubble with a tiny ✕
+    const since = tur.upAt != null ? t - tur.upAt : 99;
+    const settle = since < .5 ? Math.sin(since * 22) * 3 * k * (1 - since / .5) : 0;
+    c.strokeStyle = 'rgba(235,250,255,.5)'; c.lineWidth = 1.6;
+    c.beginPath(); c.ellipse(x, y + 8 * k, 27 * k, 8 * k, 0, 0, Math.PI * 2); c.stroke();
+    if (since < .6) drawSplashFx(c, x, y + 6 * k, k, since, .8);
+    if (warn) { c.strokeStyle = 'rgba(255,236,170,.75)'; c.lineWidth = 1.8; const rr2 = 28 + ((t * 30) % 10); c.beginPath(); c.ellipse(x, y + 8 * k, rr2 * k, rr2 * .32 * k, 0, 0, Math.PI * 2); c.stroke(); }
+    c.save(); c.translate(x + shake, y + bob + dip + settle); c.scale(k * 1.08, k * 1.08);
+    drawTurtleArt(c, tur, t, { face: warn ? 'warn' : ref ? 'refuse' : 'calm', kick: warn ? 7 : 3 });
+    c.fillStyle = 'rgba(120,200,220,.28)'; c.beginPath(); c.ellipse(0, 8.5, 24, 3.4, 0, 0, Math.PI * 2); c.fill();
+    c.restore();
+    c.save(); c.translate(x + shake, y + bob + dip + settle); c.scale(k * 1.08, k * 1.08);
+    if (warn) { nmPill(c, -11, -36, 22, 16, '#f08a24', '#ffffff'); nmText(c, '🐟', 0, -28, 10, '#ffffff', 'center'); }
     if (ref) {
       const pop = clamp(tur.react * 6, 0, 1);
-      c.save(); c.translate(22, -28); c.scale(pop, pop);
+      c.save(); c.translate(22, -34); c.scale(pop, pop);
       c.fillStyle = '#ffffff'; c.strokeStyle = '#8a4a5a'; c.lineWidth = 1.6;
       circ(c, 0, 0, 9); c.fill(); c.stroke();
       c.beginPath(); c.moveTo(-4, 7); c.lineTo(-7, 12); c.lineTo(-1, 8); c.closePath(); c.fillStyle = '#ffffff'; c.fill();
       c.strokeStyle = '#d8445a'; c.lineWidth = 2.4; c.lineCap = 'round';
       c.beginPath(); c.moveTo(-3.6, -3.6); c.lineTo(3.6, 3.6); c.moveTo(3.6, -3.6); c.lineTo(-3.6, 3.6); c.stroke();
       c.restore();
-      // little "yuck" stink wisps
       c.strokeStyle = 'rgba(150,190,90,.75)'; c.lineWidth = 1.4;
-      for (let i = 0; i < 2; i++) { const yy = headY - 8 - ((t * 14 + i * 6) % 10); c.beginPath(); c.moveTo(24 + i * 5, yy + 4); c.quadraticCurveTo(26 + i * 5, yy + 1, 24 + i * 5, yy - 2); c.stroke(); }
+      for (let i = 0; i < 2; i++) { const yy = -8 - ((t * 14 + i * 6) % 10); c.beginPath(); c.moveTo(26 + i * 5, yy + 4); c.quadraticCurveTo(28 + i * 5, yy + 1, 26 + i * 5, yy - 2); c.stroke(); }
     }
     c.restore();
+  }
+  // submerged turtle: drawn inside the water layers, tinted & smaller with depth
+  function drawDivingTurtle(c, G, tur, t) {
+    const k = G.k * (G.port ? .8 : .95), x0 = G.xs[tur.i], y0 = G.riverY;
+    const P = divePose(tur, G, k);
+    const swim = Math.sin(P.u * Math.PI * 3 + tur.bob) * 5 * k * P.d;
+    const x = x0 + swim, y = y0 + 2 * k + P.d * P.deep;
+    const sc = (1 - .3 * P.d) * 1.08;
+    for (let j = 0; j < 6; j++) {
+      const bq = ((t * .9 + j / 6 + tur.bob) % 1);
+      const by = y - 6 * k - bq * (y - y0 - 2 * k); if (by < y0) continue;
+      const bx = x - 14 * k + Math.sin(t * 3 + j * 1.7) * 4 * k + (j % 2) * 5 * k;
+      c.strokeStyle = 'rgba(240,252,255,' + (.8 * (1 - bq * .4)) + ')'; c.lineWidth = 1.1 * k;
+      c.fillStyle = 'rgba(220,245,255,.25)';
+      circ(c, bx, by, (1.5 + (j % 3) * .9) * k * (1 - P.d * .3)); c.fill(); c.stroke();
+    }
+    c.save(); c.translate(x, y); c.rotate(P.pitch); c.scale(k * sc, k * sc);
+    c.globalAlpha = 1 - .38 * P.d;
+    drawTurtleArt(c, tur, t, { face: 'dive', kick: 13 });
+    c.restore();
+  }
+  // surface marker above a submerged turtle: ripple rings where it went under (hazard telegraph)
+  function drawSubmergedMark(c, G, tur, t) {
+    const k = G.k, x = G.xs[tur.i], y = G.riverY + 5 * k;
+    const P = divePose(tur, G, k);
+    drawSplashFx(c, x, y, k, P.e, 1);
+    if (P.u > .6) drawSplashFx(c, x, y, k, (P.u - .86) * (tur.diveDur || 1.2), .9);
+    c.strokeStyle = 'rgba(235,250,255,.8)'; c.lineWidth = 2;
+    const r = 13 * k + ((t * 28) % (14 * k));
+    c.beginPath(); c.ellipse(x, y, r, r * .38, 0, 0, Math.PI * 2); c.stroke();
+    c.strokeStyle = 'rgba(235,250,255,.42)';
+    c.beginPath(); c.ellipse(x, y, r * 1.5, r * .56, 0, 0, Math.PI * 2); c.stroke();
+    c.fillStyle = 'rgba(240,252,255,.7)';
+    for (let j = 0; j < 3; j++) { const bq = (t * 1.3 + j * .33 + tur.bob) % 1; circ(c, x - 8 * k + j * 8 * k, y - 2 * k - bq * 5 * k, (1.6 + j * .4) * k * (1 - bq * .5)); c.fill(); }
   }
 
   function drawCampIsland(c, x, y, k, delivered, t) {
@@ -18237,7 +18339,7 @@ wgAdd('beach_shell', (() => {
         } else if (f.ph === 'warn' && f.t >= f.warn) {
           if (f.tasty) {
             f.ph = 'eaten'; f.t = 0;
-            tu.state = 'down'; tu.timer = v.diveDur;
+            tu.state = 'down'; tu.timer = v.diveDur; tu.diveDur = v.diveDur;
             nmBurst(G.xs[tu.i], G.riverY + 4 * G.k, ['#d8f4ff', '#78d2f4', '#ffffff'], 7);
             Sfx.tone(300, .1, 'sine', .035, 180);
             // If cat is standing on this turtle when it dives -> splash!
@@ -18254,7 +18356,7 @@ wgAdd('beach_shell', (() => {
       for (const tu of s.turtles) {
         if (tu.state === 'down') {
           tu.timer -= dt;
-          if (tu.timer <= 0) { tu.state = 'up'; tu.timer = 0; tu.busy = 0; }
+          if (tu.timer <= 0) { tu.state = 'up'; tu.timer = 0; tu.busy = 0; tu.upAt = s.t; }
         } else if (tu.state === 'refuse') {
           tu.timer -= dt; tu.react += dt;
           if (tu.timer <= 0) { tu.state = 'up'; tu.timer = 0; tu.busy = 0; }
@@ -18286,7 +18388,9 @@ wgAdd('beach_shell', (() => {
       drawDapple(c, G, t);
       drawPlants(c, G, t, true);
       drawRising(c, G, t);
+      for (const tu of s.turtles) if (tu.state === 'down') drawDivingTurtle(c, G, tu, t);
       drawSurface(c, G, t);
+      for (const tu of s.turtles) if (tu.state === 'down') drawSubmergedMark(c, G, tu, t);
       c.restore();
 
       // Left supply island
@@ -18301,7 +18405,7 @@ wgAdd('beach_shell', (() => {
       drawCampIsland(c, G.rightX, ry, k, s.delivered, t);
 
       // 7 marine turtles
-      for (let i = 0; i < 7; i++) drawTurtle(c, G.xs[i + 1], ry, k * (G.port ? .8 : .95), s.turtles[i], t);
+      for (let i = 0; i < 7; i++) if (s.turtles[i].state !== 'down') drawTurtle(c, G.xs[i + 1], ry, k * (G.port ? .8 : .95), s.turtles[i], t);
 
       // Cat hopping or standing
       if (s.splashT <= 0 || Math.floor(t * 14) % 2) {
