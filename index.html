@@ -19883,26 +19883,33 @@ wgAdd('egypt_mummy', (() => {
         if (p < .45) tail(c, cx + sd * hw * .97, y + tl * hw * sd + th * .05, sd, th * .62, hw * .62 * (1 - p / .45) + 2, s.t, k);
         else { const q2 = (p - .45) / .55, a = -sd, b = -sd + sd * 2 * q2; strip(c, cx, y - th * .18, hw, tl, th * .8, LIN2, k, Math.min(a, b), Math.max(a, b)); } }
       if (sp) { c.strokeStyle = 'rgba(90,60,30,.45)'; c.lineWidth = 3 * k; c.lineCap = 'round'; const hw0 = 48 * G.cs; for (const sd of [-1, 1]) for (let q = 0; q < 3; q++) { const yy = cy - (22 + q * 26) * G.cs; c.beginPath(); if (sd > 0) c.arc(cx + hw0, yy, 10 * G.cs, -.9, .9); else c.arc(cx - hw0, yy, 10 * G.cs, Math.PI - .9, Math.PI + .9); c.stroke(); } }
-      if (!back && (wrapped || s.band >= v.bands - 1)) { const fy = cy - 80 * G.cs; for (const sd of [-1, 1]) { c.fillStyle = '#fff'; circ(c, cx + sd * 11 * G.cs, fy, 6 * G.cs); c.fill(); c.fillStyle = '#2a2026'; circ(c, cx + sd * 11 * G.cs + 1, fy + 1, 3.6 * G.cs); c.fill(); c.fillStyle = '#fff'; circ(c, cx + sd * 11 * G.cs - 1, fy - 1.5, 1.4 * G.cs); c.fill(); } }
+      const _L = catLook(s.cat), _k2 = G.cs * _L.big * tight;
+      const _shakeX = s.oops > 0 ? Math.sin(t * 40) * 2 : 0;
+      const _hdy = -Math.sin(t * 2) * .03 * 62;
+      const _hx = cx + _shakeX * tight + Math.sin(ang) * 9 * _k2;
+      const _fy = cy + (-73 + (_L.flat ? 1 : 0) + _hdy) * _k2;
+      const _ex = _L.headR * .4 * _k2;
+      const _er = (_L.flat ? 6.8 : 6) * 1.18 * (_L.bigEye || 1) * _k2;
+      if (!back && (wrapped || s.band >= v.bands - 1)) { for (const sd of [-1, 1]) { const x = _hx + sd * _ex; c.fillStyle = '#fff'; circ(c, x, _fy, _er * .88); c.fill(); c.fillStyle = '#2a2026'; circ(c, x + .8 * _k2, _fy + .8 * _k2, _er * .52); c.fill(); c.fillStyle = '#fff'; circ(c, x - .8 * _k2, _fy - 1.2 * _k2, _er * .22); c.fill(); } }
       c.restore();
-      /* cursed eyes: amber warning (telegraph) -> crimson Curse Freeze; big cartoon eyes, painted shading only */
+      /* cursed eyes: amber warning (telegraph) -> crimson Curse Freeze; aligned to exact drawCat() eye coordinates */
       if (!back && !wrapped && (s.curse > 0 || s.laugh > 0 || s.clearT > 0)) {
-        const L = catLook(s.cat), k2 = G.cs * L.big, fy = cy - 80 * G.cs, ex = 11 * G.cs, er = 7.2 * G.cs * Math.max(1, L.headR / 24 * .9);
+        const k2 = _k2, fy = _fy, ex = _ex, er = _er;
         const frz = s.curse === 2, warn = s.curse === 1, laugh = !frz && !warn && s.laugh > 0;
         const blink = warn ? .82 + .18 * Math.sin(t * 22) : 1;
-        for (const sd of [-1, 1]) { const x = cx + sd * ex;
+        for (const sd of [-1, 1]) { const x = _hx + sd * ex;
           c.fillStyle = frz ? '#d8202a' : laugh ? '#fff' : warn ? '#f2b632' : '#fff'; c.strokeStyle = INK; c.lineWidth = 1.8 * k2;
-          ell(c, x, fy, er * 1.05, er * blink); c.fill(); c.stroke();
+          ell(c, x, fy, er * 1.02, er * blink); c.fill(); c.stroke();
           if (frz) { c.fillStyle = '#7a0c14'; ell(c, x, fy, er * .55, er * .8); c.fill(); c.fillStyle = '#2a0508'; ell(c, x, fy, er * .2, er * .72); c.fill(); c.fillStyle = '#ffd0c8'; circ(c, x - er * .3, fy - er * .35, er * .2); c.fill();
             c.fillStyle = 'rgba(122,12,20,.35)'; ell(c, x, fy + er * .45, er * .8, er * .3); c.fill(); }
           else if (warn) { c.fillStyle = '#5a3a08'; ell(c, x, fy, er * .3, er * .7 * blink); c.fill(); c.fillStyle = '#fff6d0'; circ(c, x - er * .3, fy - er * .3, er * .2); c.fill(); }
           else { c.fillStyle = '#2a2026'; circ(c, x + 1, fy + 1, er * .5); c.fill(); }
           /* furrowed brows */
-          if (frz || warn) { c.strokeStyle = frz ? '#3a0a0c' : '#4a2e10'; c.lineWidth = 3 * k2; c.lineCap = 'round'; c.beginPath(); c.moveTo(x - sd * er * 1.25, fy - er * (frz ? 1.9 : 1.6)); c.lineTo(x + sd * er * 1.05, fy - er * (frz ? 1.05 : 1.25)); c.stroke(); }
+          if (frz || warn) { c.strokeStyle = frz ? '#3a0a0c' : '#4a2e10'; c.lineWidth = 2.8 * k2; c.lineCap = 'round'; c.beginPath(); c.moveTo(x - sd * er * 1.2, fy - er * (frz ? 1.65 : 1.45)); c.lineTo(x + sd * er * 1.0, fy - er * (frz ? .95 : 1.1)); c.stroke(); }
         }
         /* menacing grin while cursed / laughing */
-        if (frz || laugh) { const my = fy + er * 2.1; c.fillStyle = '#5a1018'; c.strokeStyle = INK; c.lineWidth = 1.6 * k2; c.beginPath(); c.moveTo(cx - er * 1.5, my - er * .3); c.quadraticCurveTo(cx, my + er * 1.5, cx + er * 1.5, my - er * .3); c.quadraticCurveTo(cx, my + er * .2, cx - er * 1.5, my - er * .3); c.closePath(); c.fill(); c.stroke();
-          c.fillStyle = '#fff'; for (const sd of [-1, 1]) { c.beginPath(); c.moveTo(cx + sd * er * 1.2, my - er * .18); c.lineTo(cx + sd * er * .95, my + er * .55); c.lineTo(cx + sd * er * .7, my - er * .05); c.closePath(); c.fill(); } }
+        if (frz || laugh) { const my = cy + (-61 + (_L.flat ? -3 : 0) + _hdy) * k2; c.fillStyle = '#5a1018'; c.strokeStyle = INK; c.lineWidth = 1.6 * k2; c.beginPath(); c.moveTo(_hx - er * 1.4, my - er * .25); c.quadraticCurveTo(_hx, my + er * 1.35, _hx + er * 1.4, my - er * .25); c.quadraticCurveTo(_hx, my + er * .2, _hx - er * 1.4, my - er * .25); c.closePath(); c.fill(); c.stroke();
+          c.fillStyle = '#fff'; for (const sd of [-1, 1]) { c.beginPath(); c.moveTo(_hx + sd * er * 1.15, my - er * .15); c.lineTo(_hx + sd * er * .9, my + er * .5); c.lineTo(_hx + sd * er * .68, my - er * .04); c.closePath(); c.fill(); } }
       }
       c.restore();
       // scarabs
