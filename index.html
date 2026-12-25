@@ -27204,11 +27204,38 @@ wgAdd('space_laser', (() => {
     c.fillStyle = '#14213d'; circ(c, x + px * r * .26, y + py * r * .26, r * .34); c.fill();
     c.fillStyle = '#ffffff'; circ(c, x - r * .26, y - r * .36, r * .26); c.fill(); circ(c, x + r * .28, y + r * .3, r * .12); c.fill();
   }
-  function wing(c, x, y, s2, flap, flip) {
-    c.save(); c.translate(x, y); c.scale(flip ? -s2 : s2, s2); c.rotate(-.25 + flap * .55);
-    c.fillStyle = '#fbf6ee'; c.strokeStyle = INK; c.lineWidth = 2.2 / s2 * s2;
-    c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(-14, -20, -30, -16); c.quadraticCurveTo(-24, -10, -26, -6); c.quadraticCurveTo(-18, -4, -18, 0); c.quadraticCurveTo(-10, 1, -8, 5); c.quadraticCurveTo(-3, 4, 0, 0); c.closePath(); c.fill(); c.stroke();
-    c.strokeStyle = '#cdbfae'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-6, -3); c.quadraticCurveTo(-14, -10, -24, -13); c.moveTo(-5, 0); c.quadraticCurveTo(-12, -4, -20, -5); c.stroke(); c.restore();
+  /* twin jet-pack rocket: chunky slate/silver cylinder, coral nose cap, painted highlight (drawn upright, nozzle at bottom) */
+  function rocket(c, x, y, u, far) {
+    c.save(); c.translate(x, y); c.scale(u, u); c.lineJoin = 'round';
+    const body = far ? '#8e97ad' : '#aeb7cb', shade = far ? '#6d768c' : '#8891a8';
+    // nozzle
+    c.fillStyle = '#4a4f60'; c.strokeStyle = INK; c.lineWidth = 2.2; c.beginPath(); c.moveTo(-4.5, 15); c.lineTo(4.5, 15); c.lineTo(6.5, 21); c.lineTo(-6.5, 21); c.closePath(); c.fill(); c.stroke();
+    // cylinder
+    c.fillStyle = body; rr(c, -8, -14, 16, 30, 6); c.fill(); c.stroke();
+    c.save(); rr(c, -8, -14, 16, 30, 6); c.clip();
+    c.fillStyle = shade; c.fillRect(3, -15, 6, 32);
+    c.fillStyle = '#d9564f'; c.fillRect(-9, 8, 18, 4.5);
+    c.fillStyle = 'rgba(255,255,255,.55)'; rr(c, -5.5, -11, 3, 16, 1.5); c.fill();
+    c.restore();
+    c.strokeStyle = INK; c.lineWidth = 2.2; rr(c, -8, -14, 16, 30, 6); c.stroke();
+    // coral nose cap
+    c.fillStyle = far ? '#c94a45' : '#e0605a'; c.beginPath(); c.moveTo(-8, -12); c.quadraticCurveTo(-7, -25, 0, -27); c.quadraticCurveTo(7, -25, 8, -12); c.quadraticCurveTo(0, -9, -8, -12); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.45)'; ell(c, -2.5, -20, 1.8, 3.2); c.fill();
+    c.restore();
+  }
+  /* flat-shaded thrust flame from a nozzle at (x, y): layered orange outer + yellow/cream inner teardrop trailing down-back, plus smoke puffs */
+  function thrust(c, x, y, u, t, ph, dir) {
+    const fl = 1 + Math.sin(t * 18 + ph) * .18 + Math.sin(t * 31 + ph * 2) * .07;
+    c.save(); c.translate(x, y); c.scale(u, u); c.lineJoin = 'round';
+    // smoke puffs drifting back and down
+    for (let i = 0; i < 2; i++) { const q = ((t * 1.6 + ph * .3 + i * .5) % 1); c.globalAlpha = (1 - q) * .75; c.fillStyle = '#d8d3dc'; c.strokeStyle = '#8f8a9c'; c.lineWidth = 1.2; circ(c, -6 - q * 16 - i * 3, 26 + q * 14, 3 + q * 4); c.fill(); c.stroke(); }
+    c.globalAlpha = 1;
+    const L = 26 * fl;
+    c.fillStyle = '#f08a3c'; c.strokeStyle = '#b8502a'; c.lineWidth = 1.6;
+    c.beginPath(); c.moveTo(-6, 0); c.quadraticCurveTo(-9 - 4 * fl, L * .55, -12 * fl - 2, L); c.quadraticCurveTo(-2, L * .8, 6, 0); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#ffd45a'; c.beginPath(); c.moveTo(-4, 0); c.quadraticCurveTo(-6 - 2 * fl, L * .45, -8 * fl - 1, L * .7); c.quadraticCurveTo(-1, L * .55, 4, 0); c.closePath(); c.fill();
+    c.fillStyle = '#fff6d8'; c.beginPath(); c.moveTo(-2.4, 0); c.quadraticCurveTo(-4, L * .25, -4.5 * fl, L * .42); c.quadraticCurveTo(-1, L * .3, 2.4, 0); c.closePath(); c.fill();
+    c.restore();
   }
   function coffeeCup(c, x, y, s2) {
     c.save(); c.translate(x, y); c.scale(s2, s2); c.strokeStyle = INK; c.lineWidth = 2;
@@ -27220,15 +27247,19 @@ wgAdd('space_laser', (() => {
   function kitten(c, k, t) {
     const fur = k.col ? '#cfc3e6' : '#f1dcc4', fur2 = k.col ? '#e6def2' : '#fbeedd', r = k.r;
     c.save(); c.translate(k.x, k.y); if (k.flee) { c.rotate(k.flee * 9 * k.dir); c.globalAlpha = Math.max(0, 1 - k.flee / .7); } c.scale(k.dir, 1); c.lineJoin = 'round';
-    const flap = Math.sin(t * 14 + k.ph);
-    wing(c, -r * .35, -r * .25, r / 22, flap, true);
     // tail
     c.strokeStyle = INK; c.lineWidth = r * .34; c.lineCap = 'round'; c.beginPath(); c.moveTo(-r * .6, r * .45); c.quadraticCurveTo(-r * 1.25, r * .4, -r * 1.1, -r * .1); c.stroke();
     c.strokeStyle = fur; c.lineWidth = r * .2; c.stroke();
+    // jet pack on the back: flames first (behind), then far rocket, body, near rocket, straps
+    const u = r / 22, bob = Math.sin(t * 3 + k.ph) * r * .03;
+    c.save(); c.translate(-r * .78, -r * .02 + bob); c.rotate(.42); thrust(c, -u * 9.5, u * 21, u, t, k.ph + 1.7, k.dir); rocket(c, -u * 9.5, 0, u, true); c.restore();
     // body
     c.fillStyle = fur; c.strokeStyle = INK; c.lineWidth = 2.4; ell(c, 0, r * .38, r * .62, r * .55); c.fill(); c.stroke();
     c.fillStyle = fur2; ell(c, r * .05, r * .48, r * .36, r * .36); c.fill();
-    wing(c, -r * .2, -r * .1, r / 20, flap, false);
+    c.save(); c.translate(-r * .62, r * .06 + bob); c.rotate(.42); thrust(c, 0, u * 21, u, t, k.ph, k.dir); rocket(c, 0, 0, u, false); c.restore();
+    // shoulder strap across the body
+    c.strokeStyle = INK; c.lineWidth = r * .13; c.lineCap = 'round'; c.beginPath(); c.moveTo(-r * .5, r * .02); c.quadraticCurveTo(-r * .2, r * .2, -r * .02, r * .62); c.stroke();
+    c.strokeStyle = '#c8453e'; c.lineWidth = r * .07; c.stroke();
     // head
     const hy = -r * .32;
     for (const sd of [-1, 1]) { c.fillStyle = fur; c.strokeStyle = INK; c.lineWidth = 2.4; c.beginPath(); c.moveTo(sd * r * .62, hy - r * .3); c.lineTo(sd * r * .5, hy - r * .92); c.lineTo(sd * r * .12, hy - r * .62); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#e8a9a6'; c.beginPath(); c.moveTo(sd * r * .52, hy - r * .4); c.lineTo(sd * r * .46, hy - r * .78); c.lineTo(sd * r * .24, hy - r * .6); c.closePath(); c.fill(); }
@@ -27388,7 +27419,7 @@ wgAdd('space_laser', (() => {
     cafe: 'space', short: 'Laser Cat', icon: '🔴', title: 'Dome Defense Laser Cat', wname: 'Dome Defense Laser Cat',
     sub: 'Zap meteorites before they bonk the dome', dur: 50, action: '', go: 'Man the turret!', vars: VARS, strikes: true,
     ticket: 'Dome Defense Laser Cat!', done: 'The dome is safe!',
-    help: 'Tap anywhere in the dome: the astro-cat swivels its glass turret toward your tap and fires a red laser. Zap meteorites before they reach the dome. Friendly winged coffee-delivery kittens fly across — never zap them!',
+    help: 'Tap anywhere in the dome: the astro-cat swivels its glass turret toward your tap and fires a red laser. Zap meteorites before they reach the dome. Friendly jet-pack coffee-delivery kittens fly across — never zap them!',
     help2: 'A meteor bonking the dome or a zapped delivery kitten costs a strike — 3 strikes and you are out. Later rounds add splitting boulders, armored 2x comets, curving swarms and a turret heat bar.',
     init() {
       NM.strikes = 0; NM.strikeAt = -9; const v = NM.v || VARS[0]; if (v.dur) NM.clock = v.dur;
