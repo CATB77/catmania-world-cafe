@@ -18403,12 +18403,15 @@ wgAdd('beach_surf', (() => {
     if (v.gull && Math.random() < .22 && !s.gull) s.gull = { t: 0, x: G.W + 40, y: 30, tgt: s.objs[s.objs.length - 1] };
     s.rows.push({ x, safe });
   }
-  /* optional catchable bonus wave: spawns in the safe lane of a recent row, with a clear gap around it, never on top of a hazard */
+  /* optional catchable bonus wave: spawns in the safe lane of a recent row, with a clear gap around it, never on top of a hazard.
+     The gap scales with scroll speed so the wave always gets ~0.6 s of clear water ahead of and behind it (time to steer onto it). */
+  function rideGap(G) { return Math.max(130, spd(G) * .6); }
   function spawnRide(G) {
     const row = s.rows.find(r => r.x > G.W - 40 && r.x < G.W + 60); if (!row) return false;
-    const gap = 130; if (s.objs.some(o => !KINDS[o.kind] && o.kind !== 'ride' && Math.abs(o.x - row.x) < gap && (o.kind === 'crab' || o.lane === row.safe || o.lane2 === row.safe))) return false;
+    const gap = rideGap(G); if (s.objs.some(o => !KINDS[o.kind] && o.kind !== 'ride' && Math.abs(o.x - row.x) < gap && (o.kind === 'crab' || o.lane === row.safe || o.lane2 === row.safe))) return false;
     if (s.objs.some(o => o.kind === 'ride' && !o.dead)) return false;
     s.objs = s.objs.filter(o => !(KINDS[o.kind] && o.lane === row.safe && Math.abs(o.x - row.x) < 70));
+    s.rideGuard = { x: row.x, lane: row.safe };
     s.objs.push({ kind: 'ride', lane: row.safe, x: row.x, ph: Math.random() * 6 }); s.rides++; return true;
   }
   /* painted rolling sea: one filled layer per lane line (back to front), each with a rolling crest, a foam scallop edge and a lighter face */
@@ -18487,6 +18490,26 @@ wgAdd('beach_surf', (() => {
     // carving spray plume off the tail
     for (let k = 0; k < 12; k++) { const ph = (t * 2.2 + k / 12) % 1, px = x - (34 + ph * 60) * sc, py = cy + 4 * sc - Math.sin(ph * Math.PI) * 46 * sc + ph * 10 * sc;
       c.globalAlpha = .9 * (1 - ph); wgDrop(c, px, py, (3.6 - ph * 2) * sc + 1, '#f2fbff', '#9fcfe6'); } c.globalAlpha = 1; }
+  /* keep the safe lane clear around a live bonus wave: later rows (and drifting crabs) never park a hazard on top of it */
+  function guardRides(G) {
+    const rides = s.objs.filter(o => o.kind === 'ride' && !o.dead); if (!rides.length) return;
+    const gap = rideGap(G);
+    for (const rw of rides) for (const o of s.objs) {
+      if (o === rw || o.dead || KINDS[o.kind] || o.kind === 'ride') continue;
+      if (Math.abs(o.x - rw.x) >= gap) continue;
+      if (o.kind === 'crab') { if (Math.abs(o.lf - rw.lane) < 1.05 || o.tl === rw.lane) { const dir = rw.lane === 0 ? 1 : rw.lane === 2 ? -1 : (o.lf >= rw.lane ? 1 : -1); o.tl = clamp(rw.lane + dir, 0, 2); if (Math.abs(o.lf - rw.lane) < .5) o.lf = rw.lane + dir * .5; } continue; }
+      if (o.kind === 'wave') { if (o.lane === rw.lane || o.lane2 === rw.lane) o.dead = true; continue; }
+      if (o.lane === rw.lane) o.dead = true;
+    }
+  }
+  /* generous, fair catch zone aligned with the drawn curl: the whole glassy face (|dx| up to ~62·sc) plus a little slack,
+     and vertically anything from the lane centre up through the crest counts as touching the wave */
+  function rideNearX(G, o) { return Math.abs(o.x - G.catX) < 66 * G.sc + 10; }
+  function rideTapHit(G, o, x, y) {
+    if (Math.abs(o.x - x) > 76 * G.sc + 8) return false;
+    const ly = laneY(G, o.lane, o.x), top = ly - 104 * G.sc, bot = ly + G.lg * .5;
+    return y >= top && y <= bot;
+  }
   function objY(G, o) { const lf = o.kind === 'crab' ? o.lf : o.lane; return laneY(G, lf, o.x); }
   function catchRide(G, o, cy) {
     o.dead = true; o.caught = true; s.ride = RIDE_T; s.ridesCaught++; s.waveStreak++; s.bestWaveStreak = Math.max(s.bestWaveStreak, s.waveStreak);
@@ -18540,15 +18563,17 @@ wgAdd('beach_surf', (() => {
       const cy = laneY(G, s.lf, G.catX);
       for (const o of s.objs) { o.x -= sp * dt * (o.kind === 'wave' ? 1.1 : 1);
         if (o.kind === 'crab') { if (o.tl == null || Math.random() < dt * .7) o.tl = clamp(o.lane + (Math.random() < .5 ? -1 : 1), 0, 2); o.lf += (o.tl - o.lf) * Math.min(1, dt * 1.6); o.lane = Math.round(o.lf); }
-        if (o.kind === 'ride') { if (o.dead) continue; const onIt = Math.abs(laneY(G, o.lane, o.x) - cy) < G.lg * .45;
-          if (Math.abs(o.x - G.catX) < 40 * G.sc + 6 && onIt && s.wipe <= 0) catchRide(G, o, cy);
-          else if (o.x < G.catX - 50 * G.sc) { o.dead = true; s.waveStreak = 0; }
+        if (o.kind === 'ride') { if (o.dead) continue; const onIt = Math.abs(laneY(G, o.lane, o.x) - cy) < G.lg * .5 || s.lane === o.lane;
+          /* a wipeout spin never blocks a bonus wave: lining up with it still catches it */
+          if (rideNearX(G, o) && onIt) catchRide(G, o, cy);
+          else if (o.x < G.catX - (66 * G.sc + 10)) { o.dead = true; s.waveStreak = 0; }
           continue; }
         if (o.dead) continue; const near = Math.abs(o.x - G.catX) < (o.kind === 'wave' ? 30 : 24) * G.sc + 6;
         if (near && hitObj(G, o, cy)) {
           if (KINDS[o.kind]) { if (s.wipe <= 0) { o.dead = true; s.shells++; s.combo++; s.best = Math.max(s.best, s.combo); Sfx.tone(700 + Math.min(10, s.combo) * 60, .06, 'triangle', .05); nmPop(G.catX + 20, cy - 40 * G.sc, s.combo > 2 ? 'Combo ' + s.combo + '!' : '+1 shell', '#fff7a8'); nmBurst(G.catX + 10, cy - 10, ['#ffb3c6', '#ffffff', '#ffd95a'], 5, true); if (s.shells === v.goal) nmPop(G.catX + 20, cy - 70 * G.sc, '🐚 Goal! Keep surfing to the finish!', '#fff7a8'); } }
           else if (s.inv <= 0) { o.dead = true; s.hits++; s.combo = 0; s.inv = 1.3; s.wipe = .9; Sfx.bad(); nmPop(G.catX + 10, cy - 46 * G.sc, 'Wipeout!', '#ffb0a0'); for (let i = 0; i < 12; i++) s.spray.push({ x: G.catX, y: cy, vx: nmRand(-140, 140), vy: nmRand(-260, -80), t: 0 }); NM.msg = 'Splash! Steer around the ' + (o.kind === 'wave' ? 'big wave' : o.kind) + '.'; }
         } }
+      guardRides(G);
       s.objs = s.objs.filter(o => o.x > -90 && !(o.dead && (KINDS[o.kind] || o.kind === 'ride')));
       if (s.gull) { const gl = s.gull; gl.t += dt; const tg = gl.tgt; if (!tg || tg.dead || !s.objs.includes(tg)) { gl.x -= 260 * dt; gl.y -= 60 * dt; if (gl.x < -60) s.gull = null; } else { const tx = tg.x, ty = objY(G, tg) - 10; gl.x += (tx - gl.x) * Math.min(1, dt * 2.2); gl.y += (ty - gl.y) * Math.min(1, dt * 2.2); if (nmDist(gl.x, gl.y, tx, ty) < 14) { tg.dead = true; s.stolen++; nmPop(tx, ty - 30, 'Gull grabbed it!', '#ffb0a0'); gl.tgt = null; } } }
       if (!PERF.on() || Math.random() < .4) s.spray.push({ x: G.catX - 30 * G.sc, y: cy + 6, vx: -nmRand(60, 140), vy: -nmRand(20, 90), t: .3 });
@@ -18560,10 +18585,11 @@ wgAdd('beach_surf', (() => {
     up(x, y) {
       const G = geo(NM.w, NM.h); if (!s.start) return; const dy = y - s.start[1], dx = x - s.start[0]; s.start = null;
       let nl = s.lane; if (Math.abs(dy) > 22 && Math.abs(dy) > Math.abs(dx) * .6) nl = s.lane + (dy > 0 ? 1 : -1); else if (y > G.laneTop - 20) nl = clamp(Math.floor((y - G.laneTop) / G.lg), 0, 2); else nl = s.lane - 1;
-      const rw = s.objs.find(o => o.kind === 'ride' && !o.dead && o.x > G.catX - 20 && Math.abs(o.x - x) < 70 * G.sc && Math.abs(laneY(G, o.lane, o.x) - 40 * G.sc - y) < G.lg * .75);
-      if (rw && Math.abs(dx) < 22 && Math.abs(dy) < 22) nl = rw.lane;
+      const tap = Math.abs(dx) < 22 && Math.abs(dy) < 22;
+      const rw = tap ? s.objs.find(o => o.kind === 'ride' && !o.dead && o.x > G.catX - (66 * G.sc + 10) && rideTapHit(G, o, x, y)) : null;
+      if (rw) nl = rw.lane;
       nl = clamp(nl, 0, 2); if (nl !== s.lane) { s.lane = nl; Sfx.tone(480, .05, 'sine', .04, 640); }
-      if (rw && nl === rw.lane && Math.abs(rw.x - G.catX) < 60 * G.sc && s.wipe <= 0) catchRide(G, rw, laneY(G, s.lf, G.catX));
+      if (rw && nl === rw.lane && rideNearX(G, rw)) catchRide(G, rw, laneY(G, s.lf, G.catX));
     },
     acc() { const v = NM.v, sh = s.shells + s.waveShells; return clamp(Math.min(1, sh / v.goal) * .86 + (sh >= v.goal ? .05 : 0) + Math.min(.09, s.ridesCaught * .025) + (s.courseLen && s.dist >= s.courseLen ? .03 : 0) - s.hits * .07, 0, 1); },
     hud() { return { right: '🐚 ' + Math.min(s.shells, NM.v.goal) + '/' + NM.v.goal + (s.ridesCaught ? '  🌊' + s.ridesCaught : '') }; },
