@@ -2,228 +2,617 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Jukebox Hits — 5 Musical Tap SFX Samples</title>
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#140f1a">
+<title>Jukebox Hits — Groove Percussion Tap SFX Sampler</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
   body {
-    margin: 0; padding: 16px 14px 40px;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background: #1b1522; color: #f6efe6;
+    background: #140f1a; color: #f6efe6;
+    -webkit-text-size-adjust: 100%;
+    padding-bottom: env(safe-area-inset-bottom);
   }
-  .wrap { max-width: 640px; margin: 0 auto; }
-  h1 { margin: 0 0 6px; font-size: 22px; color: #ffd966; }
-  .sub { margin: 0 0 14px; font-size: 14px; color: #cbbcd4; line-height: 1.4; }
-  .status {
+  .bar {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(24, 17, 32, 0.97);
+    border-bottom: 1px solid #4a3658;
+    padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.35);
+  }
+  .bar-in { max-width: 760px; margin: 0 auto; }
+  .bar-top { display: flex; align-items: center; gap: 10px; }
+  #playBtn {
+    flex: 1 1 auto; min-height: 52px; font-size: 17px; font-weight: 800;
+    background: #e89b2d; border-color: #ffbe55; color: #1b1208; border-radius: 14px;
+  }
+  #playBtn.playing { background: #3d8f7c; border-color: #6fd3bc; color: #f2fffb; }
+  .beat-wrap { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 58px; flex: 0 0 auto; }
+  #beatDot {
+    width: 30px; height: 30px; border-radius: 50%;
+    background: #5a3f2a; border: 2px solid #8a6844;
+    transition: transform 60ms linear, background 60ms linear, box-shadow 60ms linear;
+  }
+  #beatDot.on { background: #ffd166; border-color: #fff1c2; box-shadow: 0 0 16px 4px rgba(255, 200, 90, 0.75); transform: scale(1.18); }
+  #beatDot.down { background: #ff8a5c; }
+  .beat-lbl { font-size: 10px; color: #cbbcd4; letter-spacing: 0.3px; }
+  .sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+  .sliders label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #e6d8ee; min-width: 0; }
+  .sliders span.nm { white-space: nowrap; }
+  .sliders output { width: 34px; text-align: right; color: #ffd966; font-variant-numeric: tabular-nums; }
+  input[type=range] { flex: 1 1 auto; min-width: 0; height: 32px; accent-color: #e89b2d; margin: 0; }
+  #songMsg { font-size: 11px; color: #b9a8c4; margin-top: 4px; min-height: 14px; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 12px 12px 36px; }
+  h1 { margin: 2px 0 4px; font-size: 20px; color: #ffd966; }
+  .sub { margin: 0 0 10px; font-size: 13px; color: #cbbcd4; line-height: 1.4; }
+  #status {
     background: #2b2136; border: 1px solid #49385b; border-radius: 10px;
-    padding: 10px 12px; font-size: 13px; color: #ffe599; margin-bottom: 14px;
+    padding: 8px 10px; font-size: 13px; color: #ffe599; margin-bottom: 12px;
+  }
+  .cards { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (orientation: landscape) and (min-width: 700px) {
+    .cards { grid-template-columns: 1fr 1fr; }
+    h1 { font-size: 18px; }
   }
   .card {
     background: #261d30; border: 1px solid #3f3050; border-radius: 14px;
-    padding: 14px; margin-bottom: 12px;
+    padding: 12px; transition: border-color 120ms, box-shadow 120ms;
   }
-  .card h2 { margin: 0 0 4px; font-size: 17px; color: #fff; }
-  .vibe { font-size: 12px; color: #f0b86c; margin: 0 0 6px; }
-  .desc { font-size: 13px; color: #cfc3d8; margin: 0 0 12px; line-height: 1.4; }
-  .btns { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-  @media (min-width: 520px) { .btns { grid-template-columns: repeat(4, 1fr); } }
+  .card.auto { border-color: #6fd3bc; box-shadow: 0 0 0 2px rgba(111, 211, 188, 0.35); }
+  .card h2 { margin: 0 0 3px; font-size: 16px; color: #fff; }
+  .vibe { font-size: 12px; color: #f0b86c; margin: 0 0 4px; }
+  .desc { font-size: 12.5px; color: #cfc3d8; margin: 0 0 10px; line-height: 1.4; }
+  .pads { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   button {
-    appearance: none; border: 1px solid #5a4670; border-radius: 10px;
-    background: #362847; color: #fff; font-size: 14px; font-weight: 600;
-    padding: 12px 8px; cursor: pointer; touch-action: manipulation;
+    appearance: none; -webkit-appearance: none; border: 1px solid #5a4670; border-radius: 12px;
+    background: #362847; color: #fff; font-size: 15px; font-weight: 700;
+    padding: 10px 6px; cursor: pointer; touch-action: manipulation;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    min-height: 56px;
   }
-  button:active { transform: scale(0.96); background: #4d3966; }
-  button.primary { background: #e89b2d; border-color: #ffbe55; color: #1b1208; }
-  button.primary:active { background: #ffbe55; }
-  button.groove { background: #2d5c52; border-color: #489484; color: #eafff9; }
+  button:active, button.hit { transform: scale(0.96); background: #4d3966; }
+  .pad { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+  .pad small { font-size: 10px; font-weight: 500; opacity: 0.8; }
+  .pad.good { background: #3a4d78; border-color: #6d86bd; }
+  .pad.perfect { background: #7a4a1e; border-color: #e0a04a; color: #fff4df; }
+  .pad.hold { background: #4a3260; border-color: #9a78b8; }
+  .pad.flash { box-shadow: inset 0 0 0 3px #ffe08a; }
+  .autoBtn { width: 100%; margin-top: 8px; min-height: 46px; background: #233f3a; border-color: #3f7a6c; color: #dffaf3; font-size: 14px; }
+  .autoBtn.on { background: #1f8a70; border-color: #7ff0d4; color: #fff; }
+  .meter { font-size: 11px; color: #a898b4; margin-top: 6px; min-height: 14px; }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <h1>Jukebox Hits — 5 Musical Tap SFX</h1>
-  <p class="sub">Tap <b>Tap Hit</b> several times in rhythm to hear the streak melody climb, try <b>Perfect</b> and <b>Hold Finish</b>, or hit <b>Demo Groove</b> for a 4-beat run.</p>
-  <div id="status" class="status">Tap any button below to unlock audio and audition a sample.</div>
-  <div id="list"></div>
+<div class="bar">
+  <div class="bar-in">
+    <div class="bar-top">
+      <button id="playBtn" type="button">▶ Play Diner Song</button>
+      <div class="beat-wrap">
+        <div id="beatDot" aria-hidden="true"></div>
+        <div class="beat-lbl" id="beatLbl">beat</div>
+      </div>
+    </div>
+    <div class="sliders">
+      <label><span class="nm">Music</span><input id="musicVol" type="range" min="0" max="100" value="75" aria-label="Music volume"><output id="musicOut">75%</output></label>
+      <label><span class="nm">SFX</span><input id="sfxVol" type="range" min="0" max="100" value="75" aria-label="SFX volume"><output id="sfxOut">75%</output></label>
+    </div>
+    <div id="songMsg">Diner track · 122.7 BPM · tap Play, then tap the pads along with the groove</div>
+  </div>
 </div>
+
+<div class="wrap">
+  <h1>Jukebox Hits — Groove Percussion Taps</h1>
+  <p class="sub">Five unpitched (or in-key) percussion kits designed to sit <i>inside</i> the Diner song instead of clashing with its chords. Play the song, tap <b>Good</b>, <b>Perfect</b> and <b>Hold</b>, or turn on <b>Auto on Beat</b> to hear a kit play itself on the real beat.</p>
+  <div id="status">Tap Play or any pad to unlock audio.</div>
+  <div class="cards" id="cards"></div>
+</div>
+
+<audio id="song" src="music/diner.mp3" loop preload="auto" playsinline></audio>
+
 <script>
-const KITS = [
-  { id: 'rhodes', num: 1, name: 'Warm Rhodes Chords',
-    vibe: 'Vintage electric piano stabs with a bell-like tine attack',
-    desc: 'Each tap walks up a warm C-major-9 groove; Perfect adds a glassy harmonic and Hold resolves into a jazz triad.' },
-  { id: 'brass', num: 2, name: 'Retro Diner Brass & Organ',
-    vibe: '1950s sock-hop Hammond organ + punchy muted horn hits',
-    desc: 'Classic jukebox energy: taps step through a rock-and-roll riff, Perfect pops a bright brass fifth, Hold rings like a chorus hit.' },
-  { id: 'funk', num: 3, name: 'Funky Bass & Vinyl Pop',
-    vibe: 'Crisp vinyl click layered with a bouncy Motown slap-bass pluck',
-    desc: 'Tactile and rhythmic: every tap locks into a record groove, with an octave bass pop on Perfect and a chord slide on Hold.' },
-  { id: 'marimba', num: 4, name: 'Vibra-Marimba Bell Riff',
-    vibe: 'Cheerful wooden marimba and retro vibraphone melody',
-    desc: 'Light, melodic, and super clear over music: consecutive taps play an ascending cafe tune with a vibraphone chime on Perfect.' },
-  { id: 'doowop', num: 5, name: 'Doo-Wop Synth Sparkle',
-    vibe: 'Warm detuned jukebox chimes + crisp tambourine brush snap',
-    desc: 'Arcade-sweet and glossy: taps shimmer upward in fifths, Perfect ripples a fast major-7th arpeggio, Hold finishes with a bright triad.' }
-];
+(function () {
+  'use strict';
 
-const SCALE = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25];
-const ROCK  = [220.00, 277.18, 329.63, 369.99, 392.00, 369.99, 329.63, 277.18];
-const FUNK  = [130.81, 155.56, 174.61, 196.00, 233.08, 261.63, 196.00, 174.61];
+  // Diner beat grid (same as the live Jukebox Hits game)
+  var BPM = 122.6723;
+  var OFF = 0.1575;
+  var BEAT = 60 / BPM;
 
-let ac = null;
-const steps = { rhodes: 0, brass: 0, funk: 0, marimba: 0, doowop: 0 };
+  // Detected key of diner.mp3: F# minor (relative major A). F# minor pentatonic is safe over the whole track.
+  var KEY_NAME = 'F# minor';
+  function midiHz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+  // F#5 A5 B5 C#6 E6 F#6 A6 B6  (pentatonic walk)
+  var PENTA = [78, 81, 83, 85, 88, 90, 93, 95].map(midiHz);
+  // Hold shimmer: F# minor add9 voicing  F#4 A4 C#5 E5 G#5
+  var CHORD = [66, 69, 73, 76, 80].map(midiHz);
 
-function getCtx() {
-  if (!ac) {
-    const Ctor = window.AudioContext || window.webkitAudioContext;
-    ac = new Ctor();
+  var KITS = [
+    { id: 'snap', num: 1, name: 'Finger Snaps & Soft Shaker',
+      vibe: 'Crisp organic finger snap with a soft shaker brush',
+      desc: 'Good: tight finger snap. Perfect: brighter double-snap plus a soft shaker brush. Hold: gentle shaker roll while held, snap on release.' },
+    { id: 'clap', num: 2, name: 'Diner Handclaps & Tambourine',
+      vibe: 'Retro 50s layered handclap with tambourine shimmer',
+      desc: 'Good: warm layered handclap. Perfect: clap plus a crisp tambourine jingle. Hold: tambourine shake while held, clap on release.' },
+    { id: 'rim', num: 3, name: 'Jazz Rimshot & Hi-Hat Tick',
+      vibe: 'Tight wooden snare rim click and crisp hi-hat chick',
+      desc: 'Good: short rim click. Perfect: rimshot plus a closed hi-hat chick. Hold: brushed snare swish while held, hat release at the end.' },
+    { id: 'vinyl', num: 4, name: 'Vinyl Needle Pop & Brush Swish',
+      vibe: 'Ultra-subtle warm vinyl crackle, needle pop and felt brush',
+      desc: 'Good: soft needle-drop click and felt thump. Perfect: crisp double vinyl pop plus an airy brush swish. Hold: warm groove brush while held, pop on release.' },
+    { id: 'hybrid', num: 5, name: 'Key-Matched Hybrid (Snap + In-Key Shimmer)',
+      vibe: 'Unpitched snap, with sparkle tuned to the Diner song (' + KEY_NAME + ')',
+      desc: 'Good: tight finger snap only, so it never clashes. Perfect: snap plus a soft bell / electric-piano sparkle in ' + KEY_NAME + ' pentatonic that walks up on consecutive Perfects. Hold: soft in-key F# minor shimmer on release.' }
+  ];
+
+  // ---------- audio graph ----------
+  var ac = null, sfxBus = null, musicGain = null, noiseBuf = null, songWired = false;
+  var song = document.getElementById('song');
+  var musicVol = 0.75, sfxVol = 0.75;
+
+  function unlock() {
+    if (!ac) {
+      var Ctor = window.AudioContext || window.webkitAudioContext;
+      if (!Ctor) return null;
+      ac = new Ctor();
+      sfxBus = ac.createGain();
+      sfxBus.gain.value = sfxVol;
+      // gentle safety limiter so layered hits never clip
+      var lim = ac.createDynamicsCompressor();
+      lim.threshold.value = -6; lim.knee.value = 6; lim.ratio.value = 8;
+      lim.attack.value = 0.002; lim.release.value = 0.08;
+      sfxBus.connect(lim); lim.connect(ac.destination);
+      musicGain = ac.createGain();
+      musicGain.gain.value = musicVol;
+      musicGain.connect(ac.destination);
+      var len = Math.floor(ac.sampleRate * 2);
+      noiseBuf = ac.createBuffer(1, len, ac.sampleRate);
+      var d = noiseBuf.getChannelData(0);
+      for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (ac.state !== 'running') { try { ac.resume(); } catch (e) {} }
+    if (!songWired) {
+      try {
+        var src = ac.createMediaElementSource(song);
+        src.connect(musicGain);
+        songWired = true;
+        song.volume = 1;
+      } catch (e) { songWired = false; }
+    }
+    if (!songWired) song.volume = musicVol;
+    return ac;
   }
-  if (ac.state === 'suspended') ac.resume();
-  return ac;
-}
 
-function noise(ctx, when, dur, freq, q, peak) {
-  const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
-  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-  const d = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.28));
-  const src = ctx.createBufferSource(); src.buffer = buf;
-  const f = ctx.createBiquadFilter(); f.type = 'bandpass';
-  f.frequency.setValueAtTime(freq, when); f.Q.setValueAtTime(q, when);
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(peak, when);
-  g.gain.exponentialRampToValueAtTime(0.0008, when + dur);
-  src.connect(f); f.connect(g); g.connect(ctx.destination);
-  src.start(when); src.stop(when + dur + 0.02);
-}
-
-function tone(ctx, freq, when, dur, type, peak, endFreq, fltHz) {
-  const o = ctx.createOscillator(), g = ctx.createGain();
-  o.type = type; o.frequency.setValueAtTime(freq, when);
-  if (endFreq != null) o.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), when + dur);
-  g.gain.setValueAtTime(0.0008, when);
-  g.gain.linearRampToValueAtTime(peak, when + 0.008);
-  g.gain.exponentialRampToValueAtTime(0.0008, when + dur);
-  if (fltHz != null) {
-    const f = ctx.createBiquadFilter(); f.type = 'lowpass';
-    f.frequency.setValueAtTime(fltHz, when);
-    f.frequency.exponentialRampToValueAtTime(Math.max(220, fltHz * 0.35), when + dur);
-    o.connect(f); f.connect(g);
-  } else {
-    o.connect(g);
+  function setMusicVol(v) {
+    musicVol = v;
+    if (musicGain) musicGain.gain.setTargetAtTime(v, ac.currentTime, 0.01);
+    if (!songWired) song.volume = v;
   }
-  g.connect(ctx.destination);
-  o.start(when); o.stop(when + dur + 0.02);
-}
+  function setSfxVol(v) {
+    sfxVol = v;
+    if (sfxBus) sfxBus.gain.setTargetAtTime(v, ac.currentTime, 0.01);
+  }
 
-function play(kitId, mode, step, when) {
-  const ctx = getCtx(), i = step % 8;
-  if (kitId === 'rhodes') {
-    const r = SCALE[i];
-    if (mode === 'tap') {
-      tone(ctx, r, when, 0.24, 'sine', 0.16);
-      tone(ctx, r * 1.25, when + 0.008, 0.22, 'triangle', 0.085, null, 2200);
-      tone(ctx, r * 4, when, 0.055, 'sine', 0.05);
-    } else if (mode === 'perfect') {
-      tone(ctx, r, when, 0.32, 'sine', 0.16);
-      tone(ctx, r * 1.25, when + 0.01, 0.30, 'triangle', 0.095, null, 2800);
-      tone(ctx, r * 1.5, when + 0.022, 0.28, 'sine', 0.09);
-      tone(ctx, r * 2, when + 0.03, 0.18, 'sine', 0.075);
-    } else {
-      [261.63, 329.63, 392.0, 493.88, 587.33].forEach((f, k) => tone(ctx, f, when + k * 0.032, 0.42, 'sine', 0.10));
+  // ---------- synthesis helpers ----------
+  function noiseSrc(ctx, rate) {
+    var s = ctx.createBufferSource();
+    s.buffer = noiseBuf;
+    s.loop = true;
+    if (rate) s.playbackRate.value = rate;
+    return s;
+  }
+  function env(g, t, peak, attack, dur) {
+    var p = g.gain;
+    p.setValueAtTime(0.0001, t);
+    p.linearRampToValueAtTime(peak, t + attack);
+    p.exponentialRampToValueAtTime(0.0001, t + dur);
+  }
+  // filtered noise burst
+  function nz(ctx, t, o) {
+    var s = noiseSrc(ctx);
+    var f = ctx.createBiquadFilter();
+    f.type = o.type || 'bandpass';
+    f.frequency.setValueAtTime(o.freq, t);
+    if (o.freqEnd) f.frequency.exponentialRampToValueAtTime(o.freqEnd, t + o.dur);
+    f.Q.value = o.q == null ? 1 : o.q;
+    var g = ctx.createGain();
+    env(g, t, o.peak, o.attack == null ? 0.001 : o.attack, o.dur);
+    s.connect(f);
+    var node = f;
+    if (o.hp) {
+      var h = ctx.createBiquadFilter(); h.type = 'highpass'; h.frequency.value = o.hp;
+      f.connect(h); node = h;
     }
-  } else if (kitId === 'brass') {
-    const r = ROCK[i];
-    if (mode === 'tap') {
-      tone(ctx, r, when, 0.16, 'sawtooth', 0.095, null, 1800);
-      tone(ctx, r * 2, when, 0.14, 'triangle', 0.08);
-      noise(ctx, when, 0.028, 3200, 2.0, 0.04);
-    } else if (mode === 'perfect') {
-      tone(ctx, r, when, 0.24, 'sawtooth', 0.10, null, 2400);
-      tone(ctx, r * 1.5, when + 0.012, 0.24, 'sawtooth', 0.085, null, 2600);
-      tone(ctx, r * 2, when + 0.02, 0.20, 'triangle', 0.08);
-    } else {
-      [220.0, 277.18, 329.63, 440.0].forEach((f, k) => tone(ctx, f, when + k * 0.025, 0.36, 'sawtooth', 0.08, null, 2200));
+    node.connect(g); g.connect(sfxBus);
+    var off = Math.random() * 1.2;
+    s.start(t, off); s.stop(t + o.dur + 0.03);
+  }
+  // short pitched body (skin / wood / felt), with optional pitch drop
+  function body(ctx, t, o) {
+    var osc = ctx.createOscillator();
+    osc.type = o.type || 'sine';
+    osc.frequency.setValueAtTime(o.freq, t);
+    if (o.freqEnd) osc.frequency.exponentialRampToValueAtTime(o.freqEnd, t + o.dur);
+    var g = ctx.createGain();
+    env(g, t, o.peak, o.attack == null ? 0.0015 : o.attack, o.dur);
+    osc.connect(g); g.connect(sfxBus);
+    osc.start(t); osc.stop(t + o.dur + 0.03);
+  }
+  // soft bell / electric piano partial
+  function bell(ctx, t, freq, peak, dur, delay) {
+    var tt = t + (delay || 0);
+    body(ctx, tt, { freq: freq, peak: peak, dur: dur, attack: 0.004 });
+    body(ctx, tt, { freq: freq * 2.0, peak: peak * 0.22, dur: dur * 0.55, attack: 0.003 });
+    body(ctx, tt, { freq: freq * 3.01, peak: peak * 0.06, dur: dur * 0.3, attack: 0.002 });
+  }
+
+  // finger snap: bandpass transient + short skin thump
+  function snap(ctx, t, bright, gain) {
+    gain = gain == null ? 1 : gain;
+    nz(ctx, t, { freq: bright ? 3400 : 2500, q: 1.1, peak: 0.55 * gain, dur: bright ? 0.045 : 0.05, hp: 900 });
+    nz(ctx, t, { type: 'highpass', freq: bright ? 5200 : 4200, peak: 0.22 * gain, dur: 0.022 });
+    body(ctx, t, { freq: 210, freqEnd: 120, peak: 0.28 * gain, dur: 0.05 });
+  }
+  function shaker(ctx, t, peak, dur, attack) {
+    nz(ctx, t, { type: 'highpass', freq: 6500, peak: peak, dur: dur, attack: attack == null ? 0.004 : attack });
+    nz(ctx, t, { freq: 9000, q: 1.4, peak: peak * 0.5, dur: dur, attack: attack == null ? 0.004 : attack });
+  }
+  // handclap: 3-4 micro-flammed noise bursts ~10 ms apart, warm 1-2.5 kHz body
+  function clap(ctx, t, gain) {
+    gain = gain == null ? 1 : gain;
+    var offs = [0, 0.010, 0.020, 0.031];
+    for (var i = 0; i < offs.length; i++) {
+      var last = i === offs.length - 1;
+      nz(ctx, t + offs[i], { freq: 1500 + i * 180, q: 0.9, peak: (last ? 0.42 : 0.30) * gain, dur: last ? 0.075 : 0.028, attack: 0.001 });
     }
-  } else if (kitId === 'funk') {
-    const b = FUNK[i];
-    if (mode === 'tap') {
-      noise(ctx, when, 0.02, 4200, 3.0, 0.08);
-      tone(ctx, b, when, 0.18, 'sawtooth', 0.16, b * 0.98, 1200);
-      tone(ctx, b * 2, when, 0.09, 'triangle', 0.09);
-    } else if (mode === 'perfect') {
-      noise(ctx, when, 0.026, 4800, 2.5, 0.10);
-      tone(ctx, b, when, 0.22, 'sawtooth', 0.16, b * 0.99, 1800);
-      tone(ctx, b * 2, when + 0.028, 0.19, 'triangle', 0.12, b * 2.03);
-      tone(ctx, b * 3, when + 0.045, 0.12, 'sine', 0.07);
-    } else {
-      tone(ctx, 196.0, when, 0.14, 'sawtooth', 0.12, 261.63, 1800);
-      [261.63, 329.63, 392.0, 523.25].forEach((f, k) => tone(ctx, f, when + 0.05 + k * 0.028, 0.28, 'triangle', 0.095));
+    nz(ctx, t + 0.03, { freq: 2300, q: 0.7, peak: 0.16 * gain, dur: 0.06, attack: 0.003 });
+    body(ctx, t, { freq: 180, freqEnd: 110, peak: 0.12 * gain, dur: 0.045 });
+  }
+  // tambourine: metallic high-frequency partials + jingle noise
+  function tamb(ctx, t, peak, dur) {
+    var partials = [6230, 7910, 9470, 11260];
+    for (var i = 0; i < partials.length; i++) {
+      body(ctx, t + i * 0.0015, { freq: partials[i] * (0.99 + Math.random() * 0.02), peak: peak * (0.16 - i * 0.025), dur: dur * (1 - i * 0.12) });
     }
-  } else if (kitId === 'marimba') {
-    const r = SCALE[i] * 1.5;
-    if (mode === 'tap') {
-      tone(ctx, r, when, 0.16, 'sine', 0.18);
-      tone(ctx, r * 4, when, 0.032, 'sine', 0.08);
-    } else if (mode === 'perfect') {
-      tone(ctx, r, when, 0.26, 'sine', 0.17);
-      tone(ctx, r * 1.5, when + 0.03, 0.26, 'sine', 0.12);
-      tone(ctx, r * 2, when + 0.055, 0.22, 'triangle', 0.08);
-    } else {
-      [523.25, 659.25, 783.99, 1046.5].forEach((f, k) => tone(ctx, f, when + k * 0.04, 0.34, 'sine', 0.13));
-    }
-  } else {
-    const r = SCALE[i];
-    if (mode === 'tap') {
-      noise(ctx, when, 0.035, 6200, 1.8, 0.05);
-      tone(ctx, r * 1.003, when, 0.20, 'triangle', 0.12);
-      tone(ctx, r * 1.497, when + 0.008, 0.18, 'sine', 0.10);
-    } else if (mode === 'perfect') {
-      noise(ctx, when, 0.045, 7000, 1.5, 0.07);
-      [r, r * 1.25, r * 1.5, r * 1.875].forEach((f, k) => tone(ctx, f, when + k * 0.026, 0.28, 'triangle', 0.105));
-    } else {
-      [329.63, 392.0, 493.88, 523.25, 659.25].forEach((f, k) => tone(ctx, f, when + k * 0.032, 0.38, 'triangle', 0.10));
+    nz(ctx, t, { type: 'highpass', freq: 7000, peak: peak * 0.9, dur: dur, attack: 0.0015 });
+    nz(ctx, t, { freq: 8600, q: 2.2, peak: peak * 0.6, dur: dur * 0.8, attack: 0.0015 });
+  }
+  function tambShake(ctx, t, dur, peak) {
+    var n = Math.max(3, Math.round(dur / 0.055));
+    for (var i = 0; i < n; i++) {
+      var tt = t + (i * dur) / n;
+      tamb(ctx, tt, peak * (0.6 + 0.4 * Math.sin((i / n) * Math.PI)), 0.07);
     }
   }
-}
+  // rimshot: crisp stick attack + short resonant wood/rim body
+  function rim(ctx, t, gain) {
+    gain = gain == null ? 1 : gain;
+    nz(ctx, t, { type: 'highpass', freq: 3000, peak: 0.42 * gain, dur: 0.014 });
+    body(ctx, t, { type: 'triangle', freq: 1720, freqEnd: 1500, peak: 0.26 * gain, dur: 0.05 });
+    body(ctx, t, { freq: 840, freqEnd: 760, peak: 0.22 * gain, dur: 0.06 });
+    nz(ctx, t, { freq: 1750, q: 6, peak: 0.30 * gain, dur: 0.045 });
+    body(ctx, t, { freq: 240, freqEnd: 170, peak: 0.16 * gain, dur: 0.04 });
+  }
+  function hat(ctx, t, peak) {
+    nz(ctx, t, { type: 'highpass', freq: 7800, peak: peak, dur: 0.038, attack: 0.001 });
+    var ps = [5400, 7100, 9300];
+    for (var i = 0; i < ps.length; i++) body(ctx, t, { type: 'square', freq: ps[i], peak: peak * 0.05, dur: 0.03 });
+  }
+  function brush(ctx, t, dur, peak, f0, f1) {
+    nz(ctx, t, { freq: f0 || 3200, freqEnd: f1 || 5200, q: 0.8, peak: peak, dur: dur, attack: Math.min(0.05, dur * 0.35) });
+    nz(ctx, t, { type: 'highpass', freq: 6000, peak: peak * 0.35, dur: dur, attack: Math.min(0.06, dur * 0.4) });
+  }
+  // vinyl: needle pop click + crackle + felt thump
+  function vinylPop(ctx, t, gain) {
+    gain = gain == null ? 1 : gain;
+    nz(ctx, t, { type: 'highpass', freq: 2200, peak: 0.34 * gain, dur: 0.009 });
+    nz(ctx, t + 0.004, { freq: 1400, q: 1.6, peak: 0.16 * gain, dur: 0.03 });
+    body(ctx, t, { freq: 120, freqEnd: 70, peak: 0.30 * gain, dur: 0.06 });
+    for (var i = 0; i < 3; i++) {
+      nz(ctx, t + 0.012 + Math.random() * 0.05, { freq: 3000 + Math.random() * 3000, q: 3, peak: 0.05 * gain, dur: 0.006 });
+    }
+  }
+  function grooveHum(ctx, t, dur, peak) {
+    // soft warm low rumble of the groove plus fine crackle
+    body(ctx, t, { freq: 62, peak: peak * 0.5, dur: dur, attack: Math.min(0.08, dur * 0.3) });
+    nz(ctx, t, { type: 'lowpass', freq: 420, peak: peak * 0.6, dur: dur, attack: Math.min(0.08, dur * 0.3) });
+    var n = Math.max(2, Math.round(dur / 0.07));
+    for (var i = 0; i < n; i++) {
+      nz(ctx, t + Math.random() * dur, { freq: 2500 + Math.random() * 3500, q: 3, peak: peak * 0.18, dur: 0.006 });
+    }
+  }
 
-const st = document.getElementById('status');
-const list = document.getElementById('list');
-KITS.forEach(k => {
-  const card = document.createElement('div');
-  card.className = 'card';
-  card.innerHTML = `<h2>${k.num}. ${k.name}</h2><p class="vibe">${k.vibe}</p><p class="desc">${k.desc}</p><div class="btns"></div>`;
-  const row = card.querySelector('.btns');
-  const addBtn = (label, cls, fn) => {
-    const b = document.createElement('button');
-    b.textContent = label;
-    if (cls) b.className = cls;
-    b.addEventListener('click', fn);
-    row.appendChild(b);
+  // ---------- kits ----------
+  // mode: 'good' | 'perfect' | 'holdStart' | 'holdEnd'
+  // holdDur: seconds the hold was held (for start->end scheduling)
+  var pentaStep = 0;
+
+  function playKit(id, mode, t, holdDur) {
+    var ctx = ac;
+    if (!ctx) return;
+    holdDur = holdDur == null ? 0.32 : Math.max(0.12, Math.min(1.2, holdDur));
+    if (id === 'snap') {
+      if (mode === 'good') snap(ctx, t, false, 1);
+      else if (mode === 'perfect') { snap(ctx, t, true, 1); snap(ctx, t + 0.028, true, 0.7); shaker(ctx, t + 0.01, 0.16, 0.09); }
+      else if (mode === 'holdStart') shaker(ctx, t, 0.12, holdDur + 0.05, 0.03);
+      else if (mode === 'holdEnd') { shaker(ctx, t, 0.10, 0.07); snap(ctx, t + 0.015, false, 0.9); }
+    } else if (id === 'clap') {
+      if (mode === 'good') clap(ctx, t, 1);
+      else if (mode === 'perfect') { clap(ctx, t, 1); tamb(ctx, t + 0.012, 0.26, 0.12); }
+      else if (mode === 'holdStart') tambShake(ctx, t, holdDur, 0.16);
+      else if (mode === 'holdEnd') { tamb(ctx, t, 0.14, 0.06); clap(ctx, t + 0.02, 0.9); }
+    } else if (id === 'rim') {
+      if (mode === 'good') rim(ctx, t, 1);
+      else if (mode === 'perfect') { rim(ctx, t, 1); hat(ctx, t + 0.006, 0.26); }
+      else if (mode === 'holdStart') brush(ctx, t, holdDur + 0.04, 0.16, 2600, 4200);
+      else if (mode === 'holdEnd') { brush(ctx, t, 0.06, 0.10, 4000, 5000); hat(ctx, t + 0.01, 0.28); }
+    } else if (id === 'vinyl') {
+      if (mode === 'good') vinylPop(ctx, t, 0.85);
+      else if (mode === 'perfect') { vinylPop(ctx, t, 0.9); vinylPop(ctx, t + 0.034, 0.6); brush(ctx, t + 0.01, 0.11, 0.12, 3800, 6200); }
+      else if (mode === 'holdStart') { grooveHum(ctx, t, holdDur + 0.05, 0.16); brush(ctx, t, holdDur + 0.05, 0.08, 3000, 4600); }
+      else if (mode === 'holdEnd') vinylPop(ctx, t, 0.9);
+    } else if (id === 'hybrid') {
+      if (mode === 'good') snap(ctx, t, false, 1);
+      else if (mode === 'perfect') {
+        snap(ctx, t, true, 0.95);
+        var f = PENTA[pentaStep % PENTA.length];
+        pentaStep = (pentaStep + 1) % PENTA.length;
+        bell(ctx, t + 0.008, f, 0.11, 0.32);
+        bell(ctx, t + 0.008, f * 2, 0.03, 0.22, 0.012);
+      } else if (mode === 'holdStart') {
+        snap(ctx, t, false, 0.45);
+      } else if (mode === 'holdEnd') {
+        snap(ctx, t, false, 0.6);
+        for (var k = 0; k < CHORD.length; k++) bell(ctx, t + 0.01, CHORD[k], 0.06 - k * 0.006, 0.55, k * 0.018);
+      }
+    }
+  }
+
+  // ---------- UI ----------
+  var statusEl = document.getElementById('status');
+  var playBtn = document.getElementById('playBtn');
+  var songMsg = document.getElementById('songMsg');
+  var beatDot = document.getElementById('beatDot');
+  var beatLbl = document.getElementById('beatLbl');
+  var cardsEl = document.getElementById('cards');
+  var kitUI = {};
+  var autoKit = null;
+  var counts = {};
+
+  function setStatus(s) { statusEl.textContent = s; }
+
+  function flash(el) {
+    el.classList.add('flash');
+    setTimeout(function () { el.classList.remove('flash'); }, 110);
+  }
+
+  function note(kit, what) {
+    counts[kit.id] = (counts[kit.id] || 0) + 1;
+    kitUI[kit.id].meter.textContent = 'Played ' + counts[kit.id] + '×  ·  last: ' + what;
+  }
+
+  function trigger(kit, mode, el, label) {
+    unlock();
+    if (!ac) { setStatus('Audio is not supported in this browser.'); return; }
+    playKit(kit.id, mode, ac.currentTime + 0.004);
+    if (el) flash(el);
+    note(kit, label);
+    setStatus('#' + kit.num + ' ' + kit.name + ' — ' + label);
+  }
+
+  function bindPad(el, down, up) {
+    var active = false;
+    el.addEventListener('pointerdown', function (e) {
+      if (e.button != null && e.button > 0) return;
+      e.preventDefault();
+      active = true;
+      try { el.setPointerCapture(e.pointerId); } catch (err) {}
+      down(e);
+    });
+    function end(e) {
+      if (!active) return;
+      active = false;
+      if (up) up(e);
+    }
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('lostpointercapture', end);
+    // keyboard / accessibility fallback
+    el.addEventListener('keydown', function (e) {
+      if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); down(e); if (up) setTimeout(function () { up(e); }, 300); }
+    });
+    el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  }
+
+  KITS.forEach(function (kit) {
+    var card = document.createElement('div');
+    card.className = 'card';
+    card.id = 'kit-' + kit.id;
+    card.innerHTML = '<h2>#' + kit.num + ' ' + kit.name + '</h2><p class="vibe">' + kit.vibe + '</p><p class="desc">' + kit.desc + '</p>' +
+      '<div class="pads">' +
+      '<button type="button" class="pad good" data-mode="good">Good<small>tap</small></button>' +
+      '<button type="button" class="pad perfect" data-mode="perfect">Perfect<small>tap</small></button>' +
+      '<button type="button" class="pad hold" data-mode="hold">Hold<small>press &amp; release</small></button>' +
+      '</div>' +
+      '<button type="button" class="autoBtn" data-auto="' + kit.id + '">Auto on Beat: Off</button>' +
+      '<div class="meter"></div>';
+    cardsEl.appendChild(card);
+    var good = card.querySelector('.good'), perfect = card.querySelector('.perfect'), hold = card.querySelector('.hold');
+    var autoBtn = card.querySelector('.autoBtn');
+    kitUI[kit.id] = { card: card, autoBtn: autoBtn, meter: card.querySelector('.meter') };
+
+    bindPad(good, function () { trigger(kit, 'good', good, 'Good'); });
+    bindPad(perfect, function () { trigger(kit, 'perfect', perfect, 'Perfect'); });
+
+    var holdT0 = 0, holding = false;
+    bindPad(hold, function () {
+      unlock();
+      if (!ac) return;
+      holding = true;
+      holdT0 = ac.currentTime;
+      hold.classList.add('hit');
+      playKit(kit.id, 'holdStart', ac.currentTime + 0.004, 0.9);
+      setStatus('#' + kit.num + ' ' + kit.name + ' — Hold…');
+    }, function () {
+      if (!holding || !ac) return;
+      holding = false;
+      hold.classList.remove('hit');
+      var held = ac.currentTime - holdT0;
+      // quick tap: let the hold-start texture be heard briefly before the release
+      var rel = ac.currentTime + (held < 0.18 ? 0.18 - held : 0.004);
+      playKit(kit.id, 'holdEnd', rel);
+      flash(hold);
+      note(kit, 'Hold');
+      setStatus('#' + kit.num + ' ' + kit.name + ' — Hold release');
+    });
+
+    autoBtn.addEventListener('pointerdown', function (e) { e.preventDefault(); toggleAuto(kit); });
+    autoBtn.addEventListener('keydown', function (e) { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); toggleAuto(kit); } });
+  });
+
+  // ---------- song ----------
+  var wantPlay = false;
+  function updatePlayBtn() {
+    var playing = !song.paused && !song.ended;
+    playBtn.textContent = playing ? '❚❚ Pause Diner Song' : '▶ Play Diner Song';
+    playBtn.classList.toggle('playing', playing);
+  }
+  function playSong() {
+    unlock();
+    wantPlay = true;
+    var p = song.play();
+    if (p && p.catch) p.catch(function (err) {
+      songMsg.textContent = 'Could not start the song (' + (err && err.name ? err.name : 'error') + '). Tap Play again.';
+    });
+    updatePlayBtn();
+  }
+  function pauseSong() {
+    wantPlay = false;
+    song.pause();
+    updatePlayBtn();
+  }
+  playBtn.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    if (song.paused) playSong(); else pauseSong();
+  });
+  playBtn.addEventListener('keydown', function (e) {
+    if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); if (song.paused) playSong(); else pauseSong(); }
+  });
+  song.addEventListener('play', function () { updatePlayBtn(); songMsg.textContent = 'Playing Diner track · beat dot pulses on every beat (accent on the downbeat)'; setStatus('Diner song playing — tap a pad or turn on Auto on Beat.'); });
+  song.addEventListener('pause', function () { updatePlayBtn(); if (!song.ended) songMsg.textContent = 'Diner track paused'; });
+  song.addEventListener('error', function () { songMsg.textContent = 'Diner song failed to load (music/diner.mp3).'; });
+  song.addEventListener('canplay', function () { if (!wantPlay && song.paused) songMsg.textContent = 'Diner track ready · 122.7 BPM · tap Play, then tap the pads along with the groove'; });
+
+  var mv = document.getElementById('musicVol'), sv = document.getElementById('sfxVol');
+  mv.addEventListener('input', function () { setMusicVol(mv.value / 100); document.getElementById('musicOut').textContent = mv.value + '%'; });
+  sv.addEventListener('input', function () { setSfxVol(sv.value / 100); document.getElementById('sfxOut').textContent = sv.value + '%'; });
+
+  // unlock on very first gesture anywhere
+  ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) {
+    window.addEventListener(ev, function () { unlock(); }, { passive: true });
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && ac && ac.state !== 'running') { try { ac.resume(); } catch (e) {} }
+  });
+
+  // ---------- beat clock ----------
+  function songTime() { return song.currentTime || 0; }
+  function beatIndexAt(t) { return Math.floor((t - OFF) / BEAT + 1e-6); }
+
+  // Auto pattern: Good, Good, Perfect, Hold (hold releases on the next beat)
+  var PATTERN = ['good', 'good', 'perfect', 'hold'];
+  var autoNextBeat = 0;      // next beat index to trigger
+  var pendingRelease = null; // { kit, beat }
+  var lastShownBeat = -1;
+  var autoCount = 0;
+
+  function toggleAuto(kit) {
+    unlock();
+    if (autoKit === kit.id) {
+      autoKit = null;
+      pendingRelease = null;
+      setStatus('Auto on Beat off.');
+    } else {
+      autoKit = kit.id;
+      pendingRelease = null;
+      if (song.paused) playSong();
+      // start on the next upcoming beat
+      autoNextBeat = beatIndexAt(songTime()) + 1;
+      autoCount = 0;
+      setStatus('Auto on Beat: #' + kit.num + ' ' + kit.name + ' — playing Good, Good, Perfect, Hold on the Diner beat.');
+    }
+    KITS.forEach(function (k) {
+      var on = autoKit === k.id;
+      kitUI[k.id].autoBtn.textContent = 'Auto on Beat: ' + (on ? 'On ♪' : 'Off');
+      kitUI[k.id].autoBtn.classList.toggle('on', on);
+      kitUI[k.id].card.classList.toggle('auto', on);
+    });
+  }
+
+  function kitById(id) { for (var i = 0; i < KITS.length; i++) if (KITS[i].id === id) return KITS[i]; return null; }
+
+  function tick() {
+    var t = songTime();
+    var playing = !song.paused;
+    var bi = beatIndexAt(t);
+    // visual pulse
+    if (playing && t >= OFF) {
+      var phase = (t - OFF) - bi * BEAT;
+      var on = phase < 0.11;
+      beatDot.classList.toggle('on', on);
+      beatDot.classList.toggle('down', on && (((bi % 4) + 4) % 4 === 0));
+      if (bi !== lastShownBeat) { lastShownBeat = bi; beatLbl.textContent = 'beat ' + ((((bi % 4) + 4) % 4) + 1); }
+    } else {
+      beatDot.classList.remove('on');
+    }
+
+    if (autoKit && ac && playing) {
+      // if we fell behind (e.g. loop wrap or stall), resync
+      if (bi + 1 > autoNextBeat + 2 || autoNextBeat > bi + 8) autoNextBeat = bi + 1;
+      var lookahead = 0.12;
+      while (true) {
+        var bt = OFF + autoNextBeat * BEAT;
+        var dt = bt - t;
+        // handle loop wrap: if song looped, currentTime jumped back
+        if (dt > 30) break;
+        if (dt > lookahead) break;
+        var when = ac.currentTime + Math.max(0.002, dt);
+        var kit = kitById(autoKit);
+        if (pendingRelease && pendingRelease.beat === autoNextBeat) {
+          playKit(pendingRelease.kit, 'holdEnd', when);
+          pendingRelease = null;
+        }
+        var mode = PATTERN[((autoNextBeat % 4) + 4) % 4];
+        if (mode === 'hold') {
+          playKit(kit.id, 'holdStart', when, BEAT);
+          pendingRelease = { kit: kit.id, beat: autoNextBeat + 1 };
+        } else {
+          playKit(kit.id, mode, when);
+        }
+        autoCount++;
+        var ui = kitUI[kit.id];
+        (function (u, m) { setTimeout(function () { u.meter.textContent = 'Auto on Beat · ' + (m === 'hold' ? 'Hold' : m === 'good' ? 'Good' : 'Perfect'); }, Math.max(0, dt) * 1000); })(ui, mode);
+        autoNextBeat++;
+      }
+    } else if (autoKit && !playing) {
+      pendingRelease = null;
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  // expose a tiny debug hook for automated checks
+  window.__jukebox = {
+    key: KEY_NAME,
+    bpm: BPM,
+    offset: OFF,
+    getAuto: function () { return autoKit; },
+    getAutoCount: function () { return autoCount; },
+    ctxState: function () { return ac ? ac.state : 'none'; },
+    song: song
   };
-  addBtn('Tap Hit', 'primary', () => {
-    const ctx = getCtx(), s = steps[k.id];
-    play(k.id, 'tap', s, ctx.currentTime + 0.005);
-    steps[k.id] = (s + 1) % 8;
-    st.textContent = `Sample ${k.num} (${k.name}) — Tap Hit (note ${s + 1}/8)`;
-  });
-  addBtn('Perfect', '', () => {
-    const ctx = getCtx(), s = steps[k.id];
-    play(k.id, 'perfect', s, ctx.currentTime + 0.005);
-    steps[k.id] = (s + 1) % 8;
-    st.textContent = `Sample ${k.num} (${k.name}) — Perfect Hit`;
-  });
-  addBtn('Hold Finish', '', () => {
-    const ctx = getCtx();
-    play(k.id, 'hold', 0, ctx.currentTime + 0.005);
-    st.textContent = `Sample ${k.num} (${k.name}) — Hold Finish`;
-  });
-  addBtn('Demo Groove', 'groove', () => {
-    const ctx = getCtx(), base = ctx.currentTime + 0.02, beat = 0.28;
-    [[0,'tap',0],[1,'tap',1],[2,'perfect',2],[3,'tap',3],[4,'tap',4],[5,'perfect',5],[6,'hold',6]]
-      .forEach(([o, m, s]) => play(k.id, m, s, base + o * beat));
-    st.textContent = `Playing 4-beat Demo Groove — Sample ${k.num} (${k.name})`;
-  });
-  list.appendChild(card);
-});
+})();
 </script>
 </body>
 </html>
