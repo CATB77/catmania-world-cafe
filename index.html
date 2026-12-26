@@ -16822,6 +16822,7 @@ NG.home = (() => {
     { name: 'Cloudy Curtain', d: 0, desc: 'A swaying curtain AND drifting clouds. Keep 4 nappers in the moving light.', cats: 4, pads: 4, beams: 1, cloud: true, curtain: true, roll: false, need: 14, grace: 3.2 },
     { name: 'Sunbeam Party', d: 0, desc: 'Five sleepy cats, two beams and a cloud, and the cats roll off (cushion and all)!', cats: 5, pads: 5, beams: 2, cloud: true, curtain: false, roll: true, need: 18, grace: 3.0 }
   ];
+  const SUN_SLOW = 0.6; /* sun/beam drift speed multiplier (was 1.0) */
   const COLS = ['#e898ae', '#8ab9da', '#eac866', '#b1cf92', '#c49fd8'];
   const OUTFS = ['vc_home_scarf', 'vc_home_bow', 'vc_home_bonnet', 'vc_tokyo_sakura', 'vc_paris_beret'];
   let s = null;
@@ -16841,7 +16842,7 @@ NG.home = (() => {
   function beamPos(i, t, G) {
     const v = NM.v || VARS[0];
     const prog = clamp((NM.age || 0) / 40, 0, 1);
-    const spdMul = 1 + prog * 0.34 + NM.lvl * 0.2;
+    const spdMul = (1 + prog * 0.34 + NM.lvl * 0.2) * SUN_SLOW; /* cozy pace: ~40% slower sun */
     const tt = t * spdMul;
     const midX = G.W * .5, midY = G.floorY + G.floorH * .54;
     const ax = G.W * (G.port ? .24 : .28), ay = G.floorH * .27;
@@ -17051,9 +17052,9 @@ NG.home = (() => {
         s.cloudT -= dt;
         if (s.cover > 0) s.cover = Math.max(0, s.cover - dt * .38);
         if (s.cloudT <= 0) { s.cover = 1; s.cloudT = clamp(6.6 - NM.lvl * 1.1 + Math.random() * 2.2, 4.4, 8.8); NM.msg = 'A cloud drifted across the window!'; }
-        s.cloudPos = (s.cloudPos + dt * 0.22) % 1.8;
+        s.cloudPos = (s.cloudPos + dt * 0.22 * SUN_SLOW) % 1.8;
       }
-      if (v.curtain) s.curT += dt * (0.85 + NM.lvl * 0.25);
+      if (v.curtain) s.curT += dt * (0.85 + NM.lvl * 0.25) * SUN_SLOW;
       if (s.drag >= 0 && NM.ptr) {
         const pad = s.pads[s.drag];
         pad.x = clamp(NM.ptr.x, 42, NM.w - 42);
@@ -21398,7 +21399,7 @@ wgAdd('tokyo_noren', (() => {
       } else {
         nmText(c, 'PAIRS', cardX + cardW * 0.5, cardY + 16, 11, '#8a5848', 'center');
         nmText(c, s.pairs + ' / 10', cardX + cardW * 0.5, cardY + cardH * 0.52, 20, '#4a2f28', 'center');
-        const subTxt = s.streak >= 2 ? ('🔥 ' + s.streak + '× Streak!') : (s.swap ? '🌸 Wind Swap!' : '3× clears 1 strike');
+        const subTxt = s.streak >= 2 ? ('🔥 ' + s.streak + '× Streak!') : (s.swap ? '🌸 Wind Swap!' : '3× wins 1 life');
         nmText(c, subTxt, cardX + cardW * 0.5, cardY + cardH * 0.82, 10.5, s.streak >= 2 ? '#b85028' : '#7a5a4e', 'center');
       }
     } else {
@@ -21420,7 +21421,7 @@ wgAdd('tokyo_noren', (() => {
       } else {
         nmText(c, 'PAIRS FOUND', cx, H.y + 28, 12, '#8a5848', 'center');
         nmText(c, s.pairs + ' / 10', cx, H.y + topH * 0.58, 26, '#4a2f28', 'center');
-        nmText(c, s.swap ? '🌸 Breeze Swap!' : '3× clears 1 strike', cx, H.y + topH - 12, 11, '#7a5a4e', 'center');
+        nmText(c, s.swap ? '🌸 Breeze Swap!' : '3× wins 1 life', cx, H.y + topH - 12, 11, '#7a5a4e', 'center');
       }
 
       /* Streak badge when active */
@@ -21500,11 +21501,11 @@ wgAdd('tokyo_noren', (() => {
     action: '',
     go: 'Peek & pair!',
     vars: VARS,
-    strikes: true,
+    strikes: false, /* own 10-life counter (not the shared 3-strike HUD) */
     ticket: 'Noren Curtain Peek!',
     done: 'Every Tokyo cat regular paired!',
-    help: 'All 20 noren curtains flutter open for a quick study peek, then drop! Tap two curtains to match all 10 Tokyo cat regular pairs. Chain 3 matches in a row to clear 1 strike!',
-    help2: 'Careful: 3 wrong pairs and you are out!',
+    help: 'All 20 noren curtains flutter open for a quick study peek, then drop! Tap two curtains to match all 10 Tokyo cat regular pairs. Chain 3 matches in a row to win back 1 life!',
+    help2: 'You have 10 lives: each wrong pair costs 1 life, and 10 wrong pairs ends the round!',
 
     init() {
       NM.strikes = 0;
@@ -21682,10 +21683,10 @@ wgAdd('tokyo_noren', (() => {
           nmPop(midX, midY - 8, '✓ ' + CATS[cd.cat].name, '#d8f5d0');
         }
 
-        /* 3-streak comeback: clears 1 strike if player has one */
+        /* 3-streak comeback: wins back 1 life if player lost one */
         if (s.streak > 0 && s.streak % 3 === 0 && (NM.strikes || 0) > 0) {
           NM.strikes = Math.max(0, NM.strikes - 1);
-          nmPop(NM.w * 0.5, G.top + 30, '★ 3-Streak! -1 Strike', '#b8f2c2');
+          nmPop(NM.w * 0.5, G.top + 30, '★ 3-Streak! +1 Life', '#b8f2c2');
           try { Sfx.tone(880, 0.14, 'sine', 0.04, 1240); } catch (_) {}
         }
 
@@ -21705,7 +21706,7 @@ wgAdd('tokyo_noren', (() => {
           NM.msg = s.pairs + '/10 pairs matched' + (s.streak >= 2 ? ' (' + s.streak + '× streak!)' : '!');
         }
       } else {
-        /* Mismatch: brief 0.55s peek + 1 strike */
+        /* Mismatch: brief 0.55s peek + lose 1 life */
         s.streak = 0;
         s.misses++;
         first.badT = 0.55;
@@ -21715,7 +21716,7 @@ wgAdd('tokyo_noren', (() => {
         s.hostMood = 'wince';
         s.hostT = 0.95;
         NM.msg = 'Not a pair — memorize both cats!';
-        wkStrike(midX, midY);
+        norenLoseLife(midX, midY);
       }
     },
 
@@ -21772,6 +21773,8 @@ wgAdd('tokyo_noren', (() => {
 
       /* Host Cat & Brass Service Bell panel */
       drawHostPanel(c, G, t);
+
+      drawLives(c, Math.max(0, 10 - (NM.strikes || 0)), Math.max(0, .45 - (NM.age - (NM.strikeAt || -9))));
 
       /* Floating sakura petals & match sparkles */
       for (const f of s.fx) {
@@ -21853,11 +21856,29 @@ wgAdd('tokyo_noren', (() => {
         goal: 10,
         streak: s ? s.streak : 0,
         bellHits: s ? s.bellHits : 0,
-        strikes: NM.strikes || 0
+        strikes: NM.strikes || 0,
+        lives: 10 - (NM.strikes || 0)
       };
     }
   };
 
+
+  function lifeHeart(c, x, y, r, col) { c.fillStyle = col; c.beginPath(); c.moveTo(x, y + r * .95); c.bezierCurveTo(x - r * 1.5, y - r * .05, x - r * .75, y - r * 1.25, x, y - r * .4); c.bezierCurveTo(x + r * .75, y - r * 1.25, x + r * 1.5, y - r * .05, x, y + r * .95); c.closePath(); c.fill(); }
+  /* compact 10-life HUD pill right of the timer pill (HUD band, outside the play area) */
+  function drawLives(c, left, shake) {
+    const pw = 66, x0 = 110; nmPill(c, x0, 6, pw, 24);
+    const dy = shake ? Math.sin(shake * 40) * shake * 4 : 0;
+    lifeHeart(c, x0 + 15, 18 + dy, 6.2, left > 0 ? '#e0485e' : '#b9a6ad');
+    nmText(c, left + '/10', x0 + 42, 19, 13, left <= 2 ? '#c0303a' : '#7a5a68');
+  }
+  const NOREN_LIVES = 10;
+  function norenLoseLife(x, y) {
+    if (!NM.active || NM.phase !== 'play') return;
+    NM.strikes = (NM.strikes || 0) + 1; NM.strikeAt = NM.age;
+    try { Sfx.tone(180, .12, 'square', .03, 120); } catch (_) {}
+    if (NM.strikes >= NOREN_LIVES) { const a = NM.g.acc ? NM.g.acc() : 0; nmEnd(Math.min(a, .35), 'Out of lives — 10 wrong pairs!'); return; }
+    nmPop(x != null ? x : NM.w / 2, y != null ? y - 34 : NM.h * .3, '✗ -1 Life · ♥ ' + (NOREN_LIVES - NM.strikes) + ' left', '#ffb0a0');
+  }
   return g;
 })());
 
@@ -24476,7 +24497,7 @@ wgAdd('egypt_sphinx', (() => {
   return g;
 })());
 
-/* ---------- Neon · Neon Rhythm Tap (original art & DJ cat + juicy hit animations & tap effects, zero shadowBlur) ---------- */
+/* ---------- Neon · Neon Rhythm Tap (original art & DJ cat + juicy hit animations & tap effects, no glow filters) ---------- */
 wgAdd('neon_rhythm', (() => {
   const LANES = [{ col: '#ff5fa8', dk: '#a8306a', ic: '🐾' }, { col: '#3fd0e8', dk: '#1f7f92', ic: '🐟' }, { col: '#ffd84a', dk: '#a8841a', ic: '⭐' }, { col: '#9a7cff', dk: '#5a40b0', ic: '💜' }];
   const VARS = [
@@ -24625,12 +24646,12 @@ wgAdd('neon_rhythm', (() => {
     cafe: 'neon', short: 'Rhythm', icon: '🎵', title: 'Neon Rhythm Tap', wname: 'Neon Rhythm Tap', sub: 'Tap the lanes as the notes land on the pads', dur: 40, action: '', go: 'Drop the beat!', vars: VARS,
     ticket: 'Neon Rhythm Tap!', done: 'The alley is dancing!',
     help: 'Notes slide down four neon lanes. Tap a lane right when its note reaches the pad at the bottom. Perfect timing makes the DJ cat dance!',
-    help2: 'Missed notes and random taps lower your score. Hit most of the song for 3 stars.',
+    help2: 'You have 10 lives: each missed note or random tap costs 1 life, and losing all 10 ends the set. Hit most of the song for 3 stars.',
     init() {
       s = {
         t: 0, song: -0.4, notes: build(), perfect: 0, good: 0, missed: 0, stray: 0, combo: 0, best: 0,
         press: [0, 0, 0, 0], flash: [0, 0, 0, 0], hitPop: [0, 0, 0, 0], rings: [], sparks: [],
-        cat: wgCats('neon', 1)[0], cheer: 0, oops: 0, fin: 0, rain: [], judge: []
+        cat: wgCats('neon', 1)[0], cheer: 0, oops: 0, fin: 0, rain: [], judge: [], lost: 0, lostAt: -9, over: 0
       };
       for (let i = 0; i < 40; i++) s.rain.push({ x: Math.random() * NM.w, y: Math.random() * NM.h, v: 260 + Math.random() * 140 });
       NM.msg = 'Tap the lane when the note hits the pad!';
@@ -24665,18 +24686,18 @@ wgAdd('neon_rhythm', (() => {
       for (const n of s.notes) {
         if (n.glitch >= 0 && !n.swapped && n.t - s.song < LEAD * .5) { n.swapped = true; n.from = n.l; n.l = n.glitch; n.sw = 0; Sfx.tone(900, .03, 'square', .02); }
         if (n.sw != null) n.sw += dt;
-        if (!n.hit && s.song - n.t > .17) { n.hit = -1; s.missed++; s.combo = 0; s.oops = .4; s.judge.push({ l: n.l, txt: 'Miss', col: '#ff9a9a', t: 0, sc: 1 }); }
+        if (!n.hit && s.song - n.t > .17) { n.hit = -1; s.missed++; s.combo = 0; s.oops = .4; s.judge.push({ l: n.l, txt: 'Miss', col: '#ff9a9a', t: 0, sc: 1 }); loseLife(laneX(geo(NM.w, NM.h), n.l), G0padY()); if (s.over) return; }
       }
       if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), s.best >= 20 ? 'Encore! Encore!' : 'What a set!'); return; }
       if (s.notes.length && s.song > s.notes[s.notes.length - 1].t + .5) s.fin = .7;
     },
     down(x, y) {
-      if (s.fin > 0) return; const G = geo(NM.w, NM.h); if (x < G.L - 8 || x > G.R + 8) return;
+      if (s.fin > 0 || s.over) return; const G = geo(NM.w, NM.h); if (x < G.L - 8 || x > G.R + 8) return;
       const l = clamp(Math.floor((x - G.L) / G.lw), 0, 3);
       s.press[l] = 1;
       let best = null;
       for (const n of s.notes) { if (n.hit || n.l !== l) continue; const d = Math.abs(n.t - s.song); if (d < .17 && (!best || d < Math.abs(best.t - s.song))) best = n; }
-      if (!best) { s.stray++; playStraySfx(); return; }
+      if (!best) { s.stray++; playStraySfx(); s.combo = 0; loseLife(laneX(G, l), G.padY); return; }
       const d = Math.abs(best.t - s.song), perf = d < .085;
       best.hit = 1; s.combo++; s.best = Math.max(s.best, s.combo);
       if (perf) s.perfect++; else s.good++;
@@ -24780,16 +24801,36 @@ wgAdd('neon_rhythm', (() => {
       if (G.port) { c.save(); c.translate(tx + dw * .55, ty - 8); c.scale(1, .35); c.fillStyle = '#1c1838'; circ(c, 0, 0, 20 * G.catS); c.fill(); c.strokeStyle = '#3fd0e8'; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 12 * G.catS, -s.song * 6, -s.song * 6 + 2); c.stroke(); c.restore(); }
       c.save(); c.translate(tx - (G.port ? dw * .55 : 22 * G.catS), ty - 8); c.scale(1, .35); c.fillStyle = '#1c1838'; circ(c, 0, 0, 20 * G.catS); c.fill(); c.strokeStyle = '#ff5fa8'; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 12 * G.catS, s.song * 6, s.song * 6 + 2); c.stroke(); c.restore();
       if (s.combo >= 5) nmText(c, '×' + s.combo, G.port ? W * .15 : G.catX, G.port ? 100 : G.catY - 125 * G.catS, 18, '#ffe27a', 'center', '#1c1838');
+      // 10-life HUD in the top HUD band, right of the timer pill (outside the play area)
+      drawLives(c, Math.max(0, RHYTHM_LIVES - s.lost), Math.max(0, .45 - (s.t - s.lostAt)));
     },
     plan(win) {
-      if (!s || s.fin > 0) return { type: 'wait', ms: 80 }; const G = geo(NM.w, NM.h);
+      if (!s || s.fin > 0 || s.over) return { type: 'wait', ms: 80 }; const G = geo(NM.w, NM.h);
       if (!win) { if (s.stray >= 4 || s.t > 6) return { type: 'ff', s: 60 }; return { type: 'tap', x: laneX(G, Math.floor(Math.random() * 4)), y: G.padY, after: 120 }; }
       const up = s.notes.filter(n => !n.hit).sort((a, b) => a.t - b.t)[0]; if (!up) return { type: 'ff', s: .2 };
       const dt = up.t - s.song; if (dt > .05) return { type: 'ff', s: Math.min(dt - .03, .4) };
       return { type: 'tap', x: laneX(G, up.l), y: G.padY, after: 5 };
     },
-    state() { return { notes: s.notes.length, perfect: s.perfect, good: s.good, missed: s.missed, stray: s.stray, best: s.best }; }
+    state() { return { notes: s.notes.length, perfect: s.perfect, good: s.good, missed: s.missed, stray: s.stray, best: s.best, lost: s.lost, lives: RHYTHM_LIVES - s.lost, over: s.over }; }
   };
+
+  function lifeHeart(c, x, y, r, col) { c.fillStyle = col; c.beginPath(); c.moveTo(x, y + r * .95); c.bezierCurveTo(x - r * 1.5, y - r * .05, x - r * .75, y - r * 1.25, x, y - r * .4); c.bezierCurveTo(x + r * .75, y - r * 1.25, x + r * 1.5, y - r * .05, x, y + r * .95); c.closePath(); c.fill(); }
+  /* compact 10-life HUD pill right of the timer pill (HUD band, outside the play area) */
+  function drawLives(c, left, shake) {
+    const pw = 66, x0 = 110; nmPill(c, x0, 6, pw, 24);
+    const dy = shake ? Math.sin(shake * 40) * shake * 4 : 0;
+    lifeHeart(c, x0 + 15, 18 + dy, 6.2, left > 0 ? '#e0485e' : '#b9a6ad');
+    nmText(c, left + '/10', x0 + 42, 19, 13, left <= 2 ? '#c0303a' : '#7a5a68');
+  }
+  const RHYTHM_LIVES = 10;
+  function G0padY() { return geo(NM.w, NM.h).padY; }
+  function loseLife(x, y) {
+    if (!s || s.over || s.fin > 0 || NM.phase !== 'play') return;
+    s.lost++; s.lostAt = s.t;
+    try { Sfx.tone(180, .12, 'square', .03, 120); } catch (_) {}
+    if (s.lost >= RHYTHM_LIVES) { s.over = 1; nmEnd(Math.min(g.acc(), .35), 'Out of lives — the beat dropped!'); return; }
+    nmPop(x, y - 60, '✗ -1 Life · ♥ ' + (RHYTHM_LIVES - s.lost) + ' left', '#ffb0a0');
+  }
   return g;
 })());
 
@@ -29815,11 +29856,11 @@ wgAdd('diner_skate', (() => {
   return g;
 })());
 
-/* ---------- Diner · Jukebox Hits (SMA-46: retro diner stage, big DJ cat, Diner Fever, cracked records, chords, 3 strikes) ---------- */
+/* ---------- Diner · Jukebox Hits (SMA-46: retro diner stage, big DJ cat, Diner Fever, cracked records, chords, 10 lives) ---------- */
 wgAdd('diner_jukebox', (() => {
   const BASS = [110, 138.6, 164.8, 185, 196, 185, 164.8, 138.6];
   const VARS = [
-    { name: 'Doo-Wop', d: 0, desc: 'Tap records on the beat, and HOLD golden long-note records until their ribbon tail ends! 3 strikes and the record scratches.', bpm: 96, n: 22, pat: 'q', holds: 1 },
+    { name: 'Doo-Wop', d: 0, desc: 'Tap records on the beat, and HOLD golden long-note records until their ribbon tail ends! You have 10 lives.', bpm: 96, n: 22, pat: 'q', holds: 1 },
     { name: 'Rock and Roll', d: 0, desc: 'Faster tempo with punchy single hits and smooth sustained hold riffs! Keep your streak up for Diner Fever.', bpm: 128, n: 26, pat: 'q', holds: 1 },
     { name: 'Swing Beats', d: 1, desc: 'Off-beat swing rhythms with bluesy held records — and cracked records you must let roll past without tapping!', bpm: 104, n: 24, pat: 'sw', holds: 1, cracked: 1 },
     { name: 'Double Platters', d: 1, desc: 'Two turntables! Watch for cracked records, and chord pairs joined by a bar: hit BOTH platters together (tap either button, or press both).', bpm: 100, n: 24, pat: 'q', lanes: 2, holds: 1, cracked: 1, chords: 1 },
@@ -30005,8 +30046,8 @@ wgAdd('diner_jukebox', (() => {
     if (s.over || s.fin > 0) return;
     s.strikes++; s.strikeAt = s.t; s.combo = 0; s.fever = 0; s.wince = .8;
     try { Sfx.tone(170, .16, 'square', .035, 90); } catch (_) {}
-    if (s.strikes >= 3) { s.over = 1; s.activeHold = [null, null]; nmEnd(Math.min(g.acc(), .35), 'Record Scratched! 3 Strikes!'); return; }
-    nmPop(x, y - 34, '✗ ' + label + ' · Strike ' + s.strikes + '/3', '#ffb0a0');
+    if (s.strikes >= JUKE_LIVES) { s.over = 1; s.activeHold = [null, null]; nmEnd(Math.min(g.acc(), .35), 'Record Scratched! Out of lives!'); return; }
+    nmPop(x, y - 34, '✗ ' + label + ' · ♥ ' + (JUKE_LIVES - s.strikes) + ' left', '#ffb0a0');
   }
   function good(perfect) { s.combo++; s.bestCombo = Math.max(s.bestCombo, s.combo); s.drop = 1; if (s.combo >= 6 && !s.fever) { s.fever = 1; s.feverAt = s.t; nmPop(NM.w * .5, geo(NM.w, NM.h).ay + 22, '🔥 DINER FEVER!', '#ffd27a'); } if (s.combo >= 3) s.cheer = .6; }
   function scratch() { try { Sfx.nz ? Sfx.nz(.22, .08, 'bandpass', 2600) : Sfx.tone(2400, .15, 'sawtooth', .04, 600); } catch (_) {} }
@@ -30101,7 +30142,7 @@ wgAdd('diner_jukebox', (() => {
     cafe: 'diner', short: 'Jukebox', icon: '🎵', title: 'Jukebox Hits', wname: 'Jukebox Hits',
     sub: 'Tap records on the beat and hold golden ribbons', dur: 60, action: '', go: 'Hit it!', vars: VARS,
     ticket: 'Jukebox Hits!', done: 'Rockin\' and rollin\'!',
-    help: 'Records roll toward the turntable in time with the fifties jukebox! Tap single records on the ring, and PRESS & HOLD golden ribbon records until the tail finishes. Let cracked records (red ✗) roll past without tapping. When two records are joined by a bar, hit BOTH platters. 3 strikes and the record scratches!',
+    help: 'Records roll toward the turntable in time with the fifties jukebox! Tap single records on the ring, and PRESS & HOLD golden ribbon records until the tail finishes. Let cracked records (red ✗) roll past without tapping. When two records are joined by a bar, hit BOTH platters. You have 10 lives: each miss costs 1, and losing all 10 scratches the record!',
     help2: 'Chain 6 hits for Diner Fever! Keys: Space/Enter, or ↑ top and ↓ bottom platter on two-platter songs.',
     init() {
       s = {
@@ -30345,7 +30386,7 @@ wgAdd('diner_jukebox', (() => {
       }
       return wkTap(x, y, 20);
     },
-    state() { return { perf: s.perf, good: s.good, miss: s.miss, extra: s.extra, strikes: s.strikes, combo: s.combo, bestCombo: s.bestCombo, fever: s.fever, skipped: s.skipped || 0, cracks: s.N.filter(n => n.crack).length, chords: s.N.filter(n => n.chord).length / 2, over: s.over, t: +s.t.toFixed(2) }; }
+    state() { return { perf: s.perf, good: s.good, miss: s.miss, extra: s.extra, strikes: s.strikes, lives: JUKE_LIVES - (s.strikes || 0), combo: s.combo, bestCombo: s.bestCombo, fever: s.fever, skipped: s.skipped || 0, cracks: s.N.filter(n => n.crack).length, chords: s.N.filter(n => n.chord).length / 2, over: s.over, t: +s.t.toFixed(2) }; }
   };
 
   function keyLanePick() {
@@ -30355,13 +30396,20 @@ wgAdd('diner_jukebox', (() => {
     return best ? best.lane : 0;
   }
 
-  function drawStrikes(c, W) {
-    const n = s.strikes || 0, fx = Math.max(0, .45 - (s.t - (s.strikeAt || -9))), x0 = 110;
-    nmPill(c, x0, 6, 62, 24);
-    for (let i = 0; i < 3; i++) { const on = i < n, x = x0 + 13 + i * 18, y = 18 + (on && i === n - 1 ? Math.sin(fx * 40) * fx * 6 : 0), r = 5.5;
-      c.lineCap = 'round'; c.strokeStyle = on ? '#5a1a1a' : 'rgba(122,90,104,.28)'; c.lineWidth = on ? 5 : 3; c.beginPath(); c.moveTo(x - r, y - r); c.lineTo(x + r, y + r); c.moveTo(x + r, y - r); c.lineTo(x - r, y + r); c.stroke();
-      if (on) { c.strokeStyle = '#e0484e'; c.lineWidth = 3; c.stroke(); } }
+  const JUKE_LIVES = 10;
+
+  function lifeHeart(c, x, y, r, col) { c.fillStyle = col; c.beginPath(); c.moveTo(x, y + r * .95); c.bezierCurveTo(x - r * 1.5, y - r * .05, x - r * .75, y - r * 1.25, x, y - r * .4); c.bezierCurveTo(x + r * .75, y - r * 1.25, x + r * 1.5, y - r * .05, x, y + r * .95); c.closePath(); c.fill(); }
+  /* compact 10-life HUD pill right of the timer pill (HUD band, outside the play area) */
+  function drawLives(c, left, shake) {
+    const pw = 66, x0 = 110; nmPill(c, x0, 6, pw, 24);
+    const dy = shake ? Math.sin(shake * 40) * shake * 4 : 0;
+    lifeHeart(c, x0 + 15, 18 + dy, 6.2, left > 0 ? '#e0485e' : '#b9a6ad');
+    nmText(c, left + '/10', x0 + 42, 19, 13, left <= 2 ? '#c0303a' : '#7a5a68');
   }
+  function drawStrikes(c, W) {
+    drawLives(c, Math.max(0, JUKE_LIVES - (s.strikes || 0)), Math.max(0, .45 - (s.t - (s.strikeAt || -9))));
+  }
+
 
   function drawJukebox(c, G, t, bpm, holding) {
     const jw = G.jw, jh = G.jh, jx = G.jx - jw / 2, jy = G.jy;
