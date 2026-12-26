@@ -22460,7 +22460,7 @@ wgAdd('forest_river', (() => {
     { name: 'Gentle Stream', d: 0, desc: 'Fish leap out of the river in waves of 1, 2, 3… Slide the boat under them so the net bounces them up to the hungry cats!', g: .8, goal: 10, bad: .12, maxN: 3, gap: .95, drift: 0, picky: 0 },
     { name: 'Big Waves', d: 0, desc: 'Bigger waves of fish, and faster! Keep that boat moving.', g: 1, goal: 14, bad: .14, maxN: 5, gap: .6, drift: 0, picky: 0 },
     { name: 'Crab Cove', d: 0, desc: 'Cheeky crabs and an octopus jump too. Let them splash back in: bounce one up and the cats get cross!', g: .85, goal: 10, bad: .38, maxN: 4, gap: .8, drift: 0, picky: 0 },
-    { name: 'Picky Cats', d: 0, desc: 'Left cats only eat ORANGE fish, right cats only BLUE. Hit the net left of centre to bounce left, right of centre to bounce right!', g: .78, goal: 10, bad: .08, maxN: 3, gap: 1.05, drift: 0, picky: 1 },
+    { name: 'Picky Cats', d: 0, desc: 'Left cats only eat ORANGE fish, right cats only BLUE. Slide the boat to the LEFT of a fish to bounce it left, to the RIGHT of it to bounce it right. The dotted arc shows where it will go!', g: .78, goal: 10, bad: .08, maxN: 3, gap: 1.05, drift: 0, picky: 1 },
     { name: 'Drifting Boat', d: 0, desc: 'The river current keeps pushing your boat. Steer against it!', g: .88, goal: 12, bad: .15, maxN: 4, gap: .8, drift: 1, picky: 0 }
   ];
   const INK = '#2f2430', FISH = [['#f39a3a', '#ffe0a0', '#e06a2a'], ['#4a9ee0', '#d8f0ff', '#2f6aa8'], ['#f06aa0', '#ffe0ee', '#c84a7a'], ['#7ac05a', '#e8ffd0', '#4a8a3a']];
@@ -22479,6 +22479,11 @@ wgAdd('forest_river', (() => {
     for (let i = 0; i < n; i++) { const bad = Math.random() < v.bad && (fish > 0 || i < n - 1); if (!bad) fish++; q.push({ at: i * v.gap * (1 - Math.min(.35, s.wave * .03)), bad }); }
     if (!fish) q[q.length - 1].bad = false; s.queue = q; s.qt = 0; NM.msg = 'Wave ' + s.wave + ': ' + n + (n > 1 ? ' jumpers' : ' jumper') + '!'; }
   function hitT(it, G) { const g = G.g * NM.v.g, a = .5 * g, b = it.vy, c2 = it.y - G.netY, d = b * b - 4 * a * c2; if (d < 0) return null; const t = (-b + Math.sqrt(d)) / (2 * a); return t > 0 ? t : null; }
+  /* predict where a falling item will be (x) when it drops to the net line, including bounces off the river edges */
+  function landX(it, G) { const tt = hitT(it, G); if (tt == null) return null; const lo = G.rl + 20 * G.z, hi = G.rr - 20 * G.z, span = hi - lo; if (span <= 1) return clamp(it.x, lo, hi);
+    let u = (it.x - lo) + it.vx * tt; const per = 2 * span; u = ((u % per) + per) % per; return lo + (u <= span ? u : per - u); }
+  /* aim side: boat LEFT of the fish -> fish flies LEFT; boat RIGHT of the fish -> fish flies RIGHT (with a tiny steady centre band) */
+  function aimSide(hx, bx, z) { const d = bx - hx; if (d > 2.5 * z) return 1; if (d < -2.5 * z) return -1; return s.aim || (hx < NM.w / 2 ? 1 : -1); }
   function fishArt(c, x, y, sc, rot, col) { const [body, belly, fin] = FISH[col]; c.save(); c.translate(x, y); c.rotate(rot); if (Math.cos(rot) < 0) c.scale(1, -1); c.scale(sc, sc); c.strokeStyle = INK; c.lineWidth = 2.4; c.lineJoin = 'round';
     c.fillStyle = fin; c.beginPath(); c.moveTo(-22, 0); c.lineTo(-40, -15); c.quadraticCurveTo(-35, 0, -40, 15); c.closePath(); c.fill(); c.stroke(); c.beginPath(); c.moveTo(-6, -14); c.lineTo(2, -26); c.lineTo(12, -13); c.closePath(); c.fill(); c.stroke();
     c.fillStyle = body; ell(c, 0, 0, 28, 17); c.fill(); c.save(); ell(c, 0, 0, 28, 17); c.clip(); c.fillStyle = belly; ell(c, 0, 14, 30, 11); c.fill(); c.fillStyle = 'rgba(0,0,0,.13)'; for (let i = 0; i < 4; i++) { circ(c, -8 + i * 8, -2, 7); c.fill(); } c.fillStyle = 'rgba(255,255,255,.4)'; ell(c, 4, -9, 14, 3.2); c.fill(); c.restore();
@@ -22502,9 +22507,9 @@ wgAdd('forest_river', (() => {
   const g = {
     cafe: 'forest', short: 'River', icon: '🐟', title: 'River Bounce', wname: 'River Bounce', sub: 'Slide the boat, bounce fish up to the hungry cats', dur: 90, action: '', go: 'Row, row!', vars: VARS,
     ticket: 'River Bounce!', done: 'Full tummies on both cliffs!',
-    help: 'Fish jump out of the river in waves of 1, 2, 3… Slide the boat with ◀ ▶ (or drag anywhere) so a falling fish lands on the bouncy net. Hit the left half of the net to send it to the LEFT cliff, the right half for the RIGHT cliff.',
+    help: 'Fish jump out of the river in waves of 1, 2, 3… Slide the boat with ◀ ▶ (or drag anywhere) so a falling fish lands on the bouncy net. Put the boat on the LEFT side of the fish to send it to the LEFT cliff, on the RIGHT side to send it to the RIGHT cliff. The dotted arc shows where it will fly.',
     help2: 'Crabs and octopus jump too: let them splash back in. Bounce one up and the cats complain (−1 heart). Three hearts, then the cats go home.',
-    init() { const cats = wgCats('forest', 5); s = { t: 0, items: [], splash: [], uid: 0, wave: 0, queue: [], qt: 0, pause: 1.2, fed: 0, miss: 0, wrong: 0, bads: 0, hp: 3, fin: 0, bx: null, vx: 0, dir: 0, tx: null, cats, cm: [0, 1, 2, 3].map(() => ({ mood: 'happy', t: 0, say: '' })), boing: 0 }; NM.msg = 'Get ready: the first fish is coming!'; },
+    init() { const cats = wgCats('forest', 5); s = { t: 0, items: [], splash: [], uid: 0, wave: 0, queue: [], qt: 0, pause: 1.2, fed: 0, miss: 0, wrong: 0, bads: 0, hp: 3, fin: 0, bx: null, vx: 0, dir: 0, tx: null, aim: 0, drag: null, cats, cm: [0, 1, 2, 3].map(() => ({ mood: 'happy', t: 0, say: '' })), boing: 0 }; NM.msg = 'Get ready: the first fish is coming!'; },
     bg(c, W, H) { const G = geo(W, H), z = G.z;
       nmGrad(c, 0, 0, W, G.waterY, [[0, '#8fd0f2'], [1, '#e4f4f6']]); c.fillStyle = '#ffe9a8'; circ(c, W * .5, G.top + 46 * z, 26 * z); c.fill(); c.strokeStyle = '#e8c870'; c.lineWidth = 3; c.stroke();
       wgCloud(c, W * .26, G.top + 30 * z, .8 * z); wgCloud(c, W * .74, G.top + 64 * z, .65 * z);
@@ -22519,9 +22524,9 @@ wgAdd('forest_river', (() => {
       for (const cm of s.cm) { cm.t = Math.max(0, cm.t - dt); if (!cm.t) { cm.mood = 'happy'; cm.say = ''; } }
       for (const sp of s.splash) sp.t += dt; s.splash = s.splash.filter(q => q.t < .6);
       /* boat */
-      const lo = G.rl + G.netW / 2 - 14 * z, hi = G.rr - G.netW / 2 + 14 * z, vmax = 470 * z; let vt = 0;
-      if (s.dir) vt = s.dir * vmax; else if (s.tx != null) { const d = s.tx - s.bx; vt = clamp(d * 9, -vmax, vmax); if (Math.abs(d) < 1) vt = 0; }
-      s.vx += (vt - s.vx) * Math.min(1, dt * 14); s.bx += s.vx * dt; if (v.drift) s.bx += Math.sin(s.t * .55) * 85 * z * dt; s.bx = clamp(s.bx, lo, hi);
+      const lo = G.rl + G.netW / 2 - 14 * z, hi = G.rr - G.netW / 2 + 14 * z, vmax = 760 * z; let vt = 0;
+      if (s.dir) vt = s.dir * vmax; else if (s.tx != null) { const d = s.tx - s.bx; vt = clamp(d * 22, -vmax, vmax); if (Math.abs(d) < 1) vt = 0; }
+      s.vx += (vt - s.vx) * Math.min(1, dt * 26); s.bx += s.vx * dt; if (v.drift) s.bx += Math.sin(s.t * .55) * 85 * z * dt; s.bx = clamp(s.bx, lo, hi);
       if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), s.hp <= 0 ? 'The cats went home grumpy' : 'Every cat is full!'); }
       /* waves */
       if (!s.fin) { if (s.queue.length) { s.qt += dt; while (s.queue.length && s.qt >= s.queue[0].at) spawn(s.queue.shift().bad); }
@@ -22531,13 +22536,13 @@ wgAdd('forest_river', (() => {
         if (it.fl) { it.ft += dt; const u = it.ft; it.x = it.x0 + it.fvx * u; it.y = it.y0 + it.fvy * u + .5 * gv * u * u; it.rot = Math.atan2(it.fvy + gv * u, it.fvx); if (u >= it.T) land(it, G); continue; }
         const py = it.y; it.vy += gv * dt; it.x += it.vx * dt; it.y += it.vy * dt; it.rot = Math.atan2(it.vy, it.vx || .01) * (it.kind === 'fish' ? 1 : .2);
         if (it.x < G.rl + 20 * z || it.x > G.rr - 20 * z) { it.vx = -it.vx; it.x = clamp(it.x, G.rl + 20 * z, G.rr - 20 * z); }
-        if (it.vy > 0 && py < G.netY && it.y >= G.netY && Math.abs(it.x - s.bx) < G.netW / 2 + 8 * z) { const sd = it.x < s.bx ? -1 : 1, tx = sd < 0 ? G.cw * nmRand(.3, .75) : G.W - G.cw * nmRand(.3, .75), ty = G.ledgeY - 8 * z, T = .85 + Math.abs(tx - it.x) / G.W * .55;
+        if (it.vy > 0 && py < G.netY && it.y >= G.netY && Math.abs(it.x - s.bx) < G.netW / 2 + 8 * z) { const sd = aimSide(it.x, s.bx, z); s.aim = sd; const tx = sd < 0 ? G.cw * nmRand(.3, .75) : G.W - G.cw * nmRand(.3, .75), ty = G.ledgeY - 8 * z, T = .85 + Math.abs(tx - it.x) / G.W * .55;
           it.fl = 1; it.side = sd; it.ft = 0; it.T = T; it.x0 = it.x; it.y0 = G.netY; it.fvx = (tx - it.x) / T; it.fvy = (ty - G.netY - .5 * gv * T * T) / T; s.boing = .3; Sfx.tone(300, .12, 'triangle', .05, 620); nmPop(it.x, G.netY - 20 * z, 'Boing!', '#ffffff'); }
         if (it.vy > 0 && it.y > G.waterY + 30 * z && it.y > G.netY + 10 * z) { it.gone = 1; s.splash.push({ x: it.x, y: Math.max(G.waterY, Math.min(it.y, G.deckY - 10)), t: 0 }); if (it.kind === 'fish') { s.miss++; Sfx.tone(180, .1, 'sine', .03, 120); } else nmPop(it.x, it.y - 30 * z, 'Bye, crab!', '#e8f6ff'); } }
       s.items = s.items.filter(it => !it.gone); },
-    down(x, y) { const G = geo(NM.w, NM.h); if (wkIn(G.bl, x, y, 6)) { s.dir = -1; s.tx = null; return; } if (wkIn(G.br, x, y, 6)) { s.dir = 1; s.tx = null; return; } s.dir = 0; s.tx = x; },
-    move(x, y) { if (!s.dir) s.tx = x; },
-    up() { s.dir = 0; },
+    down(x, y) { const G = geo(NM.w, NM.h); if (s.bx == null) s.bx = NM.w / 2; if (wkIn(G.bl, x, y, 6)) { s.dir = -1; s.tx = null; s.drag = null; return; } if (wkIn(G.br, x, y, 6)) { s.dir = 1; s.tx = null; s.drag = null; return; } s.dir = 0; s.drag = { x0: x, b0: s.bx, moved: 0 }; },
+    move(x, y) { if (s.dir || !s.drag) return; const dx = x - s.drag.x0; s.drag.moved = Math.max(s.drag.moved, Math.abs(dx)); if (s.drag.moved > 6) s.tx = s.drag.b0 + dx * 1.15; },
+    up(x, y) { if (s.drag && !s.dir && s.drag.moved <= 6 && x != null) s.tx = x; s.drag = null; s.dir = 0; },
     acc() { return clamp(s.fed / NM.v.goal - s.bads * .04, 0, 1); },
     hud() { return { right: '🐟 ' + s.fed + '/' + NM.v.goal }; },
     timeUp() { nmEnd(g.acc(), s.fed >= NM.v.goal ? 'Every cat is full!' : 'Some cats are still peckish'); },
@@ -22550,8 +22555,16 @@ wgAdd('forest_river', (() => {
       if (v.picky) for (const sd of [-1, 1]) { const x = sd < 0 ? G.cw * .5 : W - G.cw * .5, y = G.ledgeY - 100 * z; c.fillStyle = '#fffaf2'; c.strokeStyle = INK; c.lineWidth = 2; rr(c, x - 30 * z, y - 15 * z, 60 * z, 30 * z, 14 * z); c.fill(); c.stroke(); fishArt(c, x + 3 * z, y, .48 * z, 0, want(sd)); }
       /* splashes */
       for (const sp of s.splash) { const k = sp.t / .6; c.strokeStyle = 'rgba(255,255,255,' + (1 - k) + ')'; c.lineWidth = 3; for (const sd of [-1, 1]) { c.beginPath(); c.moveTo(sp.x + sd * 6 * z, sp.y); c.quadraticCurveTo(sp.x + sd * (10 + k * 20) * z, sp.y - (14 + k * 10) * z, sp.x + sd * (16 + k * 26) * z, sp.y + 2); c.stroke(); } c.beginPath(); c.ellipse(sp.x, sp.y + 3, (10 + k * 30) * z, (3 + k * 6) * z, 0, 0, 7); c.stroke(); }
-      /* guide: dotted drop line under the next falling fish */
-      const nxt = s.items.filter(it => !it.fl && it.vy > 0).sort((a, b) => b.y - a.y)[0]; if (nxt) { const tt = hitT(nxt, G); if (tt != null) { const hx = clamp(nxt.x + nxt.vx * tt, G.rl, G.rr), bad = nxt.kind !== 'fish'; c.strokeStyle = bad ? 'rgba(200,60,60,.6)' : 'rgba(255,255,255,.7)'; c.setLineDash([5, 6]); c.lineWidth = 2; c.beginPath(); c.moveTo(hx, nxt.y + 18 * z); c.lineTo(hx, G.netY); c.stroke(); c.setLineDash([]); c.fillStyle = bad ? 'rgba(200,60,60,.35)' : 'rgba(255,255,255,.45)'; ell(c, hx, G.netY + 2, 14 * z, 4 * z); c.fill(); } }
+      /* guide: dotted drop line under the next falling fish + dotted bounce arc showing which cliff it will fly to */
+      const nxt = s.items.filter(it => !it.fl && it.vy > 0).sort((a, b) => b.y - a.y)[0]; if (nxt) { const hx0 = landX(nxt, G); if (hx0 != null) { const hx = clamp(hx0, G.rl, G.rr), bad = nxt.kind !== 'fish', caught = Math.abs(hx0 - bx) < G.netW / 2 + 8 * z;
+        c.strokeStyle = bad ? 'rgba(200,60,60,.6)' : 'rgba(255,255,255,.75)'; c.setLineDash([5, 6]); c.lineWidth = 2.4; c.beginPath(); c.moveTo(hx, Math.min(nxt.y + 18 * z, G.netY)); c.lineTo(hx, G.netY); c.stroke(); c.setLineDash([]); c.fillStyle = bad ? 'rgba(200,60,60,.35)' : 'rgba(255,255,255,.5)'; ell(c, hx, G.netY + 2, 14 * z, 4 * z); c.fill();
+        if (caught) { const sd = aimSide(hx0, bx, z), ex = sd < 0 ? G.cw * .52 : W - G.cw * .52, ey = G.ledgeY - 10 * z, T = .85 + Math.abs(ex - hx0) / W * .55, gv = G.g * v.g, fvx = (ex - hx0) / T, fvy = (ey - G.netY - .5 * gv * T * T) / T;
+          const wrong = v.picky && !bad && want(sd) !== nxt.col, col = bad || wrong ? '#e0484e' : (sd < 0 ? '#ffd24a' : '#7fe3ff');
+          const pts = []; for (let k = 1; k <= 16; k++) { const u = T * k / 16; pts.push([hx0 + fvx * u, G.netY + fvy * u + .5 * gv * u * u]); }
+          c.lineCap = 'round'; for (const [lw, st] of [[7 * z, INK], [4 * z, col]]) { c.strokeStyle = st; c.lineWidth = lw; c.beginPath(); pts.forEach((q, k) => { if (k % 2 === 0) c.moveTo(q[0], q[1]); else c.lineTo(q[0], q[1]); }); c.stroke(); }
+          const a = pts[pts.length - 1], b2 = pts[pts.length - 3], ang = Math.atan2(a[1] - b2[1], a[0] - b2[0]), ah = 15 * z;
+          c.save(); c.translate(ex, ey); c.rotate(ang); c.beginPath(); c.moveTo(ah, 0); c.lineTo(-ah * .6, -ah * .7); c.lineTo(-ah * .6, ah * .7); c.closePath(); c.fillStyle = col; c.fill(); c.strokeStyle = INK; c.lineWidth = 2.2; c.stroke(); c.restore();
+          /* big aim arrow on the net showing the chosen side */ } } }
       /* boat + cat + net */
       { const by = G.boatY, bob = Math.sin(t * 2.4) * 2 * z, nb = s.boing > 0 ? Math.sin(s.boing / .3 * Math.PI) * 9 * z : 0, ny = G.netY + bob + nb, nw = G.netW;
         c.fillStyle = 'rgba(20,60,90,.25)'; ell(c, bx, by + 18 * z, 80 * z, 9 * z); c.fill();
@@ -22560,7 +22573,8 @@ wgAdd('forest_river', (() => {
         c.beginPath(); c.moveTo(bx - nw / 2, ny); c.quadraticCurveTo(bx, ny + 10 * z + nb, bx + nw / 2, ny); c.quadraticCurveTo(bx, ny - 6 * z, bx - nw / 2, ny); c.closePath(); c.fillStyle = 'rgba(255,250,240,.75)'; c.fill(); c.save(); c.clip(); c.strokeStyle = 'rgba(160,110,80,.7)'; c.lineWidth = 1.2; for (let k2 = -6; k2 <= 6; k2++) { c.beginPath(); c.moveTo(bx + k2 * nw / 12 - 6, ny - 8 * z); c.lineTo(bx + k2 * nw / 12 + 6, ny + 12 * z); c.stroke(); c.beginPath(); c.moveTo(bx + k2 * nw / 12 + 6, ny - 8 * z); c.lineTo(bx + k2 * nw / 12 - 6, ny + 12 * z); c.stroke(); } c.restore();
         c.strokeStyle = '#e0484e'; c.lineWidth = 3.4 * z; c.beginPath(); c.moveTo(bx - nw / 2, ny); c.quadraticCurveTo(bx, ny - 6 * z, bx + nw / 2, ny); c.stroke(); c.strokeStyle = INK; c.lineWidth = 1.6; c.stroke();
         c.fillStyle = '#ffffff'; c.strokeStyle = INK; c.lineWidth = 1.5; c.beginPath(); c.moveTo(bx, ny - 10 * z); c.lineTo(bx - 4 * z, ny - 17 * z); c.lineTo(bx + 4 * z, ny - 17 * z); c.closePath(); c.fill(); c.stroke();
-        nmText(c, '◀', bx - nw * .28, ny - 13 * z, clamp(10 * z, 9, 13), '#ffffff', 'center', INK); nmText(c, '▶', bx + nw * .28, ny - 13 * z, clamp(10 * z, 9, 13), '#ffffff', 'center', INK);
+        { const nf = s.items.filter(it => !it.fl && it.vy > 0 && it.kind === 'fish').sort((a, b) => b.y - a.y)[0]; let sd = s.aim || 0; if (nf) { const h2 = landX(nf, G); if (h2 != null && Math.abs(h2 - bx) < nw / 2 + 8 * z) sd = aimSide(h2, bx, z); }
+          for (const q of [-1, 1]) { const on = sd === q; nmText(c, q < 0 ? '◀' : '▶', bx + q * nw * .3, ny - 14 * z, clamp((on ? 17 : 10) * z, on ? 14 : 9, on ? 22 : 13), on ? '#ffd24a' : 'rgba(255,255,255,.75)', 'center', INK); } }
         c.fillStyle = '#c0643a'; c.beginPath(); c.moveTo(bx - 76 * z, by + bob); c.lineTo(bx + 76 * z, by + bob); c.lineTo(bx + 58 * z, by + 20 * z + bob); c.lineTo(bx - 58 * z, by + 20 * z + bob); c.closePath(); c.fill(); c.strokeStyle = INK; c.lineWidth = 3; c.stroke(); c.fillStyle = '#8a3f22'; c.fillRect(bx - 66 * z, by + 12 * z + bob, 132 * z, 4 * z); c.fillStyle = '#f2d484'; rr(c, bx - 40 * z, by + 4 * z + bob, 80 * z, 6 * z, 3 * z); c.fill(); }
       for (const it of s.items) itemArt(c, it, z);
       /* hearts + wave (top-left pill, off the play lane) */
@@ -22569,10 +22583,10 @@ wgAdd('forest_river', (() => {
       nmText(c, G.port ? 'or drag the boat' : 'or drag', W / 2, G.deckY + G.deckH / 2, clamp(13 * z, 11, 16), '#fff2d8', 'center', INK); },
     plan(win) { if (!s || s.fin > 0) return wkF(.1); const G = geo(NM.w, NM.h), v = NM.v;
       if (!win) { if (s.t > 12) return wkF(60); const far = s.bx < NM.w / 2 ? G.rr - 20 : G.rl + 20; return Math.abs(s.tx - far) > 4 ? wkTap(far, G.waterY + 30, 40) : wkF(.2); }
-      const cand = s.items.filter(it => !it.fl).map(it => ({ it, tt: hitT(it, G) })).filter(o => o.tt != null).map(o => Object.assign(o, { hx: clamp(o.it.x + o.it.vx * o.tt, G.rl + 20 * G.z, G.rr - 20 * G.z) }));
+      const cand = s.items.filter(it => !it.fl).map(it => ({ it, tt: hitT(it, G) })).filter(o => o.tt != null).map(o => Object.assign(o, { hx: landX(o.it, G) }));
       const fish = cand.filter(o => o.it.kind === 'fish').sort((a, b) => a.tt - b.tt), bad = cand.filter(o => o.it.kind !== 'fish');
-      let target; if (fish.length) { const f = fish[0], sd = v.picky ? (f.it.col === 0 ? -1 : 1) : (f.hx < NM.w / 2 ? 1 : -1); target = f.hx - sd * G.netW * .22;
-        for (const b of bad) if (b.tt < f.tt + .05 && Math.abs(b.hx - target) < G.netW / 2 + 20 * G.z) { const alt = f.hx + sd * G.netW * .22; if (Math.abs(b.hx - alt) >= G.netW / 2 + 20 * G.z) target = alt; } }
+      let target; if (fish.length) { const f = fish[0], sd = v.picky ? (f.it.col === 0 ? -1 : 1) : (f.hx < NM.w / 2 ? 1 : -1); target = f.hx + sd * G.netW * .26;
+        for (const b of bad) if (b.tt < f.tt + .05 && Math.abs(b.hx - target) < G.netW / 2 + 20 * G.z) { const alt = f.hx - sd * G.netW * .26; if (Math.abs(b.hx - alt) >= G.netW / 2 + 20 * G.z) target = alt; } }
       else if (bad.length) { const b = bad[0]; if (Math.abs(b.hx - s.bx) > G.netW / 2 + 30 * G.z) return { type: 'wait', ms: 40 }; target = b.hx < NM.w / 2 ? b.hx + G.netW : b.hx - G.netW; }
       else return { type: 'wait', ms: 40 };
       target = clamp(target, G.rl + G.netW / 2 - 14 * G.z, G.rr - G.netW / 2 + 14 * G.z); if (s.tx != null && Math.abs(s.tx - target) < 5 && !v.drift) return { type: 'wait', ms: 30 };
@@ -22580,7 +22594,7 @@ wgAdd('forest_river', (() => {
     shot() { const G = geo(NM.w, NM.h); s.wave = 3; s.fed = 6; s.bx = NM.w * .52; s.queue = []; s.items = []; const z = G.z, gv = G.g * NM.v.g;
       const f1 = { x: s.bx - 28 * z, y: G.netY - 90 * z, vx: 0, vy: 260 * z, kind: 'fish', sz: 1, col: 0, rot: 1.2, fl: 0, t: 0, id: 1 }, f2 = { x: G.W * .3, y: G.ledgeY - 60 * z, kind: 'fish', sz: 1.28, col: 1, rot: -.4, fl: 1, ft: .3, T: 2, x0: G.W * .3, y0: G.ledgeY - 60 * z, fvx: -60, fvy: -40, t: 0, id: 2 }, cr = { x: G.W * .66, y: G.top + 70 * z, vx: 0, vy: 40, kind: 'crab', sz: 1, col: 0, rot: 0, fl: 0, t: 0, id: 3 }, f3 = { x: G.W * .6, y: G.waterY - 40 * z, vx: 10, vy: -300 * z, kind: 'fish', sz: .78, col: 2, rot: -1.2, fl: 0, t: 0, id: 4 };
       s.items.push(f1, f2, cr, f3); s.cm[2].mood = 'eat'; s.cm[2].t = 3; s.cm[2].say = 'Yum! +1'; s.cm[1].mood = 'angry'; s.cm[1].t = 3; s.cm[1].say = 'Hey!'; s.hp = 2; },
-    state() { return { fed: s.fed, goal: NM.v.goal, wave: s.wave, miss: s.miss, wrong: s.wrong, bads: s.bads, hp: s.hp, items: s.items.length }; }
+    state() { return { bx: s.bx, tx: s.tx, aim: s.aim, its: s.items.map(it => ({ x: Math.round(it.x), y: Math.round(it.y), vy: Math.round(it.vy), fl: it.fl, side: it.side, kind: it.kind, col: it.col })), fed: s.fed, goal: NM.v.goal, wave: s.wave, miss: s.miss, wrong: s.wrong, bads: s.bads, hp: s.hp, items: s.items.length }; }
   };
   return g;
 })());
