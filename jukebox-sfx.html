@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Jukebox Hits — 5 Musical Tap SFX Samples</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 16px 14px 40px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #1b1522; color: #f6efe6;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 22px; color: #ffd966; }
+  .sub { margin: 0 0 14px; font-size: 14px; color: #cbbcd4; line-height: 1.4; }
+  .status {
+    background: #2b2136; border: 1px solid #49385b; border-radius: 10px;
+    padding: 10px 12px; font-size: 13px; color: #ffe599; margin-bottom: 14px;
+  }
+  .card {
+    background: #261d30; border: 1px solid #3f3050; border-radius: 14px;
+    padding: 14px; margin-bottom: 12px;
+  }
+  .card h2 { margin: 0 0 4px; font-size: 17px; color: #fff; }
+  .vibe { font-size: 12px; color: #f0b86c; margin: 0 0 6px; }
+  .desc { font-size: 13px; color: #cfc3d8; margin: 0 0 12px; line-height: 1.4; }
+  .btns { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  @media (min-width: 520px) { .btns { grid-template-columns: repeat(4, 1fr); } }
+  button {
+    appearance: none; border: 1px solid #5a4670; border-radius: 10px;
+    background: #362847; color: #fff; font-size: 14px; font-weight: 600;
+    padding: 12px 8px; cursor: pointer; touch-action: manipulation;
+  }
+  button:active { transform: scale(0.96); background: #4d3966; }
+  button.primary { background: #e89b2d; border-color: #ffbe55; color: #1b1208; }
+  button.primary:active { background: #ffbe55; }
+  button.groove { background: #2d5c52; border-color: #489484; color: #eafff9; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Jukebox Hits — 5 Musical Tap SFX</h1>
+  <p class="sub">Tap <b>Tap Hit</b> several times in rhythm to hear the streak melody climb, try <b>Perfect</b> and <b>Hold Finish</b>, or hit <b>Demo Groove</b> for a 4-beat run.</p>
+  <div id="status" class="status">Tap any button below to unlock audio and audition a sample.</div>
+  <div id="list"></div>
+</div>
+<script>
+const KITS = [
+  { id: 'rhodes', num: 1, name: 'Warm Rhodes Chords',
+    vibe: 'Vintage electric piano stabs with a bell-like tine attack',
+    desc: 'Each tap walks up a warm C-major-9 groove; Perfect adds a glassy harmonic and Hold resolves into a jazz triad.' },
+  { id: 'brass', num: 2, name: 'Retro Diner Brass & Organ',
+    vibe: '1950s sock-hop Hammond organ + punchy muted horn hits',
+    desc: 'Classic jukebox energy: taps step through a rock-and-roll riff, Perfect pops a bright brass fifth, Hold rings like a chorus hit.' },
+  { id: 'funk', num: 3, name: 'Funky Bass & Vinyl Pop',
+    vibe: 'Crisp vinyl click layered with a bouncy Motown slap-bass pluck',
+    desc: 'Tactile and rhythmic: every tap locks into a record groove, with an octave bass pop on Perfect and a chord slide on Hold.' },
+  { id: 'marimba', num: 4, name: 'Vibra-Marimba Bell Riff',
+    vibe: 'Cheerful wooden marimba and retro vibraphone melody',
+    desc: 'Light, melodic, and super clear over music: consecutive taps play an ascending cafe tune with a vibraphone chime on Perfect.' },
+  { id: 'doowop', num: 5, name: 'Doo-Wop Synth Sparkle',
+    vibe: 'Warm detuned jukebox chimes + crisp tambourine brush snap',
+    desc: 'Arcade-sweet and glossy: taps shimmer upward in fifths, Perfect ripples a fast major-7th arpeggio, Hold finishes with a bright triad.' }
+];
+
+const SCALE = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25];
+const ROCK  = [220.00, 277.18, 329.63, 369.99, 392.00, 369.99, 329.63, 277.18];
+const FUNK  = [130.81, 155.56, 174.61, 196.00, 233.08, 261.63, 196.00, 174.61];
+
+let ac = null;
+const steps = { rhodes: 0, brass: 0, funk: 0, marimba: 0, doowop: 0 };
+
+function getCtx() {
+  if (!ac) {
+    const Ctor = window.AudioContext || window.webkitAudioContext;
+    ac = new Ctor();
+  }
+  if (ac.state === 'suspended') ac.resume();
+  return ac;
+}
+
+function noise(ctx, when, dur, freq, q, peak) {
+  const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.28));
+  const src = ctx.createBufferSource(); src.buffer = buf;
+  const f = ctx.createBiquadFilter(); f.type = 'bandpass';
+  f.frequency.setValueAtTime(freq, when); f.Q.setValueAtTime(q, when);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(peak, when);
+  g.gain.exponentialRampToValueAtTime(0.0008, when + dur);
+  src.connect(f); f.connect(g); g.connect(ctx.destination);
+  src.start(when); src.stop(when + dur + 0.02);
+}
+
+function tone(ctx, freq, when, dur, type, peak, endFreq, fltHz) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, when);
+  if (endFreq != null) o.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), when + dur);
+  g.gain.setValueAtTime(0.0008, when);
+  g.gain.linearRampToValueAtTime(peak, when + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0008, when + dur);
+  if (fltHz != null) {
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass';
+    f.frequency.setValueAtTime(fltHz, when);
+    f.frequency.exponentialRampToValueAtTime(Math.max(220, fltHz * 0.35), when + dur);
+    o.connect(f); f.connect(g);
+  } else {
+    o.connect(g);
+  }
+  g.connect(ctx.destination);
+  o.start(when); o.stop(when + dur + 0.02);
+}
+
+function play(kitId, mode, step, when) {
+  const ctx = getCtx(), i = step % 8;
+  if (kitId === 'rhodes') {
+    const r = SCALE[i];
+    if (mode === 'tap') {
+      tone(ctx, r, when, 0.24, 'sine', 0.16);
+      tone(ctx, r * 1.25, when + 0.008, 0.22, 'triangle', 0.085, null, 2200);
+      tone(ctx, r * 4, when, 0.055, 'sine', 0.05);
+    } else if (mode === 'perfect') {
+      tone(ctx, r, when, 0.32, 'sine', 0.16);
+      tone(ctx, r * 1.25, when + 0.01, 0.30, 'triangle', 0.095, null, 2800);
+      tone(ctx, r * 1.5, when + 0.022, 0.28, 'sine', 0.09);
+      tone(ctx, r * 2, when + 0.03, 0.18, 'sine', 0.075);
+    } else {
+      [261.63, 329.63, 392.0, 493.88, 587.33].forEach((f, k) => tone(ctx, f, when + k * 0.032, 0.42, 'sine', 0.10));
+    }
+  } else if (kitId === 'brass') {
+    const r = ROCK[i];
+    if (mode === 'tap') {
+      tone(ctx, r, when, 0.16, 'sawtooth', 0.095, null, 1800);
+      tone(ctx, r * 2, when, 0.14, 'triangle', 0.08);
+      noise(ctx, when, 0.028, 3200, 2.0, 0.04);
+    } else if (mode === 'perfect') {
+      tone(ctx, r, when, 0.24, 'sawtooth', 0.10, null, 2400);
+      tone(ctx, r * 1.5, when + 0.012, 0.24, 'sawtooth', 0.085, null, 2600);
+      tone(ctx, r * 2, when + 0.02, 0.20, 'triangle', 0.08);
+    } else {
+      [220.0, 277.18, 329.63, 440.0].forEach((f, k) => tone(ctx, f, when + k * 0.025, 0.36, 'sawtooth', 0.08, null, 2200));
+    }
+  } else if (kitId === 'funk') {
+    const b = FUNK[i];
+    if (mode === 'tap') {
+      noise(ctx, when, 0.02, 4200, 3.0, 0.08);
+      tone(ctx, b, when, 0.18, 'sawtooth', 0.16, b * 0.98, 1200);
+      tone(ctx, b * 2, when, 0.09, 'triangle', 0.09);
+    } else if (mode === 'perfect') {
+      noise(ctx, when, 0.026, 4800, 2.5, 0.10);
+      tone(ctx, b, when, 0.22, 'sawtooth', 0.16, b * 0.99, 1800);
+      tone(ctx, b * 2, when + 0.028, 0.19, 'triangle', 0.12, b * 2.03);
+      tone(ctx, b * 3, when + 0.045, 0.12, 'sine', 0.07);
+    } else {
+      tone(ctx, 196.0, when, 0.14, 'sawtooth', 0.12, 261.63, 1800);
+      [261.63, 329.63, 392.0, 523.25].forEach((f, k) => tone(ctx, f, when + 0.05 + k * 0.028, 0.28, 'triangle', 0.095));
+    }
+  } else if (kitId === 'marimba') {
+    const r = SCALE[i] * 1.5;
+    if (mode === 'tap') {
+      tone(ctx, r, when, 0.16, 'sine', 0.18);
+      tone(ctx, r * 4, when, 0.032, 'sine', 0.08);
+    } else if (mode === 'perfect') {
+      tone(ctx, r, when, 0.26, 'sine', 0.17);
+      tone(ctx, r * 1.5, when + 0.03, 0.26, 'sine', 0.12);
+      tone(ctx, r * 2, when + 0.055, 0.22, 'triangle', 0.08);
+    } else {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, k) => tone(ctx, f, when + k * 0.04, 0.34, 'sine', 0.13));
+    }
+  } else {
+    const r = SCALE[i];
+    if (mode === 'tap') {
+      noise(ctx, when, 0.035, 6200, 1.8, 0.05);
+      tone(ctx, r * 1.003, when, 0.20, 'triangle', 0.12);
+      tone(ctx, r * 1.497, when + 0.008, 0.18, 'sine', 0.10);
+    } else if (mode === 'perfect') {
+      noise(ctx, when, 0.045, 7000, 1.5, 0.07);
+      [r, r * 1.25, r * 1.5, r * 1.875].forEach((f, k) => tone(ctx, f, when + k * 0.026, 0.28, 'triangle', 0.105));
+    } else {
+      [329.63, 392.0, 493.88, 523.25, 659.25].forEach((f, k) => tone(ctx, f, when + k * 0.032, 0.38, 'triangle', 0.10));
+    }
+  }
+}
+
+const st = document.getElementById('status');
+const list = document.getElementById('list');
+KITS.forEach(k => {
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.innerHTML = `<h2>${k.num}. ${k.name}</h2><p class="vibe">${k.vibe}</p><p class="desc">${k.desc}</p><div class="btns"></div>`;
+  const row = card.querySelector('.btns');
+  const addBtn = (label, cls, fn) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    if (cls) b.className = cls;
+    b.addEventListener('click', fn);
+    row.appendChild(b);
+  };
+  addBtn('Tap Hit', 'primary', () => {
+    const ctx = getCtx(), s = steps[k.id];
+    play(k.id, 'tap', s, ctx.currentTime + 0.005);
+    steps[k.id] = (s + 1) % 8;
+    st.textContent = `Sample ${k.num} (${k.name}) — Tap Hit (note ${s + 1}/8)`;
+  });
+  addBtn('Perfect', '', () => {
+    const ctx = getCtx(), s = steps[k.id];
+    play(k.id, 'perfect', s, ctx.currentTime + 0.005);
+    steps[k.id] = (s + 1) % 8;
+    st.textContent = `Sample ${k.num} (${k.name}) — Perfect Hit`;
+  });
+  addBtn('Hold Finish', '', () => {
+    const ctx = getCtx();
+    play(k.id, 'hold', 0, ctx.currentTime + 0.005);
+    st.textContent = `Sample ${k.num} (${k.name}) — Hold Finish`;
+  });
+  addBtn('Demo Groove', 'groove', () => {
+    const ctx = getCtx(), base = ctx.currentTime + 0.02, beat = 0.28;
+    [[0,'tap',0],[1,'tap',1],[2,'perfect',2],[3,'tap',3],[4,'tap',4],[5,'perfect',5],[6,'hold',6]]
+      .forEach(([o, m, s]) => play(k.id, m, s, base + o * beat));
+    st.textContent = `Playing 4-beat Demo Groove — Sample ${k.num} (${k.name})`;
+  });
+  list.appendChild(card);
+});
+</script>
+</body>
+</html>
