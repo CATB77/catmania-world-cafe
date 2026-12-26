@@ -27524,7 +27524,7 @@ wgAdd('space_laser', (() => {
 
 /* ---------- Space · Gravity-Flip Coaster 3D (G-Zero Station) ----------
    True 3D-depth cutaway zero-gravity chamber (5x5x4) with 6-way gravity flips:
-   Left, Right, Up (Ceiling), Down (Floor), Deep (Back Wall), Front (Outward).
+   Left, Right, Up (Ceiling), Down (Floor), Forward (toward the back window), Backward (toward the viewer).
    Slide the smiling boba cup on its magnetic hover coaster across floor, ceiling,
    sidewalls, and back wall to dock at the active astronaut cat customer's table.
    5 variations, 5 orders each (25 BFS-verified 3D boards, 4-9 optimal flips). */
@@ -27552,47 +27552,47 @@ wgAdd('space_coaster', (() => {
     { id: 3, name: 'Astro',  surf: 'B', pos: [2, 3, 3] }
   ];
   const VARS = [
-    { name: 'Zero-G Delivery', d: 0, time: 120, par: 2, desc: 'Flip gravity in 6 directions (including DEEP & FRONT) to slide the boba cup across walls, floor, and ceiling to each cat customer!' },
+    { name: 'Zero-G Delivery', d: 0, time: 120, par: 2, desc: 'Flip gravity in 6 directions (including FORWARD & BACKWARD) to slide the boba cup across walls, floor, and ceiling to each cat customer!' },
     { name: 'Wall-Ride Boosters', d: 0, time: 120, par: 2, desc: 'Yellow chevron boost pads whip the cup onto a new 3D axis — up to the ceiling or deep to the back wall!' },
     { name: 'Airlock Gates', d: 0, time: 115, par: 2, desc: 'Mechanical airlock gates toggle open and closed on every gravity flip. Time your 3D route!' },
     { name: 'Shifting Bumpers', d: 0, time: 115, par: 2, desc: 'Alternating bumpers and hazards hop between cells after every flip. Watch the dotted tracks!' },
     { name: 'Master Barista Orbit', d: 0, time: 105, par: 1, desc: 'Full 3D mix of bumpers, boost pads, toggling airlock gates, and striped hazards across all 5 surfaces!' }
   ];
-  const BOARDS = [
+const BOARDS = [
     [ // var 1
-      {"cat":2,"start":[0,1,2],"sol":"RFD","bumps":[[0,0,1],[3,2,3],[4,1,0]],"haz":[[0,1,3],[4,4,0]]},
-      {"cat":0,"start":[0,1,3],"sol":"URF","bumps":[[0,0,1],[2,2,3],[1,2,3],[3,0,3],[0,1,1]],"haz":[[1,3,3]]},
-      {"cat":1,"start":[4,4,2],"sol":"LUF","bumps":[[0,2,2],[3,0,3],[0,4,3]],"haz":[[3,0,2]]},
-      {"cat":3,"start":[1,0,2],"sol":"RBLD","bumps":[[1,0,3],[1,4,3],[0,0,1],[1,0,0],[1,0,1]],"haz":[[4,1,2],[3,4,0]]},
-      {"cat":0,"start":[0,2,2],"sol":"DRUF","bumps":[[0,4,0],[3,4,2],[1,0,1]],"haz":[[0,2,1]]},
+      {"cat":2,"start":[4,1,0],"sol":"DBU","bumps":[[4,1,1],[3,4,1],[0,0,3]],"haz":[[2,0,2],[0,0,0]]},
+      {"cat":0,"start":[3,4,2],"sol":"UFL","bumps":[[0,1,1],[3,4,0],[0,4,2]],"haz":[[4,0,1],[0,1,0]]},
+      {"cat":1,"start":[3,4,0],"sol":"LBU","bumps":[[2,1,3],[3,0,3],[4,1,2]],"haz":[[4,4,3],[4,1,3]]},
+      {"cat":3,"start":[0,1,3],"sol":"FDBR","bumps":[[2,4,1],[4,0,0],[4,0,3],[0,4,2]],"haz":[[4,2,3]]},
+      {"cat":0,"start":[1,0,3],"sol":"FFR","bumps":[[2,4,3],[0,3,2],[0,1,1],[2,1,3],[4,4,1]],"haz":[[0,2,3],[4,0,1]]},
     ],
     [ // var 2
-      {"cat":2,"start":[1,4,0],"sol":"RUFD","bumps":[[3,0,3],[3,4,3],[2,2,3],[0,1,3]],"haz":[[1,4,2],[2,1,3]],"boosts":[[3,0,1,"R"],[0,0,1,"B"],[3,4,0,"B"]]},
+      {"cat":2,"start":[0,3,3],"sol":"RUFBD","bumps":[[0,0,0],[2,0,3],[4,3,2],[0,1,2]],"haz":[[0,3,2],[3,4,2]],"boosts":[[0,4,1,"F"],[4,0,2,"F"]]},
       {"cat":0,"start":[3,3,3],"sol":"LFR","bumps":[[2,1,3],[0,0,3],[4,3,3]],"haz":[[1,0,0]],"boosts":[[0,3,3,"U"],[0,1,2,"F"],[0,1,1,"U"]]},
-      {"cat":1,"start":[2,2,3],"sol":"RLUF","bumps":[[0,2,2],[0,2,3],[4,0,3],[3,4,1]],"haz":[[1,4,2],[3,4,2]],"boosts":[[1,0,3,"D"],[4,2,3,"D"],[4,0,2,"B"]]},
-      {"cat":3,"start":[0,2,1],"sol":"RBDR","bumps":[[0,0,0],[0,0,1],[2,2,3],[3,1,3]],"haz":[[1,4,1]],"boosts":[[0,4,3,"U"],[0,3,2,"B"],[4,2,2,"L"]]},
-      {"cat":0,"start":[4,0,3],"sol":"DDLUB","bumps":[[3,0,3],[1,4,0],[0,2,3],[1,4,2]],"haz":[[1,0,0]],"boosts":[[4,2,3,"F"],[2,1,3,"D"]]},
+      {"cat":1,"start":[1,2,3],"sol":"LDBU","bumps":[[4,0,1],[3,0,1],[1,4,1],[1,4,0]],"haz":[[3,2,3],[4,1,3]],"boosts":[[0,4,3,"F"],[1,0,1,"D"]]},
+      {"cat":3,"start":[3,4,1],"sol":"BUL","bumps":[[3,2,3],[2,0,3],[0,1,0],[4,4,1]],"haz":[[3,0,0],[2,2,3]],"boosts":[[1,0,0,"D"],[0,4,1,"B"],[3,4,2,"B"]]},
+      {"cat":0,"start":[0,4,3],"sol":"UFBR","bumps":[[1,0,0],[2,2,3],[4,3,3]],"haz":[[1,3,3]],"boosts":[[0,0,2,"F"],[0,4,1,"R"]]},
     ],
     [ // var 3
-      {"cat":2,"start":[4,4,3],"sol":"FBU","bumps":[[2,1,3],[3,0,2],[0,2,1]],"haz":[[0,4,2]],"gates":[[4,4,2,1],[1,4,2,1]]},
-      {"cat":0,"start":[1,4,2],"sol":"LRUF","bumps":[[3,3,3],[0,0,0]],"haz":[[4,1,2]],"gates":[[3,4,2,1],[3,4,1,1],[3,4,0,0]]},
-      {"cat":1,"start":[4,0,2],"sol":"LFDB","bumps":[[0,1,2],[0,4,3],[3,1,3]],"haz":[[4,4,1],[2,4,2]],"gates":[[4,4,0,1],[2,4,0,1],[0,4,0,0]]},
-      {"cat":3,"start":[4,2,2],"sol":"UBLD","bumps":[[1,0,0],[0,1,3],[1,1,3]],"haz":[[0,1,2],[4,3,2]],"gates":[[0,4,0,1],[2,4,2,1],[4,0,2,0]]},
-      {"cat":0,"start":[4,3,3],"sol":"UFUL","bumps":[[4,3,2],[4,1,0]],"haz":[[4,0,0]],"gates":[[4,0,3,0],[2,4,1,1],[4,4,2,0]]},
+      {"cat":2,"start":[4,0,3],"sol":"RFDF","bumps":[[4,3,3],[4,1,1]],"haz":[[4,0,0]],"gates":[[4,1,0,0],[2,4,1,1],[4,4,2,0]]},
+      {"cat":0,"start":[0,2,3],"sol":"URFF","bumps":[[3,3,3],[4,0,3],[3,4,2],[3,0,1]],"haz":[[0,1,1]],"gates":[[1,3,3,1],[3,0,3,1]]},
+      {"cat":1,"start":[4,0,2],"sol":"RDLUF","bumps":[[2,4,0],[0,2,3],[4,0,1]],"haz":[[1,3,3],[0,0,2]],"gates":[[0,4,1,0],[1,4,3,0],[0,2,2,1]]},
+      {"cat":3,"start":[3,4,2],"sol":"ULBD","bumps":[[0,0,3],[4,2,1],[3,4,1],[4,1,2]],"haz":[[2,4,2],[4,4,2]],"gates":[[1,0,2,1],[0,4,0,1],[0,4,1,0]]},
+      {"cat":0,"start":[3,1,3],"sol":"UFLF","bumps":[[1,4,0],[4,1,2],[2,2,3]],"haz":[[2,4,0],[3,0,0]],"gates":[[0,1,0,0],[1,0,2,0],[4,1,3,1]]},
     ],
     [ // var 4
-      {"cat":2,"start":[2,4,1],"sol":"LFRBU","bumps":[[1,1,3],[1,0,3]],"haz":[[3,4,1]],"sbump":[[[4,3,2],[4,4,2]],[[4,4,3],[3,4,3]]],"shaz":[[[4,0,1],[3,0,1]]]},
-      {"cat":0,"start":[4,1,2],"sol":"ULFR","bumps":[[2,4,0],[0,1,2]],"haz":[[0,0,3]],"sbump":[[[0,2,1],[0,1,1]],[[0,0,0],[0,1,0]]],"shaz":[[[3,4,0],[3,4,1]]]},
-      {"cat":1,"start":[1,4,2],"sol":"DBUFLB","bumps":[[0,1,1],[4,3,3]],"haz":[[0,3,3]],"sbump":[[[1,2,3],[0,2,3]],[[0,1,0],[0,0,0]]],"shaz":[[[3,3,3],[3,4,3]]]},
-      {"cat":3,"start":[4,2,1],"sol":"RFUBLD","bumps":[[0,1,2],[0,0,2]],"haz":[[1,4,3],[4,1,1]],"sbump":[[[0,0,1],[0,1,1]],[[1,0,3],[0,0,3]]],"shaz":[[[4,1,2],[4,1,3]]]},
-      {"cat":0,"start":[4,1,2],"sol":"RFDBUL","bumps":[[4,3,2],[3,3,3],[0,0,3],[0,4,1]],"haz":[[0,3,3]],"sbump":[[[3,4,0],[3,4,1]],[[4,4,0],[4,4,1]]],"shaz":[[[2,1,3],[2,2,3]]]},
+      {"cat":2,"start":[2,4,3],"sol":"URFF","bumps":[[2,4,1],[2,0,2],[0,4,3],[4,2,2]],"haz":[[1,0,0]],"sbump":[[[0,3,3],[0,3,2]],[[2,2,3],[3,2,3]]],"shaz":[[[3,4,3],[3,4,2]]]},
+      {"cat":0,"start":[4,3,3],"sol":"LUFFR","bumps":[[3,0,1],[4,0,3],[4,2,3],[0,4,2]],"haz":[[0,0,2]],"sbump":[[[0,3,3],[0,3,2]],[[4,1,0],[4,0,0]]],"shaz":[[[0,4,0],[1,4,0]]]},
+      {"cat":1,"start":[4,4,0],"sol":"ULBD","bumps":[[0,3,2],[1,4,0],[4,2,3],[3,0,3]],"haz":[[4,1,3]],"sbump":[[[4,1,0],[4,0,0]],[[0,0,1],[1,0,1]]],"shaz":[[[1,4,1],[2,4,1]]]},
+      {"cat":3,"start":[0,4,1],"sol":"UBDBR","bumps":[[3,0,1],[0,1,0],[3,3,3]],"haz":[[1,4,2]],"sbump":[[[2,0,2],[2,0,3]],[[0,4,2],[0,4,3]]],"shaz":[[[2,4,3],[1,4,3]]]},
+      {"cat":0,"start":[3,3,3],"sol":"LFUF","bumps":[[3,0,3],[2,1,3],[4,0,2],[4,3,3]],"haz":[[4,4,0],[0,0,3]],"sbump":[[[2,2,3],[1,2,3]],[[1,3,3],[1,4,3]]],"shaz":[[[0,2,3],[0,2,2]]]},
     ],
     [ // var 5
       {"cat":2,"start":[0,1,3],"sol":"RFDUF","bumps":[[4,0,2],[4,0,1],[0,3,3],[4,1,1]],"haz":[[2,4,0],[3,0,2]],"boosts":[[4,4,3,"L"],[1,1,3,"R"]],"gates":[[0,2,1,1],[4,2,2,1],[0,0,1,1]]},
       {"cat":0,"start":[3,2,3],"sol":"RUFLF","bumps":[[4,1,2],[1,4,0],[0,3,3]],"haz":[[4,2,1],[1,2,3]],"boosts":[[4,4,1,"B"],[3,0,1,"D"],[4,0,2,"D"]],"gates":[[4,3,3,1],[1,0,2,1]]},
-      {"cat":1,"start":[1,0,2],"sol":"DRUFLB","bumps":[[3,0,1],[2,4,1],[3,1,3],[3,4,0],[1,3,3]],"haz":[[0,1,0],[0,1,2],[4,3,3]],"boosts":[[2,4,2,"B"],[3,4,2,"U"],[4,0,2,"F"]],"gates":[[2,2,3,0],[2,0,2,0],[3,0,3,0]]},
-      {"cat":3,"start":[0,0,3],"sol":"LFRDBL","bumps":[[0,2,2],[2,2,3],[4,0,2],[4,4,3]],"haz":[[0,1,0],[2,0,2]],"boosts":[[1,0,3,"L"],[3,4,2,"B"],[4,0,0,"B"]],"gates":[[0,1,1,1],[4,4,1,1]]},
-      {"cat":0,"start":[0,1,0],"sol":"LRBLRU","bumps":[[3,4,0],[1,4,0],[4,0,1]],"haz":[[4,1,2],[0,0,1]],"boosts":[[4,4,0,"B"],[4,1,1,"D"]],"gates":[[3,4,1,0],[4,2,3,1],[3,4,2,1]]},
+      {"cat":1,"start":[4,1,1],"sol":"LFDF","bumps":[[1,0,2],[0,4,0],[0,0,1]],"haz":[[4,0,2],[2,4,0]],"boosts":[[3,4,2,"F"],[0,4,1,"B"],[0,1,1,"B"]],"gates":[[0,4,2,0],[3,0,2,1]]},
+      {"cat":3,"start":[0,2,2],"sol":"URDBR","bumps":[[4,3,3],[1,4,2],[0,1,1],[0,0,3]],"haz":[[3,4,2],[4,4,1],[4,0,1]],"boosts":[[1,0,2,"B"],[3,0,3,"D"],[2,1,3,"F"]],"gates":[[1,0,3,1],[3,4,1,0],[3,0,2,1]]},
+      {"cat":0,"start":[0,4,2],"sol":"RFU","bumps":[[0,0,2],[1,0,2],[2,4,0]],"haz":[[1,4,0],[1,0,0]],"boosts":[[0,4,1,"B"],[4,4,1,"F"],[2,4,2,"U"]],"gates":[[2,0,2,0],[0,3,3,1],[4,0,2,1]]},
     ],
   ];
 
@@ -27641,7 +27641,11 @@ wgAdd('space_coaster', (() => {
     const bumps = curBumps(B, ph), haz = curHaz(B, ph);
     const path = [], seen = new Set();
     let moved = false;
+    // FORWARD/BACKWARD step exactly one depth cell; boosts then continue with the usual slide.
+    let zStepsLeft = (d === 'B' || d === 'F') ? 1 : 80;
     for (let n = 0; n < 80; n++) {
+      if (zStepsLeft <= 0) break;
+      if (dz !== 0 && dx === 0 && dy === 0) zStepsLeft--;
       const nx = x + dx, ny = y + dy, nz = z + dz;
       if (!in3(nx, ny, nz)) break;
       const key = k3(nx, ny, nz);
@@ -27657,6 +27661,7 @@ wgAdd('space_coaster', (() => {
       const bd = B.boostMap[key];
       if (bd) {
         [dx, dy, dz] = DIRS[bd];
+        zStepsLeft = 80;
         const sk = key + ':' + bd;
         path.push({ x, y, z, dx, dy, dz, boost: bd });
         if (seen.has(sk)) break;
@@ -27711,7 +27716,7 @@ wgAdd('space_coaster', (() => {
       ry = Math.round(topY + (availH - rh) / 2);
       const gap = 5, cols = 2, rows = 3;
       const bw = (bar.w - 14 - gap * (cols - 1)) / cols;
-      const bh2 = (bar.h - hdrH - 12 - gap * (rows - 1)) / rows;
+      const bh2 = (bar.h - hdrH - 24 - gap * (rows - 1)) / rows;
       const gridBtns = [['L', 'R'], ['U', 'D'], ['B', 'F']];
       for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
         btn[gridBtns[r][c]] = { x: bar.x + 7 + c * (bw + gap), y: bar.y + hdrH + 5 + r * (bh2 + gap), w: bw, h: bh2 };
@@ -27996,7 +28001,7 @@ wgAdd('space_coaster', (() => {
     for (const pt of cpts) { circ(c, pt.x, pt.y, 3.2); c.fill(); }
     // Thin 5x5 wireframe across the cup's depth slice so (x, y) at this depth is readable
     c.save();
-    c.strokeStyle = matched ? 'rgba(116,232,160,0.62)' : 'rgba(105,228,220,0.58)'; c.lineWidth = 1;
+    c.strokeStyle = matched ? 'rgba(150,255,190,0.88)' : 'rgba(120,245,236,0.86)'; c.lineWidth = 1.6;
     c.beginPath();
     for (let x = 1; x < W3; x++) { const a = P(x, 0, cz), b = P(x, H3, cz); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); }
     for (let y = 1; y < H3; y++) { const a = P(0, y, cz), b = P(W3, y, cz); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); }
@@ -28060,12 +28065,12 @@ wgAdd('space_coaster', (() => {
       const depthMove = h.dirs.some(d => d === 'B' || d === 'F');
       const col = h.hit ? '#ff8a7a' : h.goal ? '#f5c542' : depthMove ? '#8fd0ff' : '#8fe6e0';
       c.save();
-      c.strokeStyle = col; c.globalAlpha = 0.78; c.lineWidth = 2; c.setLineDash([5, 4]);
+      c.strokeStyle = col; c.globalAlpha = 0.95; c.lineWidth = 2.6; c.setLineDash([6, 4]);
       c.beginPath(); c.moveTo(from.x, from.y); c.lineTo(to.x, to.y); c.stroke();
       c.setLineDash([]); c.globalAlpha = 0.95;
-      const rr0 = clamp(to.sc * 0.18, 5.5, 11);
+      const rr0 = clamp(to.sc * 0.24, 7, 14);
       if (h.hit || h.goal) { c.strokeStyle = col; c.lineWidth = 2.2; circ(c, to.x, to.y, rr0 * 1.25); c.stroke(); }
-      c.fillStyle = col; c.strokeStyle = '#1b232c'; c.lineWidth = 1.2; circ(c, to.x, to.y, rr0 * 0.7); c.fill(); c.stroke();
+      c.fillStyle = col; c.strokeStyle = '#10161d'; c.lineWidth = 1.8; circ(c, to.x, to.y, rr0 * 0.85); c.fill(); c.stroke();
       c.restore();
     }
   }
@@ -28168,7 +28173,7 @@ wgAdd('space_coaster', (() => {
       c.beginPath(); c.moveTo(sz * 0.55 + pulse, 0); c.lineTo(-sz * 0.1, -sz * 0.48); c.lineTo(-sz * 0.1, -sz * 0.2);
       c.lineTo(-sz * 0.55, -sz * 0.2); c.lineTo(-sz * 0.55, sz * 0.2); c.lineTo(-sz * 0.1, sz * 0.2); c.lineTo(-sz * 0.1, sz * 0.48);
       c.closePath(); c.fill(); c.stroke(); c.restore();
-      nmText(c, d === 'B' ? 'DEEP' : 'OUT', 0, sz * 0.52, Math.max(7, sz * 0.42), '#2b201c', 'center');
+      nmText(c, d === 'B' ? 'FWD' : 'BACK', 0, sz * 0.52, Math.max(7, sz * 0.42), '#2b201c', 'center');
     } else {
       const a = { R: 0, D: Math.PI / 2, L: Math.PI, U: -Math.PI / 2 }[d];
       c.rotate(a);
@@ -28469,12 +28474,20 @@ wgAdd('space_coaster', (() => {
       circ(c, px, hy, pipR); c.stroke();
       nmText(c, String(z + 1), px, hy + 0.5, 7.5, z === cupZ ? '#142228' : '#8fa0b0', 'center');
     }
-    if (G.port) {
-      const hint = cupZ < goalZ ? 'Tap DEEP →' : cupZ > goalZ ? 'Tap FRONT →' : 'Same slice!';
-      nmText(c, hint, bar.x + bar.w - 10, hy, 9.5, matched ? '#72e09c' : '#f5d25f', 'right', '#161c24');
+    {
+      let hint = 'Same depth ✓';
+      if (cupZ !== goalZ) {
+        const dir = cupZ < goalZ ? 'B' : 'F';
+        const nx = s.x, ny = s.y, nz = s.z + (dir === 'B' ? 1 : -1);
+        const bumps = curBumps(s.B, s.ph), haz = curHaz(s.B, s.ph);
+        const blocked = !in3(nx, ny, nz) || bumps.has(k3(nx, ny, nz)) || haz.has(k3(nx, ny, nz));
+        if (blocked) hint = dir === 'B' ? 'Slide first, then FWD' : 'Slide first, then BACK';
+        else hint = dir === 'B' ? 'Tap FWD ↑' : 'Tap BACK ↓';
+      }
+      if (G.port) nmText(c, hint, bar.x + bar.w - 8, hy, 9, matched ? '#72e09c' : '#f5d25f', 'right', '#161c24');
+      else nmText(c, hint, bar.x + bar.w / 2, bar.y + bar.h - 8, 8.5, matched ? '#72e09c' : '#f5d25f', 'center', '#161c24');
     }
 
-    const LABELS = { L: '←', U: '↑', D: '↓', R: '→', B: 'DEEP', F: 'FRONT' };
     for (const d of ['L', 'U', 'D', 'R', 'B', 'F']) {
       const b = G.btn[d];
       const on = s.padFlash === d && s.padFlashT > 0;
@@ -28488,9 +28501,10 @@ wgAdd('space_coaster', (() => {
 
       const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
       if (isDepth) {
-        const fs = clamp(Math.min(b.w * 0.22, b.h * 0.26), 9, 13);
-        nmText(c, LABELS[d], cx, cy - b.h * 0.16, fs, '#f0e8da', 'center', '#1c222a');
-        nmText(c, d === 'B' ? 'IN ↑' : 'OUT ↓', cx, cy + b.h * 0.22, Math.max(8, fs * 0.85), '#a8cce8', 'center', '#1c222a');
+        const narrow = b.w < 78;
+        const lab = d === 'B' ? (narrow ? 'FWD ↑' : 'FORWARD ↑') : (narrow ? 'BACK ↓' : 'BACKWARD ↓');
+        const fs = clamp(Math.min(b.w * (narrow ? 0.28 : 0.20), b.h * 0.28), 9, 14);
+        nmText(c, lab, cx, cy + 1, fs, '#f4efe6', 'center', '#1c222a');
       } else {
         const sz = Math.min(b.w, b.h) * 0.27;
         const a = { R: 0, D: Math.PI / 2, L: Math.PI, U: -Math.PI / 2 }[d];
@@ -28512,7 +28526,7 @@ wgAdd('space_coaster', (() => {
     sub: 'Flip 3D gravity across walls, ceiling & depth to serve the space cats', dur: 120,
     action: '', go: 'Flip 3D!', vars: VARS, strikes: true,
     ticket: 'Gravity-Flip Coaster!', done: '3D Zero-G barista!',
-    help: 'Tap the 6-way gravity controls (← ↑ ↓ → DEEP FRONT), swipe the room, or use Arrow keys / WASD + E (Deep) / Q (Front). The boba cup slides across the floor, ceiling, sidewalls, and back wall until it hits a wall or bumper.',
+    help: 'Tap the 6-way gravity controls (← ↑ ↓ → FORWARD BACKWARD), swipe the room, or use Arrow keys / WASD + E (Forward) / Q (Backward). ← ↑ ↓ → slide the cup across the floor, ceiling, and walls until it hits a wall or bumper. FORWARD and BACKWARD move exactly one depth layer.',
     help2: "Match the teal cup depth frame with the gold cat depth frame, then slide right into the active cat's table — they catch the drink on contact! Avoid red-and-cream striped hazard bars (3 strikes = out).",
     init() {
       const vi = clamp(NM.vi | 0, 0, 4);
