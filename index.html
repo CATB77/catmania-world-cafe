@@ -27843,10 +27843,18 @@ wgAdd('space_coaster', (() => {
     poly(c, [fTR, bTR, bBR, fBR], '#3e4f60', null); // Right wall
     poly(c, [bTL, bTR, bBR, bBL], '#46586a', null); // Deep back wall
 
-    // Subtle alternating tile shading on floor & back wall for crisp 3D cell reading
+    // Depth-band tonal steps: each of the 4 depth layers (z=0..3) gets its own tone so the bands separate by eye
+    const bandTone = ['rgba(255,255,255,0.10)', 'rgba(0,0,0,0.10)', 'rgba(255,255,255,0.06)', 'rgba(0,0,0,0.16)'];
+    for (let z = 0; z < D3; z++) {
+      poly(c, [P(0, H3, z), P(W3, H3, z), P(W3, H3, z + 1), P(0, H3, z + 1)], bandTone[z], null);
+      poly(c, [P(0, 0, z), P(W3, 0, z), P(W3, 0, z + 1), P(0, 0, z + 1)], bandTone[z], null);
+      poly(c, [P(0, 0, z), P(0, H3, z), P(0, H3, z + 1), P(0, 0, z + 1)], bandTone[z], null);
+      poly(c, [P(W3, 0, z), P(W3, H3, z), P(W3, H3, z + 1), P(W3, 0, z + 1)], bandTone[z], null);
+    }
+    // Checker tiles for (x, y) reading on floor & ceiling
     for (let z = 0; z < D3; z++) for (let x = 0; x < W3; x++) {
       if ((x + z) % 2 === 0) {
-        poly(c, [P(x, H3, z), P(x + 1, H3, z), P(x + 1, H3, z + 1), P(x, H3, z + 1)], 'rgba(255,255,255,0.045)', null);
+        poly(c, [P(x, H3, z), P(x + 1, H3, z), P(x + 1, H3, z + 1), P(x, H3, z + 1)], 'rgba(255,255,255,0.05)', null);
         poly(c, [P(x, 0, z), P(x + 1, 0, z), P(x + 1, 0, z + 1), P(x, 0, z + 1)], 'rgba(0,0,0,0.05)', null);
       }
     }
@@ -27856,8 +27864,8 @@ wgAdd('space_coaster', (() => {
       }
     }
 
-    // Perspective grid lines across all 5 surfaces
-    c.strokeStyle = '#2b3642'; c.lineWidth = 1.25;
+    // Perspective grid lines across all 5 surfaces: dark seam + light steel-blue highlight (crisp blueprint look)
+    const gridPath = () => {
     c.beginPath();
     // Depth rings (z = 1..D3-1)
     for (let z = 1; z < D3; z++) {
@@ -27876,7 +27884,10 @@ wgAdd('space_coaster', (() => {
       a = P(W3, y, 0); b = P(W3, y, D3); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y);
       a = P(0, y, D3); b = P(W3, y, D3); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y);
     }
-    c.stroke();
+    };
+    gridPath(); c.strokeStyle = '#222c38'; c.lineWidth = 2.6; c.stroke();
+    gridPath(); c.strokeStyle = 'rgba(170,200,224,0.42)'; c.lineWidth = 1.1; c.stroke();
+
 
     // Corner rivets on floor & back wall
     c.fillStyle = '#25303b';
@@ -27936,6 +27947,24 @@ wgAdd('space_coaster', (() => {
   }
 
   /* ---------- Obstacles in 3D ---------- */
+
+  function drawFloorDepthLabels(c, G) {
+    const P = G.proj;
+    // Depth-band numbers 1..4 along both floor seams, painted on top so cats and blocks never hide them
+    for (const side of [0]) {
+      for (let z = 0; z < D3; z++) {
+        const a = side ? P(W3, H3, z + 0.5) : P(0, H3, z + 0.5);
+        const b = side ? P(W3 - 0.55, H3, z + 0.5) : P(0.55, H3, z + 0.5);
+        const lx = a.x + (b.x - a.x) * 0.48, ly = a.y + (b.y - a.y) * 0.48;
+        const pr = clamp(a.sc * 0.18, 6, 10);
+        const onCup = Math.round(s ? s.pz : -1) === z;
+        c.fillStyle = onCup ? '#1f5f6e' : '#1d2630'; rr(c, lx - pr, ly - pr * 0.82, pr * 2, pr * 1.64, pr * 0.62); c.fill();
+        c.strokeStyle = onCup ? '#52d2e8' : '#b7d0e2'; c.lineWidth = onCup ? 1.8 : 1.2; rr(c, lx - pr, ly - pr * 0.82, pr * 2, pr * 1.64, pr * 0.62); c.stroke();
+        nmText(c, String(z + 1), lx, ly + 0.5, pr * 1.28, onCup ? '#d6fbff' : '#eef6fb', 'center');
+      }
+    }
+  }
+
   function drawMountPlate(c, G, x, y, z) {
     const P = G.proj;
     // Crisp painted surface-contact seam on whichever room surface this obstacle touches
@@ -27965,12 +27994,79 @@ wgAdd('space_coaster', (() => {
     // Small corner ticks on the cup's slice for instant depth lock
     c.fillStyle = matched ? '#72e09c' : '#52d2e8';
     for (const pt of cpts) { circ(c, pt.x, pt.y, 3.2); c.fill(); }
+    // Thin 5x5 wireframe across the cup's depth slice so (x, y) at this depth is readable
+    c.save();
+    c.strokeStyle = matched ? 'rgba(116,232,160,0.62)' : 'rgba(105,228,220,0.58)'; c.lineWidth = 1;
+    c.beginPath();
+    for (let x = 1; x < W3; x++) { const a = P(x, 0, cz), b = P(x, H3, cz); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); }
+    for (let y = 1; y < H3; y++) { const a = P(0, y, cz), b = P(W3, y, cz); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); }
+    c.stroke();
+    const cellQuad = (gx, gy, fill, stroke, lw) => {
+      const pts = [P(gx, gy, cz), P(gx + 1, gy, cz), P(gx + 1, gy + 1, cz), P(gx, gy + 1, cz)];
+      poly(c, pts, fill, stroke, lw);
+    };
+    // Active cat's cell in gold when depth aligned
+    if (matched) cellQuad(s.B.goal[0], s.B.goal[1], 'rgba(245,197,66,0.22)', '#f5c542', 2);
+    // Cup's exact cell
+    const cx0 = Math.round(s.px), cy0 = Math.round(s.py);
+    if (!(matched && cx0 === s.B.goal[0] && cy0 === s.B.goal[1])) cellQuad(cx0, cy0, matched ? 'rgba(116,232,160,0.16)' : 'rgba(82,210,232,0.16)', matched ? '#72e09c' : '#52d2e8', 1.6);
+    c.restore();
     // Unobtrusive DEPTH MATCH badge tucked on the top bezel of the room frame
     if (matched) {
       const bw = 96, bh = 16, bx = G.rx + G.rw / 2 - bw / 2, by = G.ry - 8;
       c.fillStyle = '#245238'; rr(c, bx, by, bw, bh, 8); c.fill();
       c.strokeStyle = '#72e09c'; c.lineWidth = 1.6; rr(c, bx, by, bw, bh, 8); c.stroke();
       nmText(c, 'DEPTH MATCH ✓', bx + bw / 2, by + bh / 2 + 0.5, 9.5, '#d8ffe4', 'center', '#163022');
+    }
+  }
+
+  /* ---------- Depth badges, foreground ghosting, landing hints ---------- */
+  function depthBadge(c, G, x, y, z, fx, fy) {
+    const p = G.proj(fx, fy, z + 0.02);
+    const r = clamp(p.sc * 0.13, 4.5, 8);
+    const same = Math.round(s.pz) === z;
+    c.save();
+    c.fillStyle = same ? '#1f5f6e' : '#1b232c'; circ(c, p.x, p.y, r); c.fill();
+    c.strokeStyle = same ? '#7fe6f4' : '#a9bfd0'; c.lineWidth = same ? 1.8 : 1.1; circ(c, p.x, p.y, r); c.stroke();
+    nmText(c, String(z + 1), p.x, p.y + 0.4, r * 1.3, same ? '#e2fcff' : '#d6e3ee', 'center');
+    c.restore();
+  }
+  function obsAlpha(G, z, x, y) {
+    const cz = Math.round(s.pz);
+    if (z < cz) {
+      // foreground obstacle: ghost it if its projected footprint is near the cup
+      const cup = G.proj(s.px + 0.5, s.py + 0.5, s.pz + 0.5);
+      const a = G.proj(x, y, z), b = G.proj(x + 1, y + 1, z + 1);
+      const x0 = Math.min(a.x, b.x) - cup.sc * 0.45, x1 = Math.max(a.x, b.x) + cup.sc * 0.45;
+      const y0 = Math.min(a.y, b.y) - cup.sc * 0.75, y1 = Math.max(a.y, b.y) + cup.sc * 0.35;
+      if (cup.x >= x0 && cup.x <= x1 && cup.y >= y0 && cup.y <= y1) { s.cupGhosted = true; return 0.35; }
+      return 0.9;
+    }
+    return z === cz ? 1 : 0.8;
+  }
+  function drawLandingHints(c, G, B) {
+    const from = G.proj(s.x + 0.5, s.y + 0.5, s.z + 0.5);
+    const seen = new Map();
+    for (const d of ['L', 'R', 'U', 'D', 'B', 'F']) {
+      const r = simulate3d(B, s.x, s.y, s.z, s.ph, d);
+      if (!r.moved && !r.hit) continue;
+      const end = r.hit && !r.squish ? [r.x, r.y, r.z] : [r.x, r.y, r.z];
+      const key = end.join(',') + (r.hit ? 'h' : '') + (r.reachedGoal ? 'g' : '');
+      if (seen.has(key)) { seen.get(key).dirs.push(d); continue; }
+      seen.set(key, { end, hit: !!r.hit, goal: !!r.reachedGoal, dirs: [d] });
+    }
+    for (const h of seen.values()) {
+      const to = G.proj(h.end[0] + 0.5, h.end[1] + 0.5, h.end[2] + 0.5);
+      const depthMove = h.dirs.some(d => d === 'B' || d === 'F');
+      const col = h.hit ? '#ff8a7a' : h.goal ? '#f5c542' : depthMove ? '#8fd0ff' : '#8fe6e0';
+      c.save();
+      c.strokeStyle = col; c.globalAlpha = 0.78; c.lineWidth = 2; c.setLineDash([5, 4]);
+      c.beginPath(); c.moveTo(from.x, from.y); c.lineTo(to.x, to.y); c.stroke();
+      c.setLineDash([]); c.globalAlpha = 0.95;
+      const rr0 = clamp(to.sc * 0.18, 5.5, 11);
+      if (h.hit || h.goal) { c.strokeStyle = col; c.lineWidth = 2.2; circ(c, to.x, to.y, rr0 * 1.25); c.stroke(); }
+      c.fillStyle = col; c.strokeStyle = '#1b232c'; c.lineWidth = 1.2; circ(c, to.x, to.y, rr0 * 0.7); c.fill(); c.stroke();
+      c.restore();
     }
   }
 
@@ -27986,6 +28082,7 @@ wgAdd('space_coaster', (() => {
     const p1 = G.proj(x + 1 - pad - 0.08, y + pad + 0.22, z + pad);
     c.fillStyle = 'rgba(255,255,255,0.22)';
     c.fillRect(p0.x, p0.y, Math.max(2, p1.x - p0.x), Math.max(2, p1.y - p0.y));
+    depthBadge(c, G, x, y, z, x + 0.5, y + 0.78);
   }
 
   function drawHazard3d(c, G, x, y, z) {
@@ -28008,6 +28105,7 @@ wgAdd('space_coaster', (() => {
     }
     c.restore();
     poly(c, [fTL, fTR, fBR, fBL], null, INK, 2);
+    depthBadge(c, G, x, y, z, x + 0.82, y + 0.5);
   }
 
   function drawGate3d(c, G, x, y, z, closed) {
@@ -28023,6 +28121,7 @@ wgAdd('space_coaster', (() => {
       const pw = Math.max(3, (fTR.x - fTL.x) * 0.13);
       c.fillRect(fTL.x - 1, fTL.y, pw, fBL.y - fTL.y); c.strokeRect(fTL.x - 1, fTL.y, pw, fBL.y - fTL.y);
       c.fillRect(fTR.x - pw + 1, fTR.y, pw, fBR.y - fTR.y); c.strokeRect(fTR.x - pw + 1, fTR.y, pw, fBR.y - fTR.y);
+      depthBadge(c, G, x, y, z, x + 0.5, y + 0.12);
       return;
     }
     // Closed mechanical gate: dark steel frame with horizontal bars + striped base
@@ -28048,6 +28147,7 @@ wgAdd('space_coaster', (() => {
     c.fillStyle = '#48525e';
     c.fillRect(fTL.x, fTL.y, pw, h); c.strokeRect(fTL.x, fTL.y, pw, h);
     c.fillRect(fTR.x - pw, fTR.y, pw, h); c.strokeRect(fTR.x - pw, fTR.y, pw, h);
+    depthBadge(c, G, x, y, z, x + 0.5, y + 0.12);
   }
 
   function drawBoost3d(c, G, x, y, z, d, t) {
@@ -28078,6 +28178,7 @@ wgAdd('space_coaster', (() => {
       }
     }
     c.restore();
+    depthBadge(c, G, x, y, z, x + 0.86, y + 0.86);
   }
 
   /* ---------- Customer Cats & Speech Bubbles ---------- */
@@ -28551,12 +28652,14 @@ wgAdd('space_coaster', (() => {
       const items = [];
       const dist2 = (x, y) => Math.hypot(x - (W3 - 1) * 0.5, y - (H3 - 1) * 0.5);
 
-      B.bumps.forEach((p, idx) => items.push({ z: p[2], d: dist2(p[0], p[1]), fn: () => drawBumper3d(c, G, p[0], p[1], p[2], idx % 2 === 1) }));
-      B.haz.forEach(p => items.push({ z: p[2], d: dist2(p[0], p[1]), fn: () => drawHazard3d(c, G, p[0], p[1], p[2]) }));
-      B.boosts.forEach(b => items.push({ z: b.z, d: dist2(b.x, b.y), fn: () => drawBoost3d(c, G, b.x, b.y, b.z, b.d, t) }));
-      B.gates.forEach(gt => items.push({ z: gt.z, d: dist2(gt.x, gt.y), fn: () => drawGate3d(c, G, gt.x, gt.y, gt.z, (s.ph + gt.init) % 2 === 0) }));
-      B.sbump.forEach(([a0, b0]) => { const p = s.ph === 0 ? a0 : b0; items.push({ z: p[2], d: dist2(p[0], p[1]), fn: () => drawBumper3d(c, G, p[0], p[1], p[2], true) }); });
-      B.shaz.forEach(([a0, b0]) => { const p = s.ph === 0 ? a0 : b0; items.push({ z: p[2], d: dist2(p[0], p[1]), fn: () => drawHazard3d(c, G, p[0], p[1], p[2]) }); });
+      s.cupGhosted = false;
+      const ghost = (z, x, y, fn) => () => { const a = obsAlpha(G, z, x, y); c.save(); c.globalAlpha = a; fn(); c.restore(); };
+      B.bumps.forEach((p, idx) => items.push({ z: p[2], d: dist2(p[0], p[1]), fn: ghost(p[2], p[0], p[1], () => drawBumper3d(c, G, p[0], p[1], p[2], idx % 2 === 1)) }));
+      B.haz.forEach(p => items.push({ z: p[2], d: dist2(p[0], p[1]), fn: ghost(p[2], p[0], p[1], () => drawHazard3d(c, G, p[0], p[1], p[2])) }));
+      B.boosts.forEach(b => items.push({ z: b.z, d: dist2(b.x, b.y), fn: ghost(b.z, b.x, b.y, () => drawBoost3d(c, G, b.x, b.y, b.z, b.d, t)) }));
+      B.gates.forEach(gt => items.push({ z: gt.z, d: dist2(gt.x, gt.y), fn: ghost(gt.z, gt.x, gt.y, () => drawGate3d(c, G, gt.x, gt.y, gt.z, (s.ph + gt.init) % 2 === 0)) }));
+      B.sbump.forEach(([a0, b0]) => { const p = s.ph === 0 ? a0 : b0; items.push({ z: p[2], d: dist2(p[0], p[1]), fn: ghost(p[2], p[0], p[1], () => drawBumper3d(c, G, p[0], p[1], p[2], true)) }); });
+      B.shaz.forEach(([a0, b0]) => { const p = s.ph === 0 ? a0 : b0; items.push({ z: p[2], d: dist2(p[0], p[1]), fn: ghost(p[2], p[0], p[1], () => drawHazard3d(c, G, p[0], p[1], p[2])) }); });
       CATS.forEach(cat => items.push({
         z: cat.pos[2] + (cat.surf === 'B' ? 0.25 : 0.05),
         d: dist2(cat.pos[0], cat.pos[1]) + 0.2,
@@ -28569,6 +28672,15 @@ wgAdd('space_coaster', (() => {
 
       items.sort((a, b) => (b.z - a.z) || (b.d - a.d));
       for (const it of items) it.fn();
+      // Never hide the cup: if a foreground block was ghosted over it, redraw the cup crisply with a bright outline
+      if (s.cupGhosted) {
+        drawBobaCup3d(c, G, s.px, s.py, s.pz, s.ang, cupTilt, t);
+        const cp = G.proj(s.px + 0.5, s.py + 0.5, s.pz + 0.5);
+        c.save(); c.strokeStyle = '#7fe6f4'; c.lineWidth = 2.2; c.setLineDash([5, 4]);
+        ell(c, cp.x, cp.y - cp.sc * 0.05, cp.sc * 0.5, cp.sc * 0.62); c.stroke(); c.restore();
+      }
+      if (!s.anim && s.cele <= 0 && s.bonk <= 0 && s.fin <= 0 && !s.dead && NM.phase === 'play') drawLandingHints(c, G, B);
+      drawFloorDepthLabels(c, G);
       // Draw customer speech bubbles on top so the active order is always crystal clear
       CATS.forEach(cat => drawCustomerBubble(c, G, cat, cat.id === B.cat, !!s.servedCats[cat.id] && cat.id !== B.cat));
 
