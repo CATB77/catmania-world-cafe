@@ -27519,7 +27519,9 @@ wgAdd('space_hop', (() => {
     let x = a.x + ux * d + nx * off, y = a.y + uy * d + ny * off; const r = (v.r[0] * .52) * G.k + 4;
     if (G.port) x = clamp(x, r + 14, G.W - r - 14); else y = clamp(y, r + 40, G.H - r - 14);
     /* keep clear of the main planets */
-    if (nmDist(x, y, a.x, a.y) < a.r + r + 30 * G.k || nmDist(x, y, b.x, b.y) < b.r + r + 30 * G.k) return;
+    /* keep clear of every planet already placed (previous ones can sit beside the path in portrait) */
+    for (const q of s.pl) if (nmDist(x, y, q.x, q.y) < q.r + r + 34 * G.k) return;
+    for (const o of s.bonus) if (nmDist(x, y, o.x, o.y) < o.r + r + 20 * G.k) return;
     s.bonus.push({ x, y, r, pal: ['#ffe7a0', '#f6cc62', '#d4a23a', '#8a5a14'], spin: 3.2 * (side > 0 ? 1 : -1), idx: i, from: i - 1, bonus: true, crumb: false, broken: false, ring: false, face: true, cr: Math.random() * 6, used: false, ph: Math.random() * 6 });
   }
   function pickPos(pk) { const w = Math.sin(s.t * 2.2 + pk.ph) * 2.5, m = pk.mv ? Math.sin(s.t * pk.mv + pk.ph) * pk.amp : 0; return [pk.bx + pk.nx * (w + m), pk.by + pk.ny * (w + m)]; }
@@ -27584,9 +27586,10 @@ wgAdd('space_hop', (() => {
     for (let k = 0; k < 12; k++) { const a = k / 12 * TAU + Math.random() * .4, sp = nmRand(60, 170) * G.k; s.fx.push({ kind: 'chunk', x: q.x + Math.cos(a) * q.r * .5, y: q.y + Math.sin(a) * q.r * .5, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, rot: Math.random() * 6, vr: nmRand(-8, 8), t: 0, life: 1.3, r: q.r * nmRand(.18, .34), col: k % 2 ? CRUMB[1] : CRUMB[2] }); }
     for (let k = 0; k < 10; k++) s.fx.push({ kind: 'dust', x: q.x, y: q.y, a: k / 10 * TAU, t: 0, life: .7, r: q.r });
     nmPop(q.x + s.cam.x, q.y + s.cam.y - q.r - 26, 'Moon crumbled! Strike', '#ffb0a0');
-    const pj = prevSafe(s.cur), nj = nextIdx(s.cur);
-    s.bonusCur = null;
-    if (pj >= 0) s.cur = pj; else if (s.pl[nj]) { s.cur = nj; }
+    /* respawn on the NEXT safe planet so the cat is never left facing a double-length gap across the rubble */
+    s.bonusCur = null; while (s.pl.length < s.cur + 4) addPlanet(G);
+    const nj = nextIdx(s.cur), pj = prevSafe(s.cur);
+    if (s.pl[nj] && !s.pl[nj].broken) { s.cur = nj; s.hops++; } else if (pj >= 0) s.cur = pj;
     s.a = -Math.PI / 2; s.orbit = 0; s.back = .7; s.chain = 0; NM.msg = 'That moon crumbled! Jump sooner from cracked moons.';
     while (s.pl.length < s.cur + 4) addPlanet(G);
   }
@@ -27849,7 +27852,7 @@ wgAdd('space_hop', (() => {
         drawAstro(c, t, { run: s.back <= 0, sq, mood: s.oops > 0 ? 'oops' : active ? 'nervous' : s.cheer > 0 ? 'happy' : s.quick >= 2 ? 'excited' : 'normal', lookX: lx / ll, lookY: ly / ll }); c.restore(); }
       c.restore();
       /* progress stars */
-      for (let i = 0; i < NM.v.goal; i++) { const x = W / 2 - (NM.v.goal - 1) * 9 + i * 18, y = G.port ? 48 : H - 12; c.fillStyle = i < s.hops ? '#f2cf6a' : 'rgba(220,220,235,.25)'; c.strokeStyle = i < s.hops ? '#8a6420' : 'rgba(220,220,235,.25)'; c.lineWidth = 1.2; nmStarP(c, x, y, 6, 0); c.fill(); c.stroke(); }
+      for (let i = 0; i < NM.v.goal; i++) { const x = W / 2 - (NM.v.goal - 1) * 9 + i * 18, y = G.port ? H - 14 : H - 12; c.fillStyle = 'rgba(24,24,46,.55)'; nmStarP(c, x, y, 8, 0); c.fill(); c.fillStyle = i < s.hops ? '#f2cf6a' : 'rgba(220,220,235,.45)'; c.strokeStyle = i < s.hops ? '#8a6420' : 'rgba(40,40,70,.5)'; c.lineWidth = 1.2; nmStarP(c, x, y, 6, 0); c.fill(); c.stroke(); }
       /* quick-hop streak pill (top centre, in the HUD row between the timer and score pills) */
       if (s.quick >= 2) { const m = mult(), txt = '⚡ QUICK x' + m; c.font = 'bold 12px ' + FONT; const w = c.measureText(txt).width + 18, x = W / 2 - w / 2;
         nmPill(c, x, 6, w, 24, '#fff4cc', '#c89a3a'); nmText(c, txt, W / 2, 19, 12, '#8a5a14'); }
@@ -27864,7 +27867,7 @@ wgAdd('space_hop', (() => {
       return { type: 'tap', x: NM.w / 2, y: NM.h / 2, after: 40 };
     },
     state() { const p = stand(); return { hops: s.hops, goal: NM.v.goal, lost: s.lost, cur: s.cur, rocks: s.rocks.length, got: s.got, chain: s.chain, bestChain: s.bestChain, fly: !!s.fly, back: s.back > 0, quick: s.quick, bestQuick: s.bestQuick, quickHops: s.quickHops, orbit: +s.orbit.toFixed(2), onBonus: !!s.bonusCur, bonusVisits: s.bonusVisits, goldGot: s.goldGot, crumbBreaks: s.crumbBreaks,
-      stand: { idx: p.idx, crumb: !!p.crumb, bonus: !!p.bonus, timer: p.crumb ? +p.timer.toFixed(2) : null, timerMax: p.crumb ? +p.timerMax.toFixed(2) : null, broken: !!p.broken, x: Math.round(p.x), y: Math.round(p.y) },
+      a: s.a, spin: p.spin, standScr: (() => { const [x, y] = [p.x + s.cam.x, p.y + s.cam.y]; return [Math.round(x), Math.round(y)]; })(), stand: { idx: p.idx, crumb: !!p.crumb, bonus: !!p.bonus, timer: p.crumb ? +p.timer.toFixed(2) : null, timerMax: p.crumb ? +p.timerMax.toFixed(2) : null, broken: !!p.broken, x: Math.round(p.x), y: Math.round(p.y) },
       planets: s.pl.map(q => ({ idx: q.idx, crumb: !!q.crumb, broken: !!q.broken })), bonusMoons: s.bonus.map(b => ({ from: b.from, used: b.used, x: Math.round(b.x + s.cam.x), y: Math.round(b.y + s.cam.y) })),
       picks: s.picks.filter(pk => !pk.got).length, pickList: s.picks.map(pk => { const [x, y] = pickPos(pk); return { x: Math.round(x + s.cam.x), y: Math.round(y + s.cam.y), got: pk.got, kind: pk.kind, gap: pk.gap, bonus: pk.bonus, risk: !!pk.risk }; }), flyPos: s.fly ? { x: Math.round(s.fly.x + s.cam.x), y: Math.round(s.fly.y + s.cam.y) } : null }; }
   };
