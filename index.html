@@ -27554,11 +27554,11 @@ wgAdd('space_coaster', (() => {
   const VARS = [
     { name: 'Zero-G Delivery', d: 0, time: 120, par: 2, desc: 'Flip gravity in 6 directions (including FORWARD & BACKWARD) to slide the boba cup across walls, floor, and ceiling to each cat customer!' },
     { name: 'Wall-Ride Boosters', d: 0, time: 120, par: 2, desc: 'Yellow chevron boost pads whip the cup onto a new 3D axis — up to the ceiling or deep to the back wall!' },
-    { name: 'Airlock Gates', d: 0, time: 115, par: 2, desc: 'Mechanical airlock gates toggle open and closed on every gravity flip. Time your 3D route!' },
-    { name: 'Shifting Bumpers', d: 0, time: 115, par: 2, desc: 'Alternating bumpers and hazards hop between cells after every flip. Watch the dotted tracks!' },
-    { name: 'Master Barista Orbit', d: 0, time: 105, par: 1, desc: 'Full 3D mix of bumpers, boost pads, toggling airlock gates, and striped hazards across all 5 surfaces!' }
+    { name: 'Topping Stop & Gates', d: 0, time: 115, par: 2, desc: 'Visit the Whipped-Cream Topping Station first, then dodge toggling airlock gates to serve each cat!' },
+    { name: 'Security Drone Patrol', d: 0, time: 115, par: 2, desc: 'A turn-based Space Security Drone and shifting crates hop one step on every gravity flip. Watch the dotted tracks!' },
+    { name: 'Master Barista Orbit', d: 0, time: 110, par: 1, desc: 'Full 3D challenge: Topping Station pickup, patrolling Security Drone, boost pads, and toggling airlock gates!' }
   ];
-const BOARDS = [
+  const BOARDS = [
     [ // var 1
       {"cat":2,"start":[4,2,3],"sol":"FFD","bumps":[[1,4,3],[4,4,1],[3,4,0],[0,1,3]],"haz":[[2,0,3],[1,0,2]]},
       {"cat":0,"start":[1,0,0],"sol":"BR","bumps":[[1,4,3],[4,4,1],[3,4,0],[0,1,3]],"haz":[[2,0,3],[1,0,2]]},
@@ -27573,26 +27573,26 @@ const BOARDS = [
       {"cat":3,"start":[2,4,1],"sol":"UBB","bumps":[[4,4,1],[3,4,0],[0,4,2]],"haz":[[0,4,3]],"boosts":[[2,0,3,"D"],[0,1,1,"F"]]},
       {"cat":0,"start":[0,1,2],"sol":"UFR","bumps":[[4,4,1],[3,4,0],[0,4,2]],"haz":[[0,4,3]],"boosts":[[2,0,3,"D"],[0,1,1,"F"]]},
     ],
-    [ // var 3
-      {"cat":2,"start":[0,2,2],"sol":"RDF","bumps":[[0,0,3],[3,2,3],[4,4,2]],"haz":[[1,4,2],[4,1,2]],"gates":[[4,4,3,0],[3,0,3,0],[2,4,2,1]]},
-      {"cat":0,"start":[3,1,3],"sol":"FUFL","bumps":[[0,0,3],[3,2,3],[4,4,2]],"haz":[[1,4,2],[4,1,2]],"gates":[[4,4,3,0],[3,0,3,0],[2,4,2,1]]},
-      {"cat":1,"start":[3,4,2],"sol":"FLU","bumps":[[0,0,3],[3,2,3],[4,4,2]],"haz":[[1,4,2],[4,1,2]],"gates":[[4,4,3,0],[3,0,3,0],[2,4,2,1]]},
-      {"cat":3,"start":[0,1,2],"sol":"BRDL","bumps":[[0,0,3],[3,2,3],[4,4,2]],"haz":[[1,4,2],[4,1,2]],"gates":[[4,4,3,0],[3,0,3,0],[2,4,2,1]]},
-      {"cat":0,"start":[3,0,0],"sol":"BL","bumps":[[0,0,3],[3,2,3],[4,4,2]],"haz":[[1,4,2],[4,1,2]],"gates":[[4,4,3,0],[3,0,3,0],[2,4,2,1]]},
+    [ // var 3 (Pickup Stop: Topping Station at [0,1,1] on left wall)
+      {"cat":2,"start":[0,2,2],"sol":"FURD","pickup":[0,1,1],"bumps":[[0,0,3],[3,2,3],[4,4,2]],"haz":[[1,4,2],[4,1,2]],"gates":[[4,4,3,0],[3,0,3,0],[2,4,2,1]]},
+      {"cat":0,"start":[3,1,3],"sol":"LFFUR","pickup":[0,1,1],"bumps":[[0,0,3],[3,2,3],[4,4,2]],"haz":[[1,4,2],[4,1,2]],"gates":[[4,4,3,0],[3,0,3,0],[2,4,2,1]]},
+      {"cat":1,"start":[3,4,2],"sol":"ULFD","pickup":[0,1,1],"bumps":[[0,0,3],[3,2,3],[4,4,2]],"haz":[[1,4,2],[4,1,2]],"gates":[[4,4,3,0],[3,0,3,0],[2,4,2,1]]},
+      {"cat":3,"start":[0,1,2],"sol":"FBBRDL","pickup":[0,1,1],"bumps":[[0,0,3],[3,2,3],[4,4,2]],"haz":[[1,4,2],[4,1,2]],"gates":[[4,4,3,0],[3,0,3,0],[2,4,2,1]]},
+      {"cat":0,"start":[3,0,0],"sol":"LDBUR","pickup":[0,1,1],"bumps":[[0,0,3],[3,2,3],[4,4,2]],"haz":[[1,4,2],[4,1,2]],"gates":[[4,4,3,0],[3,0,3,0],[2,4,2,1]]},
     ],
-    [ // var 4
+    [ // var 4 (Turn-Based Security Drone)
       {"cat":2,"start":[2,4,2],"sol":"RFU","bumps":[[0,2,2],[1,0,1],[1,1,3],[0,0,0]],"haz":[[4,1,3]],"sbump":[[[0,0,1],[0,1,1]],[[1,0,3],[1,0,2]]],"shaz":[[[2,0,3],[3,0,3]]]},
       {"cat":0,"start":[0,3,3],"sol":"RFULF","bumps":[[0,2,2],[1,0,1],[1,1,3],[0,0,0]],"haz":[[4,1,3]],"sbump":[[[0,0,1],[0,1,1]],[[1,0,3],[1,0,2]]],"shaz":[[[2,0,3],[3,0,3]]]},
       {"cat":1,"start":[1,3,3],"sol":"LFF","bumps":[[0,2,2],[1,0,1],[1,1,3],[0,0,0]],"haz":[[4,1,3]],"sbump":[[[0,0,1],[0,1,1]],[[1,0,3],[1,0,2]]],"shaz":[[[2,0,3],[3,0,3]]]},
       {"cat":3,"start":[0,4,2],"sol":"UBR","bumps":[[0,2,2],[1,0,1],[1,1,3],[0,0,0]],"haz":[[4,1,3]],"sbump":[[[0,0,1],[0,1,1]],[[1,0,3],[1,0,2]]],"shaz":[[[2,0,3],[3,0,3]]]},
       {"cat":0,"start":[3,4,3],"sol":"FUFL","bumps":[[0,2,2],[1,0,1],[1,1,3],[0,0,0]],"haz":[[4,1,3]],"sbump":[[[0,0,1],[0,1,1]],[[1,0,3],[1,0,2]]],"shaz":[[[2,0,3],[3,0,3]]]},
     ],
-    [ // var 5
-      {"cat":2,"start":[4,2,3],"sol":"DFF","bumps":[[4,4,3],[3,0,3],[1,0,1],[0,1,0],[2,2,3]],"haz":[[4,2,2],[2,4,3]],"boosts":[[3,4,2,"L"],[3,4,1,"U"],[1,0,3,"D"]],"gates":[[0,2,1,1],[4,0,0,0],[1,2,3,1]]},
-      {"cat":0,"start":[0,4,0],"sol":"BRL","bumps":[[4,4,3],[3,0,3],[1,0,1],[0,1,0],[2,2,3]],"haz":[[4,2,2],[2,4,3]],"boosts":[[3,4,2,"L"],[3,4,1,"U"],[1,0,3,"D"]],"gates":[[0,2,1,1],[4,0,0,0],[1,2,3,1]]},
-      {"cat":1,"start":[2,0,3],"sol":"LLFFU","bumps":[[4,4,3],[3,0,3],[1,0,1],[0,1,0],[2,2,3]],"haz":[[4,2,2],[2,4,3]],"boosts":[[3,4,2,"L"],[3,4,1,"U"],[1,0,3,"D"]],"gates":[[0,2,1,1],[4,0,0,0],[1,2,3,1]]},
-      {"cat":3,"start":[1,4,0],"sol":"BBBUR","bumps":[[4,4,3],[3,0,3],[1,0,1],[0,1,0],[2,2,3]],"haz":[[4,2,2],[2,4,3]],"boosts":[[3,4,2,"L"],[3,4,1,"U"],[1,0,3,"D"]],"gates":[[0,2,1,1],[4,0,0,0],[1,2,3,1]]},
-      {"cat":0,"start":[4,3,2],"sol":"FUL","bumps":[[4,4,3],[3,0,3],[1,0,1],[0,1,0],[2,2,3]],"haz":[[4,2,2],[2,4,3]],"boosts":[[3,4,2,"L"],[3,4,1,"U"],[1,0,3,"D"]],"gates":[[0,2,1,1],[4,0,0,0],[1,2,3,1]]},
+    [ // var 5 (Pickup Stop at [1,4,1] + Security Drone [[[2,1,2],[3,1,2]]])
+      {"cat":2,"start":[4,4,2],"sol":"LFRRD","pickup":[1,4,1],"bumps":[[4,4,3],[3,0,3],[1,0,1],[0,1,0],[2,2,3]],"haz":[[4,2,2],[2,4,3]],"boosts":[[3,4,2,"L"],[3,4,1,"U"],[1,0,3,"D"]],"gates":[[0,2,1,1],[4,0,0,0],[1,2,3,1]],"shaz":[[[2,1,2],[3,1,2]]]},
+      {"cat":0,"start":[0,4,0],"sol":"BRL","pickup":[1,4,1],"bumps":[[4,4,3],[3,0,3],[1,0,1],[0,1,0],[2,2,3]],"haz":[[4,2,2],[2,4,3]],"boosts":[[3,4,2,"L"],[3,4,1,"U"],[1,0,3,"D"]],"gates":[[0,2,1,1],[4,0,0,0],[1,2,3,1]],"shaz":[[[2,1,2],[3,1,2]]]},
+      {"cat":1,"start":[2,0,3],"sol":"LFFLU","pickup":[1,4,1],"bumps":[[4,4,3],[3,0,3],[1,0,1],[0,1,0],[2,2,3]],"haz":[[4,2,2],[2,4,3]],"boosts":[[3,4,2,"L"],[3,4,1,"U"],[1,0,3,"D"]],"gates":[[0,2,1,1],[4,0,0,0],[1,2,3,1]],"shaz":[[[2,1,2],[3,1,2]]]},
+      {"cat":3,"start":[1,4,0],"sol":"BBBUR","pickup":[1,4,1],"bumps":[[4,4,3],[3,0,3],[1,0,1],[0,1,0],[2,2,3]],"haz":[[4,2,2],[2,4,3]],"boosts":[[3,4,2,"L"],[3,4,1,"U"],[1,0,3,"D"]],"gates":[[0,2,1,1],[4,0,0,0],[1,2,3,1]],"shaz":[[[2,1,2],[3,1,2]]]},
+      {"cat":0,"start":[4,3,2],"sol":"LDFRL","pickup":[1,4,1],"bumps":[[4,4,3],[3,0,3],[1,0,1],[0,1,0],[2,2,3]],"haz":[[4,2,2],[2,4,3]],"boosts":[[3,4,2,"L"],[3,4,1,"U"],[1,0,3,"D"]],"gates":[[0,2,1,1],[4,0,0,0],[1,2,3,1]],"shaz":[[[2,1,2],[3,1,2]]]},
     ],
   ];
 
@@ -27608,6 +27608,7 @@ const BOARDS = [
       start: def.start.slice(),
       goal: CATS[def.cat].pos.slice(),
       sol: def.sol,
+      pickup: def.pickup ? def.pickup.slice() : null,
       bumps: (def.bumps || []).map(p => p.slice()),
       haz: (def.haz || []).map(p => p.slice()),
       boosts: (def.boosts || []).map(b => ({ x: b[0], y: b[1], z: b[2], d: b[3] })),
@@ -27636,11 +27637,13 @@ const BOARDS = [
     return set;
   }
 
-  function simulate3d(B, x, y, z, ph, d) {
+  function simulate3d(B, x, y, z, ph, d, picked) {
     let [dx, dy, dz] = DIRS[d];
     const bumps = curBumps(B, ph), haz = curHaz(B, ph);
     const path = [], seen = new Set();
     let moved = false;
+    let pk = B.pickup ? !!picked : true;
+    let needPickup = false;
     // FORWARD/BACKWARD step exactly one depth cell; boosts then continue with the usual slide.
     let zStepsLeft = (d === 'B' || d === 'F') ? 1 : 80;
     for (let n = 0; n < 80; n++) {
@@ -27650,34 +27653,42 @@ const BOARDS = [
       if (!in3(nx, ny, nz)) break;
       const key = k3(nx, ny, nz);
       if (bumps.has(key)) break;
-      if (haz.has(key)) return { path, hit: true, hitAt: [nx, ny, nz], moved, x, y, z, dir: [dx, dy, dz], ph };
+      if (haz.has(key)) return { path, hit: true, hitAt: [nx, ny, nz], moved, x, y, z, dir: [dx, dy, dz], ph, picked: pk };
       x = nx; y = ny; z = nz; moved = true;
-      // Catch / dock immediately on contact with active cat customer's cell!
+      let stepPickup = false, stepNeed = false;
+      if (B.pickup && !pk && x === B.pickup[0] && y === B.pickup[1] && z === B.pickup[2]) {
+        pk = true; stepPickup = true;
+      }
+      // Catch / dock immediately on contact with active cat customer's cell (once topped)!
       if (x === B.goal[0] && y === B.goal[1] && z === B.goal[2]) {
-        path.push({ x, y, z, dx, dy, dz, boost: null });
-        const nph = B.dyn ? (ph + 1) % 2 : 0;
-        return { path, hit: false, moved, x, y, z, dir: [dx, dy, dz], ph: nph, reachedGoal: true };
+        if (pk) {
+          path.push({ x, y, z, dx, dy, dz, boost: null, pickup: stepPickup });
+          const nph = B.dyn ? (ph + 1) % 2 : 0;
+          return { path, hit: false, moved, x, y, z, dir: [dx, dy, dz], ph: nph, picked: pk, reachedGoal: true };
+        } else {
+          needPickup = true; stepNeed = true;
+        }
       }
       const bd = B.boostMap[key];
       if (bd) {
         [dx, dy, dz] = DIRS[bd];
         zStepsLeft = 80;
         const sk = key + ':' + bd;
-        path.push({ x, y, z, dx, dy, dz, boost: bd });
+        path.push({ x, y, z, dx, dy, dz, boost: bd, pickup: stepPickup, needPickup: stepNeed });
         if (seen.has(sk)) break;
         seen.add(sk);
       } else {
-        path.push({ x, y, z, dx, dy, dz, boost: null });
+        path.push({ x, y, z, dx, dy, dz, boost: null, pickup: stepPickup, needPickup: stepNeed });
       }
     }
     const nph = B.dyn ? (ph + 1) % 2 : 0;
     if (B.dyn) {
       const ek = k3(x, y, z);
       if (curHaz(B, nph).has(ek) || curBumps(B, nph).has(ek)) {
-        return { path, hit: true, hitAt: [x, y, z], moved, x, y, z, dir: [dx, dy, dz], ph: nph, squish: true };
+        return { path, hit: true, hitAt: [x, y, z], moved, x, y, z, dir: [dx, dy, dz], ph: nph, picked: pk, squish: true };
       }
     }
-    return { path, hit: false, moved, x, y, z, dir: [dx, dy, dz], ph: nph };
+    return { path, hit: false, moved, x, y, z, dir: [dx, dy, dz], ph: nph, picked: pk, needPickup };
   }
 
   /* ---------- Layout & 1-point perspective projection ---------- */
@@ -27752,31 +27763,53 @@ const BOARDS = [
     if (surf === 'R') return -Math.PI * 0.5;
     return 0;
   }
+  function addPop(x, y, text, col, kind) {
+    s.pops.push({ x, y, text: text || '', col: col || '#ffe7a3', kind: kind || 'text', t: 0, dur: kind === 'heart' ? 1.05 : 1.15, vx: (Math.random() - 0.5) * 18, vy: -34 - Math.random() * 14 });
+  }
+  function spawnThrusterPuffs(wx, wy, wz, d) {
+    const G = geo(NM.w, NM.h);
+    const p = G.proj(wx + 0.5, wy + 0.5, wz + 0.5);
+    const dv = DIRS[d] || [0, 0, 0];
+    for (let i = 0; i < 5; i++) {
+      const spread = (i - 2) * 0.25;
+      const vx = (-dv[0] * 36 + (Math.random() - 0.5) * 20) + spread * 10;
+      const vy = (-dv[1] * 36 + (Math.random() - 0.5) * 20) + spread * 10;
+      s.puffs.push({ x: p.x + (Math.random() - 0.5) * 8, y: p.y + (Math.random() - 0.5) * 8, vx, vy, r: 3.5 + Math.random() * 3.5, t: 0, dur: 0.34 });
+    }
+  }
   function loadBoard(i) {
     s.bi = i;
     s.B = parseBoard(BOARDS[s.vi][i]);
     s.x = s.B.start[0]; s.y = s.B.start[1]; s.z = s.B.start[2];
     s.px = s.x; s.py = s.y; s.pz = s.z;
-    s.ph = 0; s.flips = 0; s.anim = null; s.cele = 0; s.bonk = 0; s.tilt = 0;
+    s.ph = 0; s.prevPh = 0; s.dynT = 1;
+    s.flips = 0; s.anim = null; s.cele = 0; s.bonk = 0; s.tilt = 0; s.squash = 0; s.shake = 0; s.slosh = 0;
+    s.picked = !s.B.pickup;
     s.surf = surfaceFor(s.x, s.y, s.z, 'D');
     s.ang = surfAngle(s.surf);
     s.trail = [{ x: s.x, y: s.y, z: s.z }];
     const cname = CATS[s.B.cat].name;
-    NM.msg = 'Order ' + (i + 1) + '/' + s.total + ' · Serve ' + cname + ' on the ' +
-      ({ U: 'ceiling', L: 'left wall', R: 'right wall', B: 'back wall' }[CATS[s.B.cat].surf]) + '!';
+    const surfName = { U: 'ceiling', L: 'left wall', R: 'right wall', B: 'back wall' }[CATS[s.B.cat].surf];
+    NM.msg = s.B.pickup
+      ? 'Order ' + (i + 1) + '/' + s.total + ' · Grab topping first, then serve ' + cname + '!'
+      : 'Order ' + (i + 1) + '/' + s.total + ' · Serve ' + cname + ' on the ' + surfName + '!';
   }
   function resetCup() {
     s.x = s.B.start[0]; s.y = s.B.start[1]; s.z = s.B.start[2];
     s.px = s.x; s.py = s.y; s.pz = s.z;
-    s.ph = 0; s.surf = surfaceFor(s.x, s.y, s.z, 'D'); s.ang = surfAngle(s.surf);
+    s.ph = 0; s.prevPh = 0; s.dynT = 1;
+    s.picked = !s.B.pickup;
+    s.surf = surfaceFor(s.x, s.y, s.z, 'D'); s.ang = surfAngle(s.surf);
     s.trail = [{ x: s.x, y: s.y, z: s.z }];
   }
   function busy() { return !s || s.anim || s.cele > 0 || s.bonk > 0 || s.fin > 0 || NM.phase !== 'play'; }
 
   function flip(d, src) {
     if (busy() || !DIRS[d]) return false;
-    const r = simulate3d(s.B, s.x, s.y, s.z, s.ph, d);
+    const r = simulate3d(s.B, s.x, s.y, s.z, s.ph, d, s.picked);
     s.flips++; s.lastSrc = src || ''; s.padFlash = d; s.padFlashT = 0.25;
+    s.railFlash = d; s.railFlashT = 0.36;
+    if (r.moved) spawnThrusterPuffs(s.x, s.y, s.z, d);
     s.anim = { r, d, i: 0, t: 0, fx: s.x, fy: s.y, fz: s.z, noop: !r.moved && !r.hit };
     s.trail = [{ x: s.x, y: s.y, z: s.z }];
     try { Sfx.tone(d === 'B' ? 250 : d === 'F' ? 420 : 320, 0.06, 'triangle', 0.03, 540); } catch (_) {}
@@ -27787,25 +27820,41 @@ const BOARDS = [
     const a = s.anim, r = a.r, B = s.B, G = geo(NM.w, NM.h);
     s.anim = null;
     if (r.hit) {
-      s.bonk = 0.7; s.bonkAt = r.hitAt; s.hazHits++;
+      s.bonk = 0.7; s.bonkAt = r.hitAt; s.hazHits++; s.cleanStreak = 0; s.shake = 0.18;
       try { Sfx.bad(); } catch (_) {}
       const pt = G.proj(r.hitAt[0] + 0.5, r.hitAt[1] + 0.5, r.hitAt[2] + 0.5);
       const out = wkStrike(pt.x, pt.y);
-      NM.msg = 'Bonk! Striped hazard — cup reset to start.';
+      NM.msg = 'Bonk! Hazard hit — cup reset to start.';
       if (out) { s.dead = true; return; }
       return;
     }
     s.x = r.x; s.y = r.y; s.z = r.z;
     s.px = s.x; s.py = s.y; s.pz = s.z;
-    s.ph = r.ph;
+    if (r.ph !== s.ph) { s.prevPh = s.ph; s.ph = r.ph; s.dynT = 0; }
+    else s.ph = r.ph;
+    if (r.picked && !s.picked) s.picked = true;
     s.surf = surfaceFor(s.x, s.y, s.z, s.surf);
-    if (r.moved) { s.tilt = 0.4; try { Sfx.tone(175, 0.07, 'square', 0.022, 95); } catch (_) {} }
-    if (r.reachedGoal || (s.x === B.goal[0] && s.y === B.goal[1] && s.z === B.goal[2])) {
+    if (r.moved) {
+      s.tilt = 0.38; s.squash = 0.28; s.slosh = 0.45;
+      try { Sfx.tone(175, 0.07, 'square', 0.022, 95); } catch (_) {}
+    }
+    if (r.reachedGoal || (s.picked && s.x === B.goal[0] && s.y === B.goal[1] && s.z === B.goal[2])) {
       s.cele = 1.15; s.served++; s.servedCats[B.cat] = true;
+      s.cleanStreak++;
+      const par = B.sol.length;
+      const madePar = s.flips <= par;
+      if (madePar) s.parCount++;
       try { Sfx.good(); Sfx.tone(660, 0.12, 'sine', 0.05, 990); } catch (_) {}
       const gp = G.proj(B.goal[0] + 0.5, B.goal[1] + 0.5, B.goal[2] + 0.5);
       nmBurst(gp.x, gp.y - 12, ['#7ad87a', '#ffe27a', '#ffffff', '#ff9db8'], 14, true);
-      NM.msg = 'Order served! ' + s.served + '/' + s.total;
+      // Celebratory hearts & sparkles + PAR ★ pop
+      for (let i = 0; i < 3; i++) addPop(gp.x + (i - 1) * 14, gp.y - 14 - i * 4, '', i === 1 ? '#ff7c9c' : '#ffe27a', i === 1 ? 'heart' : 'spark');
+      if (madePar) addPop(gp.x, gp.y - 26, 'PAR ★', '#ffe27a', 'text');
+      NM.msg = (madePar ? 'PAR ★! ' : 'Order served! ') + s.served + '/' + s.total;
+    } else if (r.needPickup) {
+      const gp = G.proj(B.goal[0] + 0.5, B.goal[1] + 0.5, B.goal[2] + 0.5);
+      addPop(gp.x, gp.y - 18, 'TOPPING FIRST!', '#ffe7a3', 'text');
+      NM.msg = 'Grab whipped cream at the Topping Station first!';
     }
   }
 
@@ -27890,9 +27939,18 @@ const BOARDS = [
     for (let z = 1; z < D3; z++) for (let x = 1; x < W3; x++) {
       const p = P(x, H3, z); circ(c, p.x, p.y, 1.5 * p.k); c.fill();
     }
-    // Wall vent details (left & right walls)
-    const lv = [P(0, 1.8, 0.4), P(0, 1.8, 0.85), P(0, 2.55, 0.85), P(0, 2.55, 0.4)];
-    poly(c, lv, '#27313c', INK, 1.3);
+    // Left wall: subtle flat-shaded space-cafe menu plaque (muted so it never competes with gameplay)
+    const mp = [P(0, 1.35, 0.35), P(0, 1.35, 0.92), P(0, 2.55, 0.92), P(0, 2.55, 0.35)];
+    poly(c, mp, '#27323f', INK, 1.4);
+    const mpIn = [P(0, 1.45, 0.41), P(0, 1.45, 0.86), P(0, 2.45, 0.86), P(0, 2.45, 0.41)];
+    poly(c, mpIn, '#313f4f', '#52657a', 1);
+    // Tiny painted menu header bar + 3 item rows
+    poly(c, [P(0, 1.54, 0.46), P(0, 1.54, 0.81), P(0, 1.66, 0.81), P(0, 1.66, 0.46)], '#d4a85a', null);
+    for (let i = 0; i < 3; i++) {
+      const ry0 = 1.80 + i * 0.21;
+      poly(c, [P(0, ry0, 0.47), P(0, ry0, 0.79), P(0, ry0 + 0.08, 0.79), P(0, ry0 + 0.08, 0.47)], 'rgba(220,232,244,0.35)', null);
+    }
+    // Right wall vent detail
     const rv = [P(W3, 1.8, 0.4), P(W3, 1.8, 0.85), P(W3, 2.55, 0.85), P(W3, 2.55, 0.4)];
     poly(c, rv, '#27313c', INK, 1.3);
 
@@ -27906,7 +27964,7 @@ const BOARDS = [
     c.stroke();
     poly(c, [bTL, bTR, bBR, bBL], null, INK, 2);
 
-    // Round Porthole Window on Deep Back Wall (showing muted space + pale ringed planet)
+    // Round Porthole Window on Deep Back Wall (drifting stars + occasional passing comet + pale ringed planet)
     const pc = P(2.5, 1.85, D3);
     const pr = Math.min(G.rw, G.rh) * BACK_SCALE * 0.21;
     c.fillStyle = '#5c6b7a'; c.strokeStyle = INK; c.lineWidth = 2.2;
@@ -27919,11 +27977,22 @@ const BOARDS = [
       const a = i * Math.PI / 4;
       circ(c, pc.x + Math.cos(a) * pr * 1.07, pc.y + Math.sin(a) * pr * 1.07, 1.6); c.fill();
     }
-    // Stars + pale ringed planet clipped inside porthole
+    // Drifting stars + occasional passing comet + pale ringed planet clipped inside porthole
     c.save(); circ(c, pc.x, pc.y, pr * 0.93); c.clip();
-    c.fillStyle = '#d9e3f0';
-    for (const [dx, dy, r] of [[-0.5, -0.4, 1.3], [0.45, -0.5, 1.1], [-0.55, 0.35, 1], [0.55, 0.4, 1.4], [0.1, -0.65, 0.9], [-0.2, 0.58, 1.1]]) {
-      circ(c, pc.x + dx * pr, pc.y + dy * pr, r); c.fill();
+    for (const [sx, sy, sr, sp] of [[-0.5, -0.4, 1.3, 0.05], [0.45, -0.5, 1.1, 0.035], [-0.55, 0.35, 1.0, 0.04], [0.55, 0.4, 1.4, 0.03], [0.1, -0.65, 0.9, 0.045], [-0.2, 0.58, 1.1, 0.038], [0.75, -0.1, 1.0, 0.05]]) {
+      const dx = ((((sx + 1 + t * sp) % 2) + 2) % 2) - 1;
+      const tw = 0.72 + 0.28 * Math.sin(t * 2.5 + sx * 9);
+      c.fillStyle = 'rgba(217,227,240,' + tw.toFixed(2) + ')';
+      circ(c, pc.x + dx * pr, pc.y + sy * pr, sr); c.fill();
+    }
+    // Occasional tiny passing comet (passes once every 11s over 1.8s)
+    const cometPhase = t % 11;
+    if (cometPhase < 1.8) {
+      const ck = cometPhase / 1.8;
+      const cx0 = pc.x + (-1.1 + ck * 2.3) * pr, cy0 = pc.y + (-0.65 + ck * 0.75) * pr;
+      c.strokeStyle = 'rgba(215,236,255,0.75)'; c.lineWidth = 1.8; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(cx0, cy0); c.lineTo(cx0 - pr * 0.36, cy0 - pr * 0.12); c.stroke();
+      c.fillStyle = '#ffffff'; circ(c, cx0, cy0, 2.0); c.fill();
     }
     // Ring behind
     c.strokeStyle = '#9aaec4'; c.lineWidth = Math.max(2, pr * 0.11);
@@ -27937,6 +28006,42 @@ const BOARDS = [
     c.beginPath(); c.ellipse(pc.x, pc.y, pr * 0.68, pr * 0.2, -0.35, 0, Math.PI); c.stroke();
     c.restore();
 
+    // Subtle gravity-direction rail chevrons (flash briefly ~0.35s in the direction you flip)
+    if (s && s.railFlashT > 0 && s.railFlash) {
+      const alpha = Math.min(1, s.railFlashT / 0.36) * 0.78;
+      const fd = s.railFlash;
+      c.save();
+      c.strokeStyle = 'rgba(245,212,102,' + alpha.toFixed(2) + ')';
+      c.lineWidth = 2.4; c.lineCap = 'round'; c.lineJoin = 'round';
+      const chev = (x, y, ang, sz) => {
+        c.save(); c.translate(x, y); c.rotate(ang);
+        c.beginPath(); c.moveTo(-sz * 0.5, -sz); c.lineTo(sz * 0.5, 0); c.lineTo(-sz * 0.5, sz); c.stroke();
+        c.restore();
+      };
+      if (fd === 'L' || fd === 'R') {
+        const ang = fd === 'R' ? 0 : Math.PI;
+        for (const f of [0.28, 0.5, 0.72]) {
+          chev(G.rx + G.rw * f, G.ry + 6, ang, 4.5);
+          chev(G.rx + G.rw * f, G.ry + G.rh - 6, ang, 4.5);
+        }
+      } else if (fd === 'U' || fd === 'D') {
+        const ang = fd === 'D' ? Math.PI / 2 : -Math.PI / 2;
+        for (const f of [0.28, 0.5, 0.72]) {
+          chev(G.rx + 6, G.ry + G.rh * f, ang, 4.5);
+          chev(G.rx + G.rw - 6, G.ry + G.rh * f, ang, 4.5);
+        }
+      } else {
+        // Depth flash: inward (BACK) or outward (FWD) ticks on the 4 corner rails
+        const sgn = fd === 'B' ? 1 : -1;
+        for (const [p0, p1] of [[fTL, bTL], [fTR, bTR], [fBR, bBR], [fBL, bBL]]) {
+          const mx = (p0.x + p1.x) * 0.5, my = (p0.y + p1.y) * 0.5;
+          const ang = Math.atan2((p1.y - p0.y) * sgn, (p1.x - p0.x) * sgn);
+          chev(mx, my, ang, 4.5);
+        }
+      }
+      c.restore();
+    }
+
     // Inner opening crisp frame
     c.strokeStyle = INK; c.lineWidth = 2.4;
     c.strokeRect(G.rx, G.ry, G.rw, G.rh);
@@ -27944,26 +28049,8 @@ const BOARDS = [
 
   /* ---------- Obstacles in 3D ---------- */
 
-  function drawFloorDepthLabels(c, G) {
-    const P = G.proj;
-    // Depth-band numbers 1..4 along both floor seams, painted on top so cats and blocks never hide them
-    for (const side of [0]) {
-      for (let z = 0; z < D3; z++) {
-        const a = side ? P(W3, H3, z + 0.5) : P(0, H3, z + 0.5);
-        const b = side ? P(W3 - 0.55, H3, z + 0.5) : P(0.55, H3, z + 0.5);
-        const lx = a.x + (b.x - a.x) * 0.48, ly = a.y + (b.y - a.y) * 0.48;
-        const pr = clamp(a.sc * 0.18, 6, 10);
-        const onCup = Math.round(s ? s.pz : -1) === z;
-        c.fillStyle = onCup ? '#1f5f6e' : '#1d2630'; rr(c, lx - pr, ly - pr * 0.82, pr * 2, pr * 1.64, pr * 0.62); c.fill();
-        c.strokeStyle = onCup ? '#52d2e8' : '#b7d0e2'; c.lineWidth = onCup ? 1.8 : 1.2; rr(c, lx - pr, ly - pr * 0.82, pr * 2, pr * 1.64, pr * 0.62); c.stroke();
-        nmText(c, String(z + 1), lx, ly + 0.5, pr * 1.28, onCup ? '#d6fbff' : '#eef6fb', 'center');
-      }
-    }
-  }
-
   function drawMountPlate(c, G, x, y, z) {
     const P = G.proj;
-    // Crisp painted surface-contact seam on whichever room surface this obstacle touches
     if (y === H3 - 1) poly(c, [P(x + 0.08, H3, z + 0.08), P(x + 0.92, H3, z + 0.08), P(x + 0.92, H3, z + 0.92), P(x + 0.08, H3, z + 0.92)], 'rgba(18,24,32,0.42)', '#222b36', 1.2);
     else if (y === 0) poly(c, [P(x + 0.08, 0, z + 0.08), P(x + 0.92, 0, z + 0.08), P(x + 0.92, 0, z + 0.92), P(x + 0.08, 0, z + 0.92)], 'rgba(18,24,32,0.42)', '#222b36', 1.2);
     else if (x === 0) poly(c, [P(0, y + 0.08, z + 0.08), P(0, y + 0.92, z + 0.08), P(0, y + 0.92, z + 0.92), P(0, y + 0.08, z + 0.92)], 'rgba(18,24,32,0.42)', '#222b36', 1.2);
@@ -27971,66 +28058,9 @@ const BOARDS = [
     else if (z === D3 - 1) poly(c, [P(x + 0.08, y + 0.08, D3), P(x + 0.92, y + 0.08, D3), P(x + 0.92, y + 0.92, D3), P(x + 0.08, y + 0.92, D3)], 'rgba(18,24,32,0.38)', '#222b36', 1.2);
   }
 
-  function drawDepthSlices(c, G, cupZ, goalZ) {
-    const P = G.proj;
-    const matched = Math.round(cupZ) === goalZ;
-    // 1. Target cat's depth slice: warm gold dashed rectangular frame across all 4 walls
-    if (!matched) {
-      const wz = goalZ + 0.5;
-      const pts = [P(0, 0, wz), P(W3, 0, wz), P(W3, H3, wz), P(0, H3, wz)];
-      c.save();
-      c.setLineDash([7, 5]);
-      poly(c, pts, null, '#f2c144', 2.4);
-      c.restore();
-    }
-    // 2. Cup's current depth slice: crisp painted teal frame (or bright mint-gold when depth matched!)
-    const cz = cupZ + 0.5;
-    const cpts = [P(0, 0, cz), P(W3, 0, cz), P(W3, H3, cz), P(0, H3, cz)];
-    poly(c, cpts, null, matched ? '#72e09c' : '#52d2e8', matched ? 3.2 : 2.6);
-    // Small corner ticks on the cup's slice for instant depth lock
-    c.fillStyle = matched ? '#72e09c' : '#52d2e8';
-    for (const pt of cpts) { circ(c, pt.x, pt.y, 3.2); c.fill(); }
-    // Thin 5x5 wireframe across the cup's depth slice so (x, y) at this depth is readable
-    c.save();
-    c.strokeStyle = matched ? 'rgba(150,255,190,0.88)' : 'rgba(120,245,236,0.86)'; c.lineWidth = 1.6;
-    c.beginPath();
-    for (let x = 1; x < W3; x++) { const a = P(x, 0, cz), b = P(x, H3, cz); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); }
-    for (let y = 1; y < H3; y++) { const a = P(0, y, cz), b = P(W3, y, cz); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); }
-    c.stroke();
-    const cellQuad = (gx, gy, fill, stroke, lw) => {
-      const pts = [P(gx, gy, cz), P(gx + 1, gy, cz), P(gx + 1, gy + 1, cz), P(gx, gy + 1, cz)];
-      poly(c, pts, fill, stroke, lw);
-    };
-    // Active cat's cell in gold when depth aligned
-    if (matched) cellQuad(s.B.goal[0], s.B.goal[1], 'rgba(245,197,66,0.22)', '#f5c542', 2);
-    // Cup's exact cell
-    const cx0 = Math.round(s.px), cy0 = Math.round(s.py);
-    if (!(matched && cx0 === s.B.goal[0] && cy0 === s.B.goal[1])) cellQuad(cx0, cy0, matched ? 'rgba(116,232,160,0.16)' : 'rgba(82,210,232,0.16)', matched ? '#72e09c' : '#52d2e8', 1.6);
-    c.restore();
-    // Unobtrusive DEPTH MATCH badge tucked on the top bezel of the room frame
-    if (matched) {
-      const bw = 96, bh = 16, bx = G.rx + G.rw / 2 - bw / 2, by = G.ry - 8;
-      c.fillStyle = '#245238'; rr(c, bx, by, bw, bh, 8); c.fill();
-      c.strokeStyle = '#72e09c'; c.lineWidth = 1.6; rr(c, bx, by, bw, bh, 8); c.stroke();
-      nmText(c, 'DEPTH MATCH ✓', bx + bw / 2, by + bh / 2 + 0.5, 9.5, '#d8ffe4', 'center', '#163022');
-    }
-  }
-
-  /* ---------- Depth badges, foreground ghosting, landing hints ---------- */
-  function depthBadge(c, G, x, y, z, fx, fy) {
-    const p = G.proj(fx, fy, z + 0.02);
-    const r = clamp(p.sc * 0.13, 4.5, 8);
-    const same = Math.round(s.pz) === z;
-    c.save();
-    c.fillStyle = same ? '#1f5f6e' : '#1b232c'; circ(c, p.x, p.y, r); c.fill();
-    c.strokeStyle = same ? '#7fe6f4' : '#a9bfd0'; c.lineWidth = same ? 1.8 : 1.1; circ(c, p.x, p.y, r); c.stroke();
-    nmText(c, String(z + 1), p.x, p.y + 0.4, r * 1.3, same ? '#e2fcff' : '#d6e3ee', 'center');
-    c.restore();
-  }
   function obsAlpha(G, z, x, y) {
     const cz = Math.round(s.pz);
     if (z < cz) {
-      // foreground obstacle: ghost it if its projected footprint is near the cup
       const cup = G.proj(s.px + 0.5, s.py + 0.5, s.pz + 0.5);
       const a = G.proj(x, y, z), b = G.proj(x + 1, y + 1, z + 1);
       const x0 = Math.min(a.x, b.x) - cup.sc * 0.45, x1 = Math.max(a.x, b.x) + cup.sc * 0.45;
@@ -28040,108 +28070,252 @@ const BOARDS = [
     }
     return z === cz ? 1 : 0.8;
   }
-  function drawLandingHints(c, G, B) {
-    const from = G.proj(s.x + 0.5, s.y + 0.5, s.z + 0.5);
-    const seen = new Map();
-    for (const d of ['L', 'R', 'U', 'D', 'B', 'F']) {
-      const r = simulate3d(B, s.x, s.y, s.z, s.ph, d);
-      if (!r.moved && !r.hit) continue;
-      const end = r.hit && !r.squish ? [r.x, r.y, r.z] : [r.x, r.y, r.z];
-      const key = end.join(',') + (r.hit ? 'h' : '') + (r.reachedGoal ? 'g' : '');
-      if (seen.has(key)) { seen.get(key).dirs.push(d); continue; }
-      seen.set(key, { end, hit: !!r.hit, goal: !!r.reachedGoal, dirs: [d] });
-    }
-    for (const h of seen.values()) {
-      const to = G.proj(h.end[0] + 0.5, h.end[1] + 0.5, h.end[2] + 0.5);
-      const depthMove = h.dirs.some(d => d === 'B' || d === 'F');
-      const col = h.hit ? '#ff8a7a' : h.goal ? '#f5c542' : depthMove ? '#8fd0ff' : '#8fe6e0';
-      c.save();
-      c.strokeStyle = col; c.globalAlpha = 0.95; c.lineWidth = 2.6; c.setLineDash([6, 4]);
-      c.beginPath(); c.moveTo(from.x, from.y); c.lineTo(to.x, to.y); c.stroke();
-      c.setLineDash([]); c.globalAlpha = 0.95;
-      const rr0 = clamp(to.sc * 0.24, 7, 14);
-      if (h.hit || h.goal) { c.strokeStyle = col; c.lineWidth = 2.2; circ(c, to.x, to.y, rr0 * 1.25); c.stroke(); }
-      c.fillStyle = col; c.strokeStyle = '#10161d'; c.lineWidth = 1.8; circ(c, to.x, to.y, rr0 * 0.85); c.fill(); c.stroke();
-      c.restore();
-    }
-  }
 
+  /* ---------- Themed Space-Cafe Cargo Crates (Bumpers) ---------- */
   function drawBumper3d(c, G, x, y, z, altCol) {
     drawMountPlate(c, G, x, y, z);
-    const pad = 0.18;
-    const cols = altCol
-      ? { top: '#d6be9a', bot: '#9e8462', left: '#bfa47e', right: '#b39872', front: '#c9af8a' }
-      : { top: '#7d93a8', bot: '#46586b', left: '#586e82', right: '#51667a', front: '#677f94' };
+    const pad = 0.16;
+    const style = altCol ? 1 : (((Math.round(x) + Math.round(y) + Math.round(z)) % 2 === 0) ? 0 : 2);
+    // 0: Espresso steel locker, 1: Boba cargo crate (warm tan + steel straps), 2: Milk canister crate (cream-blue)
+    const cols = style === 1
+      ? { top: '#d8be98', bot: '#9b7e5a', left: '#bfa179', right: '#b2936c', front: '#cca97e' }
+      : style === 2
+        ? { top: '#dce6ef', bot: '#8ea3b5', left: '#b5c8d8', right: '#a6bacb', front: '#c8d8e6' }
+        : { top: '#7f95aa', bot: '#46586b', left: '#586e82', right: '#51667a', front: '#698196' };
     drawBox3d(c, G, x + pad, y + pad, z + pad, x + 1 - pad, y + 1 - pad, z + 1 - pad, cols);
-    // Painted corner highlight on front face
-    const p0 = G.proj(x + pad + 0.08, y + pad + 0.08, z + pad);
-    const p1 = G.proj(x + 1 - pad - 0.08, y + pad + 0.22, z + pad);
-    c.fillStyle = 'rgba(255,255,255,0.22)';
-    c.fillRect(p0.x, p0.y, Math.max(2, p1.x - p0.x), Math.max(2, p1.y - p0.y));
+
+    // Front face details: metallic straps, corner rivets, painted highlight, tiny cafe emblem
+    const fTL = G.proj(x + pad, y + pad, z + pad), fTR = G.proj(x + 1 - pad, y + pad, z + pad);
+    const fBR = G.proj(x + 1 - pad, y + 1 - pad, z + pad), fBL = G.proj(x + pad, y + 1 - pad, z + pad);
+    const w = fTR.x - fTL.x, h = fBL.y - fTL.y;
+    const cx = (fTL.x + fTR.x) * 0.5, cy = (fTL.y + fBL.y) * 0.5;
+    // Metallic horizontal straps
+    c.fillStyle = style === 1 ? '#596673' : '#3a4654';
+    const sh = Math.max(2.5, h * 0.12);
+    c.fillRect(fTL.x + 1, fTL.y + h * 0.16, Math.max(2, w - 2), sh);
+    c.fillRect(fTL.x + 1, fBL.y - h * 0.16 - sh, Math.max(2, w - 2), sh);
+    // Painted top highlight
+    c.fillStyle = 'rgba(255,255,255,0.28)';
+    c.fillRect(fTL.x + w * 0.1, fTL.y + h * 0.05, Math.max(2, w * 0.8), Math.max(2, h * 0.08));
+    // Corner rivets
+    c.fillStyle = '#252d36';
+    const rr0 = Math.max(1.1, Math.min(w, h) * 0.045);
+    for (const [rx, ry] of [[0.14, 0.22], [0.86, 0.22], [0.14, 0.78], [0.86, 0.78]]) {
+      circ(c, fTL.x + w * rx, fTL.y + h * ry, rr0); c.fill();
+    }
+    // Crisp tiny emblem in the centre
+    const er = Math.min(w, h) * 0.17;
+    if (er >= 3.5) {
+      c.save(); c.translate(cx, cy);
+      if (style === 1) {
+        // Tiny boba keg icon
+        c.fillStyle = '#6d4425'; c.strokeStyle = INK; c.lineWidth = 1.2;
+        rr(c, -er * 0.7, -er * 0.7, er * 1.4, er * 1.4, 2); c.fill(); c.stroke();
+        c.fillStyle = '#f5dfb8'; circ(c, 0, 0, er * 0.35); c.fill();
+      } else if (style === 2) {
+        // Tiny milk drop badge
+        c.fillStyle = '#4c86b8'; c.strokeStyle = INK; c.lineWidth = 1.2;
+        c.beginPath(); c.moveTo(0, -er * 0.85); c.quadraticCurveTo(er * 0.8, er * 0.1, 0, er * 0.8); c.quadraticCurveTo(-er * 0.8, er * 0.1, 0, -er * 0.85); c.closePath(); c.fill(); c.stroke();
+      } else {
+        // Tiny espresso bean badge
+        c.fillStyle = '#5a3520'; c.strokeStyle = INK; c.lineWidth = 1.2;
+        ell(c, 0, 0, er * 0.85, er * 0.58); c.fill(); c.stroke();
+        c.strokeStyle = '#d7b48b'; c.lineWidth = 1.1;
+        c.beginPath(); c.moveTo(-er * 0.5, 0); c.quadraticCurveTo(0, -er * 0.2, er * 0.5, 0); c.stroke();
+      }
+      c.restore();
+    }
+    poly(c, [fTL, fTR, fBR, fBL], null, INK, 1.8);
   }
 
-  function drawHazard3d(c, G, x, y, z) {
+  /* ---------- Sparking Space-Station Fuse Box / Steam Vent (Static Hazard) ---------- */
+  function drawHazard3d(c, G, x, y, z, t) {
     drawMountPlate(c, G, x, y, z);
-    const pad = 0.1;
-    const cols = { top: '#e8d8be', bot: '#8c2822', left: '#a83028', right: '#9a2c24', front: '#f0e2ca' };
-    const x0 = x + 0.12, x1 = x + 0.88, y0 = y + 0.46, y1 = y + 0.92, z0 = z + 0.22, z1 = z + 0.78;
+    const cols = { top: '#e8d8be', bot: '#7a2520', left: '#9a2e26', right: '#8c2822', front: '#414c59' };
+    const x0 = x + 0.12, x1 = x + 0.88, y0 = y + 0.38, y1 = y + 0.92, z0 = z + 0.20, z1 = z + 0.80;
     drawBox3d(c, G, x0, y0, z0, x1, y1, z1, cols);
-    // Bold diagonal crimson stripes clipped to front face
     const fTL = G.proj(x0, y0, z0), fTR = G.proj(x1, y0, z0), fBR = G.proj(x1, y1, z0), fBL = G.proj(x0, y1, z0);
+    const w = fTR.x - fTL.x, h = fBL.y - fTL.y;
+    // Red-and-cream hazard stripe bezel at top & bottom of fuse box
     c.save();
     poly(c, [fTL, fTR, fBR, fBL], null); c.clip();
-    c.fillStyle = '#c9382e';
-    const w = fTR.x - fTL.x, h = fBL.y - fTL.y, sw = Math.max(5, w * 0.22);
-    for (let sx = fTL.x - h; sx < fTR.x + h; sx += sw * 2) {
-      c.beginPath();
-      c.moveTo(sx, fBL.y); c.lineTo(sx + sw, fBL.y);
-      c.lineTo(sx + sw + h * 0.65, fTL.y); c.lineTo(sx + h * 0.65, fTL.y);
-      c.closePath(); c.fill();
+    const bh = Math.max(4, h * 0.24);
+    for (const sy of [fTL.y, fBL.y - bh]) {
+      c.fillStyle = '#f2e3c8'; c.fillRect(fTL.x, sy, w, bh);
+      c.fillStyle = '#c9382e';
+      const sw = Math.max(4, w * 0.18);
+      for (let sx = fTL.x - bh; sx < fTR.x + bh; sx += sw * 2) {
+        c.beginPath(); c.moveTo(sx, sy + bh); c.lineTo(sx + sw, sy + bh); c.lineTo(sx + sw + bh * 0.6, sy); c.lineTo(sx + bh * 0.6, sy); c.closePath(); c.fill();
+      }
+    }
+    // Fuse coil slots in the middle
+    const my = fTL.y + bh + 2, mh = Math.max(4, h - bh * 2 - 4);
+    c.fillStyle = '#252e38'; c.fillRect(fTL.x + w * 0.12, my, w * 0.76, mh);
+    c.fillStyle = '#c97b36';
+    for (let i = 0; i < 3; i++) {
+      c.fillRect(fTL.x + w * (0.20 + i * 0.24), my + 1, Math.max(2, w * 0.12), Math.max(2, mh - 2));
     }
     c.restore();
     poly(c, [fTL, fTR, fBR, fBL], null, INK, 2);
+
+    // Animated painted spark arcs (flat-shaded, no glow)
+    const phase = Math.floor((t || 0) * 7 + x * 3 + y * 5 + z * 7);
+    if (phase % 3 !== 0) {
+      const sx = fTL.x + w * (0.28 + ((phase * 37) % 44) / 100);
+      const sy = fTL.y + h * 0.5;
+      const sz = Math.max(5, Math.min(w, h) * 0.28);
+      c.save();
+      c.strokeStyle = '#ffdf5e'; c.lineWidth = 2.4; c.lineCap = 'round'; c.lineJoin = 'round';
+      c.beginPath();
+      c.moveTo(sx - sz, sy - sz * 0.3);
+      c.lineTo(sx - sz * 0.2, sy + sz * 0.2);
+      c.lineTo(sx + sz * 0.25, sy - sz * 0.45);
+      c.lineTo(sx + sz, sy + sz * 0.15);
+      c.stroke();
+      c.strokeStyle = '#ffffff'; c.lineWidth = 1.1; c.stroke();
+      c.restore();
+    }
   }
 
-  function drawGate3d(c, G, x, y, z, closed) {
-    const P = G.proj;
-    if (!closed) {
-      // Open airlock gate: dashed frame + retracted posts
-      const fTL = P(x + 0.1, y + 0.1, z + 0.5), fTR = P(x + 0.9, y + 0.1, z + 0.5);
-      const fBR = P(x + 0.9, y + 0.9, z + 0.5), fBL = P(x + 0.1, y + 0.9, z + 0.5);
-      c.save(); c.setLineDash([4, 4]);
-      poly(c, [fTL, fTR, fBR, fBL], null, '#94a8bc', 1.6);
-      c.restore();
-      c.fillStyle = '#4c5764'; c.strokeStyle = INK; c.lineWidth = 1.6;
-      const pw = Math.max(3, (fTR.x - fTL.x) * 0.13);
-      c.fillRect(fTL.x - 1, fTL.y, pw, fBL.y - fTL.y); c.strokeRect(fTL.x - 1, fTL.y, pw, fBL.y - fTL.y);
-      c.fillRect(fTR.x - pw + 1, fTR.y, pw, fBR.y - fTR.y); c.strokeRect(fTR.x - pw + 1, fTR.y, pw, fBR.y - fTR.y);
-      return;
+  /* ---------- Turn-Based Space Security Drone (Shifting Hazard) ---------- */
+  function drawDrone3d(c, G, wx, wy, wz, t) {
+    const p = G.proj(wx + 0.5, wy + 0.5, wz + 0.5);
+    const r = clamp(p.sc * 0.34, 11, 24);
+    const bob = Math.sin(t * 5.2 + wx) * 2.2;
+    c.save();
+    c.translate(p.x, p.y + bob);
+    c.lineJoin = 'round'; c.lineCap = 'round';
+
+    // Side mini-thrusters + tiny puffs
+    for (const sd of [-1, 1]) {
+      c.fillStyle = '#556372'; c.strokeStyle = INK; c.lineWidth = 1.6;
+      rr(c, sd * r * 0.92 - r * 0.18, -r * 0.16, r * 0.36, r * 0.48, 2); c.fill(); c.stroke();
+      const pf = 0.7 + 0.3 * Math.sin(t * 16 + sd);
+      c.fillStyle = '#ffe58a';
+      ell(c, sd * r * 0.92, r * 0.42, r * 0.14 * pf, r * 0.18 * pf); c.fill();
     }
-    // Closed mechanical gate: dark steel frame with horizontal bars + striped base
-    const z0 = z + 0.35, z1 = z + 0.65;
+
+    // Spinning top antenna
+    const antX = Math.sin(t * 8) * r * 0.28;
+    c.strokeStyle = INK; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(0, -r * 0.85); c.lineTo(antX, -r * 1.28); c.stroke();
+    c.fillStyle = '#ff5a4f'; c.strokeStyle = INK; c.lineWidth = 1.4;
+    circ(c, antX, -r * 1.32, r * 0.17); c.fill(); c.stroke();
+
+    // Round metallic orb body with painted shading + highlight
+    c.fillStyle = '#7c8b9c'; c.strokeStyle = INK; c.lineWidth = 2.2;
+    circ(c, 0, 0, r); c.fill();
+    c.save(); circ(c, 0, 0, r); c.clip();
+    c.fillStyle = '#556373'; circ(c, r * 0.32, r * 0.32, r * 0.95); c.fill();
+    c.fillStyle = '#b4c4d4'; ell(c, -r * 0.32, -r * 0.36, r * 0.42, r * 0.26); c.fill();
+    // Tiny yellow-black warning stripe band at bottom
+    c.fillStyle = '#f2c138'; c.fillRect(-r, r * 0.48, r * 2, r * 0.3);
+    c.fillStyle = '#252a30';
+    for (let sx = -r; sx < r; sx += r * 0.42) {
+      c.beginPath(); c.moveTo(sx, r * 0.78); c.lineTo(sx + r * 0.2, r * 0.78); c.lineTo(sx + r * 0.32, r * 0.48); c.lineTo(sx + r * 0.12, r * 0.48); c.closePath(); c.fill();
+    }
+    c.restore();
+    c.strokeStyle = INK; c.lineWidth = 2.2; circ(c, 0, 0, r); c.stroke();
+
+    // Dark visor slot + flat-painted red scanner eye + white catchlight
+    c.fillStyle = '#1d232c'; c.strokeStyle = INK; c.lineWidth = 1.6;
+    rr(c, -r * 0.68, -r * 0.24, r * 1.36, r * 0.48, r * 0.24); c.fill(); c.stroke();
+    const eyeX = Math.sin(t * 3.8) * r * 0.28;
+    c.fillStyle = '#ff443a'; circ(c, eyeX, 0, r * 0.19); c.fill();
+    c.fillStyle = '#ff9d96'; circ(c, eyeX - r * 0.05, -r * 0.05, r * 0.08); c.fill();
+    c.fillStyle = '#ffffff'; circ(c, eyeX - r * 0.07, -r * 0.07, r * 0.04); c.fill();
+    c.restore();
+  }
+
+  /* ---------- Topping Station (Whipped-Cream & Pearl Pickup Pad) ---------- */
+  function drawPickup3d(c, G, pos, collected, t) {
+    const [x, y, z] = pos;
+    const p = G.proj(x + 0.5, y + 0.5, z + 0.5);
+    const sz = clamp(p.sc * 0.40, 12, 26);
+
+    // Yellow circle hint highlights the Topping Station FIRST while !collected!
+    if (!collected) {
+      const pulse = 1 + Math.sin(t * 6) * 0.08;
+      c.save(); c.translate(p.x, p.y);
+      c.strokeStyle = '#f5c542'; c.lineWidth = 3;
+      c.setLineDash([6, 4]);
+      circ(c, 0, 0, p.sc * 0.46 * pulse); c.stroke();
+      c.setLineDash([]);
+      c.restore();
+    }
+
+    c.save();
+    c.translate(p.x, p.y);
+    if (collected) c.globalAlpha = 0.45;
+    c.lineJoin = 'round'; c.lineCap = 'round';
+    // Base pad (warm cream & rose-gold space dispenser)
+    c.fillStyle = '#6c5163'; c.strokeStyle = INK; c.lineWidth = 2;
+    ell(c, 0, sz * 0.42, sz * 0.88, sz * 0.30); c.fill(); c.stroke();
+    c.fillStyle = '#d98ba3';
+    ell(c, 0, sz * 0.32, sz * 0.78, sz * 0.24); c.fill(); c.stroke();
+
+    // Cute floating whipped-cream swirl + pearl cherry!
+    const bob = collected ? 0 : Math.sin(t * 4.5) * 2.4;
+    c.save(); c.translate(0, -sz * 0.08 + bob);
+    c.fillStyle = '#fff9ee'; c.strokeStyle = INK; c.lineWidth = 1.9;
+    // Bottom swirl tier
+    ell(c, 0, sz * 0.16, sz * 0.52, sz * 0.26); c.fill(); c.stroke();
+    // Middle tier
+    ell(c, 0, -sz * 0.06, sz * 0.38, sz * 0.22); c.fill(); c.stroke();
+    // Top peak
+    c.beginPath(); c.moveTo(-sz * 0.22, -sz * 0.16); c.quadraticCurveTo(0, -sz * 0.62, sz * 0.14, -sz * 0.46); c.quadraticCurveTo(sz * 0.24, -sz * 0.30, sz * 0.22, -sz * 0.16); c.closePath();
+    c.fill(); c.stroke();
+    // Cherry / boba pearl on top
+    c.fillStyle = '#e84d5e'; circ(c, sz * 0.06, -sz * 0.50, sz * 0.16); c.fill(); c.stroke();
+    c.fillStyle = '#ffffff'; circ(c, sz * 0.01, -sz * 0.55, sz * 0.05); c.fill();
+    c.restore();
+    c.restore();
+  }
+
+  /* ---------- Snapping Mechanical Toggle Gate ---------- */
+  function drawGate3d(c, G, x, y, z, closed, snapFrac) {
+    const P = G.proj;
+    // snapFrac: 0 = fully open, 1 = fully closed (smooth crisp snap!)
+    const f = clamp(snapFrac, 0, 1);
+    const z0 = z + 0.38;
     const fTL = P(x + 0.08, y + 0.1, z0), fTR = P(x + 0.92, y + 0.1, z0);
     const fBR = P(x + 0.92, y + 0.92, z0), fBL = P(x + 0.08, y + 0.92, z0);
     const w = fTR.x - fTL.x, h = fBL.y - fTL.y;
-    // Striped hazard sill at bottom
-    const sy = fBL.y - h * 0.18;
-    c.fillStyle = '#efe0c6'; c.fillRect(fTL.x, sy, w, h * 0.18);
-    c.fillStyle = '#c43b32';
-    for (let i = 0; i < 4; i++) c.fillRect(fTL.x + i * (w / 4), sy, w / 8, h * 0.18);
-    c.strokeStyle = INK; c.lineWidth = 1.8; c.strokeRect(fTL.x, sy, w, h * 0.18);
-    // Horizontal bars
-    c.fillStyle = '#5a6572';
-    for (let i = 0; i < 3; i++) {
-      const by = fTL.y + h * (0.16 + i * 0.22);
-      c.fillRect(fTL.x + w * 0.08, by, w * 0.84, Math.max(3, h * 0.11));
-      c.strokeRect(fTL.x + w * 0.08, by, w * 0.84, Math.max(3, h * 0.11));
+
+    if (f < 0.05) {
+      c.save(); c.setLineDash([4, 4]);
+      poly(c, [fTL, fTR, fBR, fBL], null, '#94a8bc', 1.5);
+      c.restore();
     }
-    // Side pillars
-    const pw = Math.max(4, w * 0.15);
-    c.fillStyle = '#48525e';
+    if (f > 0.04) {
+      // Striped hazard sill at bottom
+      const sy = fBL.y - h * 0.18;
+      c.save(); c.globalAlpha *= Math.min(1, f * 1.4);
+      c.fillStyle = '#efe0c6'; c.fillRect(fTL.x, sy, w, h * 0.18);
+      c.fillStyle = '#c43b32';
+      for (let i = 0; i < 4; i++) c.fillRect(fTL.x + i * (w / 4), sy, w / 8, h * 0.18);
+      c.strokeStyle = INK; c.lineWidth = 1.6; c.strokeRect(fTL.x, sy, w, h * 0.18);
+      // Horizontal shutter bars sliding inward from both pillars!
+      const barW = (w * 0.44) * f;
+      const barH = Math.max(3, h * 0.11);
+      c.fillStyle = '#5a6572';
+      for (let i = 0; i < 3; i++) {
+        const by = fTL.y + h * (0.16 + i * 0.22);
+        c.fillRect(fTL.x + w * 0.06, by, barW, barH);
+        c.strokeRect(fTL.x + w * 0.06, by, barW, barH);
+        c.fillRect(fTR.x - w * 0.06 - barW, by, barW, barH);
+        c.strokeRect(fTR.x - w * 0.06 - barW, by, barW, barH);
+      }
+      c.restore();
+    }
+    // Side pillars (always present)
+    const pw = Math.max(3.5, w * 0.14);
+    c.fillStyle = closed ? '#48525e' : '#586472'; c.strokeStyle = INK; c.lineWidth = 1.7;
     c.fillRect(fTL.x, fTL.y, pw, h); c.strokeRect(fTL.x, fTL.y, pw, h);
     c.fillRect(fTR.x - pw, fTR.y, pw, h); c.strokeRect(fTR.x - pw, fTR.y, pw, h);
   }
 
+  /* ---------- Animated Scrolling-Chevron Boost Pad ---------- */
   function drawBoost3d(c, G, x, y, z, d, t) {
     const p = G.proj(x + 0.5, y + 0.5, z + 0.5);
     const sz = p.sc * 0.42;
@@ -28150,25 +28324,30 @@ const BOARDS = [
     c.fillStyle = '#b88318'; rr(c, -sz, -sz * 0.82 + 2.5, sz * 2, sz * 1.64, 5); c.fill();
     c.fillStyle = '#f2c138'; rr(c, -sz, -sz * 0.82, sz * 2, sz * 1.64, 5); c.fill();
     c.strokeStyle = INK; c.lineWidth = 2; rr(c, -sz, -sz * 0.82, sz * 2, sz * 1.64, 5); c.stroke();
-    // Double chevron or DEEP/FRONT indicator
-    const pulse = Math.sin(t * 6) * sz * 0.08;
+    // Clip inside plate for smooth scrolling chevrons
+    c.save();
+    rr(c, -sz + 2, -sz * 0.82 + 2, sz * 2 - 4, sz * 1.64 - 4, 4); c.clip();
+    const scroll = (t * 1.8) % 1;
     if (d === 'B' || d === 'F') {
       const col = d === 'B' ? '#1e4e8c' : '#8a2d18';
+      const pulse = Math.sin(t * 7) * sz * 0.1;
       c.fillStyle = col; c.strokeStyle = '#ffffff'; c.lineWidth = 1.6;
       const a = d === 'B' ? -Math.PI / 2 : Math.PI / 2;
       c.save(); c.rotate(a);
-      c.beginPath(); c.moveTo(sz * 0.55 + pulse, 0); c.lineTo(-sz * 0.1, -sz * 0.48); c.lineTo(-sz * 0.1, -sz * 0.2);
-      c.lineTo(-sz * 0.55, -sz * 0.2); c.lineTo(-sz * 0.55, sz * 0.2); c.lineTo(-sz * 0.1, sz * 0.2); c.lineTo(-sz * 0.1, sz * 0.48);
+      c.beginPath(); c.moveTo(sz * 0.52 + pulse, 0); c.lineTo(-sz * 0.1, -sz * 0.44); c.lineTo(-sz * 0.1, -sz * 0.18);
+      c.lineTo(-sz * 0.52, -sz * 0.18); c.lineTo(-sz * 0.52, sz * 0.18); c.lineTo(-sz * 0.1, sz * 0.18); c.lineTo(-sz * 0.1, sz * 0.44);
       c.closePath(); c.fill(); c.stroke(); c.restore();
-      nmText(c, d === 'B' ? 'BACK' : 'FWD', 0, sz * 0.52, Math.max(7, sz * 0.42), '#2b201c', 'center');
+      nmText(c, d === 'B' ? 'BACK' : 'FWD', 0, sz * 0.52, Math.max(7, sz * 0.40), '#2b201c', 'center');
     } else {
       const a = { R: 0, D: Math.PI / 2, L: Math.PI, U: -Math.PI / 2 }[d];
       c.rotate(a);
       c.strokeStyle = '#4f3006'; c.lineWidth = Math.max(2.4, sz * 0.22); c.lineCap = 'round'; c.lineJoin = 'round';
-      for (const ox of [-sz * 0.28 + pulse, sz * 0.18 + pulse]) {
-        c.beginPath(); c.moveTo(ox - sz * 0.2, -sz * 0.36); c.lineTo(ox + sz * 0.22, 0); c.lineTo(ox - sz * 0.2, sz * 0.36); c.stroke();
+      for (let i = -1; i <= 1; i++) {
+        const ox = (i + scroll - 0.5) * sz * 0.72;
+        c.beginPath(); c.moveTo(ox - sz * 0.22, -sz * 0.36); c.lineTo(ox + sz * 0.20, 0); c.lineTo(ox - sz * 0.22, sz * 0.36); c.stroke();
       }
     }
+    c.restore();
     c.restore();
   }
 
@@ -28186,35 +28365,15 @@ const BOARDS = [
     c.restore();
   }
 
-  function drawBubble(c, x, y, r, mode) {
-    // mode: 'active', 'done', 'wait'
-    c.save(); c.translate(x, y);
-    if (mode === 'wait') c.globalAlpha = 0.72;
-    const br = mode === 'active' ? r * 1.14 : r * 0.92;
-    c.fillStyle = mode === 'active' ? '#fffaf0' : '#ece4d8';
-    c.strokeStyle = mode === 'active' ? '#e59a28' : INK;
-    c.lineWidth = mode === 'active' ? 2.6 : 1.8;
-    circ(c, 0, 0, br); c.fill(); c.stroke();
-    // Pointer tail
-    c.fillStyle = mode === 'active' ? '#fffaf0' : '#ece4d8';
-    c.beginPath(); c.moveTo(-br * 0.22, br * 0.85); c.lineTo(0, br * 1.28); c.lineTo(br * 0.22, br * 0.85); c.closePath(); c.fill();
-    if (mode === 'done') {
-      c.strokeStyle = '#38a852'; c.lineWidth = Math.max(2.6, br * 0.22); c.lineCap = 'round'; c.lineJoin = 'round';
-      c.beginPath(); c.moveTo(-br * 0.36, 0); c.lineTo(-br * 0.08, br * 0.32); c.lineTo(br * 0.42, -br * 0.3); c.stroke();
-    } else {
-      drawMiniBoba(c, 0, br * 0.08, br * 0.54);
-    }
-    c.restore();
-  }
-
   function drawCustomerCat(c, G, cat, active, done, t) {
     const [gx, gy, gz] = cat.pos;
     const p = G.proj(gx + 0.5, gy + 0.5, gz + 0.5);
     const u = p.sc / 56;
     const surf = cat.surf;
 
-    // Active target ring on the exact 3D serving cell!
-    if (active) {
+    // Yellow circle hint highlights the active customer once topping is picked (or when no pickup on this board)
+    const showRing = active && (!s.B.pickup || s.picked);
+    if (showRing) {
       const pulse = 1 + Math.sin(t * 6) * 0.08;
       c.save(); c.translate(p.x, p.y);
       c.strokeStyle = '#f5c542'; c.lineWidth = 3;
@@ -28235,35 +28394,41 @@ const BOARDS = [
     c.translate(ax, ay);
     c.scale(u, u);
     const happy = done || (active && s.cele > 0);
-    const bob = happy ? Math.abs(Math.sin(t * 8)) * 3 : Math.sin(t * 2.4 + cat.id) * 1.2;
+    const blink = !happy && ((t + cat.id * 1.37) % 4.1) < 0.14;
+    const wave = active && !happy ? Math.sin(t * 9.5) : 0;
+    const bob = happy ? Math.abs(Math.sin(t * 8)) * 3 : Math.sin(t * 2.4 + cat.id) * 1.3;
 
     if (surf === 'U') {
-      // Ceiling magnetic disc + upside-down orange tabby!
-      c.fillStyle = '#5c6672'; c.strokeStyle = INK; c.lineWidth = 2.2;
-      ell(c, 0, 2, 34, 9); c.fill(); c.stroke();
-      c.fillStyle = '#8b96a3'; ell(c, 0, 0, 26, 6); c.fill();
+      // Ceiling magnetic disc + magnetic coaster rim + upside-down orange tabby!
+      c.fillStyle = '#48525e'; c.strokeStyle = INK; c.lineWidth = 2.2;
+      ell(c, 0, 3, 37, 10); c.fill(); c.stroke();
+      c.fillStyle = '#7f8c9a'; ell(c, 0, 0, 29, 7); c.fill(); c.stroke();
+      c.fillStyle = '#c8d4e0'; ell(c, 0, -1, 18, 4); c.fill();
       c.save(); c.translate(0, 8 + bob); c.scale(1, -1); // Upside-down!
-      drawCatSprite(c, '#e89548', '#c97228', '#fff0db', 'tabby', happy, false);
+      drawCatSprite(c, '#e89548', '#c97228', '#fff0db', 'tabby', happy, false, blink, wave, done);
       c.restore();
     } else if (surf === 'B') {
-      // Back wall cafe booth + helmeted grey-white astro cat!
+      // Back wall cafe booth + magnetic coaster + helmeted grey-white astro cat!
       c.fillStyle = '#876348'; c.strokeStyle = INK; c.lineWidth = 2.2;
       rr(c, -30, -4, 60, 24, 6); c.fill(); c.stroke();
       c.fillStyle = '#a88162'; rr(c, -33, -9, 66, 8, 4); c.fill(); c.stroke();
+      c.fillStyle = '#b4c2d0'; c.strokeStyle = INK; c.lineWidth = 1.4;
+      ell(c, 16, -6, 10, 3.2); c.fill(); c.stroke();
       c.save(); c.translate(0, -10 - bob);
-      drawCatSprite(c, '#b4bcc6', '#7d8692', '#f7f8fa', 'astro', happy, true);
+      drawCatSprite(c, '#b4bcc6', '#7d8692', '#f7f8fa', 'astro', happy, true, blink, wave, done);
       c.restore();
     } else {
-      // Sidewall magnetic table + Calico (L) or Tuxedo (R)
+      // Sidewall magnetic table + magnetic coaster + Calico (L) or Tuxedo (R)
       const sd = surf === 'L' ? 1 : -1;
       c.save(); c.translate(sd * 14, -4 - bob);
-      if (surf === 'L') drawCatSprite(c, '#f6efe4', '#d98a42', '#fff9f0', 'calico', happy, false);
-      else drawCatSprite(c, '#2d3138', '#1a1d22', '#f7f8fa', 'tux', happy, false);
+      if (surf === 'L') drawCatSprite(c, '#f6efe4', '#d98a42', '#fff9f0', 'calico', happy, false, blink, wave, done);
+      else drawCatSprite(c, '#2d3138', '#1a1d22', '#f7f8fa', 'tux', happy, false, blink, wave, done);
       c.restore();
-      // Round magnetic cafe table in front of cat
-      c.fillStyle = '#5c6672'; c.strokeStyle = INK; c.lineWidth = 2.2;
-      ell(c, sd * 18, 12, 26, 8); c.fill(); c.stroke();
+      // Round magnetic cafe table with crisp coaster in front of cat
+      c.fillStyle = '#4e5864'; c.strokeStyle = INK; c.lineWidth = 2.2;
+      ell(c, sd * 18, 12, 27, 8.5); c.fill(); c.stroke();
       c.fillStyle = '#9aa5b2'; ell(c, sd * 18, 9, 24, 6); c.fill(); c.stroke();
+      c.fillStyle = '#d8e2ec'; ell(c, sd * 18, 8.5, 13, 3.4); c.fill();
     }
     c.restore();
 
@@ -28313,20 +28478,30 @@ const BOARDS = [
     c.restore();
   }
 
-  function drawCatSprite(c, fur, furD, cream, style, happy, helmet) {
+  function drawCatSprite(c, fur, furD, cream, style, happy, helmet, blink, wave, holdingBoba) {
     c.lineJoin = 'round'; c.lineCap = 'round';
     // Body
     c.fillStyle = fur; c.strokeStyle = INK; c.lineWidth = 2.2;
     ell(c, 0, -14, 19, 17); c.fill(); c.stroke();
     c.fillStyle = cream; ell(c, 0, -11, 10, 11); c.fill();
     if (style === 'tux') {
-      // Tiny bowtie
       c.fillStyle = '#4f86c6'; c.beginPath(); c.moveTo(-6, -24); c.lineTo(0, -21); c.lineTo(-6, -18); c.closePath(); c.fill();
       c.beginPath(); c.moveTo(6, -24); c.lineTo(0, -21); c.lineTo(6, -18); c.closePath(); c.fill();
     }
-    // Paws
+    // Paws (active cat waves eagerly!)
     c.fillStyle = cream; c.strokeStyle = INK; c.lineWidth = 1.8;
-    for (const sd of [-1, 1]) { ell(c, sd * 10, -2, 6.5, 4.5); c.fill(); c.stroke(); }
+    if (wave) {
+      ell(c, -10, -2, 6.5, 4.5); c.fill(); c.stroke();
+      c.save(); c.translate(15, -18 + wave * 3.5); c.rotate(-0.45 + wave * 0.35);
+      ell(c, 0, 0, 5.5, 7); c.fill(); c.stroke();
+      c.restore();
+    } else {
+      for (const sd of [-1, 1]) { ell(c, sd * 10, -2, 6.5, 4.5); c.fill(); c.stroke(); }
+    }
+    // Served cat holds/sips a tiny boba cup!
+    if (holdingBoba) {
+      drawMiniBoba(c, 16, -10, 10.5);
+    }
     // Head
     c.save(); c.translate(0, -37);
     for (const sd of [-1, 1]) {
@@ -28351,12 +28526,15 @@ const BOARDS = [
     }
     c.restore();
     c.strokeStyle = INK; c.lineWidth = 2.2; circ(c, 0, 0, 20); c.stroke();
-    // Big glossy eyes with dual white catchlights!
+    // Big glossy eyes with dual white catchlights (or happy arc / idle blink)!
     for (const sd of [-1, 1]) {
       const X = sd * 8, Y = -1;
       if (happy) {
         c.strokeStyle = INK; c.lineWidth = 2.5;
         c.beginPath(); c.arc(X, Y + 2, 5.2, Math.PI * 1.15, Math.PI * 1.85); c.stroke();
+      } else if (blink) {
+        c.strokeStyle = INK; c.lineWidth = 2.3;
+        c.beginPath(); c.moveTo(X - 4.5, Y + 1); c.quadraticCurveTo(X, Y + 3.5, X + 4.5, Y + 1); c.stroke();
       } else {
         c.fillStyle = '#1f1818'; ell(c, X, Y, 5.6, 6.4); c.fill();
         c.fillStyle = '#ffffff';
@@ -28411,9 +28589,10 @@ const BOARDS = [
     // Body
     c.fillStyle = FUR; c.strokeStyle = INK; c.lineWidth = 2;
     ell(c, -26, 12, 10.5, 11); c.fill(); c.stroke();
-    // Crisp white cafe apron with painted shading
+    // Crisp white cafe apron with painted shading (flows slightly during slides)
+    const afl = stream ? (-2.8 + Math.sin(t * 16) * 1.2) : 0;
     c.fillStyle = '#fbf8f2'; c.strokeStyle = INK; c.lineWidth = 1.5;
-    c.beginPath(); c.moveTo(-31.5, 6); c.lineTo(-20.5, 6); c.lineTo(-19, 21); c.quadraticCurveTo(-26, 23.5, -33, 21); c.closePath();
+    c.beginPath(); c.moveTo(-31.5, 6); c.lineTo(-20.5, 6); c.lineTo(-19 + afl, 21); c.quadraticCurveTo(-26 + afl, 23.8, -33 + afl * 1.2, 21); c.closePath();
     c.fill(); c.stroke();
     c.fillStyle = '#e3ddd2'; c.beginPath(); c.moveTo(-22, 7); c.lineTo(-20.5, 7); c.lineTo(-19.2, 20.5); c.lineTo(-21.3, 21.4); c.closePath(); c.fill();
     // Tiny coral bow tie
@@ -28528,10 +28707,17 @@ const BOARDS = [
       if (!dv[0] && !dv[1]) lean = (s.anim.d === 'B' ? -1 : 1) * 0.06;
     }
     if (s.bonk > 0) lean = Math.sin(s.bonk * 30) * 0.12;
+    // Brief elastic squash-and-stretch on wall landing
+    let sx = 1, sy = 1;
+    if (s.squash > 0) {
+      const sk = Math.sin((s.squash / 0.28) * Math.PI);
+      sx = 1 + sk * 0.16;
+      sy = 1 - sk * 0.14;
+    }
     c.save();
     c.translate(p.x, p.y);
     c.rotate(ang + tilt);
-    c.scale(u, u);
+    c.scale(u * sx, u * sy);
     c.lineJoin = 'round'; c.lineCap = 'round';
 
     // Zero-G cat server (leans into the slide) + serving tray held up in its paw
@@ -28555,10 +28741,11 @@ const BOARDS = [
     c.save(); c.clip();
     c.fillStyle = '#cfa974'; c.fillRect(6, -16, 16, 40);
     c.fillStyle = '#f7e5c6'; rr(c, -15, -12, 4.5, 25, 2); c.fill();
-    // Tapioca boba pearls at the bottom
+    // Tapioca boba pearls at the bottom (gently sloshing during slides & landings!)
+    const slx = sliding ? Math.sin(t * 14) * 2.4 : (s.slosh > 0 ? Math.sin(s.slosh * 24) * s.slosh * 5 : Math.sin(t * 2.5) * 0.6);
     c.fillStyle = '#2d1c16';
     for (const [bx, by] of [[-10, 15], [-4, 17], [2, 16], [8, 15], [-7, 11], [0, 12], [6, 11]]) {
-      circ(c, bx, by, 2.9); c.fill();
+      circ(c, bx + slx, by + Math.abs(slx) * 0.25, 2.9); c.fill();
     }
     c.restore();
     c.strokeStyle = INK; c.lineWidth = 2.4;
@@ -28576,9 +28763,16 @@ const BOARDS = [
     c.fillStyle = '#7a2b30'; c.strokeStyle = INK; c.lineWidth = 1.6;
     c.beginPath(); c.arc(0, 2.5, 4.2, 0, Math.PI); c.closePath(); c.fill(); c.stroke();
 
-    // Clear dome lid + dark pearls + straw
+    // Clear dome lid + optional whipped cream topping (loaded at Topping Station on pickup boards!)
     c.fillStyle = 'rgba(225,240,248,0.68)'; c.strokeStyle = INK; c.lineWidth = 2.2;
     c.beginPath(); c.arc(0, -15, 19, Math.PI, 0); c.closePath(); c.fill(); c.stroke();
+    if (!s.B.pickup || s.picked) {
+      c.fillStyle = '#fff9ee'; c.strokeStyle = INK; c.lineWidth = 1.6;
+      ell(c, 0, -19, 12, 6); c.fill(); c.stroke();
+      ell(c, 0, -24, 8, 4.8); c.fill(); c.stroke();
+      c.fillStyle = '#e84d5e'; circ(c, -2, -28.5, 3.2); c.fill(); c.stroke();
+      c.fillStyle = '#ffffff'; circ(c, -3, -29.5, 1.0); c.fill();
+    }
     // Lid rim
     c.fillStyle = '#f2f6fa'; rr(c, -21, -17.5, 42, 4.5, 2); c.fill(); c.stroke();
     // White painted highlight arc on dome
@@ -28651,16 +28845,18 @@ const BOARDS = [
       const vi = clamp(NM.vi | 0, 0, 4);
       s = {
         vi, t: 0, bi: 0, total: BOARDS[vi].length, served: 0, servedCats: {},
-        flips: 0, hazHits: 0, anim: null, cele: 0, bonk: 0, fin: 0, dead: false,
-        tilt: 0, padFlash: null, padFlashT: 0, down: null, won: false,
-        surf: 'D', ang: 0, trail: []
+        flips: 0, hazHits: 0, parCount: 0, cleanStreak: 0,
+        anim: null, cele: 0, bonk: 0, fin: 0, dead: false,
+        tilt: 0, squash: 0, shake: 0, slosh: 0,
+        padFlash: null, padFlashT: 0, railFlash: null, railFlashT: 0,
+        prevPh: 0, dynT: 1, picked: true, puffs: [], pops: [],
+        down: null, won: false, surf: 'D', ang: 0, trail: []
       };
       NM.strikes = 0; NM.strikeAt = -9; NM.clock = NM.v.time || 120;
       loadBoard(0);
     },
     bg(c, W, H) {
       c.fillStyle = '#1b222c'; c.fillRect(0, 0, W, H);
-      // Subtle muted bulkhead panels outside the cutaway room
       c.strokeStyle = '#252e3a'; c.lineWidth = 1.5;
       for (let y = 0; y < H; y += 48) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
       for (let x = 0; x < W; x += 64) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); }
@@ -28669,7 +28865,21 @@ const BOARDS = [
       if (!s) return;
       s.t += dt;
       s.padFlashT = Math.max(0, s.padFlashT - dt);
+      s.railFlashT = Math.max(0, s.railFlashT - dt);
       s.tilt = Math.max(0, s.tilt - dt);
+      s.squash = Math.max(0, s.squash - dt);
+      s.shake = Math.max(0, s.shake - dt);
+      s.slosh = Math.max(0, s.slosh - dt);
+      if (s.dynT < 1) s.dynT = Math.min(1, s.dynT + dt / 0.16);
+      // Update thruster puffs & celebratory pops
+      for (let i = s.puffs.length - 1; i >= 0; i--) {
+        const pf = s.puffs[i]; pf.t += dt; pf.x += pf.vx * dt; pf.y += pf.vy * dt;
+        if (pf.t >= pf.dur) s.puffs.splice(i, 1);
+      }
+      for (let i = s.pops.length - 1; i >= 0; i--) {
+        const pp = s.pops[i]; pp.t += dt; pp.x += pp.vx * dt; pp.y += pp.vy * dt;
+        if (pp.t >= pp.dur) s.pops.splice(i, 1);
+      }
       // Smoothly rotate cup toward current surface angle
       const targetAng = surfAngle(s.surf);
       let diff = targetAng - s.ang;
@@ -28680,7 +28890,7 @@ const BOARDS = [
       if (s.dead) return;
       if (s.fin > 0) {
         s.fin -= dt;
-        if (s.fin <= 0) { s.won = true; nmEnd(g.acc(), 'All ' + s.total + ' orders served!'); }
+        if (s.fin <= 0) { s.won = true; nmEnd(g.acc(), 'All ' + s.total + ' orders served!' + (s.parCount ? ' · ' + s.parCount + ' Par ★' : '')); }
         return;
       }
       if (s.cele > 0) {
@@ -28709,6 +28919,14 @@ const BOARDS = [
         if (s.trail.length > 14) s.trail.shift();
         s.surf = surfaceFor(p.x, p.y, p.z, s.surf);
         if (p.boost) { try { Sfx.tone(540, 0.07, 'triangle', 0.035, 920); } catch (_) {} }
+        if (p.pickup && !s.picked) {
+          s.picked = true;
+          try { Sfx.tone(720, 0.09, 'sine', 0.045, 1080); } catch (_) {}
+          const G = geo(NM.w, NM.h), pp = G.proj(p.x + 0.5, p.y + 0.5, p.z + 0.5);
+          nmBurst(pp.x, pp.y, ['#fff9ee', '#ffe27a', '#ff9db8'], 10, true);
+          addPop(pp.x, pp.y - 14, 'TOPPED! ★', '#fff6dc', 'text');
+          NM.msg = 'Topping loaded! Now serve ' + CATS[s.B.cat].name + '!';
+        }
       }
       if (a.i >= r.path.length) {
         if (r.hit) {
@@ -28741,12 +28959,18 @@ const BOARDS = [
       flip(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'R' : 'L') : (dy > 0 ? 'D' : 'U'), 'swipe');
     },
     key(k) { const d = KEYS[k]; if (d) flip(d, 'key'); },
-    acc() { if (!s) return 0; return clamp((s.served / s.total) * 0.9 + (s.won ? 0.1 : 0) - s.hazHits * 0.02, 0, 1); },
-    hud() { return { right: '☕ ' + (s ? s.served : 0) + '/' + (s ? s.total : 5) }; },
+    acc() { if (!s) return 0; return clamp((s.served / s.total) * 0.88 + (s.won ? 0.08 : 0) + Math.min(0.06, s.parCount * 0.015) - s.hazHits * 0.02, 0, 1); },
+    hud() { const par = s && s.B ? s.B.sol.length : 0; return { right: '☕ ' + (s ? s.served : 0) + '/' + (s ? s.total : 5) + ' · ' + (s ? s.flips : 0) + '/' + par + ' Par' }; },
     timeUp() { nmEnd(g.acc(), s && s.served ? 'Served ' + s.served + ' of ' + s.total + ' orders' : 'Time is up'); },
     draw(c, W, H) {
       if (!s) return;
       const G = geo(W, H), B = s.B, t = s.t;
+      // Tiny brief screen nudge (~0.18s, max 4px) on bonks
+      c.save();
+      if (s.shake > 0) {
+        const mag = (s.shake / 0.18) * 3.8;
+        c.translate(Math.sin(s.shake * 95) * mag, Math.cos(s.shake * 75) * mag * 0.7);
+      }
       drawRoom(c, G, t);
 
       // Painted slide trail ribbon in 3D
@@ -28764,7 +28988,7 @@ const BOARDS = [
         c.restore();
       }
 
-      // Dotted tracks for shifting bumpers & shifting hazards
+      // Dotted tracks for shifting crates & patrolling Security Drone
       c.save(); c.setLineDash([4, 4]); c.lineWidth = 1.8;
       for (const [a0, b0] of B.sbump) {
         const p1 = G.proj(a0[0] + 0.5, a0[1] + 0.5, a0[2] + 0.5);
@@ -28775,7 +28999,7 @@ const BOARDS = [
       for (const [a0, b0] of B.shaz) {
         const p1 = G.proj(a0[0] + 0.5, a0[1] + 0.5, a0[2] + 0.5);
         const p2 = G.proj(b0[0] + 0.5, b0[1] + 0.5, b0[2] + 0.5);
-        c.strokeStyle = 'rgba(235,120,100,0.6)';
+        c.strokeStyle = 'rgba(240,120,104,0.68)';
         c.beginPath(); c.moveTo(p1.x, p1.y); c.lineTo(p2.x, p2.y); c.stroke();
       }
       c.restore();
@@ -28783,48 +29007,105 @@ const BOARDS = [
       // Collect all 3D renderables and sort back-to-front (Painter's algorithm!)
       const items = [];
       const dist2 = (x, y) => Math.hypot(x - (W3 - 1) * 0.5, y - (H3 - 1) * 0.5);
+      const ease = s.dynT * s.dynT * (3 - 2 * s.dynT);
 
       s.cupGhosted = false;
       const ghost = (z, x, y, fn) => () => { const a = obsAlpha(G, z, x, y); c.save(); c.globalAlpha = a; fn(); c.restore(); };
       B.bumps.forEach((p, idx) => items.push({ z: p[2], d: dist2(p[0], p[1]), fn: ghost(p[2], p[0], p[1], () => drawBumper3d(c, G, p[0], p[1], p[2], idx % 2 === 1)) }));
-      B.haz.forEach(p => items.push({ z: p[2], d: dist2(p[0], p[1]), fn: ghost(p[2], p[0], p[1], () => drawHazard3d(c, G, p[0], p[1], p[2])) }));
+      B.haz.forEach(p => items.push({ z: p[2], d: dist2(p[0], p[1]), fn: ghost(p[2], p[0], p[1], () => drawHazard3d(c, G, p[0], p[1], p[2], t)) }));
       B.boosts.forEach(b => items.push({ z: b.z, d: dist2(b.x, b.y), fn: ghost(b.z, b.x, b.y, () => drawBoost3d(c, G, b.x, b.y, b.z, b.d, t)) }));
-      B.gates.forEach(gt => items.push({ z: gt.z, d: dist2(gt.x, gt.y), fn: ghost(gt.z, gt.x, gt.y, () => drawGate3d(c, G, gt.x, gt.y, gt.z, (s.ph + gt.init) % 2 === 0)) }));
-      B.sbump.forEach(([a0, b0]) => { const p = s.ph === 0 ? a0 : b0; items.push({ z: p[2], d: dist2(p[0], p[1]), fn: ghost(p[2], p[0], p[1], () => drawBumper3d(c, G, p[0], p[1], p[2], true)) }); });
-      B.shaz.forEach(([a0, b0]) => { const p = s.ph === 0 ? a0 : b0; items.push({ z: p[2], d: dist2(p[0], p[1]), fn: ghost(p[2], p[0], p[1], () => drawHazard3d(c, G, p[0], p[1], p[2])) }); });
+      B.gates.forEach(gt => {
+        const closed = (s.ph + gt.init) % 2 === 0;
+        const wasClosed = (s.prevPh + gt.init) % 2 === 0;
+        const snapFrac = wasClosed === closed ? (closed ? 1 : 0) : (closed ? ease : 1 - ease);
+        items.push({ z: gt.z, d: dist2(gt.x, gt.y), fn: ghost(gt.z, gt.x, gt.y, () => drawGate3d(c, G, gt.x, gt.y, gt.z, closed, snapFrac)) });
+      });
+      B.sbump.forEach(([a0, b0]) => {
+        const p0 = s.prevPh === 0 ? a0 : b0, p1 = s.ph === 0 ? a0 : b0;
+        const ix = p0[0] + (p1[0] - p0[0]) * ease, iy = p0[1] + (p1[1] - p0[1]) * ease, iz = p0[2] + (p1[2] - p0[2]) * ease;
+        items.push({ z: iz, d: dist2(ix, iy), fn: ghost(iz, ix, iy, () => drawBumper3d(c, G, ix, iy, iz, true)) });
+      });
+      B.shaz.forEach(([a0, b0]) => {
+        const p0 = s.prevPh === 0 ? a0 : b0, p1 = s.ph === 0 ? a0 : b0;
+        const ix = p0[0] + (p1[0] - p0[0]) * ease, iy = p0[1] + (p1[1] - p0[1]) * ease, iz = p0[2] + (p1[2] - p0[2]) * ease;
+        items.push({ z: iz, d: dist2(ix, iy), fn: ghost(iz, ix, iy, () => drawDrone3d(c, G, ix, iy, iz, t)) });
+      });
+      if (B.pickup) {
+        items.push({ z: B.pickup[2] + 0.04, d: dist2(B.pickup[0], B.pickup[1]) + 0.1, fn: () => drawPickup3d(c, G, B.pickup, s.picked, t) });
+      }
       CATS.forEach(cat => items.push({
         z: cat.pos[2] + (cat.surf === 'B' ? 0.25 : 0.05),
         d: dist2(cat.pos[0], cat.pos[1]) + 0.2,
         fn: () => drawCustomerCat(c, G, cat, cat.id === B.cat, !!s.servedCats[cat.id] && cat.id !== B.cat, t)
       }));
 
-      // Boba cup
+      // Boba cup + zero-G cat server
       const cupTilt = s.tilt > 0 ? Math.sin(s.tilt * 30) * s.tilt * 0.45 : (s.bonk > 0 ? Math.sin(s.bonk * 42) * 0.28 : 0);
       items.push({ z: s.pz - 0.05, d: -1, fn: () => drawBobaCup3d(c, G, s.px, s.py, s.pz, s.ang, cupTilt, t) });
 
       items.sort((a, b) => (b.z - a.z) || (b.d - a.d));
       for (const it of items) it.fn();
-      // Never hide the cup: if a foreground block was ghosted over it, redraw the cup crisply with a bright outline
+
+      // Tiny cartoon thruster puffs at server's boots
+      for (const pf of s.puffs) {
+        const k = pf.t / pf.dur;
+        c.save(); c.globalAlpha = (1 - k) * 0.85;
+        c.fillStyle = '#f8f4ea'; c.strokeStyle = INK; c.lineWidth = 1.2;
+        circ(c, pf.x, pf.y, pf.r * (0.7 + k * 0.9)); c.fill(); c.stroke();
+        c.restore();
+      }
+
+      // Never hide the cup: if a foreground block was ghosted over it, redraw the cup crisply with a subtle outline
       if (s.cupGhosted) {
         drawBobaCup3d(c, G, s.px, s.py, s.pz, s.ang, cupTilt, t);
         const cp = G.proj(s.px + 0.5, s.py + 0.5, s.pz + 0.5);
         c.save(); c.strokeStyle = 'rgba(236,228,210,0.6)'; c.lineWidth = 1.6;
         ell(c, cp.x - cp.sc * 0.1, cp.y - cp.sc * 0.02, cp.sc * 0.66, cp.sc * 0.64); c.stroke(); c.restore();
       }
-      // Draw customer speech bubbles on top so the active order is always crystal clear
+
+      // Draw active customer #N badge on top
       CATS.forEach(cat => drawCustomerBubble(c, G, cat, cat.id === B.cat, !!s.servedCats[cat.id] && cat.id !== B.cat));
 
-      // Bonk impact splash
+      // Comic star-burst on hazard/drone bonk
       if (s.bonk > 0 && s.bonkAt) {
         const k = 1 - s.bonk / 0.7;
         const bp = G.proj(s.bonkAt[0] + 0.5, s.bonkAt[1] + 0.5, s.bonkAt[2] + 0.5);
-        c.strokeStyle = '#ffe27a'; c.lineWidth = 2.8;
-        for (let i = 0; i < 8; i++) {
-          const a = i * Math.PI / 4, r0 = bp.sc * (0.2 + k * 0.35), r1 = r0 + bp.sc * 0.16 * (1 - k);
-          c.beginPath(); c.moveTo(bp.x + Math.cos(a) * r0, bp.y + Math.sin(a) * r0);
-          c.lineTo(bp.x + Math.cos(a) * r1, bp.y + Math.sin(a) * r1); c.stroke();
+        c.save(); c.translate(bp.x, bp.y);
+        c.fillStyle = '#ffe27a'; c.strokeStyle = INK; c.lineWidth = 2;
+        const rOut = bp.sc * (0.28 + k * 0.24), rIn = rOut * 0.48;
+        c.globalAlpha = Math.max(0, 1 - k * 1.15);
+        c.beginPath();
+        for (let i = 0; i < 16; i++) {
+          const a = i * Math.PI / 8 + k * 0.4, rr2 = i % 2 ? rIn : rOut;
+          i ? c.lineTo(Math.cos(a) * rr2, Math.sin(a) * rr2) : c.moveTo(Math.cos(a) * rr2, Math.sin(a) * rr2);
         }
+        c.closePath(); c.fill(); c.stroke();
+        c.restore();
       }
+
+      // Floating celebratory hearts, sparkles & PAR ★ / TOPPED! pops
+      for (const pp of s.pops) {
+        const k = pp.t / pp.dur;
+        c.save(); c.globalAlpha = Math.max(0, 1 - k * k);
+        if (pp.kind === 'heart') {
+          c.translate(pp.x, pp.y); c.scale(0.9 + k * 0.25, 0.9 + k * 0.25);
+          c.fillStyle = pp.col; c.strokeStyle = INK; c.lineWidth = 1.4;
+          c.beginPath(); c.moveTo(0, 5); c.bezierCurveTo(-9, -2, -7, -10, 0, -4); c.bezierCurveTo(7, -10, 9, -2, 0, 5); c.closePath(); c.fill(); c.stroke();
+        } else if (pp.kind === 'spark') {
+          c.translate(pp.x, pp.y); c.rotate(k * 2);
+          c.fillStyle = pp.col; c.strokeStyle = INK; c.lineWidth = 1.2;
+          c.beginPath();
+          for (let i = 0; i < 8; i++) {
+            const a = i * Math.PI / 4, rr2 = i % 2 ? 2.6 : 7;
+            i ? c.lineTo(Math.cos(a) * rr2, Math.sin(a) * rr2) : c.moveTo(Math.cos(a) * rr2, Math.sin(a) * rr2);
+          }
+          c.closePath(); c.fill(); c.stroke();
+        } else {
+          nmText(c, pp.text, pp.x, pp.y, 13, pp.col, 'center', INK);
+        }
+        c.restore();
+      }
+      c.restore(); // end screen nudge
 
       // Sleek 6-way metallic control bar outside the 3D room
       drawControlBar(c, G);
@@ -28844,7 +29125,7 @@ const BOARDS = [
         phase: NM.phase, vi: s.vi, board: s.bi, total: s.total, served: s.served,
         x: s.x, y: s.y, z: s.z, ph: s.ph, flips: s.flips, busy: !!busy(),
         strikes: NM.strikes || 0, hazHits: s.hazHits, won: s.won, sol: s.B.sol,
-        start: s.B.start, goal: s.B.goal, cat: s.B.cat,
+        start: s.B.start, goal: s.B.goal, cat: s.B.cat, pickup: s.B.pickup, picked: s.picked, par: s.B.sol.length, parCount: s.parCount, cleanStreak: s.cleanStreak,
         room: { x: G.rx, y: G.ry, w: G.rw, h: G.rh }, bar: G.bar, btn: G.btn,
         W: NM.w, H: NM.h, clock: NM.clock, lastSrc: s.lastSrc
       };
