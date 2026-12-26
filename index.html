@@ -22680,17 +22680,23 @@ wgAdd('forest_acorn', (() => {
 /* ---------- Forest · Leaf Pile Dive ---------- */
 wgAdd('forest_leaf', (() => {
   const VARS = [
-    { name: 'Quiet Glade', d: 0, desc: 'A toy mouse hides in a leaf pile and scurries between them. Watch the rustle, then tap the pile it is in!', n: 3, hops: 4, gap: .8, R: 5 },
-    { name: 'Big Pile Row', d: 0, desc: 'Five leaf piles to keep track of!', n: 5, hops: 5, gap: .75, R: 5 },
-    { name: 'Quick Mouse', d: 0, desc: 'The mouse darts from pile to pile super fast.', n: 4, hops: 7, gap: .5, R: 5 },
-    { name: 'Windy Decoys', d: 0, desc: 'Gusts of wind, hedgehogs, squirrels and pinecones rustle other piles. Only the pile with the pink-tipped tail and pink ears has the mouse!', n: 4, hops: 5, gap: .75, R: 5, fake: 1 },
-    { name: 'Pile Shuffle', d: 0, desc: 'After the mouse hides, the squirrels push the piles around. Follow the right one!', n: 3, hops: 3, gap: .75, R: 5, shuf: 3 }
+    { name: 'Quiet Glade', d: 0, desc: 'The mouse scurries into a pile and hides deep under the leaves. Catch its quick ear-and-tail twitch, then tap that pile!', n: 3, hops: 1, gap: 1.0, R: 5, tell: .55, tun: 0, wind: .35 },
+    { name: 'Big Pile Row', d: 0, desc: 'Five piles, shorter twitches, and the mouse tunnels to a neighbouring pile if you wait too long. Follow the leaf ripple!', n: 5, hops: 2, gap: .95, R: 5, tell: .46, tun: 1, wind: .5 },
+    { name: 'Quick Mouse', d: 0, desc: 'Tiny, fast twitches, prickly hedgehogs and pinecones in decoy piles, and sneaky underground tunnels.', n: 5, hops: 2, gap: .85, R: 5, tell: .4, tun: 2, wind: .6, haz: 1 },
+    { name: 'Windy Decoys', d: 0, desc: 'Gusts of wind keep rustling empty piles. Only the quick pink-ear twitch and the tunnel ripples reveal the mouse!', n: 5, hops: 3, gap: .8, R: 5, tell: .36, tun: 2, wind: 1.1, haz: 1 },
+    { name: 'Pile Shuffle', d: 0, desc: 'Squirrels push the piles around, the mouse tunnels fast, and six piles hide prickly surprises. Keep tracking!', n: 6, hops: 2, gap: .8, R: 5, tell: .34, tun: 3, wind: .9, haz: 1, shuf: 3 }
   ];
   const LEAF = ['#b5652f', '#9e4430', '#c9973f', '#8a5a30', '#bd7a38', '#a8513a'];
   const DECOYS = ['hedgehog', 'squirrel', 'pinecone'];
   let s = null;
-  const pickLim = () => 4.5 - s.rd * (1.7 / 4);
-  const hideTail = () => s.rd >= 2 || !!NM.v.shuf;
+  const pickLim = () => [4.4, 4.2, 4.0, 3.8, 3.6][clamp(NM.vi | 0, 0, 4)] - s.rd * .12;
+  const tellDur = () => Math.max(.26, NM.v.tell - s.rd * .035);
+  const mult = () => s.streak >= 3 ? 3 : s.streak >= 2 ? 2 : 1;
+  // neighbouring piles by current slot (same row side-by-side, or directly above/below in a 2-row layout)
+  function adjOf(i) { const n = NM.v.n, G = geo(NM.w, NM.h), rows = G.rows, per = Math.ceil(n / rows), a = s.piles[i].slot, out = [];
+    const rc = q => rows === 2 ? [q < per ? 0 : 1, q < per ? q : q - per] : [0, q]; const [ra, ca] = rc(a);
+    for (let j = 0; j < n; j++) { if (j === i) continue; const [rb, cb] = rc(s.piles[j].slot); if ((ra === rb && Math.abs(ca - cb) === 1) || (ra !== rb && ca === cb)) out.push(j); }
+    return out.length ? out : s.piles.map((_, j) => j).filter(j => j !== i); }
   function geo(W, H) { const G = wkGeo(W, H), n = NM.v.n, rows = G.port && n > 4 ? 2 : 1, per = Math.ceil(n / rows), ay = G.top + 34 * G.k, ah = H - ay - 10, gy = G.port ? ay + ah * (rows === 2 ? .5 : .6) : ay + ah * .62, pw = Math.min((W - 16) / per * (G.port ? .9 : .84), G.port ? 190 : ah * .7), ph = pw * (G.port ? .62 : .55);
     const slots = []; for (let i = 0; i < n; i++) { const r = rows === 2 ? (i < per ? 0 : 1) : 0, q = r ? i - per : i, cn = r ? n - per : Math.min(per, n); slots.push({ x: W / 2 + (q - (cn - 1) / 2) * (W - 30) / per, y: gy + r * ph * 1.9 - (rows === 2 ? ph * .9 : 0) }); }
     return Object.assign(G, { ay, ah, gy, pw, ph, slots, rows, cx: G.port ? W * .17 : W * .085, cyy: G.port ? H - 16 : gy + ph * .72, cs: (G.port ? .5 * G.k : clamp(H / 300, .5, 1) * .42) * (G.port ? 1.55 : 1.9) }); }
@@ -22728,10 +22734,10 @@ wgAdd('forest_leaf', (() => {
     for (const [ex, ey] of [[-9, -20], [3, -21]]) { c.fillStyle = '#b8b8c4'; circ(c, ex, ey, 6.2); c.fill(); c.strokeStyle = '#6a6a78'; c.lineWidth = 1.4; c.stroke(); c.fillStyle = '#f4a0b8'; circ(c, ex, ey, 3.6); c.fill(); }
     wkBlob(c, 0, -8, 18, 11, '#b8b8c4', { stroke: '#6a6a78' }); c.fillStyle = '#fff'; circ(c, -13, -11, 3.6); c.fill(); c.fillStyle = '#2a2a3a'; circ(c, -13.5, -11, 2.2); c.fill(); c.fillStyle = '#e07a9a'; circ(c, -19, -6, 2.4); c.fill(); c.restore(); }
   // peeking ears + pink-tipped tail of the real toy mouse (origin = pile top)
-  function mousePeek(c, x, y, G, t, a) { c.save(); c.globalAlpha = a; const u = G.pw / 100;
+  function mousePeek(c, x, y, G, t, a) { c.save(); c.globalAlpha = a; const u = G.pw / 100 * .8; const tw = Math.sin(t * 22) * 1.5 * u;
     for (const sd of [-1, 1]) { const ex = x + sd * 11 * u - 6 * u; c.fillStyle = '#b8b8c4'; circ(c, ex, y - 4 * u, 8.5 * u); c.fill(); c.strokeStyle = '#5e5e6c'; c.lineWidth = 1.6; c.stroke(); c.fillStyle = '#f4a0b8'; circ(c, ex, y - 3.5 * u, 5 * u); c.fill(); }
     c.fillStyle = '#c4c4d0'; c.beginPath(); c.ellipse(x - 6 * u, y + 4 * u, 15 * u, 6 * u, 0, Math.PI, 0); c.fill();
-    c.strokeStyle = '#8a8a96'; c.lineWidth = 3.2 * Math.max(.8, u); c.beginPath(); c.moveTo(x + 14 * u, y + 4 * u); c.quadraticCurveTo(x + 36 * u, y - 6 * u + Math.sin(t * 14) * 4 * u, x + 30 * u, y - 30 * u); c.stroke();
+    c.strokeStyle = '#8a8a96'; c.lineWidth = 3.2 * Math.max(.8, u); c.beginPath(); c.moveTo(x + 14 * u, y + 4 * u); c.quadraticCurveTo(x + 36 * u, y - 6 * u + Math.sin(t * 14) * 4 * u, x + 30 * u + tw, y - 30 * u); c.stroke();
     c.fillStyle = '#f4a0b8'; circ(c, x + 30 * u, y - 30 * u, 4.2 * Math.max(.8, u)); c.fill(); c.restore(); }
   function hedgehog(c, x, y, k, t, grump) { c.save(); c.translate(x, y); c.scale(k, k); const bob = Math.sin(t * 9) * 1.2;
     c.fillStyle = '#6e4a32'; c.beginPath(); c.moveTo(-20, 4); for (let i = 0; i <= 9; i++) { const a = Math.PI + i / 9 * Math.PI, r1 = 20 + (i % 2 ? 0 : 7); c.lineTo(Math.cos(a) * r1, 2 + Math.sin(a) * r1 * .95 + bob * .3); if (i < 9) { const b = Math.PI + (i + .5) / 9 * Math.PI; c.lineTo(Math.cos(b) * 15, 2 + Math.sin(b) * 14); } } c.closePath(); c.fill();
@@ -22815,26 +22821,36 @@ wgAdd('forest_leaf', (() => {
       c.fillStyle = '#fff3b0'; for (let i = 0; i < 5; i++) { const a = t * 2 + i * 1.2566, sx = Math.cos(a) * 42, sy = -70 + Math.sin(a) * 26, r = 3 + (i % 2) * 1.5; c.beginPath(); for (let q = 0; q < 8; q++) { const b = q / 8 * Math.PI * 2, rr2 = q % 2 ? r * .4 : r; c.lineTo(sx + Math.cos(b) * rr2, sy + Math.sin(b) * rr2); } c.closePath(); c.fill(); } }
     c.restore(); }
   /* ---------- rounds ---------- */
-  function newRound() { const v = NM.v, G = geo(NM.w, NM.h), rd = s.rd; s.piles = Array.from({ length: v.n }, (_, i) => ({ slot: i, px: G.slots[i].x, py: G.slots[i].y, sh: 0, fake: 0, tail: 0, open: 0, decoy: null, dk: null, dt: 0 })); s.mouse = Math.floor(Math.random() * v.n);
-    const hops = v.hops + Math.floor(rd * .7), gap = v.gap * (1 - rd * .09);
-    let nd = v.fake ? 2 + rd : v.shuf ? (rd >= 1 ? rd : 0) : (rd >= 2 ? 1 + (rd >= 4 ? 1 : 0) : 0); if (!v.fake && v.n <= 3) nd = Math.min(nd, 2);
-    s.ev = []; let tt = 1.1, m = s.mouse; const hopTs = []; for (let i = 0; i < hops; i++) { let to = m; while (to === m) to = Math.floor(Math.random() * v.n); s.ev.push({ t: tt, kind: 'hop', p: to }); hopTs.push(tt); m = to; tt += gap; }
-    const lastHop = hopTs[hopTs.length - 1], span = Math.max(gap, lastHop - .9);
-    for (let i = 0; i < nd; i++) { const hIdx = Math.floor(Math.random() * hopTs.length), at = hopTs[hIdx]; const dest = s.ev.filter(e => e.kind === 'hop')[hIdx].p; let f = dest; while (f === dest) f = Math.floor(Math.random() * v.n);
-      const kind = v.fake && i % 3 === 2 ? 'wind' : DECOYS[(i + rd + Math.floor(Math.random() * 3)) % 3];
-      s.ev.push({ t: Math.min(at + gap * (.45 + Math.random() * .1), lastHop + gap * .3), kind: 'decoy', dk: kind, p: f }); }
+  function newRound() { const v = NM.v, G = geo(NM.w, NM.h), rd = s.rd; s.piles = Array.from({ length: v.n }, (_, i) => ({ slot: i, px: G.slots[i].x, py: G.slots[i].y, sh: 0, fake: 0, tail: 0, open: 0, decoy: null, dk: null, dt: 0, rip: 0 }));
+    s.mouse = Math.floor(Math.random() * v.n);
+    const hops = v.hops + (rd >= 3 ? 1 : 0), gap = v.gap * (1 - rd * .06);
+    s.ev = []; let tt = 1.0, m = s.mouse; const hopTs = [];
+    s.ev.push({ t: .95, kind: 'tell', p: m });
+    for (let i = 0; i < hops; i++) { tt += gap * .9; let to = m; const nb = []; for (let q = 0; q < v.n; q++) if (q !== m) nb.push(q); to = nb[Math.floor(Math.random() * nb.length)]; s.ev.push({ t: tt, kind: 'hop', p: to }); hopTs.push(tt); m = to; tt += gap * .35; }
+    const lastHop = hopTs[hopTs.length - 1];
+    // wind-gust decoys during the watch (empty piles only, decided at trigger time)
+    const nw = Math.round((v.wind || 0) * (1.5 + rd * .5));
+    for (let i = 0; i < nw; i++) s.ev.push({ t: 1.2 + Math.random() * Math.max(.3, lastHop - .6), kind: 'wind' });
+    // hazards peek briefly from decoy piles (vars 3-5)
+    const nh = v.haz ? 1 + Math.floor(rd / 2) : (rd >= 3 ? 1 : 0);
+    for (let i = 0; i < nh; i++) s.ev.push({ t: 1.3 + Math.random() * Math.max(.3, lastHop - .7), kind: 'haz', dk: DECOYS[(i + rd + Math.floor(Math.random() * 3)) % 3] });
     s.ev.sort((a, b) => a.t - b.t);
-    tt = Math.max(tt, lastHop + gap * .6);
+    tt = lastHop + gap * .55 + tellDur();
     const nsw = (v.shuf || 0) + (v.shuf ? Math.floor(rd * .75) : 0);
-    s.swaps = []; for (let i = 0; i < nsw; i++) { const a = Math.floor(Math.random() * v.n); let b = a; while (b === a) b = Math.floor(Math.random() * v.n); s.swaps.push({ t: tt + .2 + i * Math.max(.42, .65 - rd * .05), a, b }); } tt += nsw ? .2 + nsw * Math.max(.42, .65 - rd * .05) + .3 : .1;
-    s.mouseStart = s.mouse; s.tt = 0; s.tEnd = tt; s.ph = 'watch'; s.dive = null; s.pick = -1; s.pk = 0; s.esc = null; s.trail = null; s.gapNow = gap; }
+    s.swaps = []; for (let i = 0; i < nsw; i++) { const a = Math.floor(Math.random() * v.n); let b = a; while (b === a) b = Math.floor(Math.random() * v.n); s.swaps.push({ t: tt + .2 + i * Math.max(.42, .65 - rd * .05), a, b }); } tt += nsw ? .2 + nsw * Math.max(.42, .65 - rd * .05) + .3 : .15;
+    // underground tunnels during the pounce window (vars 2-5): first one never before 1.5 s so a quick pounce is safe
+    const nt = (v.tun || 0) + (v.tun && rd >= 2 ? 1 : 0) + (v.tun >= 2 && rd >= 4 ? 1 : 0);
+    const tgap = Math.max(.75, 1.25 - rd * .08 - (v.tun || 0) * .06);
+    s.tuns = []; for (let i = 0; i < nt; i++) s.tuns.push({ t: 1.5 + rd * 0 + i * tgap - Math.min(.25, rd * .06), done: 0 });
+    s.gusts = []; { let g0 = .7; const lim = pickLim(); while (g0 < lim - .3) { if (Math.random() < Math.min(1, (v.wind || 0) * 1.1)) s.gusts.push({ t: g0, done: 0 }); g0 += .55 + Math.random() * .4; } }
+    s.mouseStart = s.mouse; s.tt = 0; s.tEnd = tt; s.ph = 'watch'; s.dive = null; s.pick = -1; s.pk = 0; s.esc = null; s.trail = null; s.gapNow = gap; s.told = 0; }
   function burst(G, p, n, pw) { for (let q = 0; q < n; q++) { const a = -Math.PI / 2 + nmRand(-1.3, 1.3); s.fl.push({ x: p.px + nmRand(-G.pw * .3, G.pw * .3), y: p.py - G.ph * .3, vx: Math.cos(a) * nmRand(60, 220) * pw, vy: Math.sin(a) * nmRand(120, 300) * pw, t: 0, life: nmRand(1, 1.6), c: LEAF[q % LEAF.length], k: q % 2, r: nmRand(.7, 1.3) * G.pw / 90, rot: nmRand(0, 6) }); } }
   const g = {
     cafe: 'forest', short: 'Leaf Pile', icon: '🍂', title: 'Leaf Pile Dive', wname: 'Leaf Pile Dive', sub: 'Watch the rustle, dive into the right pile', dur: 80, action: '', go: 'Pounce ready!', vars: VARS,
     ticket: 'Leaf Pile Dive!', done: 'Caught the sneaky mouse!',
-    help: 'A toy mouse hides in a leaf pile. Every time it scurries to another pile, that pile shakes and its pink-tipped tail and pink ears peek out. When it stops, tap the pile it is hiding in before the pounce bar runs out!',
-    help2: 'Hedgehogs, squirrels, pinecones and wind can rustle other piles, but they never show a pink tail. Later rounds are faster and the tail hides before you pick, so keep tracking!',
-    init() { s = { t: 0, rd: 0, ok: 0, fin: 0, fl: [], cats: wgCats('forest', 1) }; newRound(); NM.msg = 'Watch where the mouse goes!'; },
+    help: 'A toy mouse scurries into a leaf pile and hides deep under the leaves. Watch for its brief tell — a quick pink ear-and-tail twitch or a tiny leaf pop — then keep your eyes on that pile and tap it before the pounce bar runs out!',
+    help2: 'Wind gusts rustle empty piles, but only the mouse shows pink ears. In later variations the mouse tunnels underground to a neighbouring pile, leaving a quick leaf ripple between the two piles, so keep tracking! Prickly hedgehogs and pinecones hide in some decoy piles. Clean catches in a row build a Quick-Pounce streak ×2, ×3.',
+    init() { s = { t: 0, rd: 0, ok: 0, fin: 0, fl: [], cats: wgCats('forest', 1), streak: 0, best: 0, bonus: 0 }; newRound(); NM.msg = 'Watch where the mouse hides!'; },
     bg(c, W, H) { const G = geo(W, H), hz = G.gy - G.ph * (G.port ? 1.9 : 1.35);
       nmGrad(c, 0, 0, W, H, [[0, '#d9cfae'], [.45, '#cfc9a6'], [1, '#b9bf98']]);
       // distant misty treeline
@@ -22857,40 +22873,46 @@ wgAdd('forest_leaf', (() => {
       c.fillStyle = 'rgba(120,130,80,.35)'; for (let i = 0; i < 40; i++) { const x = (i * 97) % W, y = hz + 14 + (i * 53) % Math.max(10, H - hz - 14); c.beginPath(); c.moveTo(x, y); c.lineTo(x + 2, y - 6); c.lineTo(x + 4, y); c.fill(); }
       c.fillStyle = 'rgba(150,110,60,.28)'; for (let i = 0; i < 9; i++) { const x = (i * 131 + 40) % W, y = H - 6 - (i * 29) % 22; ell(c, x, y, 6, 2.6); c.fill(); } },
     tick(dt) {
-      const v = NM.v, G = geo(NM.w, NM.h); s.t += dt; for (const p of s.piles) { p.sh = Math.max(0, p.sh - dt); p.fake = Math.max(0, p.fake - dt); p.tail = Math.max(0, p.tail - dt); p.dt = Math.max(0, p.dt - dt); const sl = G.slots[p.slot]; p.px += (sl.x - p.px) * Math.min(1, dt * 7); p.py += (sl.y - p.py) * Math.min(1, dt * 7); }
+      const v = NM.v, G = geo(NM.w, NM.h); s.t += dt; for (const p of s.piles) { p.sh = Math.max(0, p.sh - dt); p.fake = Math.max(0, p.fake - dt); p.tail = Math.max(0, p.tail - dt); p.dt = Math.max(0, p.dt - dt); p.rip = Math.max(0, (p.rip || 0) - dt); const sl = G.slots[p.slot]; p.px += (sl.x - p.px) * Math.min(1, dt * 7); p.py += (sl.y - p.py) * Math.min(1, dt * 7); }
       for (const f of s.fl) { f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 160 * dt; f.vx *= 1 - dt * .8; } s.fl = s.fl.filter(f => f.t < f.life);
-      if (s.trail) { s.trail.t += dt; if (s.trail.t > .6) s.trail = null; }
+      if (s.trail) { s.trail.t += dt; if (s.trail.t > (s.trail.under ? .95 : .6)) s.trail = null; }
       if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'Caught the sneaky mouse!'); return; }
       if (NM.phase && NM.phase !== 'play') return;
       if (s.ph === 'watch') { const pt = s.tt; s.tt += dt;
-        for (const e of s.ev) if (pt < e.t && s.tt >= e.t) { const p = s.piles[e.p]; if (e.kind === 'hop') { const from = s.piles[s.mouse]; s.trail = { x0: from.px, y0: from.py, x1: p.px, y1: p.py, t: 0 }; s.mouse = e.p; p.decoy = null; p.sh = Math.max(.3, s.gapNow * .7); p.tail = Math.max(.3, s.gapNow * .62); Sfx.tone(260, .08, 'triangle', .03, 340); for (let q = 0; q < 5; q++) s.fl.push({ x: p.px, y: p.py - G.ph * .6, vx: nmRand(-60, 60), vy: nmRand(-90, -40), t: 0, life: 1, c: LEAF[q], k: q % 2, r: .8, rot: q }); }
-          else { p.fake = .55; p.dk = e.dk; p.dt = .8; if (e.dk !== 'wind') p.decoy = e.dk; for (let q = 0; q < 4; q++) s.fl.push({ x: p.px, y: p.py - G.ph * .8, vx: nmRand(40, 120), vy: nmRand(-60, -10), t: 0, life: 1.1, c: LEAF[q], k: q % 2, r: .8, rot: q }); Sfx.tone(e.dk === 'hedgehog' ? 150 : 180, .2, 'sine', .02, 140); } }
+        for (const e of s.ev) if (pt < e.t && s.tt >= e.t) { 
+          if (e.kind === 'tell') { const p = s.piles[s.mouse]; p.tail = tellDur(); p.sh = tellDur() * .6; Sfx.tone(520, .05, 'triangle', .02, 700); }
+          else if (e.kind === 'hop') { const p = s.piles[e.p]; const from = s.piles[s.mouse]; s.trail = { x0: from.px, y0: from.py, x1: p.px, y1: p.py, t: 0 }; s.mouse = e.p; p.decoy = null; p.sh = tellDur() * .7; p.tail = tellDur(); Sfx.tone(260, .08, 'triangle', .03, 340); for (let q = 0; q < 4; q++) s.fl.push({ x: p.px, y: p.py - G.ph * .6, vx: nmRand(-50, 50), vy: nmRand(-80, -40), t: 0, life: .8, c: LEAF[q], k: q % 2, r: .7, rot: q }); }
+          else if (e.kind === 'wind') { const cand = s.piles.map((_, q) => q).filter(q => q !== s.mouse); const p = s.piles[cand[Math.floor(Math.random() * cand.length)]]; p.fake = .5; p.dk = 'wind'; p.dt = .55; for (let q = 0; q < 3; q++) s.fl.push({ x: p.px - G.pw * .3, y: p.py - G.ph * .7, vx: nmRand(50, 110), vy: nmRand(-40, 0), t: 0, life: .9, c: LEAF[q], k: q % 2, r: .7, rot: q }); Sfx.tone(180, .2, 'sine', .015, 140); }
+          else if (e.kind === 'haz') { const cand = s.piles.map((_, q) => q).filter(q => q !== s.mouse); const qi = cand[Math.floor(Math.random() * cand.length)], p = s.piles[qi]; p.fake = .45; p.dk = e.dk; p.dt = .7; p.decoy = e.dk; Sfx.tone(150, .15, 'sine', .02, 120); } }
         for (const w of s.swaps) if (pt < w.t && s.tt >= w.t) { const A = s.piles[w.a], B = s.piles[w.b]; [A.slot, B.slot] = [B.slot, A.slot]; Sfx.tone(220, .1, 'triangle', .03, 180); }
-        if (s.tt >= s.tEnd) { s.ph = 'pick'; s.pk = 0; NM.msg = 'Which pile? Pounce before the bar runs out!'; } }
-      else if (s.ph === 'pick') { s.pk += dt; if (s.pk >= pickLim()) { s.ph = 'escape'; s.esc = { t: 0 }; s.piles[s.mouse].open = 1; Sfx.tone(900, .18, 'sine', .04, 1500); const out = wkStrike(); nmPop(s.piles[s.mouse].px, s.piles[s.mouse].py - G.ph * 2.2, 'The mouse escaped!', '#ffb0a0'); NM.msg = 'Too slow — the mouse escaped!'; if (out) return; } }
+        if (s.tt >= s.tEnd) { s.ph = 'pick'; s.pk = 0; for (const p of s.piles) { p.tail = 0; } NM.msg = 'Which pile? Pounce before the bar runs out!'; } }
+      else if (s.ph === 'pick') { s.pk += dt;
+        for (const tu of s.tuns) if (!tu.done && s.pk >= tu.t) { tu.done = 1; const nb = adjOf(s.mouse), to = nb[Math.floor(Math.random() * nb.length)], from = s.piles[s.mouse], p = s.piles[to];
+          s.trail = { x0: from.px, y0: from.py, x1: p.px, y1: p.py, t: 0, under: 1 }; from.rip = .5; p.rip = .5; s.mouse = to; p.decoy = null; Sfx.tone(140, .12, 'sine', .025, 110); }
+        for (const gu of s.gusts) if (!gu.done && s.pk >= gu.t) { gu.done = 1; const cand = s.piles.map((_, q) => q).filter(q => q !== s.mouse); const p = s.piles[cand[Math.floor(Math.random() * cand.length)]]; p.fake = .5; p.dk = 'wind'; p.dt = .55; }
+        if (s.pk >= pickLim()) { s.streak = 0; s.ph = 'escape'; s.esc = { t: 0 }; s.piles[s.mouse].open = 1; Sfx.tone(900, .18, 'sine', .04, 1500); const out = wkStrike(); nmPop(s.piles[s.mouse].px, s.piles[s.mouse].py - G.ph * 2.2, 'The mouse escaped!', '#ffb0a0'); NM.msg = 'Too slow — the mouse escaped!'; if (out) return; } }
       else if (s.ph === 'escape') { s.esc.t += dt; if (s.esc.t > 1.5) g.next(); }
-      else if (s.ph === 'dive') { s.dive.t += dt; if (s.dive.t >= .5 && !s.dive.done) { s.dive.done = 1; const ok = s.pick === s.mouse, P = s.piles[s.pick]; P.open = 1; burst(G, P, 34, 1.15); if (ok) { s.ok++; Sfx.good(); nmPop(P.px, P.py - G.ph * 2.6, 'Got it!', '#ffffff'); } else { s.piles[s.mouse].open = 1; Sfx.bad(); const out = wkStrike(P.px, P.py - G.ph * 1.2); nmPop(P.px, P.py - G.ph * 2.6, P.decoy === 'hedgehog' ? 'Ouch! Hedgehog!' : P.decoy === 'squirrel' ? 'Squirrel decoy!' : 'Just leaves!', '#ffb0a0'); if (out) return; } }
+      else if (s.ph === 'dive') { s.dive.t += dt; if (s.dive.t >= .5 && !s.dive.done) { s.dive.done = 1; const ok = s.pick === s.mouse, P = s.piles[s.pick]; P.open = 1; burst(G, P, 34, 1.15); if (ok) { s.ok++; s.streak++; s.best = Math.max(s.best, s.streak); const mu = mult(); s.bonus += mu - 1; Sfx.good(); nmPop(P.px, P.py - G.ph * 2.6, mu > 1 ? 'Quick pounce ×' + mu + '!' : 'Got it!', '#ffffff'); } else { s.streak = 0; s.piles[s.mouse].open = 1; Sfx.bad(); const out = wkStrike(P.px, P.py - G.ph * 1.2); nmPop(P.px, P.py - G.ph * 2.6, P.decoy === 'hedgehog' ? 'Ouch! Hedgehog!' : P.decoy === 'squirrel' ? 'Squirrel decoy!' : 'Just leaves!', '#ffb0a0'); if (out) return; } }
         if (s.dive.t > 2.1) g.next(); }
     },
     next() { const v = NM.v; s.rd++; if (s.rd >= v.R) { s.fin = .6; if (s.ok >= v.R - 1) Sfx.mgWin ? Sfx.mgWin() : Sfx.good(); } else newRound(); },
     down(x, y) { if (s.ph !== 'pick' || s.fin > 0) return; const G = geo(NM.w, NM.h); const i = s.piles.findIndex(p => Math.abs(x - p.px) < G.pw * .55 && y > p.py - G.ph * 1.5 && y < p.py + G.ph * .5); if (i < 0) return; s.pick = i; s.ph = 'dive'; s.dive = { t: 0, x0: G.cx, y0: G.cyy }; Sfx.tone(400, .2, 'sine', .04, 200); },
     acc() { return clamp(s.ok / NM.v.R, 0, 1); },
-    hud() { return { right: '🍂 ' + s.ok + '/' + NM.v.R + ' · R' + (Math.min(s.rd, NM.v.R - 1) + 1) }; },
+    hud() { return { right: '🍂 ' + s.ok + '/' + NM.v.R + (mult() > 1 ? ' ×' + mult() : '') + ' · R' + (Math.min(s.rd, NM.v.R - 1) + 1) }; },
     timeUp() { nmEnd(g.acc(), 'The mouse wins this time!'); },
     draw(c, W, H) {
       const v = NM.v, G = geo(W, H), t = s.t;
       // drifting falling leaves in the air
       for (let i = 0; i < 12; i++) { const sp = 14 + (i % 4) * 5, y = ((t * sp + i * 83) % (H + 40)) - 20, x = ((i * 137 + 30) % W) + Math.sin(t * .8 + i) * 22; c.save(); c.globalAlpha = .55; leafAt(c, x, y, 6 + (i % 3) * 2, t * (1 + i % 3 * .4) + i, LEAF[(i * 5) % LEAF.length], i % 2, false); c.restore(); } c.globalAlpha = 1;
-      // scurry trail
-      if (s.trail) { const tr = s.trail, f = tr.t / .5; c.save(); for (let q = 0; q < 6; q++) { const u = q / 5; if (u > f + .1) break; const x = wkL(tr.x0, tr.x1, u), y = wkL(tr.y0, tr.y1, u) + G.ph * .12 - Math.sin(u * Math.PI) * 8; c.globalAlpha = .7 * (1 - tr.t / .6); leafAt(c, x, y - Math.abs(Math.sin(t * 20 + q)) * 6, 6, u * 5 + t * 6, LEAF[(q * 3) % 6], q % 2, false); } c.restore(); }
-      if (s.ph === 'watch' && s.tt < 1.1) { const p = s.piles[s.mouseStart], f = s.tt / 1.1; mouse(c, wkL(-30, p.px, f), p.py - Math.abs(Math.sin(f * 12)) * 10, G.k * .9, t, -1); }
+      if (s.ph === 'watch' && s.tt < .9) { const p = s.piles[s.mouseStart], f = s.tt / .9; mouse(c, wkL(-30, p.px, f), p.py - Math.abs(Math.sin(f * 12)) * 10, G.k * .9, t, -1); }
       const order = s.piles.slice().sort((a, b) => a.py - b.py);
       const reveal = s.ph === 'dive' && s.dive.t >= .5, ku = Math.max(.75, G.pw / 110);
       for (const p of order) { const i = s.piles.indexOf(p);
         if (p.open && s.mouse === i && (reveal || s.ph === 'escape') && !(reveal && s.pick === i)) { const ef = s.ph === 'escape' ? s.esc.t : 0; mouse(c, p.px + ef * 160 * G.k, p.py - G.ph * .35 - (ef ? Math.abs(Math.sin(ef * 14)) * 8 : 0), G.k, t, 1); }
-        leafPile(c, p.px, p.py, G.pw, G.ph, p.sh > 0 ? 1 : p.fake > 0 ? .35 : 0, t, i * 3.1, p.open ? 1 : 0, G);
+        leafPile(c, p.px, p.py, G.pw, G.ph, p.sh > 0 ? .8 : p.rip > 0 ? .55 : p.fake > 0 ? .28 : 0, t, i * 3.1, p.open ? 1 : 0, G);
+        if (p.rip > 0 && !p.open) { c.save(); c.globalAlpha = Math.min(1, p.rip * 3) * .8; c.strokeStyle = '#6b4526'; c.lineWidth = 2; c.beginPath(); c.ellipse(p.px, p.py + G.ph * .02, G.pw * (.2 + (0.5 - p.rip) * .5), G.ph * (.08 + (0.5 - p.rip) * .18), 0, 0, Math.PI * 2); c.stroke(); c.restore(); }
         // real mouse peek: tail + ears
-        if (p.tail > 0 && s.mouse === i && s.ph === 'watch') mousePeek(c, p.px, p.py - G.ph * .85, G, t, Math.min(1, p.tail * 4));
+        if (p.tail > 0 && s.mouse === i && s.ph === 'watch') { const td = tellDur(), u = p.tail / td, rise = Math.sin(Math.min(1, Math.max(0, 1 - u)) * Math.PI); mousePeek(c, p.px, p.py - G.ph * .72 + (1 - rise) * G.ph * .22, G, t, Math.min(1, rise * 1.6)); }
         // decoy peeks
         if (p.dt > 0 && s.ph === 'watch' && p.dk) { const a = Math.min(1, p.dt * 3), top = p.py - G.ph * .8; c.save(); c.globalAlpha = a;
           if (p.dk === 'hedgehog') hedgehog(c, p.px - G.pw * .05, top + G.ph * .18, ku * .85, t);
@@ -22900,9 +22922,12 @@ wgAdd('forest_leaf', (() => {
           else { c.strokeStyle = 'rgba(240,240,230,.6)'; c.lineWidth = 2; for (let q = 0; q < 3; q++) { c.beginPath(); c.moveTo(p.px - G.pw * .6 + q * 10, top - G.ph * (q * .25)); c.quadraticCurveTo(p.px, top - G.ph * (.3 + q * .25), p.px + G.pw * .6, top - G.ph * (q * .2)); c.stroke(); } }
           c.restore(); }
       }
-      // tail stays visible in early rounds before pick (hides in later rounds / shuffles)
-      if (s.ph === 'pick' && !hideTail()) { const p = s.piles[s.mouse]; mousePeek(c, p.px, p.py - G.ph * .85, G, t, 1); }
       if (s.fl.length) for (const f of s.fl) { c.save(); c.translate(f.x, f.y); c.rotate(f.rot + f.t * 7); c.globalAlpha = Math.min(1, (f.life - f.t) * 2); leafShape(c, 8 * (f.r || 1), f.c, f.k, false); c.restore(); } c.globalAlpha = 1;
+      // scurry trail
+      if (s.trail) { const tr = s.trail, f = tr.t / .5; if (tr.under) { c.save(); const prog = Math.min(1, tr.t / .55); for (let q = 0; q <= 12; q++) { const u = q / 12; if (u > prog + .02) break; const x = wkL(tr.x0, tr.x1, u), y = wkL(tr.y0, tr.y1, u) + G.ph * .3, bump = Math.sin(u * Math.PI) * G.ph * .1; c.globalAlpha = .95 * Math.min(1, (0.95 - tr.t) * 3); c.fillStyle = '#5e3d22'; ell(c, x, y - bump + 2, G.pw * .075, G.ph * .07); c.fill(); c.fillStyle = '#b9844c'; ell(c, x, y - bump - G.ph * .015, G.pw * .055, G.ph * .05); c.fill(); c.fillStyle = '#d9a86a'; ell(c, x - G.pw * .012, y - bump - G.ph * .03, G.pw * .022, G.ph * .018); c.fill(); }
+        for (const [ex, ey] of [[tr.x0, tr.y0], [prog > .9 ? tr.x1 : -999, tr.y1]]) { if (ex < 0) continue; c.globalAlpha = .9 * Math.min(1, (0.95 - tr.t) * 3); c.strokeStyle = '#5e3d22'; c.lineWidth = 3; c.beginPath(); c.ellipse(ex, ey + G.ph * .3, G.pw * .2, G.ph * .1, 0, 0, Math.PI * 2); c.stroke(); }
+        c.restore(); } }
+      if (s.trail) { const tr = s.trail, f = tr.t / .5;c.save(); for (let q = 0; q < 6; q++) { const u = q / 5; if (u > f + .1) break; const x = wkL(tr.x0, tr.x1, u), y = wkL(tr.y0, tr.y1, u) + G.ph * .12 - Math.sin(u * Math.PI) * 8; c.globalAlpha = (tr.under ? .35 : .7) * (1 - tr.t / .6); leafAt(c, x, y - Math.abs(Math.sin(t * 20 + q)) * 6, 6, u * 5 + t * 6, LEAF[(q * 3) % 6], q % 2, false); } c.restore(); }
       // cat
       const dir = 1;
       if (s.ph === 'dive') { const p = s.piles[s.pick], d = s.dive, f = Math.min(1, d.t / .5), dd = p.px >= G.cx ? 1 : -1;
@@ -22926,7 +22951,7 @@ wgAdd('forest_leaf', (() => {
     plan(win) {
       if (!s || s.fin > 0) return wkF(.1); if (s.ph !== 'pick') return wkF(.15); const G = geo(NM.w, NM.h); let i = s.mouse; if (!win) i = (i + 1) % NM.v.n; const p = s.piles[i]; return wkTap(p.px, p.py - G.ph * .4, 40);
     },
-    state() { return { rd: s.rd, ok: s.ok, ph: s.ph, mouse: s.mouse, decoys: s.piles.map(p => p.decoy), pk: s.pk }; }
+    state() { return { rd: s.rd, ok: s.ok, ph: s.ph, mouse: s.mouse, streak: s.streak, mult: mult(), bonus: s.bonus, tt: s.tt, tails: s.piles.map(p => +p.tail.toFixed(2)), tuns: (s.tuns || []).map(x => x.done), decoys: s.piles.map(p => p.decoy), pk: s.pk }; }
   };
   return g;
 })());
@@ -23001,7 +23026,7 @@ wgAdd('forest_river', (() => {
       for (const cm of s.cm) { cm.t = Math.max(0, cm.t - dt); if (!cm.t) { cm.mood = 'happy'; cm.say = ''; } }
       for (const sp of s.splash) sp.t += dt; s.splash = s.splash.filter(q => q.t < .6);
       /* boat */
-      const lo = G.rl + G.netW / 2 - 14 * z, hi = G.rr - G.netW / 2 + 14 * z, vmax = 760 * z; let vt = 0;
+      const lo = G.rl + 6 * z, hi = G.rr - 6 * z, vmax = 760 * z; let vt = 0;
       if (s.dir) vt = s.dir * 540 * z; else if (s.tx != null) { const d = s.tx - s.bx; vt = clamp(d * 22, -vmax, vmax); if (Math.abs(d) < 1) vt = 0; }
       s.vx += (vt - s.vx) * Math.min(1, dt * 26); s.bx += s.vx * dt; if (v.drift) s.bx += Math.sin(s.t * .55) * 85 * z * dt; s.bx = clamp(s.bx, lo, hi);
       if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), s.hp <= 0 ? 'The cats went home grumpy' : 'Every cat is full!'); }
@@ -23066,12 +23091,12 @@ wgAdd('forest_river', (() => {
         for (const b of bad) if (b.tt < f.tt + .05 && Math.abs(b.hx - target) < G.netW / 2 + 20 * G.z) { const alt = f.hx - sd * G.netW * .26; if (Math.abs(b.hx - alt) >= G.netW / 2 + 20 * G.z) target = alt; } }
       else if (bad.length) { const b = bad[0]; if (Math.abs(b.hx - s.bx) > G.netW / 2 + 30 * G.z) return { type: 'wait', ms: 40 }; target = b.hx < NM.w / 2 ? b.hx + G.netW : b.hx - G.netW; }
       else return { type: 'wait', ms: 40 };
-      target = clamp(target, G.rl + G.netW / 2 - 14 * G.z, G.rr - G.netW / 2 + 14 * G.z); if (s.tx != null && Math.abs(s.tx - target) < 5 && !v.drift) return { type: 'wait', ms: 30 };
+      target = clamp(target, G.rl + 6 * G.z, G.rr - 6 * G.z); if (s.tx != null && Math.abs(s.tx - target) < 5 && !v.drift) return { type: 'wait', ms: 30 };
       return wkTap(target, G.waterY + 40, 30); },
     shot() { const G = geo(NM.w, NM.h); s.wave = 3; s.fed = 6; s.bx = NM.w * .52; s.queue = []; s.items = []; const z = G.z, gv = G.g * NM.v.g;
       const f1 = { x: s.bx - 28 * z, y: G.netY - 90 * z, vx: 0, vy: 260 * z, kind: 'fish', sz: 1, col: 0, rot: 1.2, fl: 0, t: 0, id: 1 }, f2 = { x: G.W * .3, y: G.ledgeY - 60 * z, kind: 'fish', sz: 1.28, col: 1, rot: -.4, fl: 1, ft: .3, T: 2, x0: G.W * .3, y0: G.ledgeY - 60 * z, fvx: -60, fvy: -40, t: 0, id: 2 }, cr = { x: G.W * .66, y: G.top + 70 * z, vx: 0, vy: 40, kind: 'crab', sz: 1, col: 0, rot: 0, fl: 0, t: 0, id: 3 }, f3 = { x: G.W * .6, y: G.waterY - 40 * z, vx: 10, vy: -300 * z, kind: 'fish', sz: .78, col: 2, rot: -1.2, fl: 0, t: 0, id: 4 };
       s.items.push(f1, f2, cr, f3); s.cm[2].mood = 'eat'; s.cm[2].t = 3; s.cm[2].say = 'Yum! +1'; s.cm[1].mood = 'angry'; s.cm[1].t = 3; s.cm[1].say = 'Hey!'; s.hp = 2; },
-    state() { return { fed: s.fed, goal: NM.v.goal, wave: s.wave, miss: s.miss, wrong: s.wrong, bads: s.bads, hp: s.hp, items: s.items.length }; }
+    state() { return { bx: s.bx, tx: s.tx, aim: s.aim, its: s.items.map(it => ({ x: Math.round(it.x), y: Math.round(it.y), vx: Math.round(it.vx), vy: Math.round(it.vy), fl: it.fl, side: it.side, kind: it.kind, col: it.col })), fed: s.fed, goal: NM.v.goal, wave: s.wave, miss: s.miss, wrong: s.wrong, bads: s.bads, hp: s.hp, items: s.items.length }; }
   };
   return g;
 })());
@@ -30866,7 +30891,7 @@ wgAdd('diner_jukebox', (() => {
   /* painted 45rpm record: crisp concentric grooves, angled glossy specular wedges, retro label with paw emblem */
   function rec(c, x, y, r, rot, col, isHold, crack, pop) {
     c.save(); c.translate(x, y);
-    if (pop > 0) { const e = Math.sin(Math.min(1, pop) * Math.PI); c.scale(1 + e * .22, 1 - e * .15); }
+    if (pop > 0) { const e = Math.sin(Math.min(1, pop) * Math.PI), up = 1 + e * .1; c.scale(up * (1 + e * .1), up * (1 - e * .12)); }
     c.fillStyle = 'rgba(50,30,30,.22)'; circ(c, r * .05, r * .09, r); c.fill();
     c.rotate(rot);
     c.fillStyle = crack ? '#4a4650' : '#19161e'; circ(c, 0, 0, r); c.fill();
@@ -30927,7 +30952,9 @@ wgAdd('diner_jukebox', (() => {
     const wince = o.wince > 0, cheer = o.cheer, drop = o.drop || 0;
     c.save(); c.translate(x, y); c.scale(S, S); c.lineJoin = 'round'; c.lineCap = 'round';
     c.fillStyle = 'rgba(60,40,30,.2)'; ell(c, 0, 2, 42, 7); c.fill();
-    const bob = wince ? 2 : -Math.abs(Math.sin(bp * Math.PI)) * 4 - (cheer ? Math.abs(Math.sin(t * 8)) * 6 : 0);
+    const big = o.big ? 1.5 : 1;
+    const bob = wince ? 2 : -Math.abs(Math.sin(bp * Math.PI)) * 4 - (cheer ? Math.abs(Math.sin(t * 8)) * 6 * big : 0);
+    if (cheer && o.big) { const cs = 1 + .06 * Math.abs(Math.sin(t * 8)); c.scale(cs, cs); }
     c.translate(0, bob); c.rotate(wince ? 0 : Math.sin(bp * Math.PI * 2) * .05);
     // tail
     c.save(); c.translate(26, -18); c.rotate(Math.sin(t * (cheer ? 7 : 3)) * (cheer ? .5 : .28)); c.strokeStyle = INK; c.lineWidth = 14; c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(22, -4, 30, -24, 19, -42); c.stroke(); c.strokeStyle = fur; c.lineWidth = 10.5; c.stroke(); c.restore();
@@ -30939,7 +30966,7 @@ wgAdd('diner_jukebox', (() => {
     c.fillStyle = '#a8504e'; c.beginPath(); c.moveTo(0, -50); c.lineTo(-11, -55); c.lineTo(-11, -45); c.closePath(); c.fill(); c.beginPath(); c.moveTo(0, -50); c.lineTo(11, -55); c.lineTo(11, -45); c.closePath(); c.fill(); circ(c, 0, -50, 2.6); c.fill();
     // paws
     const paw = (px, py, rot) => { c.save(); c.translate(px, py); c.rotate(rot || 0); c.fillStyle = cream; ell(c, 0, 0, 10, 7.5); c.fill(); c.strokeStyle = INK; c.lineWidth = 1.8; c.stroke(); c.lineWidth = 1; c.beginPath(); c.moveTo(-3, 6); c.lineTo(-3, 1); c.moveTo(3, 6); c.lineTo(3, 1); c.stroke(); c.restore(); };
-    if (cheer) { paw(-26, -66 - Math.sin(t * 9) * 4, -.6); paw(26, -66 + Math.sin(t * 9) * 4, .6); }
+    if (cheer) { const cl = Math.abs(Math.sin(t * 9)); paw(-26 + cl * 12 * (big - 1) * 2, -66 - cl * 4 - (big - 1) * 8, -.6); paw(26 - cl * 12 * (big - 1) * 2, -66 + cl * 4 - (big - 1) * 8, .6); }
     else if (wince) { paw(-34, -40, -.5); paw(34, -40, .5); }
     else if (drop > 0) { paw(-20 - drop * 4, -22 + drop * 18, .3); paw(20 + drop * 4, -22 + drop * 18, -.3); }
     else { const w = Math.sin(bp * Math.PI * 2); paw(-20, -28 + w * 4, -.2); paw(20, -28 - w * 4, .2); }
@@ -30991,10 +31018,22 @@ wgAdd('diner_jukebox', (() => {
   /* ---------- strikes ---------- */
   function strike(x, y, label) {
     if (s.over || s.fin > 0) return;
-    s.strikes++; s.strikeAt = s.t; s.combo = 0; s.fever = 0; s.wince = .8;
+    s.strikes++; s.strikeAt = s.t; s.combo = 0; s.fever = 0; s.wince = .8; s.scratch = 1;
     try { Sfx.tone(170, .16, 'square', .035, 90); } catch (_) {}
     if (s.strikes >= JUKE_LIVES) { s.over = 1; s.activeHold = [null, null]; nmEnd(Math.min(g.acc(), .35), 'Record Scratched! Out of lives!'); return; }
     nmPop(x, y - 34, '✗ ' + label + ' · ♥ ' + (JUKE_LIVES - s.strikes) + ' left', '#ffb0a0');
+  }
+  /* jukebox + platter reaction on a successful tap */
+  function react(G, L, perfect, hold) {
+    s.pop[L] = 1; s.kick[L] = 1; s.thump = 1; s.eqJ = 1; s.armB = 1; s.tapFx[L] = 1;
+    const x = G.hitX, y = G.ly[L], R = G.rr;
+    s.rings.push({ x, y, r: R * .8, maxR: R * 2.1, col: hold ? '#f2cf66' : perfect ? '#ffe27a' : '#bfe0c8', a: 1 });
+    s.rings.push({ x, y, r: R * .6, maxR: R * 1.6, col: '#ffffff', a: .8 });
+    const n = perfect ? 5 : 3;
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 + (i - (n - 1) / 2) * .55 + (Math.random() - .5) * .3, sp = R * (2.2 + Math.random() * 1.4);
+      s.fly.push({ x: x + Math.cos(a) * R * 1.25, y: y + Math.sin(a) * R * 1.25, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - R * .6, t: 0, life: .8 + Math.random() * .3, k: i % 3, rot: (Math.random() - .5) * .8, sz: R * (.46 + Math.random() * .16) });
+    }
   }
   function good(perfect) { s.combo++; s.bestCombo = Math.max(s.bestCombo, s.combo); s.drop = 1; if (s.combo >= 6 && !s.fever) { s.fever = 1; s.feverAt = s.t; nmPop(NM.w * .5, geo(NM.w, NM.h).ay + 22, '🔥 DINER FEVER!', '#ffd27a'); } if (s.combo >= 3) s.cheer = .6; }
   function scratch() { try { Sfx.nz ? Sfx.nz(.22, .08, 'bandpass', 2600) : Sfx.tone(2400, .15, 'sawtooth', .04, 600); } catch (_) {} }
@@ -31004,14 +31043,14 @@ wgAdd('diner_jukebox', (() => {
     if (n.dur > 0) {
       n.holding = 1; n.hit = 1; s.activeHold[n.lane] = n;
       Sfx.tone(520, .14, 'triangle', .045, 580);
-      s.rings.push({ x: G.hitX, y: G.ly[n.lane], r: G.rr * .7, maxR: G.rr * 1.9, col: '#e8c25a', a: 1 });
+      react(G, n.lane, false, true);
       nmPop(G.hitX, G.ly[n.lane] - G.rr * 1.6, 'HOLD! 🎵', '#ffe27a');
     } else {
       const bd = Math.abs(n.t - s.t);
       n.hit = bd <= .075 ? 2 : 1;
       s[n.hit === 2 ? 'perf' : 'good']++;
       s.bop = .22; s.paw = 1; notePuff(G, n.lane);
-      s.rings.push({ x: G.hitX, y: G.ly[n.lane], r: G.rr * .7, maxR: G.rr * 2.0, col: n.hit === 2 ? '#ffe27a' : '#9fd0b0', a: 1 });
+      react(G, n.lane, n.hit === 2, false);
       Sfx.tone(n.hit === 2 ? 880 : 660, .07, 'triangle', .045);
       nmBurst(G.hitX, G.ly[n.lane], ['#ffe27a', '#c9706a', '#ffffff'], n.hit === 2 ? 9 : 5);
       nmPop(G.hitX, G.ly[n.lane] - G.rr * 1.6, n.hit === 2 ? 'Perfect!' : 'Good!', n.hit === 2 ? '#ffe27a' : '#ffffff');
@@ -31054,7 +31093,7 @@ wgAdd('diner_jukebox', (() => {
     if (auto || ratio >= .72) {
       s.perf++; n.hit = 2; s.paw = 1;
       Sfx.tone(980, .1, 'triangle', .045, 1180);
-      nmBurst(G.hitX, G.ly[L], ['#ffe27a', '#8fb8cc', '#ffffff'], 10);
+      nmBurst(G.hitX, G.ly[L], ['#ffe27a', '#8fb8cc', '#ffffff'], 10); react(G, L, true, true);
       nmPop(G.hitX, G.ly[L] - G.rr * 1.7, 'FULL HOLD! ⭐', '#ffe27a');
       notePuff(G, L); good(true);
     } else if (ratio >= .35) {
@@ -31095,6 +31134,7 @@ wgAdd('diner_jukebox', (() => {
       s = {
         t: 0, perf: 0, good: 0, miss: 0, extra: 0, fin: 0, bop: 0, over: 0,
         platterAnim: [0, 0], activeHold: [null, null], rings: [], notes: [], spark: [],
+        pop: [0, 0], kick: [0, 0], spinX: [0, 0], thump: 0, eqJ: 0, armB: 0, fly: [], scratch: 0, holdFx: 0, tapFx: [0, 0],
         combo: 0, bestCombo: 0, fever: 0, feverAt: -9, strikes: 0, strikeAt: -9, wince: 0, paw: 0, cheer: 0, skipPop: 0, keyLane: {}, ptrs: {},
         cats: wgCats('diner', 2)
       };
@@ -31125,6 +31165,12 @@ wgAdd('diner_jukebox', (() => {
         c.fillStyle = '#c9a85a'; circ(c, fx, fy, r * .36); c.fill(); c.fillStyle = '#2a2530'; circ(c, fx, fy, r * .07); c.fill();
         c.strokeStyle = 'rgba(255,255,255,.3)'; c.lineWidth = 1.5; c.beginPath(); c.arc(fx, fy, r * .62, -.9, -.3); c.stroke(); };
       fr(W * .86, 70, Math.min(26, H * .07)); fr(W * .95, 118, Math.min(18, H * .05));
+      // subtle muted checker trim band along the upper back wall
+      const bt = (wkGeo(W, H).top) + 2, bh2 = Math.max(8, Math.min(14, H * .025)), bcs = bh2 / 2;
+      c.save(); c.globalAlpha = .22;
+      for (let x = 0, i = 0; x < W; x += bcs, i++) { c.fillStyle = i % 2 ? '#8d8680' : '#f2eadb'; c.fillRect(x, bt, bcs, bcs); c.fillStyle = i % 2 ? '#f2eadb' : '#8d8680'; c.fillRect(x, bt + bcs, bcs, bcs); }
+      c.restore();
+      c.fillStyle = 'rgba(150,120,95,.35)'; c.fillRect(0, bt + bh2, W, 1.5);
       // wainscot
       const ws = wy - Math.min(H * .22, 90);
       c.fillStyle = '#b7c0aa'; c.fillRect(0, ws, W, wy - ws);
@@ -31147,6 +31193,25 @@ wgAdd('diner_jukebox', (() => {
       for (const n of s.notes) { n.t += dt; n.x += n.vx * dt; n.y += n.vy * dt; n.vy += 8 * dt; }
       s.notes = s.notes.filter(n => n.t < n.life);
       for (const p of s.spark) p.t += dt; s.spark = s.spark.filter(p => p.t < .6);
+      for (let L = 0; L < 2; L++) {
+        s.pop[L] = Math.max(0, s.pop[L] - dt * 4.2); s.kick[L] = Math.max(0, s.kick[L] - dt * 3);
+        s.spinX[L] += s.kick[L] * dt * 26 + (s.activeHold[L] ? dt * 4 : 0);
+        s.tapFx[L] = Math.max(0, s.tapFx[L] - dt * 5);
+      }
+      s.thump = Math.max(0, s.thump - dt * 4.5); s.eqJ = Math.max(0, s.eqJ - dt * 3.2); s.armB = Math.max(0, s.armB - dt * 3.5); s.scratch = Math.max(0, s.scratch - dt * 1.6);
+      for (const f of s.fly) { f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 60 * dt; f.vx *= 1 - dt * .8; }
+      s.fly = s.fly.filter(f => f.t < f.life);
+      // holding a long vinyl streams painted notes & sparks
+      if (s.activeHold[0] || s.activeHold[1]) {
+        s.holdFx += dt;
+        if (s.holdFx > .09) {
+          s.holdFx = 0;
+          for (let L = 0; L < 2; L++) if (s.activeHold[L]) {
+            const a = Math.random() * Math.PI * 2;
+            s.fly.push({ x: G.hitX + Math.cos(a) * G.rr * .9, y: G.ly[L] + Math.sin(a) * G.rr * .9, vx: Math.cos(a) * G.rr * 1.2 + G.rr, vy: Math.sin(a) * G.rr * 1.2 - G.rr * .8, t: 0, life: .7, k: Math.random() < .5 ? 1 : 3, rot: 0, sz: G.rr * .34 });
+          }
+        }
+      }
       if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'Rockin\' and rollin\'!'); return; }
 
       for (const b of s.beats) {
@@ -31203,7 +31268,15 @@ wgAdd('diner_jukebox', (() => {
       drawJukebox(c, G, t, bpmNow, holding);
       // DJ cat
       const cheer = s.cheer > 0 || s.fever || s.fin > 0;
-      djCat(c, G.dj.x, G.dj.y, G.dj.S, t, { beat: beatPh, wince: s.wince, cheer: cheer && s.wince <= 0, drop: s.paw, shades: 1, fur: '#d99a5e', furD: '#b8783e' });
+      djCat(c, G.dj.x, G.dj.y, G.dj.S, t, { beat: beatPh, wince: s.wince, cheer: cheer && s.wince <= 0, big: s.combo >= 3 || s.fever, drop: s.paw, shades: 1, fur: '#d99a5e', furD: '#b8783e' });
+      if (s.scratch > 0) { // comic vinyl-scratch starburst beside the startled DJ
+        const k = s.scratch, S = G.dj.S, sx = G.dj.x + 40 * S, sy = G.dj.y - 118 * S, R = (16 + (1 - k) * 10) * S;
+        c.save(); c.globalAlpha = Math.min(1, k * 1.6); c.translate(sx, sy); c.rotate((1 - k) * .6);
+        c.fillStyle = '#fff4d0'; c.strokeStyle = '#2a1b18'; c.lineWidth = 2 * S; c.lineJoin = 'round';
+        c.beginPath(); for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12, q = i % 2 ? R * .62 : R * (i % 4 === 0 ? 1.15 : .95); c.lineTo(Math.cos(a) * q, Math.sin(a) * q); } c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = '#c2303a'; c.font = 'bold ' + Math.round(R * .62) + 'px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('SCRTCH!', 0, 1);
+        c.restore();
+      }
       // backup fever cat
       if (s.fever) {
         const pop = clamp((t - s.feverAt) / .35, 0, 1), e = 1 - Math.pow(1 - pop, 3);
@@ -31218,19 +31291,33 @@ wgAdd('diner_jukebox', (() => {
         const y = G.ly[L], pa = s.platterAnim[L], hd = !!s.activeHold[L];
         c.fillStyle = 'rgba(80,60,50,.14)'; rr(c, G.hitX - G.rr * 1.5, y - G.rr * 1.3, W - G.hitX + G.rr, G.rr * 2.6, G.rr * 1.3); c.fill();
         c.fillStyle = 'rgba(255,255,255,.18)'; rr(c, G.hitX - G.rr * 1.5, y - G.rr * 1.3, W - G.hitX + G.rr, G.rr * .5, G.rr * .25); c.fill();
-        const pr = G.rr * (1.28 + pa * .12 + (hd ? .08 : 0));
-        c.fillStyle = '#8e949e'; circ(c, G.hitX, y + 2, pr); c.fill();
-        c.fillStyle = hd ? '#ecd08a' : '#d3d6dc'; circ(c, G.hitX, y, pr); c.fill();
-        c.strokeStyle = '#8e949e'; c.lineWidth = 1.5; circ(c, G.hitX, y, pr); c.stroke();
-        c.fillStyle = '#4e4a56'; circ(c, G.hitX, y, G.rr * 1.12); c.fill();
-        c.strokeStyle = 'rgba(255,255,255,.25)'; c.lineWidth = 1.5; c.beginPath(); c.arc(G.hitX, y, G.rr * .8, -.9, -.2); c.stroke();
-        c.strokeStyle = hd ? '#ffffff' : '#e0c06a'; c.lineWidth = 3; c.setLineDash([5, 4]);
-        circ(c, G.hitX, y, G.rr * 1.05); c.stroke(); c.setLineDash([]);
-        c.fillStyle = '#c9ced6'; circ(c, G.hitX, y, G.rr * .1); c.fill();
+        const pr = G.rr * (1.3 + pa * .1 + (hd ? .06 : 0));
+        const sq = s.pop[L] > 0 ? Math.sin(s.pop[L] * Math.PI) : 0;
+        c.save(); c.translate(G.hitX, y); c.scale(1 + sq * .1, 1 - sq * .06);
+        // chrome platter base with painted bevel
+        c.fillStyle = '#7d838d'; circ(c, 0, 3, pr); c.fill();
+        c.fillStyle = hd ? '#ecd08a' : '#d3d6dc'; circ(c, 0, 0, pr); c.fill();
+        c.strokeStyle = '#f6f8fb'; c.lineWidth = Math.max(1.2, G.rr * .05); c.beginPath(); c.arc(0, 0, pr * .95, Math.PI * 1.1, Math.PI * 1.6); c.stroke();
+        c.strokeStyle = '#8e949e'; c.lineWidth = 1.5; circ(c, 0, 0, pr); c.stroke();
+        // rubber mat
+        c.fillStyle = '#3e3a46'; circ(c, 0, 0, G.rr * 1.14); c.fill();
+        c.fillStyle = '#4a4652'; circ(c, 0, 0, G.rr * 1.08); c.fill();
+        // platter strobe dots spin-kick on hits
+        const sp0 = t * 1.6 + s.spinX[L];
+        c.fillStyle = s.kick[L] > .2 ? '#f2d58a' : '#b9b3a6';
+        for (let d = 0; d < 16; d++) { const a = sp0 + d * Math.PI / 8; circ(c, Math.cos(a) * pr * .9, Math.sin(a) * pr * .9, Math.max(1, G.rr * .035)); c.fill(); }
+        c.strokeStyle = 'rgba(255,255,255,.25)'; c.lineWidth = 1.5; c.beginPath(); c.arc(0, 0, G.rr * .8, -.9 + sp0, -.2 + sp0); c.stroke();
+        // hit ring (target) scaled to the bigger vinyl
+        c.strokeStyle = hd ? '#ffffff' : '#e8c878'; c.lineWidth = Math.max(3, G.rr * .09); c.setLineDash([G.rr * .22, G.rr * .16]);
+        c.lineDashOffset = -sp0 * G.rr * .3;
+        circ(c, 0, 0, G.rr * 1.06); c.stroke(); c.setLineDash([]); c.lineDashOffset = 0;
+        if (sq > 0) { c.strokeStyle = 'rgba(255,240,190,' + (sq * .9).toFixed(2) + ')'; c.lineWidth = Math.max(2, G.rr * .08); circ(c, 0, 0, G.rr * (1.1 + (1 - sq) * .5)); c.stroke(); }
+        c.fillStyle = '#c9ced6'; circ(c, 0, 0, G.rr * .1); c.fill();
+        c.restore();
       }
 
       for (const r of s.rings) {
-        c.save(); c.globalAlpha = r.a; c.strokeStyle = r.col; c.lineWidth = 3.5;
+        c.save(); c.globalAlpha = r.a; c.strokeStyle = r.col; c.lineWidth = Math.max(3.5, G.rr * .11);
         circ(c, r.x, r.y, r.r); c.stroke(); c.restore();
       }
 
@@ -31279,12 +31366,19 @@ wgAdd('diner_jukebox', (() => {
               for (let px = rx0 + ((t * 60) % 22); px < rx0 + rw; px += 22) { c.beginPath(); c.moveTo(px, y - G.rr * .44); c.lineTo(px - 5, y + G.rr * .44); c.stroke(); }
               for (let i = 0; i < 3; i++) { const px = rx0 + rw * ((t * .9 + i / 3) % 1); star5(c, px, y + (i % 2 ? 1 : -1) * G.rr * .62, G.rr * (.16 + .08 * pulse), '#fff6d0'); }
             }
-            if (rw > G.rr * 1.6) nmText(c, 'HOLD', rx0 + rw / 2, y + 1, Math.min(11, G.rr * .45), '#5a3e10', 'center');
+            if (rw > G.rr * 1.3) {
+              c.save(); c.lineJoin = 'round'; c.font = 'bold ' + Math.round(Math.max(10, Math.min(16, G.rr * .5))) + 'px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+              c.strokeStyle = '#fff6d8'; c.lineWidth = 3; c.strokeText('HOLD', rx0 + rw / 2, y + 1);
+              c.fillStyle = '#5a3e10'; c.fillText('HOLD', rx0 + rw / 2, y + 1); c.restore();
+            }
+            // ribbon tail end cap
+            c.fillStyle = '#9a7428'; circ(c, tailX, y, G.rr * .3); c.fill(); c.fillStyle = '#fff0b8'; circ(c, tailX, y, G.rr * .17); c.fill();
           }
         }
         const drawX = n.holding ? G.hitX : x;
         const col = n.dur > 0 ? '#d9b24e' : ['#b85a58', '#5a78a8', '#6f9a6a'][Math.floor(n.t * 3) % 3];
-        rec(c, drawX, y, G.rr, s.t * 5.2 + n.t, col, n.dur > 0, n.crack);
+        const onPlate = Math.abs(drawX - G.hitX) < G.rr * .5;
+        rec(c, drawX, y, G.rr, s.t * 5.2 + n.t + (onPlate ? s.spinX[n.lane] : 0), col, n.dur > 0, n.crack, onPlate ? s.pop[n.lane] : 0);
         if (n.crack && n.hit !== 3) { // telegraph: small "skip" tag above approaching cracked record
           c.fillStyle = '#b8343a'; rr(c, drawX - G.rr * .9, y - G.rr * 1.95, G.rr * 1.8, G.rr * .62, G.rr * .25); c.fill();
           nmText(c, 'SKIP', drawX, y - G.rr * 1.63, Math.max(8, G.rr * .4), '#ffffff', 'center');
@@ -31303,6 +31397,21 @@ wgAdd('diner_jukebox', (() => {
         c.restore();
       }
       for (const p of s.spark) { c.save(); c.globalAlpha = 1 - p.t / .6; star5(c, p.x, p.y - p.t * 40, 5 * (1 - p.t), '#f0d58a'); c.restore(); }
+      for (const f of s.fly) {
+        const al = Math.max(0, 1 - f.t / f.life), z = f.sz * (.7 + .3 * al);
+        c.save(); c.globalAlpha = al; c.translate(f.x, f.y); c.rotate(f.rot + Math.sin(f.t * 9) * .3);
+        if (f.k === 3) star5(c, 0, 0, z * .8, '#ffe9a0');
+        else {
+          const col = ['#b85a58', '#5a78a8', '#8a6a7a'][f.k % 3];
+          c.fillStyle = col; c.strokeStyle = '#2a1b18'; c.lineWidth = Math.max(1, z * .12);
+          ell(c, 0, z * .55, z * .5, z * .36); c.fill();
+          c.lineWidth = Math.max(1.4, z * .2); c.strokeStyle = col;
+          c.beginPath(); c.moveTo(z * .46, z * .5); c.lineTo(z * .46, -z * .9); c.stroke();
+          if (f.k === 1) { ell(c, -z * .9, z * .55, z * .5, z * .36); c.fill(); c.beginPath(); c.moveTo(-z * .44, z * .5); c.lineTo(-z * .44, -z * .9); c.lineTo(z * .46, -z * .9); c.stroke(); }
+          else { c.beginPath(); c.moveTo(z * .46, -z * .9); c.quadraticCurveTo(z * 1.2, -z * .7, z * 1.0, -z * .1); c.stroke(); }
+        }
+        c.restore();
+      }
 
       c.restore();
       if (v.lanes) G.bar.btns.forEach((b, j) => wkBtn(c, b, j ? '▼ Bottom platter' : '▲ Top platter', j ? '#5a78a8' : '#b85a58', { on: s.platterAnim[j] > .3 || !!s.activeHold[j] }));
@@ -31366,7 +31475,9 @@ wgAdd('diner_jukebox', (() => {
     const body = () => { c.beginPath(); c.moveTo(jx, jy + jh); c.lineTo(jx, jy + jw * .5); c.arc(cxm, jy + jw * .5, jw / 2, Math.PI, 0); c.lineTo(jx + jw, jy + jh); c.closePath(); };
     c.fillStyle = '#8a4e36'; body(); c.fill();
     c.save(); body(); c.clip();
-    c.fillStyle = '#7a422e'; c.fillRect(jx + jw * .7, jy, jw * .3, jh);
+    nmGrad(c, jx, jy, jw, jh, [[0, '#9a5a3e'], [.5, '#8a4e36'], [1, '#74402c']]);
+    c.fillStyle = '#7a422e'; c.fillRect(jx + jw * .72, jy, jw * .28, jh);
+    c.fillStyle = 'rgba(255,220,180,.12)'; c.fillRect(jx + jw * .06, jy, jw * .1, jh);
     c.strokeStyle = 'rgba(60,30,20,.28)'; c.lineWidth = 1.2;
     for (let i = 0; i < 6; i++) { const gx = jx + jw * (.08 + i * .16); c.beginPath(); c.moveTo(gx, jy); c.bezierCurveTo(gx + 4, jy + jh * .3, gx - 4, jy + jh * .6, gx + 2, jy + jh); c.stroke(); }
     c.restore();
@@ -31374,7 +31485,14 @@ wgAdd('diner_jukebox', (() => {
     c.strokeStyle = '#7d838d'; c.lineWidth = 6; body(); c.stroke();
     c.strokeStyle = '#d9dde4'; c.lineWidth = 3.4; body(); c.stroke();
     c.strokeStyle = '#f6f8fb'; c.lineWidth = 1.2; c.beginPath(); c.arc(cxm, jy + jw * .5, jw / 2 + 1, Math.PI * 1.15, Math.PI * 1.5); c.stroke();
-    // muted colour arch tubes
+    c.save(); body(); c.clip();
+    for (const sd of [0, 1]) {
+      const px0 = sd ? jx + jw * .93 : jx + jw * .02;
+      nmGrad(c, px0, jy, jw * .05, jh, [[0, '#8e949e'], [.35, '#eef1f5'], [.6, '#c9ced6'], [1, '#8e949e']]);
+      c.fillRect(px0, jy + jw * .45, jw * .05, jh);
+    }
+    c.restore();
+    // muted colour arch tubes (painted bands)
     const cols = ['#b85a58', '#d9b24e', '#6f90b0', '#7f9a78'];
     const chase = t * (s.fever ? 12 : 5);
     for (let i = 0; i < 4; i++) {
@@ -31398,32 +31516,53 @@ wgAdd('diner_jukebox', (() => {
     c.save(); rr(c, wx, wy, ww, wh, 6); c.clip();
     c.fillStyle = 'rgba(120,140,170,.18)'; c.beginPath(); c.moveTo(wx, wy + wh); c.lineTo(wx + ww * .5, wy); c.lineTo(wx + ww * .75, wy); c.lineTo(wx + ww * .25, wy + wh); c.closePath(); c.fill();
     const rx = wx + ww * .42, ry = wy + wh * .52, rrad = wh * .4;
-    rec(c, rx, ry, rrad, t * 4.5, '#b85a58', false, false);
+    rec(c, rx, ry, rrad * (1 + s.thump * .08), t * 4.5 + (1 - s.armB) * 0, '#c9605a', false, false);
     // tonearm: rests to the side, swings and snaps onto the record during golden holds
     const px = wx + ww * .9, py = wy + wh * .16;
     const target = holding ? 1 : 0;
     s.arm = (s.arm || 0) + (target - (s.arm || 0)) * .25;
     const tipRest = [px - ww * .08, wy + wh * .9], tipOn = [rx + rrad * .55, ry - rrad * .25];
-    const tx = tipRest[0] + (tipOn[0] - tipRest[0]) * s.arm, ty = tipRest[1] + (tipOn[1] - tipRest[1]) * s.arm;
+    let tx = tipRest[0] + (tipOn[0] - tipRest[0]) * s.arm, ty = tipRest[1] + (tipOn[1] - tipRest[1]) * s.arm;
+    if (s.armB > 0) { const bnc = Math.sin(s.armB * Math.PI * 3) * s.armB * wh * .16; tx += bnc * .4; ty -= Math.abs(bnc); }
     c.strokeStyle = '#5e646e'; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.moveTo(px, py); c.lineTo(tx, ty); c.stroke();
     c.strokeStyle = '#e3e7ee'; c.lineWidth = 2; c.stroke();
     c.fillStyle = '#c9ced6'; circ(c, px, py, 4.5); c.fill(); c.strokeStyle = '#5e646e'; c.lineWidth = 1.2; c.stroke();
     c.save(); c.translate(tx, ty); c.rotate(Math.atan2(ty - py, tx - px)); c.fillStyle = '#4a4650'; rr(c, -5, -2.5, 7, 5, 1.5); c.fill(); c.restore();
     c.restore();
     // title strip + EQ + grille
-    const sx = jx + jw * .13, sy = jy + jh * .6, sw = jw * .74, sh = jh * .33;
+    const sx = jx + jw * .13, sy = jy + jw * .52 + jh * .24 + jh * .02, sw = jw * .74, sh = jh * .2;
     c.fillStyle = '#3a2e30'; rr(c, sx, sy, sw, sh, 6); c.fill();
     c.strokeStyle = '#c9ced6'; c.lineWidth = 1.5; c.stroke();
     const eqN = 7, lvl = clamp(s.combo / 8, 0, 1);
     for (let q = 0; q < eqN; q++) {
       const base = .18 + .32 * Math.abs(Math.sin(t * (s.fever ? 11 : 7) + q * 1.1));
-      const eqH = Math.min(sh * .86, sh * (base + lvl * (.3 + .25 * Math.abs(Math.sin(t * 9 + q)))));
+      const eqH = Math.min(sh * .62, sh * (base + lvl * (.3 + .25 * Math.abs(Math.sin(t * 9 + q)))) + s.eqJ * sh * (.25 + .2 * Math.abs(Math.sin(q * 2.3 + t * 20))));
       const bw = sw * .8 / eqN;
       c.fillStyle = cols[q % 4]; c.fillRect(sx + sw * .1 + q * bw, sy + sh * .92 - eqH, bw * .7, eqH);
       c.fillStyle = 'rgba(255,255,255,.3)'; c.fillRect(sx + sw * .1 + q * bw, sy + sh * .92 - eqH, bw * .7, 2);
     }
     c.strokeStyle = 'rgba(220,224,232,.75)'; c.lineWidth = 1.4;
     for (let ybar = 1; ybar <= 4; ybar++) { const gy = sy + ybar * (sh / 5); c.beginPath(); c.moveTo(sx, gy); c.lineTo(sx + sw, gy); c.stroke(); }
+    // lower speaker panel with two woofers that physically thump on every hit
+    const gy0 = sy + sh + jh * .02, gh = jy + jh - gy0 - jh * .035;
+    if (gh > jw * .08) {
+      c.fillStyle = '#5a3224'; rr(c, sx, gy0, sw, gh, 4); c.fill();
+      c.strokeStyle = '#c9ced6'; c.lineWidth = 1.2; c.stroke();
+      const wr = Math.min(gh * .42, sw * .2) * (1 + s.thump * .22);
+      for (const sd of [0, 1]) {
+        const wx2 = sx + sw * (sd ? .74 : .26), wy2 = gy0 + gh * .5;
+        c.fillStyle = '#2a2228'; circ(c, wx2, wy2, wr * 1.18); c.fill();
+        c.strokeStyle = '#b9bec8'; c.lineWidth = Math.max(1, wr * .12); c.stroke();
+        c.fillStyle = '#3a3238'; circ(c, wx2, wy2, wr); c.fill();
+        c.strokeStyle = 'rgba(200,196,190,.35)'; c.lineWidth = 1;
+        for (const q of [.8, .6, .4]) { circ(c, wx2, wy2, wr * q); c.stroke(); }
+        c.fillStyle = s.thump > .3 ? '#d9b24e' : '#8a7458'; circ(c, wx2, wy2, wr * .26); c.fill();
+        c.fillStyle = 'rgba(255,255,255,.25)'; circ(c, wx2 - wr * .3, wy2 - wr * .3, wr * .14); c.fill();
+      }
+      // centre grille slats
+      c.strokeStyle = 'rgba(220,210,196,.55)'; c.lineWidth = 1.2;
+      for (let q = 0; q < 4; q++) { const gx2 = sx + sw * (.43 + q * .047); c.beginPath(); c.moveTo(gx2, gy0 + gh * .18); c.lineTo(gx2, gy0 + gh * .82); c.stroke(); }
+    }
     // feet
     c.fillStyle = '#5e646e'; c.fillRect(jx + jw * .08, jy + jh, jw * .14, 4); c.fillRect(jx + jw * .78, jy + jh, jw * .14, 4);
   }
