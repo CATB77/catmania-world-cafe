@@ -28478,83 +28478,178 @@ wgAdd('space_coaster', (() => {
     c.restore();
   }
 
+  /* ---------- Macaron Tower cat style (plush, glossy two-tone eyes, warm ink) ---------- */
+  const CAT_INK = '#2a1b18';
+  function macEye(c, X, Y, rx, ry, mode, irisLo) {
+    c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+    if (mode === 'happy') {
+      c.strokeStyle = CAT_INK; c.lineWidth = Math.max(1.8, rx * 0.46);
+      c.beginPath(); c.arc(X, Y + ry * 0.38, rx * 0.98, Math.PI * 1.12, Math.PI * 1.88); c.stroke();
+      c.restore(); return;
+    }
+    if (mode === 'blink') {
+      c.strokeStyle = CAT_INK; c.lineWidth = Math.max(1.6, rx * 0.4);
+      c.beginPath(); c.moveTo(X - rx * 0.95, Y - ry * 0.05); c.quadraticCurveTo(X, Y + ry * 0.62, X + rx * 0.95, Y - ry * 0.05); c.stroke();
+      c.restore(); return;
+    }
+    if (mode === 'bonk') {
+      c.strokeStyle = '#4a3326'; c.lineWidth = Math.max(1.3, rx * 0.3);
+      c.beginPath();
+      for (let i = 0; i <= 26; i++) {
+        const a = i * 0.48, r = 0.25 + i * rx * 0.036;
+        const px = X + Math.cos(a) * r, py = Y + Math.sin(a) * r * (ry / rx);
+        i ? c.lineTo(px, py) : c.moveTo(px, py);
+      }
+      c.stroke();
+      c.restore(); return;
+    }
+    c.fillStyle = '#fff9ee'; ell(c, X, Y, rx, ry); c.fill();
+    c.save(); ell(c, X, Y, rx * 0.98, ry * 0.98); c.clip();
+    c.fillStyle = '#3b2419'; ell(c, X, Y + ry * 0.08, rx * 0.8, ry * 0.88); c.fill();
+    c.fillStyle = irisLo || '#c98a45';
+    c.beginPath(); c.ellipse(X, Y + ry * 0.5, rx * 0.74, ry * 0.5, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#1f130e'; ell(c, X, Y + ry * 0.06, rx * 0.36, ry * 0.56); c.fill();
+    c.restore();
+    c.strokeStyle = '#6b4a3a'; c.lineWidth = Math.max(0.9, rx * 0.14); ell(c, X, Y, rx, ry); c.stroke();
+    c.strokeStyle = CAT_INK; c.lineWidth = Math.max(1.4, rx * 0.3);
+    c.beginPath(); c.ellipse(X, Y + ry * 0.02, rx * 1.04, ry * 1.02, 0, Math.PI * 1.08, Math.PI * 1.92); c.stroke();
+    c.fillStyle = '#ffffff';
+    c.beginPath(); c.ellipse(X - rx * 0.3, Y - ry * 0.36, rx * 0.34, ry * 0.27, -0.45, 0, Math.PI * 2); c.fill();
+    circ(c, X + rx * 0.34, Y + ry * 0.38, Math.max(0.7, rx * 0.17)); c.fill();
+    if (mode === 'focus') {
+      c.strokeStyle = CAT_INK; c.lineWidth = Math.max(1.2, rx * 0.26);
+      c.beginPath(); c.moveTo(X - rx * 1.05, Y - ry * 1.25); c.lineTo(X + rx * 0.9, Y - ry * 1.0); c.stroke();
+    }
+    c.restore();
+  }
+  function macEar(c, sd, fur, inner, innerD, k) {
+    c.save();
+    c.fillStyle = fur; c.strokeStyle = CAT_INK; c.lineWidth = 2.1 * k;
+    c.beginPath();
+    c.moveTo(sd * 8 * k, -12 * k);
+    c.quadraticCurveTo(sd * 12 * k, -24 * k, sd * 15.5 * k, -29 * k);
+    c.quadraticCurveTo(sd * 18.5 * k, -31.5 * k, sd * 20 * k, -27 * k);
+    c.quadraticCurveTo(sd * 22.5 * k, -17 * k, sd * 23 * k, -6 * k);
+    c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = inner;
+    c.beginPath();
+    c.moveTo(sd * 12 * k, -13 * k);
+    c.quadraticCurveTo(sd * 15 * k, -22 * k, sd * 17.5 * k, -26 * k);
+    c.quadraticCurveTo(sd * 19.5 * k, -18 * k, sd * 20 * k, -10 * k);
+    c.closePath(); c.fill();
+    c.fillStyle = innerD;
+    c.beginPath();
+    c.moveTo(sd * 15 * k, -13 * k);
+    c.quadraticCurveTo(sd * 17 * k, -20 * k, sd * 18 * k, -23 * k);
+    c.quadraticCurveTo(sd * 19.3 * k, -16 * k, sd * 19.6 * k, -11 * k);
+    c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 1.1 * k;
+    c.beginPath(); c.moveTo(sd * 10.5 * k, -15 * k); c.quadraticCurveTo(sd * 12 * k, -20 * k, sd * 14 * k, -24 * k); c.stroke();
+    c.restore();
+  }
+  function macCheeks(c, k, blush) {
+    for (const sd of [-1, 1]) {
+      c.fillStyle = blush || 'rgba(240,150,150,0.55)';
+      ell(c, sd * 14.5 * k, 5.2 * k, 4.6 * k, 2.7 * k); c.fill();
+      c.strokeStyle = 'rgba(214,104,112,0.55)'; c.lineWidth = 0.8 * k;
+      for (const ox of [-1.6, 0.4]) {
+        c.beginPath(); c.moveTo(sd * (14.5 + ox) * k - 0.6 * k, 6.2 * k); c.lineTo(sd * (14.5 + ox) * k + 0.9 * k, 4.2 * k); c.stroke();
+      }
+    }
+  }
+  function macNoseMouth(c, k, mouth) {
+    c.fillStyle = '#ef8f98';
+    c.beginPath(); c.moveTo(-2.3 * k, 4.2 * k); c.quadraticCurveTo(0, 3.6 * k, 2.3 * k, 4.2 * k); c.quadraticCurveTo(1.2 * k, 6.6 * k, 0, 7 * k); c.quadraticCurveTo(-1.2 * k, 6.6 * k, -2.3 * k, 4.2 * k); c.closePath(); c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.85)'; circ(c, -0.7 * k, 4.7 * k, 0.6 * k); c.fill();
+    c.strokeStyle = CAT_INK; c.lineWidth = 1.35 * k; c.lineCap = 'round';
+    if (mouth === 'happy') {
+      c.fillStyle = '#8a3340';
+      c.beginPath(); c.moveTo(-3.6 * k, 8 * k); c.quadraticCurveTo(0, 13.6 * k, 3.6 * k, 8 * k); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#f29aa6'; ell(c, 0, 11.2 * k, 2 * k, 1.2 * k); c.fill();
+    } else if (mouth === 'bonk') {
+      c.fillStyle = '#7a2b30'; ell(c, 0.4 * k, 9.4 * k, 2.4 * k, 2.9 * k); c.fill(); c.stroke();
+    } else {
+      c.beginPath(); c.moveTo(0, 7 * k); c.lineTo(0, 8 * k);
+      c.moveTo(0, 8 * k); c.quadraticCurveTo(-1.6 * k, 10.2 * k, -3.6 * k, 8.6 * k);
+      c.moveTo(0, 8 * k); c.quadraticCurveTo(1.6 * k, 10.2 * k, 3.6 * k, 8.6 * k); c.stroke();
+    }
+  }
+  function macPaw(c, x, y, rx, ry, col, beans) {
+    c.fillStyle = col; c.strokeStyle = CAT_INK; c.lineWidth = 1.7;
+    ell(c, x, y, rx, ry); c.fill(); c.stroke();
+    if (beans) {
+      c.strokeStyle = 'rgba(120,80,64,0.55)'; c.lineWidth = 0.9;
+      c.beginPath(); c.moveTo(x - rx * 0.25, y - ry * 0.1); c.lineTo(x - rx * 0.3, y + ry * 0.75);
+      c.moveTo(x + rx * 0.25, y - ry * 0.1); c.lineTo(x + rx * 0.3, y + ry * 0.75); c.stroke();
+    }
+  }
+
   function drawCatSprite(c, fur, furD, cream, style, happy, helmet, blink, wave, holdingBoba) {
     c.lineJoin = 'round'; c.lineCap = 'round';
-    // Body
-    c.fillStyle = fur; c.strokeStyle = INK; c.lineWidth = 2.2;
-    ell(c, 0, -14, 19, 17); c.fill(); c.stroke();
-    c.fillStyle = cream; ell(c, 0, -11, 10, 11); c.fill();
+    c.fillStyle = fur; c.strokeStyle = CAT_INK; c.lineWidth = 2.2;
+    c.beginPath();
+    c.moveTo(-17, -26); c.quadraticCurveTo(-23, -14, -21, -4); c.quadraticCurveTo(-18, 2, 0, 2.5);
+    c.quadraticCurveTo(18, 2, 21, -4); c.quadraticCurveTo(23, -14, 17, -26); c.closePath();
+    c.fill(); c.stroke();
+    c.fillStyle = cream; ell(c, 0, -11, 10.5, 11.5); c.fill();
     if (style === 'tux') {
       c.fillStyle = '#4f86c6'; c.beginPath(); c.moveTo(-6, -24); c.lineTo(0, -21); c.lineTo(-6, -18); c.closePath(); c.fill();
       c.beginPath(); c.moveTo(6, -24); c.lineTo(0, -21); c.lineTo(6, -18); c.closePath(); c.fill();
     }
-    // Paws (active cat waves eagerly!)
-    c.fillStyle = cream; c.strokeStyle = INK; c.lineWidth = 1.8;
     if (wave) {
-      ell(c, -10, -2, 6.5, 4.5); c.fill(); c.stroke();
-      c.save(); c.translate(15, -18 + wave * 3.5); c.rotate(-0.45 + wave * 0.35);
-      ell(c, 0, 0, 5.5, 7); c.fill(); c.stroke();
+      macPaw(c, -10.5, -1.5, 7, 4.8, cream, true);
+      c.save(); c.translate(16, -18 + wave * 3.5); c.rotate(-0.45 + wave * 0.35);
+      macPaw(c, 0, 0, 5.8, 7.4, fur, false);
+      c.fillStyle = '#f2b3b0'; ell(c, 0, 1.5, 2.6, 2); c.fill();
       c.restore();
     } else {
-      for (const sd of [-1, 1]) { ell(c, sd * 10, -2, 6.5, 4.5); c.fill(); c.stroke(); }
+      for (const sd of [-1, 1]) macPaw(c, sd * 10.5, -1.5, 7, 4.8, cream, true);
     }
-    // Served cat holds/sips a tiny boba cup!
     if (holdingBoba) {
       drawMiniBoba(c, 16, -10, 10.5);
     }
-    // Head
     c.save(); c.translate(0, -37);
-    for (const sd of [-1, 1]) {
-      c.fillStyle = (style === 'calico' && sd < 0) ? '#3b2c26' : (style === 'calico' ? '#e38c3e' : fur);
-      c.strokeStyle = INK; c.lineWidth = 2.2;
-      c.beginPath(); c.moveTo(sd * 7, -11); c.lineTo(sd * 16, -27); c.lineTo(sd * 20, -7); c.closePath(); c.fill(); c.stroke();
-      c.fillStyle = '#eba9a8';
-      c.beginPath(); c.moveTo(sd * 10, -12); c.lineTo(sd * 15, -22); c.lineTo(sd * 17, -10); c.closePath(); c.fill();
-    }
-    c.fillStyle = fur; circ(c, 0, 0, 20); c.fill();
-    c.save(); circ(c, 0, 0, 20); c.clip();
+    const earFur = (sd) => (style === 'calico' && sd < 0) ? '#3b2c26' : (style === 'calico' && sd > 0) ? '#e38c3e' : fur;
+    for (const sd of [-1, 1]) macEar(c, sd, earFur(sd), '#f2b8b6', '#e39a9c', 1);
+    const headPath = () => {
+      c.beginPath();
+      c.moveTo(0, -21);
+      c.bezierCurveTo(15, -21, 23.5, -13, 23.5, -1);
+      c.quadraticCurveTo(25.5, 3, 22, 6.5);
+      c.quadraticCurveTo(18, 5.2, 16.5, 8.5);
+      c.bezierCurveTo(11, 14.5, -11, 14.5, -16.5, 8.5);
+      c.quadraticCurveTo(-18, 5.2, -22, 6.5);
+      c.quadraticCurveTo(-25.5, 3, -23.5, -1);
+      c.bezierCurveTo(-23.5, -13, -15, -21, 0, -21);
+      c.closePath();
+    };
+    c.fillStyle = fur; headPath(); c.fill();
+    c.save(); c.clip();
     if (style === 'tabby') {
       c.fillStyle = furD;
-      for (const ox of [-6, 0, 6]) { c.fillRect(ox - 1.5, -21, 3, 8); }
+      for (const ox of [-6.5, 0, 6.5]) { c.beginPath(); c.moveTo(ox - 1.8, -22); c.lineTo(ox + 1.8, -22); c.lineTo(ox + 0.9, -13); c.lineTo(ox - 0.9, -13); c.closePath(); c.fill(); }
     } else if (style === 'calico') {
-      c.fillStyle = '#e38c3e'; circ(c, 12, -10, 12); c.fill();
-      c.fillStyle = '#3b2c26'; circ(c, -13, -8, 10); c.fill();
-    } else if (style === 'tux') {
-      c.fillStyle = cream; ell(c, 0, 11, 13, 11); c.fill();
-    } else if (style === 'astro') {
-      c.fillStyle = cream; ell(c, 0, 8, 13, 11); c.fill();
+      c.fillStyle = '#e38c3e'; circ(c, 13, -11, 12.5); c.fill();
+      c.fillStyle = '#3b2c26'; circ(c, -14, -9, 10.5); c.fill();
+    } else if (style === 'tux' || style === 'astro') {
+      c.fillStyle = cream; ell(c, 0, 9, 14, 10.5); c.fill();
     }
+    c.fillStyle = 'rgba(60,36,26,0.10)'; ell(c, 12, 9, 13, 7); c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.28)'; ell(c, -10, -13, 7, 3.4); c.fill();
     c.restore();
-    c.strokeStyle = INK; c.lineWidth = 2.2; circ(c, 0, 0, 20); c.stroke();
-    // Big glossy eyes with dual white catchlights (or happy arc / idle blink)!
-    for (const sd of [-1, 1]) {
-      const X = sd * 8, Y = -1;
-      if (happy) {
-        c.strokeStyle = INK; c.lineWidth = 2.5;
-        c.beginPath(); c.arc(X, Y + 2, 5.2, Math.PI * 1.15, Math.PI * 1.85); c.stroke();
-      } else if (blink) {
-        c.strokeStyle = INK; c.lineWidth = 2.3;
-        c.beginPath(); c.moveTo(X - 4.5, Y + 1); c.quadraticCurveTo(X, Y + 3.5, X + 4.5, Y + 1); c.stroke();
-      } else {
-        c.fillStyle = '#1f1818'; ell(c, X, Y, 5.6, 6.4); c.fill();
-        c.fillStyle = '#ffffff';
-        circ(c, X - 1.8, Y - 2.1, 2.2); c.fill();
-        circ(c, X + 1.9, Y + 2.2, 1.0); c.fill();
-      }
-    }
-    // Nose & mouth
-    c.fillStyle = '#e48a8e';
-    c.beginPath(); c.moveTo(-2.2, 4.5); c.lineTo(2.2, 4.5); c.lineTo(0, 7); c.closePath(); c.fill();
-    c.strokeStyle = INK; c.lineWidth = 1.6;
-    c.beginPath(); c.moveTo(0, 7); c.quadraticCurveTo(-3, 10.5, -5.5, 8.5);
-    c.moveTo(0, 7); c.quadraticCurveTo(3, 10.5, 5.5, 8.5); c.stroke();
-    // Helmet bubble for Astro cat
+    c.strokeStyle = CAT_INK; c.lineWidth = 2.2; headPath(); c.stroke();
+
+    const mode = happy ? 'happy' : blink ? 'blink' : 'open';
+    const irisLo = style === 'astro' ? '#5aa7b8' : style === 'tux' ? '#d2a04a' : '#c98a45';
+    for (const sd of [-1, 1]) macEye(c, sd * 8.6, -1.5, 6.1, 7.3, mode, irisLo);
+    macCheeks(c, 1);
+    macNoseMouth(c, 1, happy ? 'happy' : 'smile');
     if (helmet) {
-      c.fillStyle = 'rgba(205,230,245,0.16)'; circ(c, 0, -2, 27); c.fill();
-      c.strokeStyle = '#e6eef6'; c.lineWidth = 2.4; circ(c, 0, -2, 27); c.stroke();
+      c.fillStyle = 'rgba(205,230,245,0.16)'; circ(c, 0, -2, 28); c.fill();
+      c.strokeStyle = '#e6eef6'; c.lineWidth = 2.4; circ(c, 0, -2, 28); c.stroke();
       c.strokeStyle = '#ffffff'; c.lineWidth = 2.5;
-      c.beginPath(); c.arc(0, -2, 22, Math.PI * 1.12, Math.PI * 1.38); c.stroke();
-      c.fillStyle = '#6c7785'; c.strokeStyle = INK; c.lineWidth = 1.6;
+      c.beginPath(); c.arc(0, -2, 23, Math.PI * 1.12, Math.PI * 1.38); c.stroke();
+      c.fillStyle = '#6c7785'; c.strokeStyle = CAT_INK; c.lineWidth = 1.6;
       rr(c, -22, 20, 44, 6, 3); c.fill(); c.stroke();
     }
     c.restore();
@@ -28576,94 +28671,62 @@ wgAdd('space_coaster', (() => {
     c.beginPath();
     c.moveTo(0, 0);
     c.bezierCurveTo(-7, 4, -14 - stream * 3, -2 + wig, -12 - stream * 7, -14 + wig * 0.6);
-    c.strokeStyle = INK; c.lineWidth = 7.6; c.stroke();
+    c.strokeStyle = CAT_INK; c.lineWidth = 7.6; c.stroke();
     c.strokeStyle = FUR; c.lineWidth = 5; c.stroke();
     c.strokeStyle = FURD; c.lineWidth = 5;
     c.beginPath(); c.moveTo(-11 - stream * 1.5, -3 + wig * 0.5); c.lineTo(-12.5 - stream * 3, -7 + wig * 0.7); c.stroke();
     c.restore();
 
-    // Little dangling zero-G feet
-    c.fillStyle = CREAM; c.strokeStyle = INK; c.lineWidth = 1.6;
-    for (const fx of [-30, -22]) { ell(c, fx, 23 + Math.sin(t * 4 + fx) * 0.8, 4, 3); c.fill(); c.stroke(); }
+    // Little dangling zero-G feet (plump, with tiny toe lines)
+    for (const fx of [-30, -22]) macPaw(c, fx, 23.5 + Math.sin(t * 4 + fx) * 0.8, 4.4, 3.3, CREAM, true);
 
-    // Body
-    c.fillStyle = FUR; c.strokeStyle = INK; c.lineWidth = 2;
-    ell(c, -26, 12, 10.5, 11); c.fill(); c.stroke();
+    // Cozy rounded plush body
+    c.fillStyle = FUR; c.strokeStyle = CAT_INK; c.lineWidth = 2;
+    ell(c, -26, 12, 11.5, 11.5); c.fill(); c.stroke();
+    c.fillStyle = CREAM; ell(c, -26, 14, 6.5, 7); c.fill();
     // Crisp white cafe apron with painted shading (flows slightly during slides)
     const afl = stream ? (-2.8 + Math.sin(t * 16) * 1.2) : 0;
-    c.fillStyle = '#fbf8f2'; c.strokeStyle = INK; c.lineWidth = 1.5;
+    c.fillStyle = '#fbf8f2'; c.strokeStyle = CAT_INK; c.lineWidth = 1.5;
     c.beginPath(); c.moveTo(-31.5, 6); c.lineTo(-20.5, 6); c.lineTo(-19 + afl, 21); c.quadraticCurveTo(-26 + afl, 23.8, -33 + afl * 1.2, 21); c.closePath();
     c.fill(); c.stroke();
     c.fillStyle = '#e3ddd2'; c.beginPath(); c.moveTo(-22, 7); c.lineTo(-20.5, 7); c.lineTo(-19.2, 20.5); c.lineTo(-21.3, 21.4); c.closePath(); c.fill();
     // Tiny coral bow tie
-    c.fillStyle = '#ff7f6e'; c.strokeStyle = INK; c.lineWidth = 1.2;
+    c.fillStyle = '#ff7f6e'; c.strokeStyle = CAT_INK; c.lineWidth = 1.2;
     c.beginPath(); c.moveTo(-26, 4); c.lineTo(-30.5, 1.8); c.lineTo(-30.5, 6.2); c.closePath(); c.fill(); c.stroke();
     c.beginPath(); c.moveTo(-26, 4); c.lineTo(-21.5, 1.8); c.lineTo(-21.5, 6.2); c.closePath(); c.fill(); c.stroke();
     circ(c, -26, 4, 1.4); c.fill(); c.stroke();
 
-    // Head
+    // Head: plush Macaron Tower style, wider cheeks with tiny cheek-fur tufts
     c.save(); c.translate(HX, HY);
-    for (const sd of [-1, 1]) {
-      c.fillStyle = FUR; c.strokeStyle = INK; c.lineWidth = 2;
-      c.beginPath(); c.moveTo(sd * 4.5, -8); c.lineTo(sd * 11, -20); c.lineTo(sd * 14, -5); c.closePath(); c.fill(); c.stroke();
-      c.fillStyle = '#f3a9a6';
-      c.beginPath(); c.moveTo(sd * 7, -8.5); c.lineTo(sd * 10.6, -16.5); c.lineTo(sd * 12.4, -7); c.closePath(); c.fill();
-    }
-    c.fillStyle = FUR; circ(c, 0, 0, 14); c.fill();
-    c.save(); circ(c, 0, 0, 14); c.clip();
-    c.fillStyle = FURD; // tabby forehead stripes
-    for (const ox of [-4.5, 0, 4.5]) c.fillRect(ox - 1.1, -15, 2.2, 6);
-    c.fillStyle = '#d99a55'; ell(c, 9, 8, 7, 5); c.fill(); // painted cheek shading
+    const k = 0.72;
+    for (const sd of [-1, 1]) macEar(c, sd, FUR, '#f3b3ae', '#e3949a', k);
+    c.fillStyle = FUR; c.strokeStyle = CAT_INK; c.lineWidth = 2;
+    const headPath = () => {
+      c.beginPath();
+      c.moveTo(0, -15.5);
+      c.bezierCurveTo(11, -15.5, 17.2, -9.5, 17.2, -0.8);
+      c.quadraticCurveTo(18.6, 2.2, 16, 4.8);
+      c.quadraticCurveTo(13.2, 3.8, 12.1, 6.2);
+      c.bezierCurveTo(8, 10.6, -8, 10.6, -12.1, 6.2);
+      c.quadraticCurveTo(-13.2, 3.8, -16, 4.8);
+      c.quadraticCurveTo(-18.6, 2.2, -17.2, -0.8);
+      c.bezierCurveTo(-17.2, -9.5, -11, -15.5, 0, -15.5);
+      c.closePath();
+    };
+    headPath(); c.fill();
+    c.save(); c.clip();
+    c.fillStyle = FURD;
+    for (const ox of [-4.6, 0, 4.6]) { c.beginPath(); c.moveTo(ox - 1.3, -16); c.lineTo(ox + 1.3, -16); c.lineTo(ox + 0.6, -9.5); c.lineTo(ox - 0.6, -9.5); c.closePath(); c.fill(); }
+    c.fillStyle = '#d99a55'; ell(c, 9, 6.5, 8, 4.5); c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.3)'; ell(c, -7.5, -9.5, 5, 2.4); c.fill();
     c.restore();
-    c.fillStyle = CREAM; ell(c, 0, 6.5, 8.5, 5.8); c.fill();
-    c.strokeStyle = INK; c.lineWidth = 2; circ(c, 0, 0, 14); c.stroke();
+    c.fillStyle = CREAM; ell(c, 0, 6.2, 8.6, 5); c.fill();
+    headPath(); c.stroke();
 
-    // Face by mood
-    for (const sd of [-1, 1]) {
-      const X = sd * 5.4, Y = -1.5;
-      if (mood === 'happy') {
-        c.fillStyle = '#ffd24a'; c.strokeStyle = '#b8791a'; c.lineWidth = 0.9;
-        c.beginPath();
-        for (let i = 0; i < 10; i++) {
-          const a = -Math.PI / 2 + i * Math.PI / 5, rr2 = i % 2 ? 2.1 : 5;
-          const px = X + Math.cos(a) * rr2, py = Y + Math.sin(a) * rr2;
-          i ? c.lineTo(px, py) : c.moveTo(px, py);
-        }
-        c.closePath(); c.fill(); c.stroke();
-        c.fillStyle = '#ffffff'; circ(c, X - 1, Y - 1.4, 1); c.fill();
-      } else if (mood === 'bonk') {
-        c.strokeStyle = INK; c.lineWidth = 1.5;
-        c.beginPath();
-        for (let i = 0; i <= 22; i++) {
-          const a = i * 0.5, r = 0.3 + i * 0.2;
-          const px = X + Math.cos(a) * r, py = Y + Math.sin(a) * r;
-          i ? c.lineTo(px, py) : c.moveTo(px, py);
-        }
-        c.stroke();
-      } else {
-        c.fillStyle = '#1f1818'; ell(c, X, Y, 4.1, mood === 'focus' ? 4.3 : 4.9); c.fill();
-        c.fillStyle = '#ffffff';
-        circ(c, X - 1.4, Y - 1.7, 1.7); c.fill();
-        circ(c, X + 1.5, Y + 1.7, 0.8); c.fill();
-        if (mood === 'focus') {
-          c.strokeStyle = INK; c.lineWidth = 1.5;
-          c.beginPath(); c.moveTo(X - sd * 4.5, Y - 7.3); c.lineTo(X + sd * 3.5, Y - 5.8); c.stroke();
-        }
-      }
-    }
-    c.fillStyle = '#e48a8e';
-    c.beginPath(); c.moveTo(-1.7, 3.6); c.lineTo(1.7, 3.6); c.lineTo(0, 5.4); c.closePath(); c.fill();
-    c.strokeStyle = INK; c.lineWidth = 1.3;
-    if (mood === 'bonk') {
-      c.fillStyle = '#7a2b30'; ell(c, 0.5, 8.4, 2.6, 3); c.fill(); c.stroke();
-    } else if (mood === 'happy') {
-      c.fillStyle = '#7a2b30'; c.beginPath(); c.arc(0, 5.6, 3.6, 0, Math.PI); c.closePath(); c.fill(); c.stroke();
-    } else {
-      c.beginPath(); c.moveTo(0, 5.4); c.quadraticCurveTo(-2.4, 8.2, -4.4, 6.6);
-      c.moveTo(0, 5.4); c.quadraticCurveTo(2.4, 8.2, 4.4, 6.6); c.stroke();
-    }
-    c.fillStyle = 'rgba(235,120,120,0.5)'; ell(c, -9.5, 4.5, 2.6, 1.5); c.fill(); ell(c, 9.5, 4.5, 2.6, 1.5); c.fill();
-
+    const em = mood === 'happy' ? 'happy' : mood === 'bonk' ? 'bonk' : mood === 'focus' ? 'focus' : 'open';
+    for (const sd of [-1, 1]) macEye(c, sd * 6.2, -1.6, 4.5, 5.4, em, '#c98a45');
+    macCheeks(c, k);
+    macNoseMouth(c, k, mood === 'happy' ? 'happy' : mood === 'bonk' ? 'bonk' : 'smile');
     // Subtle clear bubble-visor rim around the head
     c.strokeStyle = 'rgba(206,236,250,0.9)'; c.lineWidth = 1.7;
     c.beginPath(); c.arc(0, -1, 18.5, Math.PI * 0.62, Math.PI * 1.95); c.stroke();
