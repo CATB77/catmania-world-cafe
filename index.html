@@ -27687,8 +27687,8 @@ const BOARDS = [
     let rx, ry, rw, rh, bar, btn = {};
     if (port) {
       // Portrait: single-row 6-way metallic control bar + slim 4-pip depth header at bottom
-      const bh = clamp(Math.round(H * 0.13), 66, 88);
-      const padX = 8, hdrH = 18;
+      const bh = clamp(Math.round(H * 0.105), 54, 72);
+      const padX = 8, hdrH = 0;
       bar = { x: padX, y: H - bh - 6, w: W - padX * 2, h: bh, hdrH };
       const topY = Math.max(36, G.top - 12);
       const availH = bar.y - topY - 8;
@@ -27705,7 +27705,7 @@ const BOARDS = [
     } else {
       // Landscape: compact 2x3 control panel + slim 4-pip depth header docked on the right
       const pw = clamp(Math.round(W * 0.22), 128, 164);
-      const topY = 34, hdrH = 22;
+      const topY = 34, hdrH = 0;
       const availH = H - topY - 8;
       const ph = Math.min(availH, clamp(Math.round(pw * 1.56), 168, 260));
       bar = { x: W - pw - 8, y: Math.round(topY + (availH - ph) / 2), w: pw, h: ph, hdrH };
@@ -27716,7 +27716,7 @@ const BOARDS = [
       ry = Math.round(topY + (availH - rh) / 2);
       const gap = 5, cols = 2, rows = 3;
       const bw = (bar.w - 14 - gap * (cols - 1)) / cols;
-      const bh2 = (bar.h - hdrH - 24 - gap * (rows - 1)) / rows;
+      const bh2 = (bar.h - hdrH - 14 - gap * (rows - 1)) / rows;
       const gridBtns = [['L', 'R'], ['U', 'D'], ['B', 'F']];
       for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
         btn[gridBtns[r][c]] = { x: bar.x + 7 + c * (bw + gap), y: bar.y + hdrH + 5 + r * (bh2 + gap), w: bw, h: bh2 };
@@ -27848,14 +27848,6 @@ const BOARDS = [
     poly(c, [fTR, bTR, bBR, fBR], '#3e4f60', null); // Right wall
     poly(c, [bTL, bTR, bBR, bBL], '#46586a', null); // Deep back wall
 
-    // Depth-band tonal steps: each of the 4 depth layers (z=0..3) gets its own tone so the bands separate by eye
-    const bandTone = ['rgba(255,255,255,0.10)', 'rgba(0,0,0,0.10)', 'rgba(255,255,255,0.06)', 'rgba(0,0,0,0.16)'];
-    for (let z = 0; z < D3; z++) {
-      poly(c, [P(0, H3, z), P(W3, H3, z), P(W3, H3, z + 1), P(0, H3, z + 1)], bandTone[z], null);
-      poly(c, [P(0, 0, z), P(W3, 0, z), P(W3, 0, z + 1), P(0, 0, z + 1)], bandTone[z], null);
-      poly(c, [P(0, 0, z), P(0, H3, z), P(0, H3, z + 1), P(0, 0, z + 1)], bandTone[z], null);
-      poly(c, [P(W3, 0, z), P(W3, H3, z), P(W3, H3, z + 1), P(W3, 0, z + 1)], bandTone[z], null);
-    }
     // Checker tiles for (x, y) reading on floor & ceiling
     for (let z = 0; z < D3; z++) for (let x = 0; x < W3; x++) {
       if ((x + z) % 2 === 0) {
@@ -27890,8 +27882,7 @@ const BOARDS = [
       a = P(0, y, D3); b = P(W3, y, D3); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y);
     }
     };
-    gridPath(); c.strokeStyle = '#222c38'; c.lineWidth = 2.6; c.stroke();
-    gridPath(); c.strokeStyle = 'rgba(170,200,224,0.42)'; c.lineWidth = 1.1; c.stroke();
+    gridPath(); c.strokeStyle = 'rgba(24,31,40,0.55)'; c.lineWidth = 1.4; c.stroke();
 
 
     // Corner rivets on floor & back wall
@@ -28087,7 +28078,6 @@ const BOARDS = [
     const p1 = G.proj(x + 1 - pad - 0.08, y + pad + 0.22, z + pad);
     c.fillStyle = 'rgba(255,255,255,0.22)';
     c.fillRect(p0.x, p0.y, Math.max(2, p1.x - p0.x), Math.max(2, p1.y - p0.y));
-    depthBadge(c, G, x, y, z, x + 0.5, y + 0.78);
   }
 
   function drawHazard3d(c, G, x, y, z) {
@@ -28110,7 +28100,6 @@ const BOARDS = [
     }
     c.restore();
     poly(c, [fTL, fTR, fBR, fBL], null, INK, 2);
-    depthBadge(c, G, x, y, z, x + 0.82, y + 0.5);
   }
 
   function drawGate3d(c, G, x, y, z, closed) {
@@ -28126,7 +28115,6 @@ const BOARDS = [
       const pw = Math.max(3, (fTR.x - fTL.x) * 0.13);
       c.fillRect(fTL.x - 1, fTL.y, pw, fBL.y - fTL.y); c.strokeRect(fTL.x - 1, fTL.y, pw, fBL.y - fTL.y);
       c.fillRect(fTR.x - pw + 1, fTR.y, pw, fBR.y - fTR.y); c.strokeRect(fTR.x - pw + 1, fTR.y, pw, fBR.y - fTR.y);
-      depthBadge(c, G, x, y, z, x + 0.5, y + 0.12);
       return;
     }
     // Closed mechanical gate: dark steel frame with horizontal bars + striped base
@@ -28152,7 +28140,6 @@ const BOARDS = [
     c.fillStyle = '#48525e';
     c.fillRect(fTL.x, fTL.y, pw, h); c.strokeRect(fTL.x, fTL.y, pw, h);
     c.fillRect(fTR.x - pw, fTR.y, pw, h); c.strokeRect(fTR.x - pw, fTR.y, pw, h);
-    depthBadge(c, G, x, y, z, x + 0.5, y + 0.12);
   }
 
   function drawBoost3d(c, G, x, y, z, d, t) {
@@ -28183,7 +28170,6 @@ const BOARDS = [
       }
     }
     c.restore();
-    depthBadge(c, G, x, y, z, x + 0.86, y + 0.86);
   }
 
   /* ---------- Customer Cats & Speech Bubbles ---------- */
@@ -28283,6 +28269,9 @@ const BOARDS = [
 
   }
   function drawCustomerBubble(c, G, cat, active, done) {
+    // Decluttered: no speech bubbles. Only the active customer gets a gold/cream "#N" badge;
+    // already-served cats get a tiny subtle checkmark.
+    if (!active && !done) return;
     const [gx, gy, gz] = cat.pos, surf = cat.surf;
     const p = G.proj(gx + 0.5, gy + 0.5, gz + 0.5);
     let ax = p.x, ay = p.y;
@@ -28290,13 +28279,38 @@ const BOARDS = [
     else if (surf === 'L') { const ap = G.proj(0.12, gy + 0.5, gz + 0.5); ax = ap.x; ay = ap.y; }
     else if (surf === 'R') { const ap = G.proj(W3 - 0.12, gy + 0.5, gz + 0.5); ax = ap.x; ay = ap.y; }
     else if (surf === 'B') { const ap = G.proj(gx + 0.5, gy + 0.6, D3 - 0.08); ax = ap.x; ay = ap.y; }
-    const br = clamp(p.sc * 0.30, 12, 19);
-    let bx = ax, by = ay - p.sc * 0.95;
-    if (surf === 'U') { bx = ax + p.sc * 0.76; by = ay + p.sc * 0.36; }
-    else if (surf === 'L') { bx = ax + p.sc * 0.26; by = ay - p.sc * 1.48; }
-    else if (surf === 'R') { bx = ax - p.sc * 0.26; by = ay - p.sc * 1.48; }
-    else if (surf === 'B') { bx = ax + p.sc * 0.72; by = ay - p.sc * 0.74; }
-    drawBubble(c, bx, by, br, active ? 'active' : (done ? 'done' : 'wait'));
+    if (done) {
+      const r = clamp(p.sc * 0.11, 5, 8);
+      let cx = ax, cy = ay - p.sc * 0.9;
+      if (surf === 'U') { cx = ax + p.sc * 0.7; cy = ay + p.sc * 0.4; }
+      else if (surf === 'L') cx = ax + p.sc * 0.55;
+      else if (surf === 'R') cx = ax - p.sc * 0.55;
+      else if (surf === 'B') { cx = ax + p.sc * 0.7; cy = ay - p.sc * 0.7; }
+      c.save(); c.globalAlpha = 0.75;
+      c.fillStyle = '#2f6b45'; c.strokeStyle = INK; c.lineWidth = 1.2;
+      circ(c, cx, cy, r); c.fill(); c.stroke();
+      c.strokeStyle = '#e8ffe8'; c.lineWidth = Math.max(1.6, r * 0.32); c.lineCap = 'round'; c.lineJoin = 'round';
+      c.beginPath(); c.moveTo(cx - r * 0.45, cy); c.lineTo(cx - r * 0.1, cy + r * 0.38); c.lineTo(cx + r * 0.5, cy - r * 0.35); c.stroke();
+      c.restore();
+      return;
+    }
+    const label = '#' + (s.bi + 1);
+    const h = clamp(p.sc * 0.36, 18, 26), w = h * 1.55;
+    // Place the badge beside the customer, on the side away from the room centre / server path
+    let bx = ax, by = ay;
+    if (surf === 'U') { bx = ax + p.sc * 0.95; by = ay + p.sc * 0.42; }
+    else if (surf === 'L') { bx = ax - p.sc * 0.02; by = ay - p.sc * 1.62; }
+    else if (surf === 'R') { bx = ax + p.sc * 0.02; by = ay - p.sc * 1.62; }
+    else if (surf === 'B') { bx = ax + p.sc * 0.95; by = ay - p.sc * 0.85; }
+    bx = clamp(bx, G.rx + w / 2 + 3, G.rx + G.rw - w / 2 - 3);
+    by = clamp(by, G.ry + h / 2 + 3, G.ry + G.rh - h / 2 - 3);
+    c.save();
+    c.fillStyle = '#8a5a12'; rr(c, bx - w / 2, by - h / 2 + 2, w, h, h * 0.38); c.fill();
+    c.fillStyle = '#ffe7a3'; rr(c, bx - w / 2, by - h / 2, w, h, h * 0.38); c.fill();
+    c.fillStyle = '#fff6dc'; rr(c, bx - w / 2 + 2.5, by - h / 2 + 2, w - 5, h * 0.36, h * 0.2); c.fill();
+    c.strokeStyle = INK; c.lineWidth = 2.2; rr(c, bx - w / 2, by - h / 2, w, h, h * 0.38); c.stroke();
+    nmText(c, label, bx, by + 0.5, h * 0.66, '#3a2410', 'center');
+    c.restore();
   }
 
   function drawCatSprite(c, fur, furD, cream, style, happy, helmet) {
@@ -28503,22 +28517,6 @@ const BOARDS = [
     const p = G.proj(wx + 0.5, wy + 0.5, wz + 0.5);
     const u = p.sc / 56;
 
-    // 3D depth projection indicators (floor shadow ring + back wall crosshair) so (x,y,z) is crystal clear!
-    const fp = G.proj(wx + 0.5, H3 - 0.02, wz + 0.5);
-    const bp = G.proj(wx + 0.5, wy + 0.5, D3 - 0.02);
-    c.save();
-    c.strokeStyle = 'rgba(245,210,95,0.52)'; c.lineWidth = 1.6; c.setLineDash([4, 4]);
-    c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(fp.x, fp.y); c.stroke();
-    c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(bp.x, bp.y); c.stroke();
-    c.setLineDash([]);
-    // Floor projection ring
-    c.fillStyle = 'rgba(20,26,34,0.32)'; ell(c, fp.x, fp.y, fp.sc * 0.34, fp.sc * 0.14); c.fill();
-    c.strokeStyle = '#f5d25f'; c.lineWidth = 1.8; ell(c, fp.x, fp.y, fp.sc * 0.34, fp.sc * 0.14); c.stroke();
-    // Back-wall projection reticle
-    c.strokeStyle = 'rgba(130,210,235,0.65)'; c.lineWidth = 1.5;
-    circ(c, bp.x, bp.y, bp.sc * 0.16); c.stroke();
-    c.restore();
-
     // The Cat Server + Tray + Cup (whole group orients with the surface via ang)
     const sliding = !!(s.anim && !s.anim.noop);
     const mood = s.bonk > 0 ? 'bonk' : s.cele > 0 ? 'happy' : sliding ? 'focus' : 'smile';
@@ -28608,36 +28606,6 @@ const BOARDS = [
     c.fillStyle = '#2e3844'; rr(c, bar.x, bar.y, bar.w, bar.h, 10); c.fill();
     c.strokeStyle = INK; c.lineWidth = 2.2; rr(c, bar.x, bar.y, bar.w, bar.h, 10); c.stroke();
     c.strokeStyle = '#4a5766'; c.lineWidth = 1.2; rr(c, bar.x + 3, bar.y + 3, bar.w - 6, bar.h - 6, 8); c.stroke();
-
-    // Compact 4-pip depth gauge inside the control bar header: teal = cup z, gold ring = cat z
-    const cupZ = Math.round(s.pz), goalZ = s.B.goal[2], matched = cupZ === goalZ;
-    const hy = bar.y + (bar.hdrH || 18) * 0.5 + 1;
-    const pipR = 5.5, pipGap = 15;
-    const labelX = bar.x + (G.port ? bar.w * 0.25 : 10);
-    nmText(c, matched ? 'DEPTH ✓' : 'DEPTH', labelX, hy, 9.5, matched ? '#72e09c' : '#b8c8d8', G.port ? 'right' : 'left', '#161c24');
-    const pipStart = G.port ? (bar.x + bar.w * 0.25 + 14) : (bar.x + bar.w - 10 - (D3 - 1) * pipGap);
-    for (let z = 0; z < D3; z++) {
-      const px = pipStart + z * pipGap;
-      c.fillStyle = z === cupZ ? (matched ? '#72e09c' : '#52d2e8') : '#1c232c';
-      circ(c, px, hy, pipR); c.fill();
-      c.strokeStyle = z === goalZ ? '#f5c542' : '#4a5766';
-      c.lineWidth = z === goalZ ? 2.2 : 1.3;
-      circ(c, px, hy, pipR); c.stroke();
-      nmText(c, String(z + 1), px, hy + 0.5, 7.5, z === cupZ ? '#142228' : '#8fa0b0', 'center');
-    }
-    {
-      let hint = 'Same depth ✓';
-      if (cupZ !== goalZ) {
-        const dir = cupZ < goalZ ? 'B' : 'F';
-        const nx = s.x, ny = s.y, nz = s.z + (dir === 'B' ? 1 : -1);
-        const bumps = curBumps(s.B, s.ph), haz = curHaz(s.B, s.ph);
-        const blocked = !in3(nx, ny, nz) || bumps.has(k3(nx, ny, nz)) || haz.has(k3(nx, ny, nz));
-        if (blocked) hint = dir === 'B' ? 'Slide first, then BACK' : 'Slide first, then FWD';
-        else hint = dir === 'B' ? 'Tap BACK ↑' : 'Tap FWD ↓';
-      }
-      if (G.port) nmText(c, hint, bar.x + bar.w - 8, hy, 9, matched ? '#72e09c' : '#f5d25f', 'right', '#161c24');
-      else nmText(c, hint, bar.x + bar.w / 2, bar.y + bar.h - 8, 8.5, matched ? '#72e09c' : '#f5d25f', 'center', '#161c24');
-    }
 
     for (const d of ['L', 'U', 'D', 'R', 'B', 'F']) {
       const b = G.btn[d];
@@ -28780,7 +28748,6 @@ const BOARDS = [
       if (!s) return;
       const G = geo(W, H), B = s.B, t = s.t;
       drawRoom(c, G, t);
-      drawDepthSlices(c, G, s.pz, B.goal[2]);
 
       // Painted slide trail ribbon in 3D
       if (s.trail.length > 1) {
@@ -28841,11 +28808,9 @@ const BOARDS = [
       if (s.cupGhosted) {
         drawBobaCup3d(c, G, s.px, s.py, s.pz, s.ang, cupTilt, t);
         const cp = G.proj(s.px + 0.5, s.py + 0.5, s.pz + 0.5);
-        c.save(); c.strokeStyle = '#7fe6f4'; c.lineWidth = 2.2; c.setLineDash([5, 4]);
+        c.save(); c.strokeStyle = 'rgba(236,228,210,0.6)'; c.lineWidth = 1.6;
         ell(c, cp.x - cp.sc * 0.1, cp.y - cp.sc * 0.02, cp.sc * 0.66, cp.sc * 0.64); c.stroke(); c.restore();
       }
-      if (!s.anim && s.cele <= 0 && s.bonk <= 0 && s.fin <= 0 && !s.dead && NM.phase === 'play') drawLandingHints(c, G, B);
-      drawFloorDepthLabels(c, G);
       // Draw customer speech bubbles on top so the active order is always crystal clear
       CATS.forEach(cat => drawCustomerBubble(c, G, cat, cat.id === B.cat, !!s.servedCats[cat.id] && cat.id !== B.cat));
 
