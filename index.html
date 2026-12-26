@@ -28742,6 +28742,9 @@ wgAdd('space_coaster', (() => {
     c.restore();
   }
 
+  // Layout of the carried drink relative to the cell centre (local units, 56 = one cell)
+  const CUP_X = 0, CUP_Y = 16, TRAY_DY = 16;
+
   function drawServingTray(c) {
     c.save(); c.lineJoin = 'round';
     // Silver serving tray under the cup, with painted rim shading + highlight
@@ -28787,14 +28790,15 @@ wgAdd('space_coaster', (() => {
     c.save();
     c.rotate(lean);
     c.translate(0, Math.sin(t * 3) * 0.8); // gentle zero-G float
-    c.translate(-4, 4); c.scale(0.78, 0.78);
+    c.translate(-1, 1); c.scale(1.10, 1.10); // bigger server (~1.4x), closer to the cell centre
     drawServerCat(c, mood, sliding, t);
     c.restore();
-    drawServingTray(c);
-    // Boba cup, kept prominent and centred exactly on the cell centre
+    // Smaller tray held out in front of the bigger server
+    c.save(); c.translate(CUP_X, TRAY_DY); c.scale(0.66, 0.66); drawServingTray(c); c.restore();
+    // Smaller boba cup (~0.66x) perched on the tray in front of the server
     c.save();
-    c.translate(0, 0.5);
-    c.scale(0.94, 0.94);
+    c.translate(CUP_X, CUP_Y);
+    c.scale(0.62, 0.62);
 
     // Boba cup body
     c.fillStyle = '#e7c697'; c.strokeStyle = INK; c.lineWidth = 2.4;
@@ -28849,8 +28853,8 @@ wgAdd('space_coaster', (() => {
     c.restore(); // cup scale
 
     // Paw gripping the tray edge (in front of tray)
-    c.fillStyle = '#fff3e0'; c.strokeStyle = INK; c.lineWidth = 1.6;
-    ell(c, -12, 17, 3.6, 2.8); c.fill(); c.stroke();
+    c.fillStyle = '#fff3e0'; c.strokeStyle = CAT_INK; c.lineWidth = 1.8;
+    ell(c, 2, 29, 3.8, 3.0); c.fill(); c.stroke();
 
     c.restore();
   }
