@@ -25311,101 +25311,118 @@ wgAdd('neon_rhythm', (() => {
     if (Sfx.ctx.state === 'suspended') { try { Sfx.ctx.resume().catch(() => {}); } catch (_) {} }
     return Sfx.ctx;
   }
-  function playNoteSfx(l, perf, combo) {
-    const bar = Math.floor(Math.max(0, s ? s.song : 0) / 2.2) % CHORDS.length;
-    const baseF = CHORDS[bar][l] * (perf ? 1 : 0.992);
-    const ctx = audioCtx();
-    if (!ctx) {
-      if (typeof Sfx !== 'undefined') Sfx.tone(baseF, .18, 'triangle', .07);
-      return;
-    }
-    const now = ctx.currentTime, out = (Sfx && Sfx.master) || ctx.destination;
-    const master = ctx.createGain();
-    master.gain.setValueAtTime(perf ? 0.20 : 0.14, now);
-    master.connect(out);
-
-    if (l === 0) {
-      // Lane 0: Punchy Synth Bass + Sub Pluck
-      const osc = ctx.createOscillator(), sub = ctx.createOscillator(), flt = ctx.createBiquadFilter(), g = ctx.createGain();
-      osc.type = 'sawtooth'; osc.frequency.setValueAtTime(baseF, now);
-      sub.type = 'sine'; sub.frequency.setValueAtTime(baseF * 0.5, now);
-      flt.type = 'lowpass'; flt.Q.setValueAtTime(3.2, now);
-      flt.frequency.setValueAtTime(perf ? 1600 : 1100, now);
-      flt.frequency.exponentialRampToValueAtTime(220, now + 0.18);
-      g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(0.95, now + 0.008);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-      osc.connect(flt); sub.connect(flt); flt.connect(g); g.connect(master);
-      osc.start(now); sub.start(now); osc.stop(now + 0.26); sub.stop(now + 0.26);
-    } else if (l === 1) {
-      // Lane 1: Warm Electric Piano / Rhodes Dyad
-      const notes = [baseF, baseF * 1.498]; // root + warm 5th
-      for (let i = 0; i < notes.length; i++) {
-        const osc = ctx.createOscillator(), tine = ctx.createOscillator(), g = ctx.createGain(), tg = ctx.createGain();
-        osc.type = 'triangle'; osc.frequency.setValueAtTime(notes[i], now);
-        tine.type = 'sine'; tine.frequency.setValueAtTime(notes[i] * 2, now);
-        g.gain.setValueAtTime(0.001, now);
-        g.gain.linearRampToValueAtTime(i === 0 ? 0.65 : 0.42, now + 0.01);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.30);
-        tg.gain.setValueAtTime(0.001, now);
-        tg.gain.linearRampToValueAtTime(perf ? 0.28 : 0.16, now + 0.004);
-        tg.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-        osc.connect(g); tine.connect(tg); g.connect(master); tg.connect(master);
-        osc.start(now); tine.start(now); osc.stop(now + 0.32); tine.stop(now + 0.11);
-      }
-    } else if (l === 2) {
-      // Lane 2: Bright Detuned Cyberpunk Synth Lead Pluck
-      const flt = ctx.createBiquadFilter(), g = ctx.createGain();
-      flt.type = 'lowpass'; flt.Q.setValueAtTime(2.6, now);
-      flt.frequency.setValueAtTime(perf ? 3600 : 2400, now);
-      flt.frequency.exponentialRampToValueAtTime(520, now + 0.16);
-      g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(0.75, now + 0.006);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-      flt.connect(g); g.connect(master);
-      for (const det of [-7, 7]) {
-        const osc = ctx.createOscillator();
-        osc.type = 'sawtooth'; osc.frequency.setValueAtTime(baseF, now); osc.detune.setValueAtTime(det, now);
-        osc.connect(flt); osc.start(now); osc.stop(now + 0.24);
-      }
-    } else {
-      // Lane 3: Shimmering Neon Bell Chime (harmonic partials)
-      const ratios = perf ? [1, 2, 3] : [1, 2];
-      const amps = [0.65, 0.28, 0.14];
-      for (let i = 0; i < ratios.length; i++) {
-        const osc = ctx.createOscillator(), g = ctx.createGain();
-        osc.type = 'sine'; osc.frequency.setValueAtTime(baseF * ratios[i], now);
-        g.gain.setValueAtTime(0.001, now);
-        g.gain.linearRampToValueAtTime(amps[i], now + 0.005);
-        g.gain.exponentialRampToValueAtTime(0.001, now + (i === 0 ? 0.34 : 0.15));
-        osc.connect(g); g.connect(master); osc.start(now); osc.stop(now + 0.36);
-      }
-    }
-
-    // Sweet octave sparkle on Perfect hits
-    if (perf) {
-      const sp = ctx.createOscillator(), sg = ctx.createGain();
-      sp.type = 'sine'; sp.frequency.setValueAtTime(baseF * 2, now);
-      sg.gain.setValueAtTime(0.001, now);
-      sg.gain.linearRampToValueAtTime(0.16, now + 0.004);
-      sg.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
-      sp.connect(sg); sg.connect(master); sp.start(now); sp.stop(now + 0.13);
-    }
-
-    // Rising synth chord flourish every 10-combo milestone
-    if (combo > 0 && combo % 10 === 0) {
-      const arp = [CHORDS[bar][1], CHORDS[bar][2], CHORDS[bar][3], CHORDS[bar][2] * 2];
-      arp.forEach((f, idx) => {
-        const t0 = now + idx * 0.045;
-        const o = ctx.createOscillator(), g = ctx.createGain();
-        o.type = 'triangle'; o.frequency.setValueAtTime(f, t0);
-        g.gain.setValueAtTime(0.001, t0);
-        g.gain.linearRampToValueAtTime(0.28, t0 + 0.01);
-        g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.22);
-        o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + 0.24);
-      });
-    }
+  /* ---------- Kit #5 "Key-Matched Hybrid" tap SFX (from jukebox-sfx.html), max volume, tuned to music/neon.mp3 ----------
+     Detected key of neon.mp3: A minor (chord loop Dm - G - C - Am / Dm - G - Em - Am, ends on Am; E major dominant in the bridge).
+     Good: tight unpitched finger snap. Perfect: brighter snap + soft bell sparkle walking up the A minor pentatonic
+     (A C D E G). Two-lane chord notes tapped together play one snap, not a doubled hit.
+     Shared Sfx AudioContext, silent while Sfx.muted. Miss / stray / life-loss sounds are unchanged. */
+  /* ---------- shared Kit synthesis helpers (ported from jukebox-sfx.html) ---------- */
+  const SNAP_MAX = 1.9; // max SFX volume: slightly above the sampler's 100% slider, caught by a soft limiter
+  let snapNoise = null, snapNoiseCtx = null, snapBus = null, snapBusCtx = null;
+  function snapCtx() {
+    if (typeof Sfx === 'undefined' || Sfx.muted) return null;
+    if (!Sfx.ctx) { try { Sfx.init(); } catch (_) {} }
+    if (!Sfx.ctx) return null;
+    if (Sfx.ctx.state === 'suspended') { try { Sfx.ctx.resume().catch(() => {}); } catch (_) {} }
+    return Sfx.ctx;
   }
+  function snapOut(ctx) {
+    if (snapBus && snapBusCtx === ctx) return snapBus;
+    const bus = ctx.createGain(); bus.gain.value = SNAP_MAX;
+    const lim = ctx.createDynamicsCompressor();
+    lim.threshold.value = -4; lim.knee.value = 4; lim.ratio.value = 12;
+    lim.attack.value = 0.002; lim.release.value = 0.08;
+    bus.connect(lim); lim.connect((Sfx && Sfx.master) || ctx.destination);
+    snapBus = bus; snapBusCtx = ctx;
+    return bus;
+  }
+  function snapNoiseBuf(ctx) {
+    if (snapNoise && snapNoiseCtx === ctx) return snapNoise;
+    const len = Math.floor(ctx.sampleRate * 2), b = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    snapNoise = b; snapNoiseCtx = ctx; return b;
+  }
+  function snapEnv(g, t, peak, attack, dur) {
+    const p = g.gain;
+    p.setValueAtTime(0.0001, t);
+    p.linearRampToValueAtTime(peak, t + attack);
+    p.exponentialRampToValueAtTime(0.0001, t + dur);
+  }
+  function snapNz(ctx, out, t, o) {
+    const sN = ctx.createBufferSource(); sN.buffer = snapNoiseBuf(ctx); sN.loop = true;
+    const f = ctx.createBiquadFilter(); f.type = o.type || 'bandpass';
+    f.frequency.setValueAtTime(o.freq, t);
+    if (o.freqEnd) f.frequency.exponentialRampToValueAtTime(o.freqEnd, t + o.dur);
+    f.Q.value = o.q == null ? 1 : o.q;
+    const g = ctx.createGain();
+    snapEnv(g, t, o.peak, o.attack == null ? 0.001 : o.attack, o.dur);
+    sN.connect(f);
+    let node = f;
+    if (o.hp) { const h = ctx.createBiquadFilter(); h.type = 'highpass'; h.frequency.value = o.hp; f.connect(h); node = h; }
+    node.connect(g); g.connect(out);
+    sN.start(t, Math.random() * 1.2); sN.stop(t + o.dur + 0.03);
+  }
+  function snapBody(ctx, out, t, o) {
+    const osc = ctx.createOscillator(); osc.type = o.type || 'sine';
+    osc.frequency.setValueAtTime(o.freq, t);
+    if (o.freqEnd) osc.frequency.exponentialRampToValueAtTime(o.freqEnd, t + o.dur);
+    const g = ctx.createGain();
+    snapEnv(g, t, o.peak, o.attack == null ? 0.0015 : o.attack, o.dur);
+    osc.connect(g); g.connect(out);
+    osc.start(t); osc.stop(t + o.dur + 0.03);
+  }
+  // finger snap: bandpass transient + short skin thump
+  function fingerSnap(ctx, out, t, bright, gain) {
+    gain = gain == null ? 1 : gain;
+    snapNz(ctx, out, t, { freq: bright ? 3400 : 2500, q: 1.1, peak: 0.55 * gain, dur: bright ? 0.045 : 0.05, hp: 900 });
+    snapNz(ctx, out, t, { type: 'highpass', freq: bright ? 5200 : 4200, peak: 0.22 * gain, dur: 0.022 });
+    snapBody(ctx, out, t, { freq: 210, freqEnd: 120, peak: 0.28 * gain, dur: 0.05 });
+  }
+  function softShaker(ctx, out, t, peak, dur, attack) {
+    snapNz(ctx, out, t, { type: 'highpass', freq: 6500, peak: peak, dur: dur, attack: attack == null ? 0.004 : attack });
+    snapNz(ctx, out, t, { freq: 9000, q: 1.4, peak: peak * 0.5, dur: dur, attack: attack == null ? 0.004 : attack });
+  }
+  // count the hit as an emitted SFX so the generic canvas tap-fallback tone doesn't add a pitched blip on top
+  function snapCounted() { try { if (Sfx._stats) { Sfx._stats.calls++; Sfx._stats.lastAt = performance.now(); } } catch (_) {} }
+
+  const NEON_KEY = 'A minor';
+  const midiHz = m => 440 * Math.pow(2, (m - 69) / 12);
+  // A minor pentatonic sparkle walk: A5 C6 D6 E6 G6 A6 C7 D7
+  const NEON_PENTA = [81, 84, 86, 88, 91, 93, 96, 98].map(midiHz);
+  // (hold shimmer, unused: Neon Rhythm has no holds) A minor add9: A4 C5 E5 G5 B5
+  const NEON_SHIMMER = [69, 72, 76, 79, 83].map(midiHz);
+  let neonPentaStep = 0, neonLastHitAt = -1;
+  function neonBell(ctx, out, t, freq, peak, dur, delay) {
+    const tt = t + (delay || 0);
+    snapBody(ctx, out, tt, { freq: freq, peak: peak, dur: dur, attack: 0.004 });
+    snapBody(ctx, out, tt, { freq: freq * 2.0, peak: peak * 0.22, dur: dur * 0.55, attack: 0.003 });
+    snapBody(ctx, out, tt, { freq: freq * 3.01, peak: peak * 0.06, dur: dur * 0.3, attack: 0.002 });
+  }
+  function playNoteSfx(l, perf, combo) {
+    if (!s) return;
+    s.snapLog = s.snapLog || [];
+    try {
+      const ctx = snapCtx(); if (!ctx) return;
+      const t = ctx.currentTime + 0.005;
+      // chord pairs (two lanes at once): one sound only
+      if (t - neonLastHitAt < 0.03) return;
+      neonLastHitAt = t;
+      const out = snapOut(ctx);
+      snapCounted();
+      s.snapLog.push({ perf: !!perf, kit: 5, step: perf ? neonPentaStep % NEON_PENTA.length : -1 });
+      if (s.snapLog.length > 60) s.snapLog.shift();
+      if (perf) {
+        fingerSnap(ctx, out, t, true, 0.95);
+        const f = NEON_PENTA[neonPentaStep % NEON_PENTA.length];
+        neonPentaStep = (neonPentaStep + 1) % NEON_PENTA.length;
+        neonBell(ctx, out, t + 0.008, f, 0.11, 0.32);
+        neonBell(ctx, out, t + 0.008, f * 2, 0.03, 0.22, 0.012);
+      } else {
+        fingerSnap(ctx, out, t, false, 1);
+      }
+    } catch (_) {}
+  }
+
   function playStraySfx() {
     const ctx = audioCtx();
     if (!ctx) { if (typeof Sfx !== 'undefined') Sfx.tone(130, .06, 'triangle', .03, 90); return; }
@@ -31633,66 +31650,95 @@ wgAdd('diner_jukebox', (() => {
     }
   }
   function good(perfect) { s.combo++; s.bestCombo = Math.max(s.bestCombo, s.combo); s.drop = 1; if (s.combo >= 6 && !s.fever) { s.fever = 1; s.feverAt = s.t; nmPop(NM.w * .5, geo(NM.w, NM.h).ay + 22, '🔥 DINER FEVER!', '#ffd27a'); } if (s.combo >= 3) s.cheer = .6; }
-  /* ---------- Warm Rhodes Chords tap SFX (sample #1): shared Sfx AudioContext, respects mute ---------- */
-  const RHODES_SCALE = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25];
-  const RHODES_ARP = [261.63, 329.63, 392.0, 493.88, 587.33];
-  const RHODES_VOL = .78; // balanced against the jukebox bassline, leaves headroom for stacked chord voices
-  function rhodesCtx() {
+  /* ---------- Kit #1 "Finger Snaps & Soft Shaker" tap SFX (from jukebox-sfx.html), max volume ----------
+     Good: tight finger snap. Perfect: brighter double-snap + soft shaker. Hold start: gentle shaker roll for the
+     ribbon length. Hold release: short shaker + snap. Shared Sfx AudioContext, silent while Sfx.muted. */
+  /* ---------- shared Kit synthesis helpers (ported from jukebox-sfx.html) ---------- */
+  const SNAP_MAX = 1.9; // max SFX volume: slightly above the sampler's 100% slider, caught by a soft limiter
+  let snapNoise = null, snapNoiseCtx = null, snapBus = null, snapBusCtx = null;
+  function snapCtx() {
     if (typeof Sfx === 'undefined' || Sfx.muted) return null;
     if (!Sfx.ctx) { try { Sfx.init(); } catch (_) {} }
     if (!Sfx.ctx) return null;
     if (Sfx.ctx.state === 'suspended') { try { Sfx.ctx.resume().catch(() => {}); } catch (_) {} }
     return Sfx.ctx;
   }
-  function rhodesTone(ctx, out, freq, when, dur, type, peak, fltHz) {
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = type; o.frequency.setValueAtTime(freq, when);
-    g.gain.setValueAtTime(0.0008, when);
-    g.gain.linearRampToValueAtTime(peak * RHODES_VOL, when + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.0008, when + dur);
-    if (fltHz != null) {
-      const f = ctx.createBiquadFilter(); f.type = 'lowpass';
-      f.frequency.setValueAtTime(fltHz, when);
-      f.frequency.exponentialRampToValueAtTime(Math.max(220, fltHz * 0.35), when + dur);
-      o.connect(f); f.connect(g);
-    } else o.connect(g);
-    g.connect(out);
-    o.start(when); o.stop(when + dur + 0.02);
+  function snapOut(ctx) {
+    if (snapBus && snapBusCtx === ctx) return snapBus;
+    const bus = ctx.createGain(); bus.gain.value = SNAP_MAX;
+    const lim = ctx.createDynamicsCompressor();
+    lim.threshold.value = -4; lim.knee.value = 4; lim.ratio.value = 12;
+    lim.attack.value = 0.002; lim.release.value = 0.08;
+    bus.connect(lim); lim.connect((Sfx && Sfx.master) || ctx.destination);
+    snapBus = bus; snapBusCtx = ctx;
+    return bus;
   }
-  /* mode: 'tap' | 'perfect' | 'hold' (hold start stab) | 'arp' (hold finish) */
-  function rhodes(mode, chordMate) {
+  function snapNoiseBuf(ctx) {
+    if (snapNoise && snapNoiseCtx === ctx) return snapNoise;
+    const len = Math.floor(ctx.sampleRate * 2), b = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    snapNoise = b; snapNoiseCtx = ctx; return b;
+  }
+  function snapEnv(g, t, peak, attack, dur) {
+    const p = g.gain;
+    p.setValueAtTime(0.0001, t);
+    p.linearRampToValueAtTime(peak, t + attack);
+    p.exponentialRampToValueAtTime(0.0001, t + dur);
+  }
+  function snapNz(ctx, out, t, o) {
+    const sN = ctx.createBufferSource(); sN.buffer = snapNoiseBuf(ctx); sN.loop = true;
+    const f = ctx.createBiquadFilter(); f.type = o.type || 'bandpass';
+    f.frequency.setValueAtTime(o.freq, t);
+    if (o.freqEnd) f.frequency.exponentialRampToValueAtTime(o.freqEnd, t + o.dur);
+    f.Q.value = o.q == null ? 1 : o.q;
+    const g = ctx.createGain();
+    snapEnv(g, t, o.peak, o.attack == null ? 0.001 : o.attack, o.dur);
+    sN.connect(f);
+    let node = f;
+    if (o.hp) { const h = ctx.createBiquadFilter(); h.type = 'highpass'; h.frequency.value = o.hp; f.connect(h); node = h; }
+    node.connect(g); g.connect(out);
+    sN.start(t, Math.random() * 1.2); sN.stop(t + o.dur + 0.03);
+  }
+  function snapBody(ctx, out, t, o) {
+    const osc = ctx.createOscillator(); osc.type = o.type || 'sine';
+    osc.frequency.setValueAtTime(o.freq, t);
+    if (o.freqEnd) osc.frequency.exponentialRampToValueAtTime(o.freqEnd, t + o.dur);
+    const g = ctx.createGain();
+    snapEnv(g, t, o.peak, o.attack == null ? 0.0015 : o.attack, o.dur);
+    osc.connect(g); g.connect(out);
+    osc.start(t); osc.stop(t + o.dur + 0.03);
+  }
+  // finger snap: bandpass transient + short skin thump
+  function fingerSnap(ctx, out, t, bright, gain) {
+    gain = gain == null ? 1 : gain;
+    snapNz(ctx, out, t, { freq: bright ? 3400 : 2500, q: 1.1, peak: 0.55 * gain, dur: bright ? 0.045 : 0.05, hp: 900 });
+    snapNz(ctx, out, t, { type: 'highpass', freq: bright ? 5200 : 4200, peak: 0.22 * gain, dur: 0.022 });
+    snapBody(ctx, out, t, { freq: 210, freqEnd: 120, peak: 0.28 * gain, dur: 0.05 });
+  }
+  function softShaker(ctx, out, t, peak, dur, attack) {
+    snapNz(ctx, out, t, { type: 'highpass', freq: 6500, peak: peak, dur: dur, attack: attack == null ? 0.004 : attack });
+    snapNz(ctx, out, t, { freq: 9000, q: 1.4, peak: peak * 0.5, dur: dur, attack: attack == null ? 0.004 : attack });
+  }
+  // count the hit as an emitted SFX so the generic canvas tap-fallback tone doesn't add a pitched blip on top
+  function snapCounted() { try { if (Sfx._stats) { Sfx._stats.calls++; Sfx._stats.lastAt = performance.now(); } } catch (_) {} }
+
+  /* mode: 'tap' | 'perfect' | 'hold' (hold start) | 'arp' (hold release) */
+  function rhodes(mode, chordMate, holdDur) {
     if (!s) return;
     s.rhodesLog = s.rhodesLog || [];
-    // chord pairs strike both platters together: one chord sound, one scale step
+    // chord pairs strike both platters together: one snap, not a doubled (and louder) hit
     if (chordMate && s.rhodesChordT === s.t) return;
     if (chordMate) s.rhodesChordT = s.t;
-    const step = s.rhodesStep || 0;
-    if (mode !== 'arp') s.rhodesStep = (step + 1) % 8;
-    s.rhodesLog.push({ mode, step: mode === 'arp' ? -1 : step % 8 });
+    s.rhodesLog.push({ mode, kit: 'snap' });
     if (s.rhodesLog.length > 60) s.rhodesLog.shift();
     try {
-      const ctx = rhodesCtx(); if (!ctx) return;
-      const out = Sfx.master || ctx.destination, when = ctx.currentTime + 0.005;
-      if (mode === 'arp') {
-        RHODES_ARP.forEach((f, k) => rhodesTone(ctx, out, f, when + k * 0.032, 0.42, 'sine', 0.10));
-        return;
-      }
-      const r = RHODES_SCALE[step % 8];
-      if (mode === 'perfect') {
-        rhodesTone(ctx, out, r, when, 0.32, 'sine', 0.16);
-        rhodesTone(ctx, out, r * 1.25, when + 0.01, 0.30, 'triangle', 0.095, 2800);
-        rhodesTone(ctx, out, r * 1.5, when + 0.022, 0.28, 'sine', 0.09);
-        rhodesTone(ctx, out, r * 2, when + 0.03, 0.18, 'sine', 0.075);
-      } else if (mode === 'hold') {
-        rhodesTone(ctx, out, r, when, 0.34, 'sine', 0.16);
-        rhodesTone(ctx, out, r * 1.25, when + 0.008, 0.32, 'triangle', 0.09, 2400);
-        rhodesTone(ctx, out, r * 1.5, when + 0.016, 0.30, 'sine', 0.085);
-        rhodesTone(ctx, out, r * 4, when, 0.055, 'sine', 0.04);
-      } else {
-        rhodesTone(ctx, out, r, when, 0.24, 'sine', 0.16);
-        rhodesTone(ctx, out, r * 1.25, when + 0.008, 0.22, 'triangle', 0.085, 2200);
-        rhodesTone(ctx, out, r * 4, when, 0.055, 'sine', 0.05);
-      }
+      const ctx = snapCtx(); if (!ctx) return;
+      const out = snapOut(ctx), t = ctx.currentTime + 0.005;
+      snapCounted();
+      if (mode === 'perfect') { fingerSnap(ctx, out, t, true, 1); fingerSnap(ctx, out, t + 0.028, true, 0.7); softShaker(ctx, out, t + 0.01, 0.16, 0.09); }
+      else if (mode === 'hold') { const hd = Math.max(0.12, Math.min(1.6, holdDur || 0.9)); softShaker(ctx, out, t, 0.12, hd + 0.05, 0.03); }
+      else if (mode === 'arp') { softShaker(ctx, out, t, 0.10, 0.07); fingerSnap(ctx, out, t + 0.015, false, 0.9); }
+      else fingerSnap(ctx, out, t, false, 1);
     } catch (_) {}
   }
   function scratch() { try { Sfx.nz ? Sfx.nz(.22, .08, 'bandpass', 2600) : Sfx.tone(2400, .15, 'sawtooth', .04, 600); } catch (_) {} }
@@ -31701,7 +31747,7 @@ wgAdd('diner_jukebox', (() => {
     if (n.crack) { n.hit = -2; scratch(); s.rings.push({ x: G.hitX, y: G.ly[lane], r: G.rr * .7, maxR: G.rr * 1.8, col: '#b8343a', a: 1 }); strike(G.hitX, G.ly[lane], 'Cracked record!'); return; }
     if (n.dur > 0) {
       n.holding = 1; n.hit = 1; s.activeHold[n.lane] = n;
-      rhodes('hold', n.chord);
+      rhodes('hold', n.chord, n.dur);
       react(G, n.lane, false, true);
       nmPop(G.hitX, G.ly[n.lane] - G.rr * 1.6, 'HOLD! 🎵', '#ffe27a');
     } else {
@@ -31758,7 +31804,7 @@ wgAdd('diner_jukebox', (() => {
     } else if (ratio >= .35) {
       s.good++; n.hit = 1; notePuff(G, L);
       nmPop(G.hitX, G.ly[L] - G.rr * 1.7, 'Nice Hold!', '#ffffff');
-      rhodes('tap', n.chord);
+      rhodes('arp', n.chord);
       good(false);
     } else {
       s.miss++; n.hit = -1;
