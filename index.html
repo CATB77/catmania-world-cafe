@@ -8807,7 +8807,7 @@ NG.neon = (() => {
   const at = (d, tk) => { tk = tk || T(); const pts = tk.pts, i = clamp(d / 4, 0, pts.length - 1), a = Math.floor(i), b = Math.min(pts.length - 1, a + 1), f = i - a; return [pts[a][0] + (pts[b][0] - pts[a][0]) * f, pts[a][1] + (pts[b][1] - pts[a][1]) * f]; };
   const gOpen = (gt, t) => ((t || NM.t) + gt.ph) % gt.per < gt.per * .6;
   const gLeft = gt => gt.per * .6 - (((NM.t) + gt.ph) % gt.per);
-  function brk(msg) { s.tdrag = false; s.breaks++; s.dizzy = 1.5; const [x, y] = s.ptr || at(T().prog); nmBurst(x, y, ['#ff4fa8', '#35e0ee', '#fff'], 8); Sfx.wrongBuzz(); nmPop(x, y - 18, msg || 'Fizzle!', '#ff9ccc'); NM.msg = msg === 'Dead end!' ? 'Dead end! The cat bonked its nose. Start again at the ring.' : 'The laser fizzled and the cat bonked its nose! Start again at the ring.'; }
+  function brk(msg) { s.tdrag = false; s.breaks++; s.dizzy = 1.5; const [x, y] = s.ptr || at(T().prog); nmBurst(x, y, ['#ff4fa8', '#35e0ee', '#fff'], 8); Sfx.wrongBuzz(); if (typeof wkStrike === 'function' && wkStrike(x, y)) return; nmPop(x, y - 18, msg || 'Fizzle!', '#ff9ccc'); NM.msg = msg === 'Dead end!' ? 'Dead end! The cat bonked its nose. Start again at the ring.' : 'The laser fizzled and the cat bonked its nose! Start again at the ring.'; }
   const g = {
     id: 'neon', short: 'Laser Chase', icon: '🔦', title: 'Neon Laser Chase', sub: 'Trace the glowing path — the cat hunts your light', dur: 45, action: '', go: "Let's chase!", vars: VARS,
     ticket: "Laser Chase bonus ready! Tap the glowing button.", done: 'Hunt complete!',
@@ -11391,9 +11391,20 @@ const whFinR3 = nmFinish; nmFinish = function (skip) {
 };
 if (window.NMG) { NMG.finish = nmFinish; NMG.start = nmStart; }
 
-/* ---------- 5-star results for the 60-second score-mode rhythm games (Jukebox Hits, Neon Rhythm) ----------
-   A game may expose stars() returning 0, 1, 2, 3 or 5. Only then does the result change; every other game keeps
-   the original 3-star result (stars from accuracy, three star slots). */
+/* ---------- 5-star performance scoring system ----------
+   - All 48 non-rhythm mini-games use 5-star performance scoring (0..5 stars, 5 star slots).
+   - 60-second score-mode rhythm games (Jukebox Hits, Neon Rhythm) expose g.stars() returning 0, 1, 2, 3 or 5
+     and keep their exact 1/2/3/5-star rating behavior. */
+function nmCalcStars(acc, strikes) {
+  const a = clamp(Number(acc) || 0, 0, 1);
+  const st = Math.max(0, Number(strikes) || 0);
+  if (a <= 0) return 0;
+  if ((a >= 0.95 && st === 0) || a >= 0.98) return 5;
+  if (a >= 0.80) return 4;
+  if (a >= 0.60) return 3;
+  if (a >= 0.35) return 2;
+  return 1;
+}
 (function () {
   function customStars() {
     try { if (typeof NM !== 'undefined' && NM.g && typeof NM.g.stars === 'function') { const v = NM.g.stars(); return (v === 0 || v === 1 || v === 2 || v === 3 || v === 5) ? v : null; } } catch (_) {}
@@ -11403,7 +11414,20 @@ if (window.NMG) { NMG.finish = nmFinish; NMG.start = nmStart; }
     const nmEndS = nmEnd;
     nmEnd = function () {
       const out = nmEndS.apply(this, arguments);
-      try { const st = customStars(); if (st != null && NM.res && NM.phase === 'result') { NM.res.stars = st; NM.res.starSlots = 5; } } catch (_) {}
+      try {
+        if (NM.res && NM.phase === 'result') {
+          const st = customStars();
+          if (st != null) {
+            NM.res.stars = st;
+            NM.res.starSlots = 5;
+            NM.res.rhythmStars = true;
+          } else {
+            NM.res.stars = nmCalcStars(NM.res.acc, NM.strikes || 0);
+            NM.res.starSlots = 5;
+            NM.res.rhythmStars = false;
+          }
+        }
+      } catch (_) {}
       return out;
     };
     nmEnd._star5Wrapped = true;
@@ -11413,12 +11437,26 @@ if (window.NMG) { NMG.finish = nmFinish; NMG.start = nmStart; }
     nmResultCard = function (c) {
       const R = (typeof NM !== 'undefined') ? NM.res : null;
       if (!R || R.starSlots !== 5) return card0.apply(this, arguments);
-      const w = NM.w, h = NM.h, k = Math.min(1, NM.resT * 4), cw = Math.min(260, w - 40), ch = Math.min(130, h - 50), x = w / 2 - cw / 2, y = h / 2 - ch / 2 + 6;
-      const five = R.stars === 5, n = five ? 5 : 3, gap = five ? Math.min(40, (cw - 36) / 4) : 40, rad = five ? Math.min(15, gap * .42) : 17;
+      const w = NM.w, h = NM.h, k = Math.min(1, NM.resT * 4), cw = Math.min(276, w - 32), ch = Math.min(132, h - 50), x = w / 2 - cw / 2, y = h / 2 - ch / 2 + 6;
+      const five = R.stars === 5;
+      const n = R.rhythmStars ? (five ? 5 : 3) : 5;
+      const gap = n === 5 ? Math.min(42, (cw - 40) / 4) : 40;
+      const rad = n === 5 ? Math.min(15, gap * .42) : 17;
+      const headline = five ? 'PERFECT! 5 Stars!' : R.stars === 4 ? 'Awesome! 4 Stars!' : R.stars === 3 ? 'Nice work!' : R.stars === 2 ? 'Good try!' : R.stars === 1 ? 'Keep going!' : 'Give it a go!';
+      const headCol = five ? '#c88a1a' : R.stars === 4 ? '#b86e2a' : '#9a6a80';
+      const borderCol = five ? '#e0b040' : R.stars === 4 ? '#d9a466' : '#d3a9b0';
       c.save(); c.translate(w / 2, h / 2 + 6); c.scale(.6 + .4 * k, .6 + .4 * k); c.translate(-w / 2, -h / 2 - 6); c.globalAlpha = k;
-      rr(c, x, y, cw, ch, 20); c.fillStyle = '#fff7ec'; c.fill(); c.strokeStyle = five ? '#e0b040' : '#d3a9b0'; c.lineWidth = 4; c.stroke();
-      for (let i = 0; i < n; i++) { c.fillStyle = i < R.stars ? '#ffd95a' : '#e9d9d2'; c.strokeStyle = i < R.stars ? '#d19a2b' : '#cdbbb3'; c.lineWidth = 2; const bob = i < R.stars ? Math.sin(NM.resT * 6 + i) * 2 : 0; nmStarP(c, w / 2 + (i - (n - 1) / 2) * gap, y + 30 + bob, rad, 0); c.fill(); c.stroke(); }
-      nmText(c, five ? 'PERFECT! 5 Stars!' : R.stars === 3 ? 'Nice work!' : R.stars >= 1 ? 'Good try!' : 'Give it a go!', w / 2, y + 66, five ? 19 : 20, five ? '#c88a1a' : '#9a6a80');
+      rr(c, x, y, cw, ch, 20); c.fillStyle = '#fff7ec'; c.fill(); c.strokeStyle = borderCol; c.lineWidth = 4; c.stroke();
+      for (let i = 0; i < n; i++) {
+        const lit = i < R.stars;
+        c.fillStyle = lit ? '#ffd95a' : '#e9d9d2';
+        c.strokeStyle = lit ? '#d19a2b' : '#cdbbb3';
+        c.lineWidth = 2;
+        const bob = lit ? Math.sin(NM.resT * 6 + i) * 2 : 0;
+        nmStarP(c, w / 2 + (i - (n - 1) / 2) * gap, y + 30 + bob, rad, 0);
+        c.fill(); c.stroke();
+      }
+      nmText(c, headline, w / 2, y + 66, five ? 19 : 20, headCol);
       nmText(c, Math.round(R.acc * 100) + '% · ×' + R.q.toFixed(2) + ' tip quality' + (NM.bonus ? ' · +' + fmt$(R.cents) : ''), w / 2, y + 92, 14, '#7a5a68');
       if (ch > 118) nmText(c, (NM.v ? NM.v.name + ' · ' : '') + 'tap to collect', w / 2, y + 114, 11, '#a58a96');
       c.restore();
@@ -14250,7 +14288,7 @@ global.TitleV3 = {
   'use strict';
   const ORDER = ['home', 'beach', 'tokyo', 'forest', 'egypt', 'neon', 'space', 'diner', 'paris', 'lodge'];
   const NEW = new Set(['home_boxfort', 'home_yarn', 'beach_volley', 'tokyo_train', 'forest_leaf', 'forest_river', 'egypt_scarab', 'egypt_sphinx', 'neon_taxi', 'neon_wires', 'space_fuel', 'space_rescue', 'diner_jukebox', 'diner_burger', 'paris_mime', 'paris_waiter', 'lodge_slalom', 'lodge_fish']);
-  const S = { el: null, playing: false, raf: 0, last: 0, wrapped: false, best: {}, sheet: null, pz: null, oldP: null };
+  const S = { el: null, playing: false, raf: 0, last: 0, wrapped: false, best: {}, bestStars: {}, sheet: null, pz: null, oldP: null };
   const css = `
 #ccGal{position:fixed;inset:0;z-index:10060;display:flex;flex-direction:column;background:#fbeee0;color:#5a3d48;font:600 15px 'Trebuchet MS',sans-serif;-webkit-user-select:none;user-select:none}
 #ccGal.hidden,#ccGalSheet.hidden,#ccGalPz.hidden{display:none!important}
@@ -14342,7 +14380,7 @@ body.ccGalPlay #v-nm{z-index:10070!important}
     document.body.classList.remove('ccGalPlay'); S.pz && S.pz.classList.add('hidden');
     const p1 = document.getElementById('nmPause'), p2 = document.getElementById('nmPause2'); if (S.oldP) { if (p1) p1.onclick = S.oldP[0]; if (p2) p2.onclick = S.oldP[1]; S.oldP = null; }
     try { G.paused = true; } catch (e) {}
-    const r = NM.last; if (id && r && r.acc != null) { const b = Math.max(S.best[id] || 0, r.acc); S.best[id] = b; const el = S.el && S.el.querySelector(`[data-s="${id}"]`); if (el) el.textContent = '★'.repeat(b >= .85 ? 3 : b >= .55 ? 2 : 1) + ' best ' + Math.round(b * 100) + '%'; }
+    const r = NM.last; if (id && r && r.acc != null) { const b = Math.max(S.best[id] || 0, r.acc); S.best[id] = b; const curSt = r.stars != null ? r.stars : (typeof nmCalcStars === 'function' ? nmCalcStars(r.acc, 0) : (r.acc >= .85 ? 3 : r.acc >= .55 ? 2 : 1)); const st = Math.max(S.bestStars[id] || 0, curSt); S.bestStars[id] = st; const el = S.el && S.el.querySelector(`[data-s="${id}"]`); if (el) el.textContent = '★'.repeat(st) + '☆'.repeat(Math.max(0, 5 - st)) + ' ' + Math.round(b * 100) + '%'; }
     S.openAt = performance.now(); S.el && S.el.classList.remove('hidden'); // swallow the ghost click from the mini-game's last tap
   }
   function open() {
@@ -14355,7 +14393,7 @@ body.ccGalPlay #v-nm{z-index:10070!important}
     if (S.playing) return; S.sheet && S.sheet.classList.add('hidden'); S.el && S.el.classList.add('hidden');
     try { CCTitle.galResume && CCTitle.galResume(); } catch (e) {}
   }
-  window.CCGallery = { open, close, play, state: () => ({ open: !!S.el && !S.el.classList.contains('hidden'), playing: S.playing, count: S.count || 0, id: S.id, best: Object.assign({}, S.best) }) };
+  window.CCGallery = { open, close, play, state: () => ({ open: !!S.el && !S.el.classList.contains('hidden'), playing: S.playing, count: S.count || 0, id: S.id, best: Object.assign({}, S.best), bestStars: Object.assign({}, S.bestStars) }) };
 })();
 
 /* ---------- SMA-6 kit: shared painted bits for the 20 new wheel games ---------- */
@@ -15264,7 +15302,7 @@ body.mob #picker .pk canvas{height:120px!important}
     if (res && typeof res.score === 'number') return res.score;
     const a = Math.max(0, Math.min(1, Number(acc) || 0));
     if (a <= 0) return 0;
-    const stars = a >= 0.85 ? 3 : a >= 0.55 ? 2 : a >= 0.25 ? 1 : 0;
+    const stars = typeof nmCalcStars === 'function' ? nmCalcStars(a, 0) : (a >= 0.95 ? 5 : a >= 0.80 ? 4 : a >= 0.60 ? 3 : a >= 0.35 ? 2 : a > 0 ? 1 : 0);
     return Math.round(a * 1000) + stars * 50;
   }
   function lifeLostCue() { tone(392, 0.16, 'square', 0.1); tone(294, 0.16, 'square', 0.1, 0.15); tone(196, 0.42, 'sawtooth', 0.08, 0.3, 120); }
@@ -15393,7 +15431,7 @@ wgAdd('home_bath', (() => {
     else { for (let i = 0; i < Math.min(5, n + 1); i++) { const px = (-20 + i * 10) * cs; c.fillStyle = '#ffffff'; c.strokeStyle = '#c8d8e8'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(px - 5 * cs, 0); c.lineTo(px, -20 * cs); c.lineTo(px + 5 * cs, 0); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#f2c94c'; circ(c, px, -21 * cs, 3 * cs); c.fill(); } }
     c.restore(); }
   const g = {
-    cafe: 'home', short: 'Bath', icon: '🛁', title: 'Cat Bath Bubbles', wname: 'Cat Bath Bubbles', sub: 'Spa orders: spray, shampoo, scrub, foam styles', dur: 85, action: '', go: 'Bath time!', vars: VARS,
+    cafe: 'home', short: 'Bath', icon: '🛁', title: 'Cat Bath Bubbles', wname: 'Cat Bath Bubbles', sub: 'Spa orders: spray, shampoo, scrub, foam styles', dur: 45, action: '', go: 'Bath time!', vars: VARS,
     ticket: 'Cat Bath Bubbles!', done: 'Squeaky clean!',
     help: 'Each cat brings a spa order card. Do the steps in order: tap a tool, then use it on the cat. Drag to spray, scrub and rinse; tap to add shampoo, sculpt foam hair and blow bubbles.',
     help2: 'Using the wrong tool makes the cat hiss and costs patience. Finish each order before the patience bar runs out!',
@@ -15617,7 +15655,7 @@ wgAdd('home_bird', (() => {
   function checkGoal() { if (s.spotted >= NM.v.goal && s.fin <= 0) s.fin = .9; }
 
   const g = {
-    cafe: 'home', short: 'Birds', icon: '🐦', title: 'Window Bird Watch', wname: 'Window Bird Watch', sub: 'Tap the birds that land, not the bees', dur: 44, action: '', go: 'Watch!', vars: VARS,
+    cafe: 'home', short: 'Birds', icon: '🐦', title: 'Window Bird Watch', wname: 'Window Bird Watch', sub: 'Tap the birds that land, not the bees', dur: 45, action: '', go: 'Watch!', vars: VARS,
     ticket: 'Window Bird Watch!', done: 'Happy birdwatching!',
     help: 'Birds land on the branches, feeder and fence outside the window. Tap each one before it flies away so the cat can chirp "ek-ek-ek!" at it. Bees orbit the perched birds, so tap between passes. Never tap the bees: each bee tap is a strike, and 3 strikes means out!',
     help2: 'A golden bird and the hovering hummingbird are worth +2. Shoo the feeder squirrel (it scares nearby birds) for a bonus. Chain spots for combos: every 3-streak adds +1. Near the end, Flock Rush brings birds faster!',
@@ -16589,7 +16627,7 @@ wgAdd('home_yarn', (() => {
       c.strokeStyle = 'rgba(255,250,240,.28)'; c.lineWidth = 1.2; c.setLineDash([3, 6]); c.lineDashOffset = i * 3; ell(c, cx, cy, RX * f - 3, RY * f - 3); c.stroke(); c.setLineDash([]); }
     c.strokeStyle = 'rgba(120,80,70,.3)'; c.lineWidth = 3; ell(c, cx, cy, RX, RY); c.stroke(); }
   const g = {
-    cafe: 'home', short: 'Yarn', icon: '🧶', title: 'Yarn Untangle', wname: 'Yarn Untangle', sub: 'Trace the yarn before the kitten pounces', dur: 60, action: '', go: 'Untangle!', vars: VARS,
+    cafe: 'home', short: 'Yarn', icon: '🧶', title: 'Yarn Untangle', wname: 'Yarn Untangle', sub: 'Trace the yarn before the kitten pounces', dur: 45, action: '', go: 'Untangle!', vars: VARS,
     ticket: 'Yarn Untangle!', done: 'All wound up!',
     help: 'Put your finger on the yarn ball at the loose end, then trace along the strand through every loop and crossing to wind it all up.',
     help2: 'Tight knots snag the ball: tap a knot twice to loosen it! A kitten chases your yarn ball! If it catches up it pounces, tangles some yarn back in and costs you 3 seconds.',
@@ -16606,8 +16644,8 @@ wgAdd('home_yarn', (() => {
       const P = pts(G), endA = arcAt(s.pi);
       for (const k of s.cats) { k.pounce = Math.max(0, k.pounce - dt); if (k.wait > 0) { k.wait -= dt; continue; }
         k.ca = Math.min(endA, k.ca + dt * k.spd * G.k);
-        if (endA - k.ca < 16 * G.k && endA > 4) { s.catches++; k.pounce = 1.1; Sfx.bad(); NM.clock = Math.max(.5, NM.clock - 3); const back = idxAtArc(Math.max(0, endA - 110 * G.k)); s.pi = back; s.hold = false;
-          k.ca = arcAt(back) - 170 * G.k; k.wait = .9; const p = ptAt(P, back); nmPop(p.x, p.y - 30, 'Pounce! Re-tangled -3s', '#ffb0a0'); NM.msg = 'Grab the yarn ball again!'; }
+        if (endA - k.ca < 16 * G.k && endA > 4) { s.catches++; k.pounce = 1.1; Sfx.bad(); const back = idxAtArc(Math.max(0, endA - 110 * G.k)); s.pi = back; s.hold = false;
+          k.ca = arcAt(back) - 170 * G.k; k.wait = .9; const p = ptAt(P, back); NM.msg = 'Grab the yarn ball again!'; if (wkStrike(p.x, p.y - 30)) return; }
         else if (endA <= 4 && k.ca > -30 * G.k) { k.ca = -30 * G.k; } }
     },
     tapKnot(kn, G) { const P = pts(G), p = P[kn.idx]; kn.taps++; kn.shake = .3; fuzz(p.x, p.y, s.col, 7, 70 * G.k);
@@ -16993,7 +17031,7 @@ NG.home = (() => {
   }
 
   const g = {
-    id: 'home', short: 'Sunbeam', icon: '☀️', title: 'Sunbeam Nap', sub: 'Slide cushions so sleepy cats stay in the warm sun', dur: 42, action: '', go: "Let's nap!", vars: VARS,
+    id: 'home', short: 'Sunbeam', icon: '☀️', title: 'Sunbeam Nap', sub: 'Slide cushions so sleepy cats stay in the warm sun', dur: 45, action: '', go: "Let's nap!", vars: VARS,
     ticket: 'Sunbeam Nap bonus ready! Tap the glowing button.', done: 'Toasty naps!',
     help: 'Drag the plush cushions to keep every napping cat inside the warm sunbeam! Cats left in the shade shiver and hop off grumpy, and sleepy ones may even roll off their cushion.',
     init() {
@@ -17161,7 +17199,7 @@ NG.home = (() => {
           cat.shade += dt;
           cat.z = Math.max(0, cat.z - dt * .45);
           if (cat.shade >= grace) {
-            cat.shade = 0; cat.mad = 1.4; s.grumpy++; /* keeps its cushion */
+            cat.shade = 0; cat.mad = 1.4; s.grumpy++; /* keeps its cushion */ if (wkStrike(cat.x, cat.y - 24)) return;
             const ang = Math.random() * Math.PI * 2;
             cat.hop = 0.55;
             cat.hopStart = { x: cat.x, y: cat.y };
@@ -18575,7 +18613,7 @@ wgAdd('beach_surf', (() => {
   const RIDE_T = 2.0;
   function hitObj(G, o, cy) { if (o.kind === 'wave') return [o.lane, o.lane2].some(l => Math.abs(laneY(G, l, o.x) - cy) < G.lg * .45); return Math.abs(objY(G, o) - cy) < G.lg * .42; }
   const g = {
-    cafe: 'beach', short: 'Surf', icon: '🏄', title: 'Surf Cat', wname: 'Surf Cat', sub: 'Swipe to steer the surfing cat, collect shells, dodge the rest', dur: 170, action: '', go: 'Surf\'s up!', vars: VARS,
+    cafe: 'beach', short: 'Surf', icon: '🏄', title: 'Surf Cat', wname: 'Surf Cat', sub: 'Swipe to steer the surfing cat, collect shells, dodge the rest', dur: 45, action: '', go: 'Surf\'s up!', vars: VARS,
     ticket: 'Surf Cat!', done: 'Totally tubular!',
     help: 'Swipe up or down (or tap a lane) to move the surfing cat between the 3 lanes. Grab shells, conches and starfish. Dodge rocks, buoys, logs and jellyfish!',
     help2: 'A bump makes the cat wipe out for a moment (a silly splash, no cat is hurt). The course is 3× longer: follow the progress bar to the finish flag! Glassy curling waves marked 🌊 WAVE! are optional bonuses: steer onto one (or tap it) to ride the curl for a WAVE BONUS, with extra points for catching waves in a row. Skipping one never costs anything.',
@@ -18623,7 +18661,7 @@ wgAdd('beach_surf', (() => {
         if (o.dead) continue; const near = Math.abs(o.x - G.catX) < (o.kind === 'wave' ? 30 : 24) * G.sc + 6;
         if (near && hitObj(G, o, cy)) {
           if (KINDS[o.kind]) { if (s.wipe <= 0) { o.dead = true; s.shells++; s.combo++; s.best = Math.max(s.best, s.combo); Sfx.tone(700 + Math.min(10, s.combo) * 60, .06, 'triangle', .05); nmPop(G.catX + 20, cy - 40 * G.sc, s.combo > 2 ? 'Combo ' + s.combo + '!' : '+1 shell', '#fff7a8'); nmBurst(G.catX + 10, cy - 10, ['#ffb3c6', '#ffffff', '#ffd95a'], 5, true); if (s.shells === v.goal) nmPop(G.catX + 20, cy - 70 * G.sc, '🐚 Goal! Keep surfing to the finish!', '#fff7a8'); } }
-          else if (s.inv <= 0) { o.dead = true; s.hits++; s.combo = 0; s.inv = 1.3; s.wipe = .9; Sfx.bad(); nmPop(G.catX + 10, cy - 46 * G.sc, 'Wipeout!', '#ffb0a0'); for (let i = 0; i < 12; i++) s.spray.push({ x: G.catX, y: cy, vx: nmRand(-140, 140), vy: nmRand(-260, -80), t: 0 }); NM.msg = 'Splash! Steer around the ' + (o.kind === 'wave' ? 'big wave' : o.kind) + '.'; }
+          else if (s.inv <= 0) { o.dead = true; s.hits++; s.combo = 0; s.inv = 1.3; s.wipe = .9; Sfx.bad(); for (let i = 0; i < 12; i++) s.spray.push({ x: G.catX, y: cy, vx: nmRand(-140, 140), vy: nmRand(-260, -80), t: 0 }); NM.msg = 'Splash! Steer around the ' + (o.kind === 'wave' ? 'big wave' : o.kind) + '.'; if (wkStrike(G.catX + 10, cy - 46 * G.sc)) return; }
         } }
       guardRides(G);
       s.objs = s.objs.filter(o => o.x > -90 && !(o.dead && (KINDS[o.kind] || o.kind === 'ride')));
@@ -19297,7 +19335,7 @@ wgAdd('beach_shell', (() => {
 
   const g = {
     cafe: 'beach', short: 'Turtle Camp', icon: '🐢', title: 'Turtle Camp Crossing', wname: 'Turtle Camp Crossing',
-    sub: 'Hop across 7 turtles and watch for diving fish', dur: 60, action: '', go: 'Hop on!', vars: VARS,
+    sub: 'Hop across 7 turtles and watch for diving fish', dur: 45, action: '', go: 'Hop on!', vars: VARS,
     ticket: 'Turtle Camp Crossing!', done: 'Camp is all set up!',
     help: 'Haul camping gear back and forth across 7 marine turtles! Fish rise from the riverbed toward the turtles: a tasty golden trout or pink salmon makes that turtle dive to eat it, but a spiky pufferfish or whiskered catfish gets refused, and the turtle stays afloat!',
     help2: 'Tap right/left (or tap a turtle beside you) to hop across safely.',
@@ -19478,12 +19516,12 @@ wgAdd('beach_sand', (() => {
   function land(ci) { const G = geo(NM.w, NM.h), x = G.x0 + (ci + .5) * G.cw, y = G.base - s.h[ci] * G.bh;
     if (s.h[ci] >= s.tg[ci]) {   /* sand on an already-complete tower: it collapses into a painted crumble and its progress resets */
       const oh = s.h[ci]; for (let j = 0; j < oh; j++) for (let q = 0; q < 3; q++) s.crumb.push({ x: x + nmRand(-G.cw * .3, G.cw * .3), y: G.base - (j + .5) * G.bh, vx: nmRand(-90, 90) * G.k, vy: nmRand(-140, 20), r: nmRand(0, 6), w: nmRand(.14, .26) * G.cw, t: 0 });
-      s.h[ci] = 0; s.rub[ci] = 1; s.miss += 2; s.oops = 1.2; s.shake = .4; Sfx.bad(); nmPop(x, y - 30, 'Too much sand! Tower collapsed', '#ffb0a0'); nmBurst(x, y - 10, ['#e8c890', '#d4b070', '#b08a50'], 14); NM.msg = 'Too much sand! Tower collapsed. Only fill what the blueprint shows!'; return; }
+      s.h[ci] = 0; s.rub[ci] = 1; s.miss += 2; s.oops = 1.2; s.shake = .4; Sfx.bad(); nmBurst(x, y - 10, ['#e8c890', '#d4b070', '#b08a50'], 14); NM.msg = 'Too much sand! Tower collapsed. Only fill what the blueprint shows!'; wkStrike(x, y - 30); return; }
     s.h[ci]++; s.rub[ci] = 0; s.pat.push({ ci, t: 0 }); Sfx.tone(300 + s.h[ci] * 60, .08, 'triangle', .05, 240); nmBurst(x, y - G.bh * .5, ['#e8c890', '#f4dca8'], 5);
     if (s.h[ci] === s.tg[ci]) nmPop(x, y - G.bh - 14, '✓', '#7ad07a');
     if (s.h.every((h, i) => h === s.tg[i])) { s.done++; s.complete = 1.8; s.cheer = 1.8; Sfx.mgWin ? Sfx.mgWin() : Sfx.good(); nmPop(G.W / 2, G.track - 14, s.done >= NM.v.goal ? 'The finest castle on the beach!' : 'Castle ' + s.done + ' built!', '#ffe27a'); nmBurst(G.W / 2, G.base - G.bh * 2, ['#ffe27a', '#ff8aa5', '#7fd0e8', '#ffffff'], 14, true); NM.msg = s.done + '/' + NM.v.goal + ' castles'; } }
   const g = {
-    cafe: 'beach', short: 'Sandcastle', icon: '🏰', title: 'Sandcastle Builder', wname: 'Sandcastle Builder', sub: 'Stack sand buckets into a castle before the tide', dur: 70, action: 'DROP! · Tap', go: 'Build it!', vars: VARS,
+    cafe: 'beach', short: 'Sandcastle', icon: '🏰', title: 'Sandcastle Builder', wname: 'Sandcastle Builder', sub: 'Stack sand buckets into a castle before the tide', dur: 45, action: 'DROP! · Tap', go: 'Build it!', vars: VARS,
     ticket: 'Sandcastle Builder!', done: 'King of the sandcastles!',
     help: 'The sand bucket slides back and forth over the castle. Tap to drop a bucket of sand into the column underneath. Build each column as tall as the blueprint shows.',
     help2: 'Too much sand crumbles, and when the tide comes in it washes the tops away! Build 3 castles for 3 stars.',
@@ -19505,10 +19543,10 @@ wgAdd('beach_sand', (() => {
       if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'King of the sandcastles!'); return; }
       if (s.complete > 0) { s.complete -= dt; s.tide = Math.max(0, s.tide - dt * .5); if (s.complete <= 0) { if (s.done >= v.goal) s.fin = .5; else newCastle(); } return; }
       s.bt += dt; if (s.fall) { s.fall.t += dt; if (s.fall.t >= .28) { const ci = s.fall.ci; s.fall = null; land(ci); } }
-      s.tide += dt / (v.tide * Math.max(.7, 1 - s.done * .12)); if (s.tide >= 1) { s.washes++; s.miss++; s.waveT = 1; s.tide = .45; s.h = s.h.map(h => Math.max(0, h - 1)); Sfx.bad(); nmPop(G.W / 2, G.base - 40, 'Splash! The tide washed the tops away', '#ffffff'); NM.msg = 'Hurry before the next wave!'; }
+      s.tide += dt / (v.tide * Math.max(.7, 1 - s.done * .12)); if (s.tide >= 1) { s.washes++; s.miss++; s.waveT = 1; s.tide = .45; s.h = s.h.map(h => Math.max(0, h - 1)); Sfx.bad(); NM.msg = 'Hurry before the next wave!'; if (wkStrike(G.W / 2, G.base - 40)) return; }
       if (v.crab && !s.complete) { if (!s.crab) { s.crabT -= dt; if (s.crabT <= 0) { const from = Math.random() < .5 ? -1 : 1; s.crab = { x: from < 0 ? -30 : G.W + 30, dir: -from, tgt: Math.floor(Math.random() * v.cols), t: 0, gone: 0 }; } }
         else { const cr = s.crab, tx = G.x0 + (cr.tgt + .5) * G.cw; if (cr.gone) { cr.x += cr.gone * 260 * dt; if (cr.x < -60 || cr.x > G.W + 60) { s.crab = null; s.crabT = nmRand(3, 5) / Math.max(.3, v.crab || 1); } }
-          else { cr.x += Math.sign(tx - cr.x) * 70 * G.k * dt; if (Math.abs(tx - cr.x) < 3) { cr.t += dt; if (cr.t > 1.4) { if (s.h[cr.tgt] > 0) { s.h[cr.tgt]--; s.miss++; Sfx.bad(); nmPop(tx, G.base - s.h[cr.tgt] * G.bh - 20, 'Crab stole some sand!', '#ffb0a0'); } cr.gone = cr.dir; } } } } }
+          else { cr.x += Math.sign(tx - cr.x) * 70 * G.k * dt; if (Math.abs(tx - cr.x) < 3) { cr.t += dt; if (cr.t > 1.4) { if (s.h[cr.tgt] > 0) { s.h[cr.tgt]--; s.miss++; Sfx.bad(); if (wkStrike(tx, G.base - s.h[cr.tgt] * G.bh - 20)) return; } cr.gone = cr.dir; } } } } }
     },
     down(x, y) { const G = geo(NM.w, NM.h); if (s.crab && !s.crab.gone && nmDist(x, y, s.crab.x, G.base - 14 * G.k) < 46 * G.k) { s.crab.gone = x < G.W / 2 ? -1 : 1; s.shoos++; Sfx.pop(); nmPop(s.crab.x, G.base - 50 * G.k, 'Shoo!', '#ffe27a'); return; } drop(); },
     act(on) { if (on) drop(); },
@@ -19587,7 +19625,7 @@ wgAdd('beach_volley', (() => {
     if (v.gull && Math.random() < .7) s.gull = { x: Math.random() < .5 ? -40 : WW + 40, y: nmRand(140, 210), d: 0, hit: 0 }; if (s.gull) s.gull.d = s.gull.x < 0 ? 1 : -1; }
   function part(x, y, n, col, sp = 120) { for (let i = 0; i < n; i++) s.parts.push({ x, y, vx: nmRand(-sp, sp), vy: nmRand(-sp * 1.4, -sp * .3), life: nmRand(.4, .8), col, r: nmRand(2, 4.5) }); }
   function point(won, why) { s.phase = 'end'; s.wait = 1.3; s.rally++; if (won) { s.won++; Sfx.good(); s.cheer = 1.2; } else { s.lost++; s.combo = 0; Sfx.bad(); s.sad = 1.2; }
-    const G = geo(NM.w, NM.h); nmPop(G.ox + WW / 2 * G.sc, G.oy + 150 * G.sc, why, won ? '#ffe27a' : '#ffb0a0'); NM.msg = won ? 'Point! ' + s.won + ' won' : why; }
+    const G = geo(NM.w, NM.h); if (!won && wkStrike(G.ox + WW / 2 * G.sc, G.oy + 150 * G.sc)) return; nmPop(G.ox + WW / 2 * G.sc, G.oy + 150 * G.sc, why, won ? '#ffe27a' : '#ffb0a0'); NM.msg = won ? 'Point! ' + s.won + ' won' : why; }
   function pend() { return s.balls.filter(b => b.st === 'in'); }
   function tNext() { const p = pend(); if (s.phase === 'in' && p.length) { let best = null; for (const b of p) { const t = sim(b, HY); if (!best || t < best.t) best = { b, t }; } return best; } if (s.phase === 'set' && s.setb) return { b: s.setb, t: s.setT }; return null; }
   function drawBall(c, x, y, r, rot, ty) { c.save(); c.translate(x, y); c.rotate(rot);
@@ -19602,7 +19640,7 @@ wgAdd('beach_volley', (() => {
     wkBlob(c, 0, 0, 16, 10, '#f4f6f8', { stroke: '#7a8a98' }); c.fillStyle = '#f4f6f8'; circ(c, 14, -6, 8); c.fill(); c.stroke(); c.fillStyle = '#f2a03a'; c.beginPath(); c.moveTo(20, -6); c.lineTo(31, -3); c.lineTo(20, -1); c.fill();
     c.fillStyle = '#fff'; circ(c, 15, -8, 4); c.fill(); c.fillStyle = '#2a2a3a'; circ(c, 16, -8, 2.4); c.fill(); c.fillStyle = '#fff'; circ(c, 15.3, -9, .9); c.fill(); c.restore(); }
   const g = {
-    cafe: 'beach', short: 'Volley', icon: '🏐', title: 'Beach Ball Volley', wname: 'Beach Volley', sub: 'Bump on time, then jump and SPIKE', dur: 60, action: '', go: 'Serve!', vars: VARS,
+    cafe: 'beach', short: 'Volley', icon: '🏐', title: 'Beach Ball Volley', wname: 'Beach Volley', sub: 'Bump on time, then jump and SPIKE', dur: 45, action: '', go: 'Serve!', vars: VARS,
     ticket: 'Beach Volley!', done: 'What a rally!',
     help: 'Tap as the ball drops onto your cat to BUMP it up. Then tap again right at the top of the set: your cat leaps and SPIKES it over the net!',
     help2: 'Perfect timing builds a combo. Heavy balls drop fast, floaty ones drift with the wind, split balls break in two, and seagulls knock balls off course.',
@@ -19700,11 +19738,11 @@ wgAdd('beach_volley', (() => {
 wgAdd('beach_snorkel', (() => {
   const INK = '#2a1b18';
   const VARS = [
-    { name: 'Coral Cove', d: 0, desc: 'Brisk peeks and swimming clownfish, blue tangs and turtles! Drag or tap to glide the viewfinder, follow the moving friends, and tap inside the frame (or SNAP!) during the short golden POSE moment.', goal: 9, pose: 1.7, gap: [.7, 1.1], max: 5, friends: ['clown', 'turtle', 'horse', 'tang'], haz: [], swimP: .5, spd: 62, dur: 80 },
-    { name: 'Kelp Hide-and-Seek', d: 0, desc: 'Photo request: snap the species shown at the top! Swaying kelp covers darting fish, shy pufferfish puff up and hide fast, and the first reef sharks cruise through.', goal: 10, pose: 1.5, gap: [.6, 1.0], max: 5, friends: ['puffer', 'turtle', 'horse', 'tang', 'angel'], haz: ['octo', 'shark'], hazP: .26, kelp: 1, req: 1, swimP: .55, spd: 72, dur: 80 },
-    { name: 'Ink Cloud Rush', d: 1, desc: 'Photo request plus agile octopuses puffing drifting ink clouds across fast-swimming targets, with reef sharks cruising by. Wait for clean water!', goal: 11, pose: 1.4, gap: [.55, .95], max: 6, friends: ['clown', 'turtle', 'puffer', 'horse', 'tang', 'angel'], haz: ['octo', 'shark'], hazP: .32, ink: 1, req: 1, swimP: .6, spd: 84, current: .5, dur: 80 },
-    { name: 'Golden Reef Safari', d: 1, desc: 'Photo request: fast-gliding golden mantas (+2) while swooping jellyfish and cheeky reef sharks dart through the viewfinder!', goal: 12, pose: 1.3, gap: [.5, .9], max: 6, friends: ['clown', 'turtle', 'horse', 'puffer', 'tang', 'angel'], haz: ['jelly', 'shark'], hazP: .34, gold: 1, goldP: .26, req: 1, swimP: .62, spd: 92, current: .6, dur: 85 },
-    { name: 'Deep Reef Photo Pro', d: 2, desc: 'Strong current, kelp cover, ink clouds, fast photobombing sharks, jellyfish and crabs, tight POSE windows and a photo request. Chain crisp snaps for x2 and x3!', goal: 15, pose: 1.1, gap: [.45, .8], max: 7, friends: ['clown', 'turtle', 'horse', 'puffer', 'tang', 'angel'], haz: ['octo', 'jelly', 'crab', 'shark'], hazP: .38, ink: 1, gold: 1, goldP: .22, kelp: 1, current: 1, combo: 1, req: 1, swimP: .66, spd: 104, dur: 90 }
+    { name: 'Coral Cove', d: 0, desc: 'Brisk peeks and swimming clownfish, blue tangs and turtles! Drag or tap to glide the viewfinder, follow the moving friends, and tap inside the frame (or SNAP!) during the short golden POSE moment.', goal: 9, pose: 1.7, gap: [.7, 1.1], max: 5, friends: ['clown', 'turtle', 'horse', 'tang'], haz: [], swimP: .5, spd: 62, dur: 45 },
+    { name: 'Kelp Hide-and-Seek', d: 0, desc: 'Photo request: snap the species shown at the top! Swaying kelp covers darting fish, shy pufferfish puff up and hide fast, and the first reef sharks cruise through.', goal: 10, pose: 1.5, gap: [.6, 1.0], max: 5, friends: ['puffer', 'turtle', 'horse', 'tang', 'angel'], haz: ['octo', 'shark'], hazP: .26, kelp: 1, req: 1, swimP: .55, spd: 72, dur: 45 },
+    { name: 'Ink Cloud Rush', d: 1, desc: 'Photo request plus agile octopuses puffing drifting ink clouds across fast-swimming targets, with reef sharks cruising by. Wait for clean water!', goal: 11, pose: 1.4, gap: [.55, .95], max: 6, friends: ['clown', 'turtle', 'puffer', 'horse', 'tang', 'angel'], haz: ['octo', 'shark'], hazP: .32, ink: 1, req: 1, swimP: .6, spd: 84, current: .5, dur: 45 },
+    { name: 'Golden Reef Safari', d: 1, desc: 'Photo request: fast-gliding golden mantas (+2) while swooping jellyfish and cheeky reef sharks dart through the viewfinder!', goal: 12, pose: 1.3, gap: [.5, .9], max: 6, friends: ['clown', 'turtle', 'horse', 'puffer', 'tang', 'angel'], haz: ['jelly', 'shark'], hazP: .34, gold: 1, goldP: .26, req: 1, swimP: .62, spd: 92, current: .6, dur: 45 },
+    { name: 'Deep Reef Photo Pro', d: 2, desc: 'Strong current, kelp cover, ink clouds, fast photobombing sharks, jellyfish and crabs, tight POSE windows and a photo request. Chain crisp snaps for x2 and x3!', goal: 15, pose: 1.1, gap: [.45, .8], max: 7, friends: ['clown', 'turtle', 'horse', 'puffer', 'tang', 'angel'], haz: ['octo', 'jelly', 'crab', 'shark'], hazP: .38, ink: 1, gold: 1, goldP: .22, kelp: 1, current: 1, combo: 1, req: 1, swimP: .66, spd: 104, dur: 45 }
   ];
   const GOLD = { manta: 1, star: 1 }, HAZ = { octo: 1, jelly: 1, crab: 1, shark: 1 };
   const RAD = { clown: 20, turtle: 27, horse: 22, puffer: 22, tang: 20, angel: 21, manta: 29, star: 20, octo: 24, jelly: 22, crab: 20, shark: 36 };
@@ -20216,7 +20254,7 @@ wgAdd('beach_snorkel', (() => {
 
   const g = {
     cafe: 'beach', short: 'Snorkel Snap', icon: '🤿', title: 'Snorkel Reef Snap', wname: 'Snorkel Reef Snap',
-    sub: 'Track reef friends, catch the POSE moment, and snap!', dur: 80, action: '', go: "Let's dive!", vars: VARS, strikes: true,
+    sub: 'Track reef friends, catch the POSE moment, and snap!', dur: 45, action: '', go: "Let's dive!", vars: VARS, strikes: true,
     ticket: 'Snorkel Reef Snap!', done: 'A perfect reef album!',
     help: 'Drag anywhere in the water to move the camera viewfinder, or tap a spot to glide it there. Friends swim and peek, then hold a short golden POSE moment. When the focus ring turns golden-green, tap inside the viewfinder or tap SNAP!',
     help2: 'From Kelp Hide-and-Seek on, the NEXT badge shows which species to photograph. Snapping a shark, octopus, jellyfish, crab, an ink-covered lens, or a friend that is not posing costs a strike. Empty water is just a missed shot. Golden mantas and starfish are worth +2. Three strikes and you are out!',
@@ -20445,9 +20483,9 @@ wgAdd('tokyo_ramen', (() => {
   const inPlay = (G, x, y) => G.port ? y >= G.ty - 10 : x >= G.sw;
   function nx(G, n) { const sp = (G.tx1 - G.hitX - 12) / NM.v.lead; return G.hitX + (n.t - s.t) * sp; }
   function judge(n, sc, txt, col) { n.done = true; n.score = sc; const G = geo(NM.w, NM.h); if (sc > 0) { s.bounce = .45; s.clack = .22; s.wig = s.combo >= 4 ? .8 : s.wig; s.combo++; s.best = Math.max(s.best, s.combo); s.slurp = .4; s.ring = .3; Sfx.tone(380 + Math.min(12, s.combo) * 40, .08, 'sine', .06, 760); nmPop(G.hitX, G.ty - 2 + G.th + 14, txt, col); nmBurst(G.hitX, G.ty + G.th / 2, ['#ffe27a', '#fff4d0', '#f4a8c4'], 4, true); } }
-  function splash(G, big) { s.splashes++; s.combo = 0; s.splashT = .6; Sfx.tone(180, .12, 'triangle', .05, 120); const bx = G.bowlX, by = G.counterY - 46 * G.sc; for (let i = 0; i < (big ? 12 : 6); i++) s.drops.push({ x: bx + nmRand(-30, 30) * G.sc, y: by, vx: nmRand(-180, 180), vy: nmRand(-320, -140), t: 0 }); if (s.splats.length < 14) s.splats.push({ x: bx + nmRand(-120, 120) * G.sc, y: G.counterY + nmRand(6, 26), r: nmRand(5, 10) }); s.face = Math.min(6, s.face + 1); }
+  function splash(G, big) { s.splashes++; s.combo = 0; s.splashT = .6; Sfx.tone(180, .12, 'triangle', .05, 120); const bx = G.bowlX, by = G.counterY - 46 * G.sc; for (let i = 0; i < (big ? 12 : 6); i++) s.drops.push({ x: bx + nmRand(-30, 30) * G.sc, y: by, vx: nmRand(-180, 180), vy: nmRand(-320, -140), t: 0 }); if (s.splats.length < 14) s.splats.push({ x: bx + nmRand(-120, 120) * G.sc, y: G.counterY + nmRand(6, 26), r: nmRand(5, 10) }); s.face = Math.min(6, s.face + 1); wkStrike(bx, by); }
   const g = {
-    cafe: 'tokyo', short: 'Ramen', icon: '🍜', title: 'Ramen Noodle Slurp', wname: 'Ramen Noodle Slurp', sub: 'Tap in rhythm so the cat slurps without splashing', dur: 44, action: '', go: 'Itadakimasu!', vars: VARS,
+    cafe: 'tokyo', short: 'Ramen', icon: '🍜', title: 'Ramen Noodle Slurp', wname: 'Ramen Noodle Slurp', sub: 'Tap in rhythm so the cat slurps without splashing', dur: 45, action: '', go: 'Itadakimasu!', vars: VARS,
     ticket: 'Ramen Noodle Slurp!', done: 'Slurp-tastic!',
     help: 'Noodle swirls slide toward the chopsticks ring. Tap anywhere just as each one reaches the ring. Hold long noodles until they end, and never tap the steam puffs!',
     help2: 'Off-beat taps and missed swirls make the broth splash (silly, no cat is hurt). A long combo makes the best tip.',
@@ -20680,7 +20718,7 @@ wgAdd('tokyo_origami', (() => {
   }
   function miniModel(c, x, y, sz, m) { c.save(); c.translate(x, y); c.fillStyle = m.col; c.strokeStyle = mix(m.col, '#000000', .3); c.lineWidth = 1.5; c.beginPath(); c.moveTo(-sz, -sz * .3); c.lineTo(sz, -sz * .3); c.lineTo(0, sz * .8); c.closePath(); c.fill(); c.stroke(); for (const sd of [-1, 1]) { c.beginPath(); c.moveTo(sd * sz * .9, -sz * .3); c.lineTo(sd * sz * .6, -sz * .9); c.lineTo(sd * sz * .2, -sz * .3); c.closePath(); c.fill(); c.stroke(); } c.fillStyle = '#3a2c34'; for (const sd of [-1, 1]) { circ(c, sd * sz * .3, 0, sz * .1); c.fill(); } c.restore(); }
   const g = {
-    cafe: 'tokyo', short: 'Origami', icon: '🦢', title: 'Origami Fold', wname: 'Origami Fold', sub: 'Copy the folding steps in order to make paper animals', dur: 48, action: '', go: 'Let\'s fold!', vars: VARS,
+    cafe: 'tokyo', short: 'Origami', icon: '🦢', title: 'Origami Fold', wname: 'Origami Fold', sub: 'Copy the folding steps in order to make paper animals', dur: 45, action: '', go: 'Let\'s fold!', vars: VARS,
     ticket: 'Origami Fold!', done: 'Paper perfection!',
     help: 'Read the fold guide. For each step, swipe across the paper in the arrow\'s direction to fold it. ⟲ means tap the paper to turn it over; a dotted ring is a mountain fold. Watch out for decoy fold lines!',
     help2: 'A wrong swipe or a timed-out fold is a strike.',
@@ -20827,7 +20865,7 @@ wgAdd('tokyo_train', (() => {
     const L = x0 + 15 * z, R = x0 + 15 * z + tr.cars * cw; nose(tr.dir > 0 ? R : L, tr.dir); nose(tr.dir > 0 ? L : R, -tr.dir); }
   function track(c, G, y, back) { const z = G.z; c.fillStyle = back ? '#9a8a7a' : '#7a6a5a'; c.fillRect(G.wx, y - 1, G.ww, 6 * z); c.fillStyle = '#5a4a3a'; for (let x = G.wx; x < G.wx + G.ww; x += 12 * z) c.fillRect(x, y + 2 * z, 7 * z, 4 * z); c.strokeStyle = '#4a4a56'; c.lineWidth = 2; c.beginPath(); c.moveTo(G.wx, y); c.lineTo(G.wx + G.ww, y); c.stroke(); }
   const g = {
-    cafe: 'tokyo', short: 'Bullet Train', icon: '🚄', title: 'Bullet Train Window', wname: 'Bullet Train', sub: 'Two trains, two railways: count the cats', dur: 90, action: '', go: 'All aboard!', vars: VARS,
+    cafe: 'tokyo', short: 'Bullet Train', icon: '🚄', title: 'Bullet Train Window', wname: 'Bullet Train', sub: 'Two trains, two railways: count the cats', dur: 45, action: '', go: 'All aboard!', vars: VARS,
     ticket: 'Bullet Train!', done: 'Sharp eyes, conductor!',
     help: 'Two bullet trains race past on different railways, full of passengers! Read the question, count the right cats in the windows, then tap your answer.',
     help2: 'Tunnels, trees and the other train get in the way, and dogs and teddy bears ride along too. Only count the cats the question asks for!',
@@ -20877,11 +20915,11 @@ wgAdd('tokyo_train', (() => {
 /* ---------- Tokyo · Noren Curtain Peek: 20-curtain (10-pair) Tokyo cafe memory game ---------- */
 wgAdd('tokyo_noren', (() => {
   const VARS = [
-    { name: 'Opening Peek', d: 0, desc: 'All 20 noren curtains flutter open for 4 seconds. Memorize the 10 cat regular pairs before they drop!', dur: 90, peek: 4.0, swapEvery: 0, bell: 0, closeSpd: 6.5 },
-    { name: 'Flash Peek', d: 1, desc: 'A brisk 2.4-second peek, faster curtains, and a tighter 75s clock. Trust your eyes!', dur: 75, peek: 2.4, swapEvery: 0, bell: 0, closeSpd: 9.5 },
-    { name: 'Alley Breeze Swap', d: 1, desc: 'Every 2 pairs matched, a sakura wind gust sweeps across and swaps two closed curtains!', dur: 85, peek: 3.4, swapEvery: 2, bell: 0, closeSpd: 7.5 },
-    { name: 'Service Bell Rush', d: 2, desc: 'The host cat rings the brass bell for a requested cat pair — match that pair for a big Bell Bonus!', dur: 85, peek: 3.4, swapEvery: 0, bell: 1, closeSpd: 7.5 },
-    { name: 'Grand Midnight Rush', d: 2, desc: 'Short 2.0s peek, Alley Breeze Swaps, Service Bell targets, and a 70s clock. Ultimate Tokyo memory test!', dur: 70, peek: 2.0, swapEvery: 2, bell: 1, closeSpd: 10.0 }
+    { name: 'Opening Peek', d: 0, desc: 'All 20 noren curtains flutter open for 4 seconds. Memorize the 10 cat regular pairs before they drop!', dur: 45, peek: 4.0, swapEvery: 0, bell: 0, closeSpd: 6.5 },
+    { name: 'Flash Peek', d: 1, desc: 'A brisk 2.4-second peek, faster curtains, and a tighter 75s clock. Trust your eyes!', dur: 45, peek: 2.4, swapEvery: 0, bell: 0, closeSpd: 9.5 },
+    { name: 'Alley Breeze Swap', d: 1, desc: 'Every 2 pairs matched, a sakura wind gust sweeps across and swaps two closed curtains!', dur: 45, peek: 3.4, swapEvery: 2, bell: 0, closeSpd: 7.5 },
+    { name: 'Service Bell Rush', d: 2, desc: 'The host cat rings the brass bell for a requested cat pair — match that pair for a big Bell Bonus!', dur: 45, peek: 3.4, swapEvery: 0, bell: 1, closeSpd: 7.5 },
+    { name: 'Grand Midnight Rush', d: 2, desc: 'Short 2.0s peek, Alley Breeze Swaps, Service Bell targets, and a 70s clock. Ultimate Tokyo memory test!', dur: 45, peek: 2.0, swapEvery: 2, bell: 1, closeSpd: 10.0 }
   ];
 
   /* 4 muted traditional Japanese noren fabric palettes */
@@ -21747,7 +21785,7 @@ wgAdd('tokyo_noren', (() => {
     title: 'Noren Curtain Peek',
     wname: 'Noren Curtain Peek',
     sub: 'Match all 10 Tokyo cat regular pairs behind the 20 curtains',
-    dur: 90,
+    dur: 45,
     action: '',
     go: 'Peek & pair!',
     vars: VARS,
@@ -21755,7 +21793,7 @@ wgAdd('tokyo_noren', (() => {
     ticket: 'Noren Curtain Peek!',
     done: 'Every Tokyo cat regular paired!',
     help: 'All 20 noren curtains flutter open for a quick study peek, then drop! Tap two curtains to match all 10 Tokyo cat regular pairs. Chain 3 matches in a row to win back 1 life!',
-    help2: 'You have 10 lives: each wrong pair costs 1 life, and 10 wrong pairs ends the round!',
+    help2: 'You have 3 lives: each wrong pair costs 1 life, and 3 wrong pairs ends the round!',
 
     init() {
       NM.strikes = 0;
@@ -21933,10 +21971,9 @@ wgAdd('tokyo_noren', (() => {
           nmPop(midX, midY - 8, '✓ ' + CATS[cd.cat].name, '#d8f5d0');
         }
 
-        /* 3-streak comeback: wins back 1 life if player lost one */
-        if (s.streak > 0 && s.streak % 3 === 0 && (NM.strikes || 0) > 0) {
-          NM.strikes = Math.max(0, NM.strikes - 1);
-          nmPop(NM.w * 0.5, G.top + 30, '★ 3-Streak! +1 Life', '#b8f2c2');
+        /* 3-streak bonus celebration */
+        if (s.streak > 0 && s.streak % 3 === 0) {
+          nmPop(NM.w * 0.5, G.top + 30, '★ ' + s.streak + '× Streak!', '#b8f2c2');
           try { Sfx.tone(880, 0.14, 'sine', 0.04, 1240); } catch (_) {}
         }
 
@@ -22024,7 +22061,7 @@ wgAdd('tokyo_noren', (() => {
       /* Host Cat & Brass Service Bell panel */
       drawHostPanel(c, G, t);
 
-      drawLives(c, Math.max(0, 10 - (NM.strikes || 0)), Math.max(0, .45 - (NM.age - (NM.strikeAt || -9))));
+      /* unified 3-lives HUD pill is drawn by wkDrawStrikes */
 
       /* Floating sakura petals & match sparkles */
       for (const f of s.fx) {
@@ -22123,11 +22160,7 @@ wgAdd('tokyo_noren', (() => {
   }
   const NOREN_LIVES = 10;
   function norenLoseLife(x, y) {
-    if (!NM.active || NM.phase !== 'play') return;
-    NM.strikes = (NM.strikes || 0) + 1; NM.strikeAt = NM.age;
-    try { Sfx.tone(180, .12, 'square', .03, 120); } catch (_) {}
-    if (NM.strikes >= NOREN_LIVES) { const a = NM.g.acc ? NM.g.acc() : 0; nmEnd(Math.min(a, .35), 'Out of lives — 10 wrong pairs!'); return; }
-    nmPop(x != null ? x : NM.w / 2, y != null ? y - 34 : NM.h * .3, '✗ -1 Life · ♥ ' + (NOREN_LIVES - NM.strikes) + ' left', '#ffb0a0');
+    return wkStrike(x, y);
   }
   return g;
 })());
@@ -22279,7 +22312,7 @@ wgAdd('forest_owl', (() => {
     const [x, y] = owlXY(i), G = geo(NM.w, NM.h); s.notes.push({ x, y: y - 70 * G.os, t: 0, col: O.body, txt: user ? '♪' : 'HOO' });
   }
   const g = {
-    cafe: 'forest', short: 'Owl Echo', icon: '🦉', title: 'Owl Hoot Echo', wname: 'Owl Hoot Echo', sub: 'Listen to the owls, then tap them in the same order', dur: 62, action: '', go: 'Hoo-hoo!', vars: VARS,
+    cafe: 'forest', short: 'Owl Echo', icon: '🦉', title: 'Owl Hoot Echo', wname: 'Owl Hoot Echo', sub: 'Listen to the owls, then tap them in the same order', dur: 45, action: '', go: 'Hoo-hoo!', vars: VARS,
     ticket: 'Owl Hoot Echo!', done: 'The owls loved your echo!',
     help: 'The owls hoot a little tune. When it is your turn, tap the owls in the very same order. Each round the tune gets one hoot longer.',
     help2: 'A wrong owl makes them ruffle their feathers and replay the tune (it costs points). Finish all rounds for 3 stars.',
@@ -22399,7 +22432,7 @@ wgAdd('forest_acorn', (() => {
     c.fillStyle = '#ffffff'; circ(c, 17, -34, 4.5); c.fill(); c.fillStyle = '#2a1a1a'; circ(c, 18.5, -34, 2.8); c.fill(); c.fillStyle = '#ffffff'; circ(c, 17.5, -35.5, 1); c.fill(); c.fillStyle = '#4a2a1a'; circ(c, 25, -30, 2); c.fill();
     if (carry) { c.scale(1 / k * k, 1); acorn(c, 24, -16, 9, carry, 0); } c.restore(); }
   const g = {
-    cafe: 'forest', short: 'Squirrel', icon: '🐿️', title: 'Squirrel Stash', wname: 'Squirrel Stash', sub: 'Stash acorns in the right holes, shoo the squirrel', dur: 70, action: '', go: 'Stash!', vars: VARS,
+    cafe: 'forest', short: 'Squirrel', icon: '🐿️', title: 'Squirrel Stash', wname: 'Squirrel Stash', sub: 'Stash acorns in the right holes, shoo the squirrel', dur: 45, action: '', go: 'Stash!', vars: VARS,
     ticket: 'Squirrel Stash!', done: 'Winter pantry full!',
     help: 'Drag each acorn from the basket into the tree hole that matches it: same colour ring, or same shape sign. The hole signs show exactly what goes inside.',
     help2: 'A sneaky squirrel rustles in the bushes, then dashes for the basket. Tap it to shoo it away before it steals an acorn!',
@@ -22619,7 +22652,7 @@ wgAdd('forest_leaf', (() => {
     s.mouseStart = s.mouse; s.tt = 0; s.tEnd = tt; s.ph = 'watch'; s.dive = null; s.pick = -1; s.pk = 0; s.esc = null; s.trail = null; s.gapNow = gap; s.told = 0; }
   function burst(G, p, n, pw) { for (let q = 0; q < n; q++) { const a = -Math.PI / 2 + nmRand(-1.3, 1.3); s.fl.push({ x: p.px + nmRand(-G.pw * .3, G.pw * .3), y: p.py - G.ph * .3, vx: Math.cos(a) * nmRand(60, 220) * pw, vy: Math.sin(a) * nmRand(120, 300) * pw, t: 0, life: nmRand(1, 1.6), c: LEAF[q % LEAF.length], k: q % 2, r: nmRand(.7, 1.3) * G.pw / 90, rot: nmRand(0, 6) }); } }
   const g = {
-    cafe: 'forest', short: 'Leaf Pile', icon: '🍂', title: 'Leaf Pile Dive', wname: 'Leaf Pile Dive', sub: 'Watch the rustle, dive into the right pile', dur: 80, action: '', go: 'Pounce ready!', vars: VARS,
+    cafe: 'forest', short: 'Leaf Pile', icon: '🍂', title: 'Leaf Pile Dive', wname: 'Leaf Pile Dive', sub: 'Watch the rustle, dive into the right pile', dur: 45, action: '', go: 'Pounce ready!', vars: VARS,
     ticket: 'Leaf Pile Dive!', done: 'Caught the sneaky mouse!',
     help: 'A toy mouse scurries into a leaf pile and hides deep under the leaves. Watch for its brief tell — a quick pink ear-and-tail twitch or a tiny leaf pop — then keep your eyes on that pile and tap it before the pounce bar runs out!',
     help2: 'Wind gusts rustle empty piles, but only the mouse shows pink ears. In later variations the mouse tunnels underground to a neighbouring pile, leaving a quick leaf ripple between the two piles, so keep tracking! Prickly hedgehogs and pinecones hide in some decoy piles. Clean catches in a row build a Quick-Pounce streak ×2, ×3.',
@@ -22771,12 +22804,12 @@ wgAdd('forest_river', (() => {
     for (const sd of [-1, 1]) { c.fillStyle = '#fff'; circ(c, sd * 8, -4, 6.5); c.fill(); c.lineWidth = 2; c.stroke(); c.fillStyle = INK; circ(c, sd * 8, -3, 3.4); c.fill(); c.fillStyle = '#fff'; circ(c, sd * 8 + 1.3, -4.6, 1.2); c.fill(); } c.restore(); }
   function itemArt(c, it, z) { if (it.kind === 'fish') fishArt(c, it.x, it.y, .62 * z * it.sz, it.rot, it.col); else if (it.kind === 'crab') crabArt(c, it.x, it.y, .55 * z, it.rot * .4, s.t); else octoArt(c, it.x, it.y, .6 * z, it.rot, s.t); }
   function land(it, G) { const all = catSpots(G), sp = all.filter(q => q.sd === it.side).sort((a, b) => Math.abs(a.x - it.x) - Math.abs(b.x - it.x))[0] || all[0], ci = all.indexOf(sp), cat = s.cm[ci] || s.cm[0]; it.gone = 1;
-    if (it.kind !== 'fish') { s.hp--; s.bads++; cat.mood = 'angry'; cat.t = 1.4; cat.say = 'Hey!'; Sfx.bad(); nmPop(sp.x, G.ledgeY - 70 * G.z, '-1 ❤', '#ff8a8a'); NM.msg = 'Let crabs and octopus splash back in!'; if (s.hp <= 0) { s.fin = .9; NM.msg = 'The cats went home grumpy…'; } return; }
-    if (NM.v.picky && want(it.side) !== it.col) { cat.mood = 'nervous'; cat.t = 1.2; cat.say = 'Not that one!'; s.wrong++; wkStrike(); Sfx.tone(220, .14, 'sine', .04, 160); NM.msg = 'Left cats want ORANGE, right cats want BLUE'; return; }
+    if (it.kind !== 'fish') { s.bads++; cat.mood = 'angry'; cat.t = 1.4; cat.say = 'Hey!'; Sfx.bad(); NM.msg = 'Let crabs and octopus splash back in!'; wkStrike(sp.x, G.ledgeY - 70 * G.z); s.hp = Math.max(0, 3 - (NM.strikes || 0)); return; }
+    if (NM.v.picky && want(it.side) !== it.col) { cat.mood = 'nervous'; cat.t = 1.2; cat.say = 'Not that one!'; s.wrong++; wkStrike(sp.x, G.ledgeY - 70 * G.z); s.hp = Math.max(0, 3 - (NM.strikes || 0)); Sfx.tone(220, .14, 'sine', .04, 160); NM.msg = 'Left cats want ORANGE, right cats want BLUE'; return; }
     s.fed++; cat.mood = 'eat'; cat.t = 1.1; cat.say = 'Yum! +1'; Sfx.good(); nmBurst(sp.x, G.ledgeY - 20 * G.z, ['#ff9ec0', '#ffffff', '#ffd56a'], 6);
     if (s.fed >= NM.v.goal) { s.fin = 1; NM.msg = 'Every cat is full!'; Sfx.mgWin ? Sfx.mgWin() : 0; } else NM.msg = 'Fed ' + s.fed + '/' + NM.v.goal; }
   const g = {
-    cafe: 'forest', short: 'River', icon: '🐟', title: 'River Bounce', wname: 'River Bounce', sub: 'Slide the boat, bounce fish up to the hungry cats', dur: 90, action: '', go: 'Row, row!', vars: VARS,
+    cafe: 'forest', short: 'River', icon: '🐟', title: 'River Bounce', wname: 'River Bounce', sub: 'Slide the boat, bounce fish up to the hungry cats', dur: 45, action: '', go: 'Row, row!', vars: VARS,
     ticket: 'River Bounce!', done: 'Full tummies on both cliffs!',
     help: 'Fish jump out of the river in waves of 1, 2, 3… Slide the boat with ◀ ▶ (or drag anywhere) so a falling fish lands on the bouncy net. Hit the left half of the net to send it to the LEFT cliff, the right half for the RIGHT cliff.',
     help2: 'Crabs and octopus jump too: let them splash back in. Bounce one up and the cats complain (−1 heart). Three hearts, then the cats go home.',
@@ -22865,8 +22898,8 @@ wgAdd('forest_river', (() => {
         c.fillStyle = 'rgba(255,255,255,.8)'; for (const sd of [-1, 1]) { c.beginPath(); c.arc(bx + sd * (hw + 4 * z), wave(bx + sd * hw) - 1 * z, 2.6 * z, 0, Math.PI * 2); c.fill(); }
         c.restore(); }
       for (const it of s.items) itemArt(c, it, z);
-      /* hearts + wave (top-left pill, off the play lane) */
-      { const x = G.port ? 8 : W / 2 - 59, y = G.port ? G.top + 4 : 8; c.fillStyle = 'rgba(255,250,242,.92)'; rr(c, x, y, 118, 22, 11); c.fill(); c.strokeStyle = INK; c.lineWidth = 1.6; c.stroke(); for (let i = 0; i < 3; i++) { c.fillStyle = i < s.hp ? '#ff5a7a' : '#e6d6da'; heartPath(c, x + 14 + i * 18, y + 11, 13); c.fill(); } nmText(c, '🌊 ' + Math.max(1, s.wave), x + 92, y + 11, 12, INK, 'center'); }
+      /* wave indicator (off the play lane; unified 3-lives HUD pill is drawn by wkDrawStrikes) */
+      { const x = G.port ? 8 : W / 2 - 28, y = G.port ? G.top + 4 : 8; c.fillStyle = 'rgba(255,250,242,.92)'; rr(c, x, y, 56, 22, 11); c.fill(); c.strokeStyle = INK; c.lineWidth = 1.6; c.stroke(); nmText(c, '🌊 ' + Math.max(1, s.wave), x + 28, y + 11, 12, INK, 'center'); }
       wkBtn(c, G.bl, '◀', '#3f9ed0', { on: s.dir < 0, fs: clamp(G.bl.h * .45, 18, 40) }); wkBtn(c, G.br, '▶', '#3f9ed0', { on: s.dir > 0, fs: clamp(G.br.h * .45, 18, 40) });
       nmText(c, G.port ? 'or drag the boat' : 'or drag', W / 2, G.deckY + G.deckH / 2, clamp(13 * z, 11, 16), '#fff2d8', 'center', INK); },
     plan(win) { if (!s || s.fin > 0) return wkF(.1); const G = geo(NM.w, NM.h), v = NM.v;
@@ -23118,7 +23151,7 @@ NG.forest = (() => {
   }
 
   const g = {
-    id: 'forest', short: 'Firefly Jar', icon: '🫙', title: 'Firefly Lantern Catch', sub: 'Swipe fireflies into the mason lantern in the order shown', dur: 75, action: '', go: "Let's catch!", vars: VARS,
+    id: 'forest', short: 'Firefly Jar', icon: '🫙', title: 'Firefly Lantern Catch', sub: 'Swipe fireflies into the mason lantern in the order shown', dur: 45, action: '', go: "Let's catch!", vars: VARS,
     ticket: "Firefly bonus ready! Tap the glowing button.", done: 'Lantern lit!',
     help: 'Swipe across a firefly to scoop it into the mason lantern, following the colour order at the top. Moths are decoys. A wrong firefly, a moth, or a kitten pounce costs a strike — 3 strikes and you are out! Tap the crouching kitten to boop it back before it pounces. Variations 1–3 light 2 lanterns; 4–7 are a 3-lantern rush with gusty breezes.',
     init() {
@@ -23299,7 +23332,7 @@ wgAdd('egypt_slide', (() => {
     } else { if (b.hor) for (let k = 0; k < b.len; k++) glyph(c, GLY[(GLY.indexOf(b.gly) + k) % 6], x + (k + .5) * w / b.len, cy, r * .9); else for (let k = 0; k < b.len; k++) glyph(c, GLY[(GLY.indexOf(b.gly) + k) % 6], cx, y - lift + (k + .5) * h / b.len, r * .9); }
   }
   const g = {
-    cafe: 'egypt', short: 'Block Slide', icon: '🧱', title: 'Pyramid Block Slide', wname: 'Pyramid Block Slide', sub: 'Slide the stones to free the golden scarab', dur: 75, action: '', go: 'Slide!', vars: VARS,
+    cafe: 'egypt', short: 'Block Slide', icon: '🧱', title: 'Pyramid Block Slide', wname: 'Pyramid Block Slide', sub: 'Slide the stones to free the golden scarab', dur: 45, action: '', go: 'Slide!', vars: VARS,
     ticket: 'Pyramid Block Slide!', done: 'The scarab is free!',
     help: 'Drag stone blocks along their grooves: wide stones slide left and right, tall ones slide up and down. Clear a path so the golden scarab can slide out of the temple door on the right.',
     help2: 'Fewer moves score better. Free 3 scarabs for 3 stars.',
@@ -23332,7 +23365,7 @@ wgAdd('egypt_slide', (() => {
       const v = NM.v, G = geo(NM.w, NM.h); s.t += dt; s.cheer = Math.max(0, s.cheer - dt); s.oops = Math.max(0, s.oops - dt); s.drop = Math.max(0, s.drop - dt * 2.5);
       if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) { nmEnd(g.acc(), 'The temple is open!'); return; } }
       if (s.exit > 0) { s.exit += dt; if (s.exit > 1.1) { if (s.solved >= v.goal) { s.fin = .4; s.exit = 0; return; } newPuzzle(); NM.msg = 'A new chamber! Free the scarab.'; } return; }
-      if (v.timer && s.hour > 0) { s.hour -= dt; if (Math.random() < dt * 30) s.sand.push({ t: 0 }); if (s.hour <= 0) { s.shuffles++; s.oops = 1.2; Sfx.bad(); nmPop(G.bx + G.B / 2, G.by + G.B / 2, 'The sand ran out!', '#ffb0a0'); NM.msg = 'The stones shuffled! Try this new chamber.'; newPuzzle(); } }
+      if (v.timer && s.hour > 0) { s.hour -= dt; if (Math.random() < dt * 30) s.sand.push({ t: 0 }); if (s.hour <= 0) { s.shuffles++; s.oops = 1.2; Sfx.bad(); NM.msg = 'The stones shuffled! Try this new chamber.'; if (wkStrike(G.bx + G.B / 2, G.by + G.B / 2)) return; newPuzzle(); } }
       for (const d of s.dust) { d.t += dt; d.y -= 16 * dt; } s.dust = s.dust.filter(d => d.t < .6);
     },
     down(x, y) {
@@ -23379,7 +23412,7 @@ wgAdd('egypt_mummy', (() => {
     { name: 'Wiggly Mummy', d: 0, desc: 'This cat cannot keep still! It sways and bobs, so follow the arrow as it moves. The loose end whips off after 2.8s, and the green laser-eye Curse Freeze still says: hands off!', bands: 6, tol: .85, sway: 1, scarabs: 0, cats: 3, dir: 0, ten: 2.8, warn: .66, frz: [1.3, 1.55], gap: [5, 6.8], first: 4, hardUn: 0 },
     { name: 'Scarab Snatch', d: 0, desc: 'Cheeky scarabs crawl onto the cat. Tap them away before you wrap over them — wrapping over one is a strike! Watch for the green laser-eye Curse Freeze, and SPIN within 2.8s.', bands: 6, tol: .95, sway: 0, scarabs: 1, cats: 3, dir: 0, ten: 2.8, warn: .62, frz: [1.25, 1.5], gap: [4.6, 6.4], first: 3.8, hardUn: 1 },
     { name: 'Which Way?', d: 0, desc: 'The loose end hangs off one side. Spin TOWARD it (⟲ or ⟳) within 2.6s or the bandage unravels — the wrong way costs a strike! And when the green laser eyes fire, freeze.', bands: 6, tol: .95, sway: 0, scarabs: 0, cats: 3, dir: 1, ten: 2.6, warn: .6, frz: [1.2, 1.45], gap: [4.4, 6], first: 3.6, hardUn: 1 },
-    { name: 'Tall Pharaoh', d: 0, desc: 'Boss round! Eight snug bandages, the curse stares more often, and every loose end whips off in just 2.2s. Spin fast, freeze on green lasers!', bands: 8, tol: .9, sway: 0, scarabs: 0, cats: 3, dir: 0, dur: 85, ten: 2.2, warn: .55, frz: [1.1, 1.35], gap: [3.6, 5], first: 3.2, hardUn: 1 }
+    { name: 'Tall Pharaoh', d: 0, desc: 'Boss round! Eight snug bandages, the curse stares more often, and every loose end whips off in just 2.2s. Spin fast, freeze on green lasers!', bands: 8, tol: .9, sway: 0, scarabs: 0, cats: 3, dir: 0, dur: 45, ten: 2.2, warn: .55, frz: [1.1, 1.35], gap: [3.6, 5], first: 3.2, hardUn: 1 }
   ];
   let s = null;
   function geo(W, H) {
@@ -23493,7 +23526,7 @@ wgAdd('egypt_mummy', (() => {
     if (s.band >= NM.v.bands) { s.done = .001; s.cheer = 1.6; Sfx.good(); Sfx.purr && Sfx.purr(); nmBurst(cx, by - 30, ['#f2c04a', '#4fa3a3', '#ffffff'], 14, true); nmPop(cx, by - 50 * G.cs, 'Mummy ' + (s.made + 1) + ' done!', '#ffe27a'); NM.msg = 'So cosy! ' + (s.made + 1) + '/' + NM.v.cats; }
     else NM.msg = 'Wrap ' + s.band + '/' + NM.v.bands + ' · swipe the next one'; }
   const g = {
-    cafe: 'egypt', short: 'Mummy Wrap', icon: '🧻', title: 'Mummy Wrap', wname: 'Mummy Wrap', sub: 'Swipe a bandage across, SPIN to wind it round', dur: 75, action: '', go: 'Wrap!', vars: VARS,
+    cafe: 'egypt', short: 'Mummy Wrap', icon: '🧻', title: 'Mummy Wrap', wname: 'Mummy Wrap', sub: 'Swipe a bandage across, SPIN to wind it round', dur: 45, action: '', go: 'Wrap!', vars: VARS,
     strikes: true,
     ticket: 'Mummy Wrap!', done: 'The cosiest mummies in Egypt!',
     help: 'Swipe straight across the cat at the arrow to lay a bandage on the front. Then tap SPIN: the turntable turns the cat and the loose end winds all the way round the back. Start at the paws and work up to the ears!',
@@ -23813,7 +23846,7 @@ wgAdd('egypt_scarab', (() => {
     c.restore();
   }
   const g = {
-    cafe: 'egypt', short: 'Scarab Roll', icon: '🪲', title: 'Scarab Roll', wname: 'Scarab Roll', sub: 'Roll the ball through the tomb maze', dur: 70, action: '', go: 'Push!', vars: VARS,
+    cafe: 'egypt', short: 'Scarab Roll', icon: '🪲', title: 'Scarab Roll', wname: 'Scarab Roll', sub: 'Roll the ball through the tomb maze', dur: 45, action: '', go: 'Push!', vars: VARS,
     ticket: 'Scarab Roll!', done: 'Out of the tomb!',
     help: 'Help the scarab roll its ball through the tomb! Swipe, or tap on a side of the ball, to roll it that way. The ball keeps rolling until it bumps a wall, so plan ahead!',
     help2: 'Roll over the golden hole to finish the maze. Fewer moves means more stars.',
@@ -23824,7 +23857,7 @@ wgAdd('egypt_scarab', (() => {
       if (s.next > 0) { s.next -= dt; if (s.next <= 0) newMaze(); return; }
       const r = s.roll; if (!r) return; r.f += dt * 11; while (r.f >= 1 && s.roll) { r.f -= 1; const cl = r.cells[r.i]; s.pos = cl.slice(); r.i++; const k = cl[1] * s.M.C + cl[0];
         const ai = s.M.ankh.indexOf(k); if (ai >= 0) { s.M.ankh.splice(ai, 1); s.ankhs++; Sfx.coin(); const p = cellXY(G, cl); nmPop(p.x, p.y - 20, '☥ +bonus', '#ffe27a'); }
-        if (s.M.pit[k]) { s.falls++; Sfx.bad(); const p = cellXY(G, cl); nmPop(p.x, p.y - 20, 'Sinking sand!', '#ffb0a0'); s.pos = s.M.start.slice(); s.roll = null; break; }
+        if (s.M.pit[k]) { s.falls++; Sfx.bad(); const p = cellXY(G, cl); s.pos = s.M.start.slice(); s.roll = null; wkStrike(p.x, p.y - 20); break; }
         if (cl[0] === s.M.goal[0] && cl[1] === s.M.goal[1]) { s.roll = null; s.done++; s.q += Math.min(1, s.M.opt / Math.max(1, s.moves)); Sfx.good(); const p = cellXY(G, cl); nmBurst(p.x, p.y, ['#ffd36a', '#ffffff'], 10, true); nmPop(p.x, p.y - 24, 'Tomb ' + s.done + ' cleared!', '#ffe27a');
           if (s.done >= v.R) { s.fin = 1.2; Sfx.mgWin ? Sfx.mgWin() : Sfx.good(); } else s.next = .9; break; }
         if (r.i >= r.cells.length) { s.roll = null; Sfx.tone(120, .05, 'square', .02); } }
@@ -23866,7 +23899,7 @@ wgAdd('egypt_sphinx', (() => {
   // Legend: #=wall, B=brazier wall, .=floor, S=start, E=exit, P=spikes, D=dart statue, R=boulder, C=crumble tile, T=Pharaoh treasure, G=scarab
   const VARS = [
     {
-      name: 'Sunlit Chambers', d: 0, dur: 75, spikeRate: 1.0, dartGap: 2.9, bSpd: 1.9,
+      name: 'Sunlit Chambers', d: 0, dur: 45, spikeRate: 1.0, dartGap: 2.9, bSpd: 1.9,
       desc: 'Guide your Egypt cat through the stepped pyramid maze to the temple EXIT! Dodge spike grates and dart statues, and grab the hidden Pharaoh\'s Treasure!',
       map: [
         '###########',
@@ -23883,7 +23916,7 @@ wgAdd('egypt_sphinx', (() => {
       ]
     },
     {
-      name: 'Boulder Halls', d: 0, dur: 75, spikeRate: 1.1, dartGap: 2.6, bSpd: 2.3,
+      name: 'Boulder Halls', d: 0, dur: 45, spikeRate: 1.1, dartGap: 2.6, bSpd: 2.3,
       desc: 'Carved sandstone boulders patrol the wide temple halls! Time your dashes past alcoves and snatch the golden scarabs and treasure chest!',
       map: [
         '###########',
@@ -23900,7 +23933,7 @@ wgAdd('egypt_sphinx', (() => {
       ]
     },
     {
-      name: 'Scorpion Labyrinth', d: 1, dur: 80, spikeRate: 1.2, dartGap: 2.35, bSpd: 2.5,
+      name: 'Scorpion Labyrinth', d: 1, dur: 45, spikeRate: 1.2, dartGap: 2.35, bSpd: 2.5,
       desc: 'A bigger 13x13 pyramid labyrinth with twin dart statues, a rolling boulder, and a deep royal vault!',
       map: [
         '#############',
@@ -23919,7 +23952,7 @@ wgAdd('egypt_sphinx', (() => {
       ]
     },
     {
-      name: 'Crumbling Crypt', d: 1, dur: 80, spikeRate: 1.28, dartGap: 2.15, bSpd: 2.6,
+      name: 'Crumbling Crypt', d: 1, dur: 45, spikeRate: 1.28, dartGap: 2.15, bSpd: 2.6,
       desc: 'Ancient flagstones crack and drop away right behind your paws! Keep moving across crumbling tiles while dodging darts and spikes!',
       map: [
         '#############',
@@ -23938,7 +23971,7 @@ wgAdd('egypt_sphinx', (() => {
       ]
     },
     {
-      name: "Pharaoh's Grand Tomb", d: 2, dur: 90, spikeRate: 1.38, dartGap: 1.95, bSpd: 2.9,
+      name: "Pharaoh's Grand Tomb", d: 2, dur: 45, spikeRate: 1.38, dartGap: 1.95, bSpd: 2.9,
       desc: 'Boss pyramid! Twin rolling boulders, rapid dart statues, crumbling flagstones, and a heavily guarded Pharaoh\'s treasure chamber!',
       map: [
         '#############',
@@ -24314,7 +24347,7 @@ wgAdd('egypt_sphinx', (() => {
 
   const g = {
     cafe: 'egypt', short: 'Pyramid', icon: '🏺', title: 'Pyramid Maze', wname: 'Pyramid Maze',
-    sub: 'Escape the pyramid traps & find the hidden treasure', dur: 75, action: '', go: 'Enter Tomb!', vars: VARS,
+    sub: 'Escape the pyramid traps & find the hidden treasure', dur: 45, action: '', go: 'Enter Tomb!', vars: VARS,
     ticket: 'Pyramid Maze!', done: 'Escaped the Pyramid!',
     help: 'Guide your Egypt cat through the stepped pyramid to the temple EXIT before time runs out! Use the diamond D-pad, swipe, or arrow/WASD keys to hop tile-to-tile.',
     help2: 'Dodge spike grates, Anubis dart statues, rolling boulders, and crumbling tiles (3 strikes ends the run). Grab the hidden Pharaoh\'s Treasure and golden scarabs for big bonus points!',
@@ -25433,7 +25466,7 @@ wgAdd('neon_drone', (() => {
   function secAt(wx) { for (const q of s.secs) if (wx >= q.x0 && wx < q.x1) return q; return wx < s.secs[0].x0 ? s.secs[0] : s.secs[s.secs.length - 1]; }
   const g = {
     cafe: 'neon', short: 'Hover', icon: '🛹', title: 'Rooftop Hoverboard', wname: 'Rooftop Hoverboard',
-    sub: 'Always flying! Rooftop sprints, skyway traffic & upward rooftop climbs', dur: 195, action: '', go: 'Lift off!', vars: VARS,
+    sub: 'Always flying! Rooftop sprints, skyway traffic & upward rooftop climbs', dur: 45, action: '', go: 'Lift off!', vars: VARS,
     ticket: 'Rooftop Hoverboard!', done: 'Skyline Legend!',
     help: 'Your hoverboard is always flying! Tap JUMP (or swipe up / Space) to boost upward — up to 3 air-boosts — and hold JUMP to hover-glide. Hold/tap DUCK (or swipe down) to dive and tuck under neon signs. Jump flying cars in the skyway, and boost upward from rooftop to rooftop on the climbs!',
     help2: 'The course is 3× longer: Rooftops → Skyway → Ascent → Skyway → Ascent → Finish. Collect glowing energy cells and ride the glowing boost pads. Three bonks or falls end the run!',
@@ -26034,7 +26067,7 @@ wgAdd('neon_taxi', (() => {
     { name: 'Wobbly Claw', d: 0, desc: 'This old claw swings when it moves! Let it settle before you grab.', req: 5, tol: .44, slip: .45, damp: 1.1, wob: 1, conv: 0 },
     { name: 'Slippery Plushies', d: 0, desc: 'Silky plushies slip out of the claw unless its shadow is right in the middle of them!', req: 5, tol: .34, slip: 1.3, damp: 3, wob: 0, conv: 0 },
     { name: 'Conveyor Belt', d: 0, desc: 'The plushies ride a moving belt across the box. Grab slightly ahead of your target!', req: 5, tol: .62, slip: .12, damp: 3, wob: 0, conv: .22 },
-    { name: 'Neon Rush', d: 0, desc: 'Six tickets and a speedy timer. Quick, steady paws!', req: 6, tol: .44, slip: .5, damp: 2.6, wob: 0, conv: 0, dur: 80 }
+    { name: 'Neon Rush', d: 0, desc: 'Six tickets and a speedy timer. Quick, steady paws!', req: 6, tol: .44, slip: .5, damp: 2.6, wob: 0, conv: 0, dur: 45 }
   ];
   const N = 6, ZH = 5, PH = .78, ZTOP = 4.3, HOLE = { x0: .25, x1: 1.75, y0: 4.25, y1: 5.75 }, HX = 1.0, HY = 5.0, SPD = 2.4;
   const INK = '#3a2a3a';
@@ -26212,7 +26245,7 @@ wgAdd('neon_taxi', (() => {
     c.fillStyle = '#5a5a66'; rr(c, -5, -23, 10, 7, 2); c.fill(); c.stroke(); c.fillStyle = '#e8e8f0'; for (const sd of [-1, 1]) { circ(c, sd * 4, -2, 2.4); c.fill(); c.stroke(); } nmText(c, 'MEOW', 0, -11.5, 6, '#3a2a1a', 'center');
     c.restore(); }
   const g = {
-    cafe: 'neon', short: 'Claw', icon: '🕹️', title: 'Arcade Claw', wname: 'Arcade Claw', sub: 'Steer the claw in the 3D box, grab the ticket plushie', dur: 90, action: '', go: 'Insert coin!', vars: VARS,
+    cafe: 'neon', short: 'Claw', icon: '🕹️', title: 'Arcade Claw', wname: 'Arcade Claw', sub: 'Steer the claw in the 3D box, grab the ticket plushie', dur: 45, action: '', go: 'Insert coin!', vars: VARS,
     ticket: 'Arcade Claw!', done: 'Jackpot!',
     help: 'Use the arrows: ◀ ▶ slide the claw left and right, ▲ ▼ move it deeper or closer. You can also tap the glass floor. Put the claw\'s SHADOW on the plushie shown on the ticket, then press GRAB. The prize drops down the hole and your cat catches it!',
     help2: 'Grab off-centre and the plushie can slip out on the way. Wrong plushie? It still costs you time!',
@@ -26670,7 +26703,7 @@ wgAdd('neon_wires', (() => {
 
   const g = {
     cafe: 'neon', short: 'Glitch Scan', icon: '📡', title: 'Glitch-Cat Scanner', wname: 'Glitch-Cat Scanner',
-    sub: 'Pass real cats and zap glitch holograms', dur: 55, action: '', go: 'Scan on!', vars: VARS,
+    sub: 'Pass real cats and zap glitch holograms', dur: 45, action: '', go: 'Scan on!', vars: VARS,
     ticket: 'Glitch-Cat Scanner!', done: 'Alley checkpoint cleared!',
     help: 'Cyber-cats ride the conveyor belt through the neon scanner gate! Tap PASS for real cats and ZAP GLITCH for glitching holograms.',
     help2: 'Look for color-split ghosts, scan slices, red ERR visors, or extra holo-ears. Stealth glitches only show their tells inside the scan beam, fake V1P badges are glitches, and shielded glitches need two zaps. Clean streaks earn ×2/×3 and a FAST LANE rush.',
@@ -27151,7 +27184,7 @@ wgAdd('space_hop', (() => {
     Sfx.bad(); Sfx.tone(140, .25, 'sawtooth', .05, 60);
     for (let k = 0; k < 12; k++) { const a = k / 12 * TAU + Math.random() * .4, sp = nmRand(60, 170) * G.k; s.fx.push({ kind: 'chunk', x: q.x + Math.cos(a) * q.r * .5, y: q.y + Math.sin(a) * q.r * .5, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, rot: Math.random() * 6, vr: nmRand(-8, 8), t: 0, life: 1.3, r: q.r * nmRand(.18, .34), col: k % 2 ? CRUMB[1] : CRUMB[2] }); }
     for (let k = 0; k < 10; k++) s.fx.push({ kind: 'dust', x: q.x, y: q.y, a: k / 10 * TAU, t: 0, life: .7, r: q.r });
-    nmPop(q.x + s.cam.x, q.y + s.cam.y - q.r - 26, 'Moon crumbled! Strike', '#ffb0a0');
+    if (wkStrike(q.x + s.cam.x, q.y + s.cam.y - q.r - 26)) return;
     /* respawn on the NEXT safe planet so the cat is never left facing a double-length gap across the rubble */
     s.bonusCur = null; while (s.pl.length < s.cur + 4) addPlanet(G);
     const nj = nextIdx(s.cur), pj = prevSafe(s.cur);
@@ -27334,7 +27367,7 @@ wgAdd('space_hop', (() => {
   function landPuff(x, y, a, G) { for (let k = -2; k <= 2; k++) { const aa = a + k * .35; s.fx.push({ kind: 'puff', x: x + Math.cos(aa) * 6, y: y + Math.sin(aa) * 6, vx: Math.cos(aa) * 50 * G.k + Math.cos(a + Math.PI / 2) * k * 30, vy: Math.sin(aa) * 50 * G.k + Math.sin(a + Math.PI / 2) * k * 30, t: 0, life: .5, r: (4 + Math.abs(k)) * G.k * .8 }); } }
 
   const g = {
-    cafe: 'space', short: 'Planet Hop', icon: '🪐', title: 'Planet Hop', wname: 'Planet Hop', sub: 'Tap to jump from planet to planet', dur: 50, action: 'JUMP! · Tap', go: 'Blast off!', vars: VARS,
+    cafe: 'space', short: 'Planet Hop', icon: '🪐', title: 'Planet Hop', wname: 'Planet Hop', sub: 'Tap to jump from planet to planet', dur: 45, action: 'JUMP! · Tap', go: 'Blast off!', vars: VARS,
     ticket: 'Planet Hop!', done: 'A true astro-cat!',
     help: 'The astro-cat runs around its little planet. Tap to jump straight out from the planet. Time it so the cat flies toward the next planet and lands on it!',
     help2: 'Grab the space stars, cosmic boba pearls and golden treats floating between the planets while you jump — the +3 golden treats sit on bold side arcs, and tiny golden bonus moons off the path give +3 if you dare to visit! Jump before one full lap of a planet for QUICK HOP combos (up to x5). Cracked orange moons crumble if you stay too long — that costs a strike. If the cat drifts off into space, a friendly tractor beam brings it back (it costs points). Hop across 8 planets for 3 stars.',
@@ -27379,8 +27412,8 @@ wgAdd('space_hop', (() => {
         if (s.hops >= v.goal) { s.fin = 1; s.timerOn = false; return; }
         if (nx.crumb) { nx.landed = false; armCrumb(nx); s.timerOn = true; if (!nx.gentle) NM.msg = 'Cracked moon! Jump before it crumbles.'; } else s.timerOn = false;
         return; }
-      for (const r of s.rocks) { const [rx, ry] = rockPos(r); if (nmDist(f.x, f.y, rx, ry) < r.r + 10 * G.k) { s.lost++; s.oops = 1.2; s.quick = 0; Sfx.bad(); nmPop(f.x, f.y - 20, 'Bonk! Asteroid!', '#ffb0a0'); s.back = .7; f.vx = f.vy = 0; NM.msg = 'Wait for a clear path!'; return; } }
-      const sx = f.x + s.cam.x, sy = f.y + s.cam.y; if (f.t > 2 || sx < -40 || sx > G.W + 40 || sy < -40 || sy > G.H + 40) { s.lost++; s.oops = 1.2; s.quick = 0; Sfx.bad(); nmPop(p.x, p.y - p.r - 30, 'Lost in space!', '#ffb0a0'); s.back = .7; NM.msg = 'Tractor beam! Aim at the next planet.'; }
+      for (const r of s.rocks) { const [rx, ry] = rockPos(r); if (nmDist(f.x, f.y, rx, ry) < r.r + 10 * G.k) { s.lost++; s.oops = 1.2; s.quick = 0; Sfx.bad(); s.back = .7; f.vx = f.vy = 0; NM.msg = 'Wait for a clear path!'; wkStrike(f.x, f.y - 20); return; } }
+      const sx = f.x + s.cam.x, sy = f.y + s.cam.y; if (f.t > 2 || sx < -40 || sx > G.W + 40 || sy < -40 || sy > G.H + 40) { s.lost++; s.oops = 1.2; s.quick = 0; Sfx.bad(); s.back = .7; NM.msg = 'Tractor beam! Aim at the next planet.'; wkStrike(p.x, p.y - p.r - 30); }
     },
     down() {
       if (s.fin > 0 || s.fly || s.back > 0) return; const G = geo(NM.w, NM.h), p = stand(), [x, y] = catPos(p, s.a), sp = 360 * G.k; s.chain = 0;
@@ -27472,7 +27505,7 @@ wgAdd('space_fuel', (() => {
   function stop(i) { const q = s.G[i]; if (q.stop >= 0 || s.seq) return; const L = lvl(q), z = zone(q), d = Math.abs(L - z), h = hw(); q.stop = L; q.ok = d <= h ? 1 : 0; q.bull = d <= h * .35 ? 1 : 0; s.stops++; const G = geo(NM.w, NM.h), C = col(G, i);
     if (q.ok) { s.combo++; s.bestCombo = Math.max(s.bestCombo, s.combo); s.good++; s.fuel++; Sfx.tone(520 + i * 120, .1, 'triangle', .05, 760 + i * 120);
       nmPop(C.x, C.ty - 6, (q.bull ? 'Bullseye! ' : 'Perfect! ') + '+1' + (s.combo >= 3 ? ' · ' + s.combo + ' streak' : ''), q.bull ? '#ffe08a' : '#a8e09a'); }
-    else { s.combo = 0; s.strikes++; s.oops = 1; Sfx.bad(); nmPop(C.x, C.ty - 6, 'Too ' + (L > z ? 'much' : 'little') + '! ✗ ' + s.strikes + '/' + NM.v.strikes, '#ffb0a0'); }
+    else { s.combo = 0; s.strikes++; s.oops = 1; Sfx.bad(); if (wkStrike(C.x, C.ty - 6)) return; }
     if (!NM.v.all) s.a++;
     if (s.fuel >= goal()) { s.pending = 'launch'; }
     else if (s.strikes >= NM.v.strikes) { s.pending = 'fail'; s.why = 'Three bad mixes — mission scrubbed!'; }
@@ -27551,7 +27584,7 @@ wgAdd('space_fuel', (() => {
     for (let i = 0; i < 3; i++) { const q = s.G[i]; if (q.stop < 0 && lvl(q) > zone(q) + hw() && lvl(q) > .8) return 'nervous'; } return 'calm'; }
 
   const g = {
-    cafe: 'space', short: 'Fuel Mix', icon: '⛽', title: 'Rocket Fuel Mix', wname: 'Rocket Fuel Mix', sub: 'Stop gauges in the green to fuel the rocket', dur: 60, action: '', go: 'Countdown!', vars: VARS,
+    cafe: 'space', short: 'Fuel Mix', icon: '⛽', title: 'Rocket Fuel Mix', wname: 'Rocket Fuel Mix', sub: 'Stop gauges in the green to fuel the rocket', dur: 45, action: '', go: 'Countdown!', vars: VARS,
     ticket: 'Rocket Fuel!', done: 'We have lift-off!',
     help: 'Fuel the rocket! Each gauge level bobs up and down. Tap to stop it while the level sits inside the green zone. Every good mix adds fuel (combos add more). Reach the fuel goal to launch!',
     help2: 'The rocket only takes off once the fuel goal is met. Three bad mixes scrub the mission, and later variations add pressure surges and fast Booster rounds. Bullseyes in the middle of the green build a streak!',
@@ -27571,7 +27604,7 @@ wgAdd('space_fuel', (() => {
       const m = speedMul(); for (let i = 0; i < 3; i++) { const q = s.G[i]; if (q.stop < 0 && (v.all || i === s.a)) q.ph += dt * q.sp * m; } },
     down(x, y) { if (s.seq || s.resolve > 0) return; const v = NM.v, G = geo(NM.w, NM.h); if (v.all) { if (x < G.gx0 || y < G.gy0 - 10) return; const i = clamp(Math.floor((x - G.gx0) / G.cw), 0, 2); stop(i); } else stop(s.a); },
     acc() { return s.launched ? clamp(.6 + .4 * Math.min(1, s.fuel / goal()) - s.strikes * .03, .6, 1) : Math.min(.4, s.fuel / goal() * .4); },
-    hud() { return { right: '⛽ ' + Math.min(s.fuel, 99) + '/' + goal() + '  ✗' + s.strikes + '/' + NM.v.strikes }; },
+    hud() { return { right: '⛽ ' + Math.min(s.fuel, 99) + '/' + goal() }; },
     timeUp() { if (s.seq) return; if (s.fuel >= goal()) finish(true); else { s.why = 'Launch window closed — not enough fuel!'; finish(false); } },
     draw(c, W, H) {
       const v = NM.v, G = geo(W, H), t = s.t, sp = surgePhase(), h = hw();
@@ -27626,11 +27659,11 @@ wgAdd('space_rescue', (() => {
   const WW = 1000, WH = 540, FOOT = 16, R = 12;
   const SKY = ['#1c2040', '#3a3a68', '#c8a07a'], ROCK = '#9a9aaa', CRUST = '#c8c8d0', DEEP = '#5a5a6a', STK = '#3a3a48', CAVE = '#2a2a38';
   const VARS = [
-    { name: 'Gentle Craters', d: 0, desc: 'A soft Crater Moon hop. Thrust and rotate to land gently, pick up cats just by landing near them and fly them home. Bring 3 of 5 to pass, all 5 for a bonus!', cap: 5, g: 50, T: 175, rot: 2.4, land: 120, drain: .022, fuel0: 1, dur: 140, layout: 0 },
-    { name: 'Twin Peaks', d: 0, desc: 'Taller peaks and longer hops across the moon. Watch your descent: a gentle landing is safe, a hard bump bounces you!', cap: 5, g: 52, T: 185, rot: 2.5, land: 125, drain: .022, fuel0: 1, dur: 140, layout: 1 },
-    { name: 'Two-Seat Shuttle', d: 0, desc: 'Only two spare seats! Ferry cats home two at a time, and land softly on every ledge.', cap: 2, g: 50, T: 180, rot: 2.5, land: 125, drain: .022, fuel0: 1, dur: 140, layout: 2 },
-    { name: 'Fuel Hop', d: 0, desc: 'Fuel is a little tighter here. Touch down on the green ⛽ pads to refuel on the way.', cap: 5, g: 50, T: 180, rot: 2.5, land: 125, drain: .02, fuel0: .85, dur: 140, layout: 3 },
-    { name: 'Heavy Gravity', d: 0, desc: 'This crater pulls hard! It takes a bit more thrust to climb, so plan your hops.', cap: 5, g: 54, T: 195, rot: 2.5, land: 130, drain: .021, fuel0: 1, dur: 140, layout: 4 }
+    { name: 'Gentle Craters', d: 0, desc: 'A soft Crater Moon hop. Thrust and rotate to land gently, pick up cats just by landing near them and fly them home. Bring 3 of 5 to pass, all 5 for a bonus!', cap: 5, g: 50, T: 175, rot: 2.4, land: 120, drain: .022, fuel0: 1, dur: 45, layout: 0 },
+    { name: 'Twin Peaks', d: 0, desc: 'Taller peaks and longer hops across the moon. Watch your descent: a gentle landing is safe, a hard bump bounces you!', cap: 5, g: 52, T: 185, rot: 2.5, land: 125, drain: .022, fuel0: 1, dur: 45, layout: 1 },
+    { name: 'Two-Seat Shuttle', d: 0, desc: 'Only two spare seats! Ferry cats home two at a time, and land softly on every ledge.', cap: 2, g: 50, T: 180, rot: 2.5, land: 125, drain: .022, fuel0: 1, dur: 45, layout: 2 },
+    { name: 'Fuel Hop', d: 0, desc: 'Fuel is a little tighter here. Touch down on the green ⛽ pads to refuel on the way.', cap: 5, g: 50, T: 180, rot: 2.5, land: 125, drain: .02, fuel0: .85, dur: 45, layout: 3 },
+    { name: 'Heavy Gravity', d: 0, desc: 'This crater pulls hard! It takes a bit more thrust to climb, so plan your hops.', cap: 5, g: 54, T: 195, rot: 2.5, land: 130, drain: .021, fuel0: 1, dur: 45, layout: 4 }
   ];
   let s = null;
 
@@ -27731,9 +27764,9 @@ wgAdd('space_rescue', (() => {
   function crash() {
     if (s.ph === 'crash' || s.air > 0) return;
     s.ph = 'crash'; s.pt = .75; s.crashes++; Sfx.bad();
-    nmPop(s.sx, s.sy, 'Crash!', '#ffb0a0'); nmBurst(s.sx, s.sy, ['#c8c8d0', '#e0484e', '#f2d24a'], 10);
-    /* crash keeps carried cats on board; only costs a little time */
-    NM.clock = Math.max(1, NM.clock - 5);
+    nmBurst(s.sx, s.sy, ['#c8c8d0', '#e0484e', '#f2d24a'], 10);
+    /* crash keeps carried cats on board; costs 1 life */
+    wkStrike(s.sx, s.sy);
   }
   function respawn() {
     s.x = s.base.x; s.y = s.base.y - FOOT; s.vx = 0; s.vy = 0; s.a = 0; s.ph = 'land'; s.air = .4;
@@ -27922,7 +27955,7 @@ wgAdd('space_rescue', (() => {
 
   const g = {
     cafe: 'space', short: 'Rescue', icon: '🚀', title: 'Rocket Rescue', wname: 'Rocket Rescue',
-    sub: 'Land gently · 3 of 5 cats to pass', dur: 140, action: '', go: 'Blast off!', vars: VARS,
+    sub: 'Land gently · 3 of 5 cats to pass', dur: 45, action: '', go: 'Blast off!', vars: VARS,
     ticket: 'Moon Rescue!', done: 'Every cat made it home!',
     help: 'Steer the lander on Crater Moon! Hold LEFT or RIGHT to lean (it gives a little lift too) and THRUST to climb. The rocket levels itself when you let go. Follow the yellow arrow to the next cat, land near it to pick it up, then fly back to BASE. Bring 3 of 5 cats home to pass, all 5 for a bonus! Hard crashes only cost a few seconds.',
     help2: 'Slow and gentle is safe, a medium bump just bounces you. The two-seat shuttle must drop cats at base after every two pickups. Don\'t run the tank dry mid-hop!',
@@ -28106,15 +28139,15 @@ wgAdd('space_laser', (() => {
   const INK = '#3f2418';
   const VARS = [
     { name: 'Meteor Shower', d: 0, desc: 'Steady rocky meteorites fall toward the dome. Tap to swivel the laser turret and zap them — but let the friendly coffee-delivery kittens fly past! 3 strikes and you are out.',
-      goal: 18, dur: 50, gap: [1.25, 1.6], spd: [62, 74], mix: { rock: 1 }, kit: [3.4, 4.6], kitSp: 62 },
+      goal: 18, dur: 45, gap: [1.25, 1.6], spd: [62, 74], mix: { rock: 1 }, kit: [3.4, 4.6], kitSp: 62 },
     { name: 'Splitting Boulders', d: 0, desc: 'Big cracked boulders split into 2 fast shards when zapped — zap both shards too! Delivery kittens weave across the dome.',
-      goal: 22, dur: 52, gap: [1.2, 1.55], spd: [64, 76], mix: { rock: .45, boulder: .55 }, kit: [3.0, 4.2], kitSp: 66, shardMul: 1.5 },
+      goal: 22, dur: 45, gap: [1.2, 1.55], spd: [64, 76], mix: { rock: .45, boulder: .55 }, kit: [3.0, 4.2], kitSp: 66, shardMul: 1.5 },
     { name: 'Armored Comets', d: 0, desc: 'Metallic 2x comets need 2 rapid zaps before their armor breaks (miss the follow-up and it re-arms!). Splitting boulders and delivery kittens join in.',
-      goal: 24, dur: 54, gap: [1.1, 1.4], spd: [68, 82], mix: { rock: .25, boulder: .35, armor: .4 }, kit: [2.8, 3.8], kitSp: 70, shardMul: 1.55, rearm: 1.6 },
+      goal: 24, dur: 45, gap: [1.1, 1.4], spd: [68, 82], mix: { rock: .25, boulder: .35, armor: .4 }, kit: [2.8, 3.8], kitSp: 70, shardMul: 1.55, rearm: 1.6 },
     { name: 'Curving Swarms', d: 0, desc: 'Fast meteors swoop in on curving arcs, armored comets shrug off one zap, and more delivery kittens cross right through your fire lane!',
-      goal: 26, dur: 56, gap: [.95, 1.22], spd: [76, 90], mix: { rock: .2, curve: .45, armor: .35 }, kit: [2.0, 2.8], kitSp: 76, rearm: 1.5, weave: 1 },
+      goal: 26, dur: 45, gap: [.95, 1.22], spd: [76, 90], mix: { rock: .2, curve: .45, armor: .35 }, kit: [2.0, 2.8], kitSp: 76, rearm: 1.5, weave: 1 },
     { name: 'Supernova Rush', d: 0, desc: 'High-tempo rush: splitting boulders, 2x comets, fast curving shards and busy delivery kittens. Rapid fire heats the turret — overheat and it needs a 0.7s cool-off!',
-      goal: 30, dur: 60, gap: [.78, 1.02], spd: [82, 98], mix: { rock: .15, boulder: .3, armor: .25, curve: .3 }, kit: [1.8, 2.5], kitSp: 82, shardMul: 1.6, rearm: 1.4, weave: 1, heat: 1 }
+      goal: 30, dur: 45, gap: [.78, 1.02], spd: [82, 98], mix: { rock: .15, boulder: .3, armor: .25, curve: .3 }, kit: [1.8, 2.5], kitSp: 82, shardMul: 1.6, rearm: 1.4, weave: 1, heat: 1 }
   ];
   let s = null;
   const BASE = { rock: 21, boulder: 36, shard: 15.5, armor: 26, curve: 18.5, kit: 22 };
@@ -28434,7 +28467,7 @@ wgAdd('space_laser', (() => {
 
   const g = {
     cafe: 'space', short: 'Laser Cat', icon: '🔴', title: 'Dome Defense Laser Cat', wname: 'Dome Defense Laser Cat',
-    sub: 'Zap meteorites before they bonk the dome', dur: 50, action: '', go: 'Man the turret!', vars: VARS, strikes: true,
+    sub: 'Zap meteorites before they bonk the dome', dur: 45, action: '', go: 'Man the turret!', vars: VARS, strikes: true,
     ticket: 'Dome Defense Laser Cat!', done: 'The dome is safe!',
     help: 'Tap anywhere in the dome: the astro-cat swivels its glass turret toward your tap and fires a red laser. Zap meteorites before they reach the dome. Friendly jet-pack coffee-delivery kittens fly across — never zap them!',
     help2: 'A meteor bonking the dome or a zapped delivery kitten costs a strike — 3 strikes and you are out. Later rounds add splitting boulders, armored 2x comets, curving swarms and a turret heat bar.',
@@ -29920,7 +29953,7 @@ wgAdd('space_coaster', (() => {
   /* ---------- Mini-game registration ---------- */
   const g = {
     cafe: 'space', short: 'Gravity Coaster', icon: '☕', title: 'Gravity-Flip Coaster', wname: 'Gravity-Flip Coaster',
-    sub: 'Flip 3D gravity across walls, ceiling & depth to serve the space cats', dur: 120,
+    sub: 'Flip 3D gravity across walls, ceiling & depth to serve the space cats', dur: 45,
     action: '', go: 'Flip 3D!', vars: VARS, strikes: true,
     ticket: 'Gravity-Flip Coaster!', done: '3D Zero-G barista!',
     help: 'Tap the 6-way gravity controls (← ↑ ↓ → FORWARD BACKWARD), swipe the room, or use Arrow keys / WASD + E (Backward) / Q (Forward). ← ↑ ↓ → slide the cup across the floor, ceiling, and walls until it hits a wall or bumper. FORWARD and BACKWARD move exactly one depth layer.',
@@ -30256,7 +30289,7 @@ wgAdd('diner_pancake', (() => {
   function tapPan(i) {
     const p = s.pans[i], G = geo(NM.w, NM.h), x = G.px(i), y = G.py; if (!p || p.st !== 'cook' || p.pourT > 0) return;
     const sc = grade(p.d), word = p.d > 1.05 ? 'Burnt!' : p.d > OK[1] ? 'Too dark!' : p.d < OK[0] ? 'Too pale!' : sc === 1 ? 'Golden!' : 'Okay!'; p.sc.push(sc); s.combo = sc === 1 ? s.combo + 1 : 0;
-    nmPop(x, y - G.pr - 20, word + (s.combo > 1 ? ' x' + s.combo : ''), sc === 1 ? '#ffe27a' : sc ? '#ffffff' : '#ffb0a0'); if (sc) { Sfx.pop(); if (sc === 1) nmBurst(x, y - G.pr * .3, ['#ffe27a', '#f0c878', '#ffffff'], 8, true); } else Sfx.bad();
+    nmPop(x, y - G.pr - 20, word + (s.combo > 1 ? ' x' + s.combo : ''), sc === 1 ? '#ffe27a' : sc ? '#ffffff' : '#ffb0a0'); if (sc) { Sfx.pop(); if (sc === 1) nmBurst(x, y - G.pr * .3, ['#ffe27a', '#f0c878', '#ffffff'], 8, true); } else { Sfx.bad(); if (wkStrike(x, y - G.pr - 20)) return; }
     p.flick = .32; s.look = i; s.lookT = .8;
     crumbs(x, y, 7, ['#f6e6b8', '#e8b870', '#fff2a8', '#c98a40'], G.pr * 2.2);
     if (sc === 1) { spark(x, y - G.pr * .4, s.combo >= 3 ? 18 : 11, ['#ffe27a', '#fff6c8', '#f0c878', '#ffffff'], G.pr * 2.6, 40); }
@@ -30266,7 +30299,7 @@ wgAdd('diner_pancake', (() => {
       s.fly.push({ x, y, t: 0, c: col(p.d), kind: p.kind, q, burnt: 0 }); p.st = 'empty'; p.wait = .5; if (s.served >= NM.v.goal) s.fin = 1.1; }
   }
   const g = {
-    cafe: 'diner', short: 'Pancake Flip', icon: '🥞', title: 'Pancake Flip', wname: 'Pancake Flip', sub: 'Flip them when they turn golden', dur: 60, action: '', go: 'Griddle is hot!', vars: VARS,
+    cafe: 'diner', short: 'Pancake Flip', icon: '🥞', title: 'Pancake Flip', wname: 'Pancake Flip', sub: 'Flip them when they turn golden', dur: 45, action: '', go: 'Griddle is hot!', vars: VARS,
     ticket: 'Pancake Flip!', done: 'What a stack!',
     help: 'Pancakes cook on the griddle and slowly turn golden. Tap a pancake when it looks golden brown to flip it, then tap it again when the other side is golden to serve it.',
     help2: 'Too early is pale, too late is burnt! Serve every pancake golden on both sides for 3 stars.',
@@ -30333,7 +30366,7 @@ wgAdd('diner_pancake', (() => {
         if (p.st === 'empty') { p.wait -= dt; if (p.wait <= 0) pour(p); return; } if (p.pourT > 0) { p.pourT -= dt; return; }
         if (p.fl > 0) { p.fl = Math.max(0, p.fl - dt); if (p.fl <= 0) { p.land = .3; crumbs(geo(NM.w, NM.h).px(i), geo(NM.w, NM.h).py, 6, ['#e8b870', '#c98a40', '#f6e6b8'], geo(NM.w, NM.h).pr * 1.8); } return; }
         const was = p.d; p.d += dt * v.rate * KINDS[p.kind].rate * ramp; if (was < PERF[0] && p.d >= PERF[0]) Sfx.tone(880, .05, 'sine', .03);
-        if (p.d > 1.4) { p.sc.push(0); if (p.sc.length < 2) p.sc.push(0); s.served++; s.burnt = (s.burnt || 0) + 1; s.oops = 1; Sfx.bad(); const G = geo(NM.w, NM.h); nmPop(G.px(i), G.py - G.pr - 20, 'Burnt to a crisp!', '#ffb0a0');
+        if (p.d > 1.4) { p.sc.push(0); if (p.sc.length < 2) p.sc.push(0); s.served++; s.burnt = (s.burnt || 0) + 1; s.oops = 1; Sfx.bad(); const G = geo(NM.w, NM.h); if (wkStrike(G.px(i), G.py - G.pr - 20)) return;
           s.splat.push({ x: G.px(i), y: G.py, t: 0, c: col(p.d), kind: p.kind }); react('oops', 1.2, i); s.combo = 0; crumbs(G.px(i), G.py, 10, ['#3a2a22', '#5a3a26', '#8a5428'], G.pr * 2.4);
           p.st = 'empty'; p.wait = .6; if (s.served >= v.goal) s.fin = 1.1; } });
     },
@@ -30644,7 +30677,7 @@ wgAdd('diner_skate', (() => {
 
   const g = {
     cafe: 'diner', short: 'Skate Delivery', icon: '🛼', title: 'Roller Skate Delivery', wname: 'Skate Delivery',
-    sub: 'Keep your food tower stacked to the customer booth', dur: 55, action: '', go: 'Order up!', vars: VARS,
+    sub: 'Keep your food tower stacked to the customer booth', dur: 45, action: '', go: 'Order up!', vars: VARS,
     ticket: 'Skate Delivery!', done: 'Order delivered!',
     help: 'The waiter cat skates to the customer booth carrying a giant stacked tower of diner dishes! Tap right to JUMP and left to DUCK.',
     help2: 'Every bump knocks one item off the top of your tower, lowering your final delivery score.',
@@ -30707,6 +30740,7 @@ wgAdd('diner_skate', (() => {
         if (s.inv <= 0 && b.x0 < hb.x1 && b.x1 > hb.x0 && b.y0 < hb.y1 && b.y1 > hb.y0) {
           o.hit = 1; s.crashes++; s.crash = .65; s.inv = 1.15; s.duck = 0;
           Sfx.bad();
+          if (wkStrike(G.cx + 20 * k, G.gy + s.y - 80 * k)) return;
           if (s.tower.length > 0) {
             const lost = s.tower.pop();
             const cs = (G.port ? .6 : .52) * k;
@@ -32136,7 +32170,7 @@ wgAdd('diner_burger', (() => {
     for (let i = 0; i < n; i++) { const a = -Math.PI + Math.random() * Math.PI, v = (kind === 'celeb' ? 90 : 50) + Math.random() * 90; s.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, r: 2 + Math.random() * 2.5, t: 0, life: .7 + Math.random() * .5, col: cols[i % cols.length], star: kind === 'celeb' ? i % 3 === 0 : i % 4 === 0, rot: Math.random() * 6 }); } }
 
   const g = {
-    cafe: 'diner', short: 'Burger', icon: '🍔', title: 'Burger Stack Order', wname: 'Burger Stack', sub: 'Memorise the ticket, build the burger', dur: 75, action: '', go: 'Order up!', vars: VARS,
+    cafe: 'diner', short: 'Burger', icon: '🍔', title: 'Burger Stack Order', wname: 'Burger Stack', sub: 'Memorise the ticket, build the burger', dur: 45, action: '', go: 'Order up!', vars: VARS,
     ticket: 'Burger Stack!', done: 'Order up, perfect burgers!',
     help: 'Read the order ticket carefully. When it flips over, build the burger from memory by tapping the ingredients from the bottom bun up!',
     help2: 'Finish with the top bun. A wrong layer slides off and costs points.',
@@ -32943,7 +32977,7 @@ NG.diner = (() => {
     icon: '🥤',
     title: 'Milkshake Layering',
     sub: 'Pour each shake in recipe order before the cat steals a slurp!',
-    dur: 68,
+    dur: 45,
     action: '',
     go: "Let's shake!",
     vars: VARS,
@@ -33936,7 +33970,7 @@ wgAdd('paris_paint', (() => {
       c.fillStyle = '#efe0cc'; c.strokeStyle = '#a98179'; c.lineWidth = 2.2 * Math.max(.8, sc * 1.2); ell(c, hx, hy + 2 * sc, 9 * sc * 1.1, 8 * sc * 1.1); c.fill(); c.stroke(); }
     return { x, y, sc }; }
   const g = {
-    cafe: 'paris', short: 'Paint Numbers', icon: '🎨', title: 'Paint by Numbers', wname: 'Paint by Numbers', sub: 'Fill the numbered pixel cat scene', dur: 90, action: '', go: 'Allons-y!', vars: VARS,
+    cafe: 'paris', short: 'Paint Numbers', icon: '🎨', title: 'Paint by Numbers', wname: 'Paint by Numbers', sub: 'Fill the numbered pixel cat scene', dur: 45, action: '', go: 'Allons-y!', vars: VARS,
     ticket: 'Paint by Numbers!', done: 'A true artiste!',
     help: 'The pixel cat scene is made of numbered cells. Each paint pot has a number: pick a colour, then tap or drag across the cells with that number to fill them. The 10 pots shuffle to new spots — the ring counts down to the next shuffle, and your chosen colour stays chosen.',
     help2: 'Filling a cell with the wrong number is a strike.',
@@ -34066,7 +34100,7 @@ wgAdd('paris_eiffel', (() => {
     c.restore();
   }
   const g = {
-    cafe: 'paris', short: 'Eiffel Climb', icon: '🗼', title: 'Eiffel Tower Climb', wname: 'Eiffel Climb', sub: 'Climb left or right, dodge beams, pigeons and falling souvenirs', dur: 52, action: '', go: 'Up we go!', vars: VARS,
+    cafe: 'paris', short: 'Eiffel Climb', icon: '🗼', title: 'Eiffel Tower Climb', wname: 'Eiffel Climb', sub: 'Climb left or right, dodge beams, pigeons and falling souvenirs', dur: 45, action: '', go: 'Up we go!', vars: VARS,
     ticket: 'Eiffel Climb!', done: 'What a view from the top!',
     help: 'Tap the LEFT or RIGHT side of the screen to climb one step up that side. Beams block a side, and some beams slide in and out. Pigeons flash "!" before they swoop, and souvenirs fall from above. Croissants refill your stamina.',
     help2: 'Each hit stuns you and bounces you down a step.',
@@ -34486,7 +34520,7 @@ wgAdd('paris_mime', (() => {
     else { const ix = b.x + b.w / 2; c.fillStyle = 'rgba(250,244,232,.92)'; circ(c, ix, b.y + b.h * .4, b.h * .33); c.fill(); poseIcon(c, k, ix, b.y + b.h * .4 + 1, isc * .8, ''); nmText(c, GES[j].n, ix, b.y + b.h * .84, clamp(b.h * .24, 9, 14), '#fbf6ea', 'center', wkShade(col, -.55)); }
     c.restore(); }
   const g = {
-    cafe: 'paris', short: 'Mime', icon: '🎭', title: 'Mime Copycat', wname: 'Mime Copycat', sub: 'Copy the mime cat\'s gesture combo', dur: 75, action: '', go: 'Showtime!', vars: VARS,
+    cafe: 'paris', short: 'Mime', icon: '🎭', title: 'Mime Copycat', wname: 'Mime Copycat', sub: 'Copy the mime cat\'s gesture combo', dur: 45, action: '', go: 'Showtime!', vars: VARS,
     ticket: 'Mime Copycat!', done: 'Bravo, bravo!',
     help: 'The mime cat performs a little silent act: an invisible box, pulling a rope, an umbrella and more. Watch closely, then tap the gestures in the same order!',
     help2: 'One wrong gesture ends that act. Five acts in all.',
@@ -34637,7 +34671,7 @@ wgAdd('paris_waiter', (() => {
     s.items.forEach((kk, i) => { const p = s.pc[i] || mkP(); ox += p.o * sc; la += p.ln; yy -= IH[kk] * sc * .84;
       if (i >= from) { const dir = Math.sign(la) || 1; s.fall.push({ k: kk, x: cx + ox + (G.fy - yy) * Math.sin(la) * .25, y: yy + p.oy * sc, sc, vx: dir * nmRand(40, 170) + p.v * sc, vy: -nmRand(10, 110), r: la, vr: dir * nmRand(2, 6) + p.lw * .6, t: 0, landed: 0 }); } });
     s.items = s.items.slice(0, from); s.pc = s.pc.slice(0, from);
-    nmPop(cx, G.fy - 130 * G.k, from > 0 ? 'Whoa! Toppled!' : 'Oh là là! CRASH!', '#ffb0a0'); NM.msg = 'Back to the kitchen for a fresh order!'; }
+    NM.msg = 'Back to the kitchen for a fresh order!'; wkStrike(cx, G.fy - 130 * G.k); }
   function drawPath(c, G, R, x0, x1) { // dotted route on the floor, gently winding between tables (scrolls with the world)
     const k = G.k, yb = G.fy + (G.port ? 9 : 5) * k, amp = (G.port ? 4 : 2.5) * k, ph = s.wx;
     c.save(); c.strokeStyle = 'rgba(122,74,58,.55)'; c.lineWidth = 2.4 * Math.min(k, 1.2); c.setLineDash([5 * k, 5 * k]); c.lineCap = 'round'; c.lineDashOffset = ph;
@@ -34802,7 +34836,7 @@ wgAdd('paris_waiter', (() => {
   function trayHU(G) { const L = s && s.cats ? catLook(s.cats[0]) : { big: 1 }; return TRAY_H * .3 * G.k * L.big; }
   function isc(G) { const avail = G.fy - trayHU(G) - 6 * G.k - G.chrome - (G.port ? 4 : 8); return Math.min(G.k * .9, avail / Math.max(1, th() * .84)); }
   const g = {
-    cafe: 'paris', short: 'Waiter', icon: '🍽️', title: 'Tower Tray Waiter', wname: 'Tower Tray Waiter', sub: 'Balance sky-high orders to five tables', dur: 85, action: '', go: 'Bon appétit!', vars: VARS,
+    cafe: 'paris', short: 'Waiter', icon: '🍽️', title: 'Tower Tray Waiter', wname: 'Tower Tray Waiter', sub: 'Balance sky-high orders to five tables', dur: 45, action: '', go: 'Bon appétit!', vars: VARS,
     ticket: 'Tray Waiter!', done: 'Not a single drop spilled!',
     help: 'The waiter cat carries a towering order to the table with the ⬇ arrow. The tower wobbles with every step! Tap LEFT or RIGHT (or hold) to lean the tray back and keep it level.',
     help2: 'The taller the tower, the touchier it gets. Tip past the red zone and everything crashes down! Watch the waiter\'s face in the round window: happy when steady, struggling when it wobbles, upset if it spills.',
@@ -34992,7 +35026,7 @@ NG.paris = (() => {
       const dir = dx > 0 ? 1 : -1;
       s.slide = { x: f.x, y: G.trayY - G.mh * f.sz / 2 - stackH(G, n), vx: dir * 90 + f.vx * .5, vy: -60, ci: f.ci, sz: f.sz, r: 0, vr: dir * 5, t: 0, b: 0 };
       s.mood = 'oops'; s.moodT = 1.1; cloud(f.x, G.trayY - stackH(G, n) - 4, 4, dir);
-      Sfx.boing(); nmPop(f.x, G.trayY - stackH(G, n) - 20, 'Slipped off!', '#ffb0a0'); NM.msg = 'Oh no — it slipped off! Time the drop when the macaron is right over the tower.'; return;
+      Sfx.boing(); NM.msg = 'Oh no — it slipped off! Time the drop when the macaron is right over the tower.'; wkStrike(f.x, G.trayY - stackH(G, n) - 20); return;
     }
     if (ay <= G.mw * .13 * szr + (n === 0 ? 6 : 0)) { sc = 1; label = 'Perfect!'; col = '#ffe27a'; s.wob = Math.max(0, s.wob - .22); s.perfects++; }
     else if (ay <= G.mw * .42 * szr) { sc = .75; label = 'Nice!'; col = '#fff'; s.wob += ay / G.mw * 1.1 * f.sz; }
@@ -35258,7 +35292,7 @@ NG.paris = (() => {
         f.vr += (-f.rot * 30 - f.vr * 4) * dt + f.vx * .002 * dt * 60; f.rot = clamp(f.rot + f.vr * dt, -.35, .35);
         const n = s.tw.length, surf = G.trayY - stackH(G, n) - G.mh * f.sz * .5;
         if (f.y >= surf) { f.y = surf; land(G); }
-        if (s.fall && f.y > NM.h + 20) { s.fall = null; s.misses++; }
+        if (s.fall && f.y > NM.h + 20) { s.fall = null; s.misses++; if (wkStrike()) return; }
       }
       const floorY = m => G.trayY + 2 - G.mh * m.sz * .25;
       for (const key of ['slide', 'flyer']) {
@@ -35411,7 +35445,7 @@ wgAdd('lodge_slalom', (() => {
     s.queue = []; s.rot = ls; if (s.outAfterJump) { s.outAfterJump = 0; nmEnd(Math.min(NM.g.acc(), .35), 'Three strikes — out!'); } }
   function endIfOut() { if (s.outAfterJump && !s.air) { s.outAfterJump = 0; nmEnd(Math.min(NM.g.acc(), .35), 'Three strikes — out!'); return true; } return false; }
   const g = {
-    cafe: 'lodge', short: 'Ski Jump', icon: '🎿', title: 'Ski Jump Tricks', wname: 'Ski Jump Tricks', sub: 'Fly off the huge kicker, do tricks, land parallel', dur: 300, action: '', go: 'Hit the slopes!', vars: VARS,
+    cafe: 'lodge', short: 'Ski Jump', icon: '🎿', title: 'Ski Jump Tricks', wname: 'Ski Jump Tricks', sub: 'Fly off the huge kicker, do tricks, land parallel', dur: 45, action: '', go: 'Hit the slopes!', vars: VARS,
     ticket: 'Ski Jump Tricks!', done: 'What a flight!',
     help: 'Side view! The cat races down the long slope to a huge kicker. Tap to jump over snowmen and penguins, or swipe down to duck under hopping penguins. Off the kicker the camera zooms out as the cat flies high. In the air tap or swipe up for a flip, swipe sideways for a spin, swipe down for a tail grab (or use the buttons). Land with the board parallel to the landing slope, or it is a wipe-out!',
     help2: 'Wipe-outs, bonks and bad landings count as strikes.',
@@ -35716,7 +35750,7 @@ wgAdd('lodge_fish', (() => {
   function hookIt() { const b = s.bite; if (!b) return; s.ph = 'fight'; s.tens = (v0 => (v0[0] + v0[1]) / 2)(NM.v.band); s.prog = .12; s.slack = 0; s.tugT = .6; s.tug = 0; s.hold = 1; s.btn = null; Sfx.tone(520, .1, 'sine', .05); NM.msg = b.kind === 'fish' ? 'Hooked! Hold to reel, keep tension green.' : 'Something heavy… hold to reel it up.'; }
   function btnAt(G, x, y) { const hit = b => x >= b.x - 4 && x <= b.x + b.w + 4 && y >= b.y - 4 && y <= b.y + b.h + 4; return hit(G.btnD) ? 'down' : hit(G.btnU) ? 'up' : null; }
   const g = {
-    cafe: 'lodge', short: 'Ice Fish', icon: '🎣', title: 'Ice Fishing', wname: 'Ice Fishing', sub: 'Drop the line, line the bait up with a fish, then hook and reel it in', dur: 90, action: '', go: 'Cast away!', vars: VARS,
+    cafe: 'lodge', short: 'Ice Fish', icon: '🎣', title: 'Ice Fishing', wname: 'Ice Fishing', sub: 'Drop the line, line the bait up with a fish, then hook and reel it in', dur: 45, action: '', go: 'Cast away!', vars: VARS,
     ticket: 'Ice Fishing!', done: 'Fish supper for everyone!',
     help: 'Tap to cast the line into the hole. Then YOU control the bait: drag up or down on the water (or hold the ⬇ DROP / ⬆ RAISE buttons, or use ↓/↑ or S/W keys) to lower and raise the hook, and drag sideways to sway it a little. Line the bait up with a swimming fish — quick Minnows swim shallow, Trout and Salmon in the middle, big Golden Pike deep down. When a fish notices the bait its eyes widen and a ? bubble pops up; keep the bait lined up and it bites — BITE! Tap (or press Space) to hook it! Then HOLD to reel: reeling raises the tension, letting go lowers it. Keep the needle in the green band. Too tight and the line snaps; too loose for too long and the fish slips away.',
     help2: 'Snapped lines and wrong catches (boots, crabs) are strikes.',
@@ -36027,7 +36061,7 @@ wgAdd('lodge', (() => {
 
   const g = {
     cafe: 'lodge', short: 'Cable Car', icon: '🚡', title: 'Cable-Car Icicle Dodge', wname: 'Cable-Car Icicle Dodge',
-    sub: 'Slide the gondola to dodge icicles and catch cocoa', dur: 55, action: '', go: 'All aboard!', vars: VARS,
+    sub: 'Slide the gondola to dodge icicles and catch cocoa', dur: 45, action: '', go: 'All aboard!', vars: VARS,
     ticket: 'Cable-Car Icicle Dodge!', done: 'Safe at the mountain lodge!',
     help: 'Your wooden Lodge #04 cable car glides along the alpine wire! Hold or drag left and right to dodge falling icicles and catch parachuting cocoa thermoses.',
     help2: 'Watch for shaking icicles with a ! warning before they drop.',
@@ -37007,8 +37041,9 @@ NG.lodge_snow = (() => {
     s.frost = Math.min(1, s.frost + (b.kind === 'big' ? .2 : b.kind === 'ice' ? .16 : .12));
     s.splats.push({ x: bp.x, y: bp.y, r: b.kind === 'big' ? 34 : 24, life: 1, ice: b.kind === 'ice', seed: Math.random() * 10 });
     burstChips(bp.x, bp.y, ['#e8f6ff', '#ffffff', '#c5def0'], 7, 110);
-    Sfx.bad(); nmPop(bp.x, bp.y - 16, 'Splat!', '#bfe4ff');
+    Sfx.bad();
     NM.msg = 'Glass frosted ' + Math.round(s.frost * 100) + '%! Block those snowballs!';
+    if (wkStrike(bp.x, bp.y - 16)) return;
   }
 
   /* ---------- drawing helpers ---------- */
@@ -37290,7 +37325,7 @@ NG.lodge_snow = (() => {
   }
 
   const g = {
-    id: 'lodge_snow', cafe: 'lodge', short: 'Snowball', icon: '❄️', title: 'Snowball Window Defense', sub: 'Tap or flick snowballs away before the window frosts over!', dur: 44, action: '', go: 'Defend!', vars: VARS,
+    id: 'lodge_snow', cafe: 'lodge', short: 'Snowball', icon: '❄️', title: 'Snowball Window Defense', sub: 'Tap or flick snowballs away before the window frosts over!', dur: 45, action: '', go: 'Defend!', vars: VARS,
     ticket: 'Snowball Window Defense bonus ready! Tap the glowing button.', done: 'Window clear!',
     help: 'Bundled cats outside lob snowballs at the lodge window. Tap normal snowballs or flick across giant slushballs to shatter them! Ice-core curveballs are fast but worth blocking, twin snowballs split into two mid-flight, and golden snowballs give +2 and melt frost. Chain clean blocks for combo bonuses, and swipe frosted splats to wipe a little ice away.',
     init() {
@@ -37636,28 +37671,119 @@ NG.lodge_snow = (() => {
   }
 })();
 
-/* ---------- Global rule: 3 wrong inputs = out (right/wrong-input games) ---------- */
-const STRIKE_IDS = ['egypt', 'diner', 'forest', 'tokyo', 'lodge', 'lodge_cocoa', 'beach_shell', 'neon_wires', 'neon_drone', 'home_bird', 'home_boxfort', 'home_bath', 'tokyo_origami', 'tokyo_train', 'forest_owl', 'forest_acorn', 'forest_leaf', 'forest_river', 'egypt_sphinx', 'neon_taxi', 'diner_burger', 'paris_mime', 'paris_paint', 'lodge_slalom', 'lodge_fish', 'paris_eiffel'];
+/* ---------- Global rule: 48 non-rhythm mini-games have 3 lives & 45-second timer ----------
+   Exemptions: diner_jukebox & neon_rhythm remain 60 seconds with zero lives/strikes. */
+const RHYTHM_60S_IDS = new Set(['diner_jukebox', 'neon_rhythm']);
+
 function wkStrike(x, y) {
   if (!NM.active || NM.phase !== 'play' || !NM.g || !NM.g.strikes) return false;
-  NM.strikes = (NM.strikes || 0) + 1; NM.strikeAt = NM.age;
+  NM.strikes = (NM.strikes || 0) + 1;
+  NM.lives = Math.max(0, 3 - NM.strikes);
+  NM.strikeAt = NM.age;
   try { Sfx.tone(180, .12, 'square', .03, 120); } catch (_) {}
-  if (NM.strikes >= 3) { const a = NM.g.acc ? NM.g.acc() : 0; nmEnd(Math.min(a, .35), 'Three strikes — out!'); return true; }
-  nmPop(x != null ? x : NM.w / 2, y != null ? y - 34 : NM.h * .3, '✗ Strike ' + NM.strikes + '/3', '#ffb0a0');
+  if (NM.strikes >= 3) {
+    const a = NM.g.acc ? NM.g.acc() : 0;
+    nmEnd(Math.min(a, .35), 'Out of lives!');
+    return true;
+  }
+  const msg = NM.lives === 1 ? '💔 1 life left!' : '💔 ' + NM.lives + ' lives left';
+  nmPop(x != null ? x : NM.w / 2, y != null ? y - 34 : NM.h * .3, msg, '#ffb0a0');
   return false;
 }
-/* three small X marks in the HUD row, right of the timer pill (never over the play field) */
-function wkDrawStrikes(c) {
-  const n = NM.strikes || 0, fx = Math.max(0, .45 - (NM.age - (NM.strikeAt || -9))), x0 = 110;
-  nmPill(c, x0, 6, 62, 24);
-  for (let i = 0; i < 3; i++) { const on = i < n, x = x0 + 13 + i * 18, y = 18 + (on && i === n - 1 ? Math.sin(fx * 40) * fx * 6 : 0), r = 5.5;
-    c.lineCap = 'round'; c.strokeStyle = on ? '#5a1a1a' : 'rgba(122,90,104,.28)'; c.lineWidth = on ? 5 : 3; c.beginPath(); c.moveTo(x - r, y - r); c.lineTo(x + r, y + r); c.moveTo(x + r, y - r); c.lineTo(x - r, y + r); c.stroke();
-    if (on) { c.strokeStyle = '#e0484e'; c.lineWidth = 3; c.stroke(); } }
+
+/* three small painted hearts in the HUD row, right of the timer pill (never over the play field, no glow) */
+function wkDrawHeart(c, x, y, r, alive) {
+  c.save();
+  c.translate(x, y);
+  c.beginPath();
+  c.moveTo(0, r * 0.85);
+  c.bezierCurveTo(-r * 1.35, r * 0.05, -r * 1.15, -r * 0.95, 0, -r * 0.35);
+  c.bezierCurveTo(r * 1.15, -r * 0.95, r * 1.35, r * 0.05, 0, r * 0.85);
+  c.closePath();
+  c.fillStyle = alive ? '#e84d62' : '#e4d6da';
+  c.strokeStyle = alive ? '#6b2030' : '#b29aa2';
+  c.lineWidth = alive ? 1.8 : 1.4;
+  c.fill();
+  c.stroke();
+  if (alive) {
+    c.fillStyle = 'rgba(255,255,255,.72)';
+    c.beginPath();
+    c.arc(-r * 0.38, -r * 0.25, r * 0.22, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.restore();
 }
+
+function wkDrawStrikes(c) {
+  const lost = NM.strikes || 0;
+  const lives = Math.max(0, 3 - lost);
+  const fx = Math.max(0, .45 - (NM.age - (NM.strikeAt || -9)));
+  const x0 = 110;
+  nmPill(c, x0, 6, 66, 24);
+  for (let i = 0; i < 3; i++) {
+    const alive = i < lives;
+    const justLost = !alive && i === lives;
+    const x = x0 + 15 + i * 18;
+    const y = 18 + (justLost ? Math.sin(fx * 40) * fx * 5 : 0);
+    wkDrawHeart(c, x, y, 6.2, alive);
+  }
+}
+
 (function () {
-  for (const id of STRIKE_IDS) { const g = NG[id]; if (!g || g.strikes) continue; g.strikes = true; const i0 = g.init; g.init = function () { NM.strikes = 0; NM.strikeAt = -9; return i0.apply(this, arguments); };
-    g.help2 = (g.help2 ? g.help2 + ' ' : '') + 'Careful: 3 wrong picks and you are out!'; }
-  const r0 = nmRender; nmRender = function () { r0.apply(this, arguments); try { if (NM.active && NM.g && NM.g.strikes && NM.phase === 'play' && NM.ctx) wkDrawStrikes(NM.ctx); } catch (_) {} };
+  for (const id of NG_IDS) {
+    const g = NG[id];
+    if (!g) continue;
+    if (RHYTHM_60S_IDS.has(id)) {
+      g.strikes = false;
+      continue;
+    }
+    g.dur = 45;
+    if (Array.isArray(g.vars)) {
+      for (const v of g.vars) {
+        if (!v) continue;
+        if (v.dur != null) v.dur = 45;
+        if (v.time != null) v.time = 45;
+      }
+    }
+    g.strikes = true;
+    if (!g._std3L45) {
+      g._std3L45 = true;
+      const i0 = g.init;
+      g.init = function () {
+        NM.strikes = 0;
+        NM.lives = 3;
+        NM.strikeAt = -9;
+        const out = i0.apply(this, arguments);
+        NM.clock = 45;
+        return out;
+      };
+    }
+  }
+
+  // Ensure nmStart always sets 45s & 3 lives for all 48 non-rhythm games (ignoring vDiff clock scaling)
+  if (typeof nmStart === 'function' && !nmStart._std45Wrapped) {
+    const s0 = nmStart;
+    nmStart = function (id) {
+      const ok = s0.apply(this, arguments);
+      if (ok && NM.active && NM.id && !RHYTHM_60S_IDS.has(NM.id)) {
+        NM.clock = 45;
+        NM.strikes = 0;
+        NM.lives = 3;
+        NM.strikeAt = -9;
+      }
+      return ok;
+    };
+    nmStart._std45Wrapped = true;
+    if (window.NMG) NMG.start = nmStart;
+  }
+
+  const r0 = nmRender;
+  nmRender = function () {
+    r0.apply(this, arguments);
+    try {
+      if (NM.active && NM.g && NM.g.strikes && NM.phase === 'play' && NM.ctx) wkDrawStrikes(NM.ctx);
+    } catch (_) {}
+  };
 })();
 
 /* ---------- debug: ?twist=<cafe>&g=<gameId>&var=N  ·  ?twist=<cafe>&wheel=1&tok=N ---------- */
