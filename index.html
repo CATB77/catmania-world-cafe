@@ -23096,7 +23096,7 @@ wgAdd('forest_river', (() => {
     shot() { const G = geo(NM.w, NM.h); s.wave = 3; s.fed = 6; s.bx = NM.w * .52; s.queue = []; s.items = []; const z = G.z, gv = G.g * NM.v.g;
       const f1 = { x: s.bx - 28 * z, y: G.netY - 90 * z, vx: 0, vy: 260 * z, kind: 'fish', sz: 1, col: 0, rot: 1.2, fl: 0, t: 0, id: 1 }, f2 = { x: G.W * .3, y: G.ledgeY - 60 * z, kind: 'fish', sz: 1.28, col: 1, rot: -.4, fl: 1, ft: .3, T: 2, x0: G.W * .3, y0: G.ledgeY - 60 * z, fvx: -60, fvy: -40, t: 0, id: 2 }, cr = { x: G.W * .66, y: G.top + 70 * z, vx: 0, vy: 40, kind: 'crab', sz: 1, col: 0, rot: 0, fl: 0, t: 0, id: 3 }, f3 = { x: G.W * .6, y: G.waterY - 40 * z, vx: 10, vy: -300 * z, kind: 'fish', sz: .78, col: 2, rot: -1.2, fl: 0, t: 0, id: 4 };
       s.items.push(f1, f2, cr, f3); s.cm[2].mood = 'eat'; s.cm[2].t = 3; s.cm[2].say = 'Yum! +1'; s.cm[1].mood = 'angry'; s.cm[1].t = 3; s.cm[1].say = 'Hey!'; s.hp = 2; },
-    state() { return { bx: s.bx, tx: s.tx, aim: s.aim, its: s.items.map(it => ({ x: Math.round(it.x), y: Math.round(it.y), vx: Math.round(it.vx), vy: Math.round(it.vy), fl: it.fl, side: it.side, kind: it.kind, col: it.col })), fed: s.fed, goal: NM.v.goal, wave: s.wave, miss: s.miss, wrong: s.wrong, bads: s.bads, hp: s.hp, items: s.items.length }; }
+    state() { return { fed: s.fed, goal: NM.v.goal, wave: s.wave, miss: s.miss, wrong: s.wrong, bads: s.bads, hp: s.hp, items: s.items.length }; }
   };
   return g;
 })());
