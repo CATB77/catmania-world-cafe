@@ -23215,7 +23215,8 @@ wgAdd('forest_river', (() => {
     const deckH = port ? clamp(H * .15, 84, 130) : clamp(H * .2, 54, 78), deckY = H - deckH, ledgeY = port ? G.top + (deckY - G.top) * .34 : G.top + (deckY - G.top) * .52, waterY = port ? deckY - clamp((deckY - ledgeY) * .55, 140, 300) : deckY - clamp((deckY - ledgeY) * .5, 60, 130);
     const cw = port ? W * .2 : W * .17, boatY = deckY - 14 * z, netY = boatY - 62 * z, netW = 108 * z, bs = port ? clamp(deckH - 22, 60, 104) : clamp(deckH - 14, 42, 64);
     const bl = { x: 12, y: deckY + (deckH - bs) / 2, w: bs * 1.15, h: bs }, br = { x: W - 12 - bs * 1.15, y: deckY + (deckH - bs) / 2, w: bs * 1.15, h: bs };
-    return Object.assign(G, { z, deckY, deckH, ledgeY, waterY, cw, rl: cw, rr: W - cw, boatY, netY, netW, bl, br, g: 900 * z }); }
+    const fgBot = Math.min(deckY + 26 * z, bl.y - 3);
+    return Object.assign(G, { z, deckY, deckH, ledgeY, waterY, cw, rl: cw, rr: W - cw, boatY, netY, netW, bl, br, fgBot, g: 900 * z }); }
   function catSpots(G) { return [{ x: G.cw * .32, sd: -1 }, { x: G.cw * .74, sd: -1 }, { x: G.W - G.cw * .74, sd: 1 }, { x: G.W - G.cw * .32, sd: 1 }]; }
   function want(sd) { return sd < 0 ? 0 : 1; }
   function spawn(bad) { const G = geo(NM.w, NM.h), v = NM.v, z = G.z, g = G.g * v.g, x = nmRand(G.rl + 46 * z, G.rr - 46 * z), y = G.waterY + 8 * z, apex = nmRand(G.top + 40 * z, Math.max(G.top + 60 * z, G.ledgeY - 30 * z));
@@ -23298,16 +23299,42 @@ wgAdd('forest_river', (() => {
       for (const sp of s.splash) { const k = sp.t / .6; c.strokeStyle = 'rgba(255,255,255,' + (1 - k) + ')'; c.lineWidth = 3; for (const sd of [-1, 1]) { c.beginPath(); c.moveTo(sp.x + sd * 6 * z, sp.y); c.quadraticCurveTo(sp.x + sd * (10 + k * 20) * z, sp.y - (14 + k * 10) * z, sp.x + sd * (16 + k * 26) * z, sp.y + 2); c.stroke(); } c.beginPath(); c.ellipse(sp.x, sp.y + 3, (10 + k * 30) * z, (3 + k * 6) * z, 0, 0, 7); c.stroke(); }
       /* guide: dotted drop line under the next falling fish */
       const nxt = s.items.filter(it => !it.fl && it.vy > 0).sort((a, b) => b.y - a.y)[0]; if (nxt) { const tt = hitT(nxt, G); if (tt != null) { const hx = clamp(nxt.x + nxt.vx * tt, G.rl, G.rr), bad = nxt.kind !== 'fish'; c.strokeStyle = bad ? 'rgba(200,60,60,.6)' : 'rgba(255,255,255,.7)'; c.setLineDash([5, 6]); c.lineWidth = 2; c.beginPath(); c.moveTo(hx, nxt.y + 18 * z); c.lineTo(hx, G.netY); c.stroke(); c.setLineDash([]); c.fillStyle = bad ? 'rgba(200,60,60,.35)' : 'rgba(255,255,255,.45)'; ell(c, hx, G.netY + 2, 14 * z, 4 * z); c.fill(); } }
+      /* river water continues down past the deck line, so the boat sits IN the water */
+      { const fb = G.fgBot; nmGrad(c, 0, G.deckY - 1, W, fb - G.deckY + 1, [[0, '#2f86b8'], [1, '#256f9c']]); c.save(); c.beginPath(); c.rect(G.rl, G.deckY - 1, G.rr - G.rl, fb - G.deckY + 1); c.clip();
+        c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 2.4; c.lineCap = 'round'; for (let x = G.rl + 10 + (t * 22) % 70 - 70; x < G.rr; x += 70) { const yy = G.deckY + (fb - G.deckY) * .55; c.beginPath(); c.moveTo(x, yy); c.quadraticCurveTo(x + 10 * z, yy - 4 * z, x + 20 * z, yy); c.stroke(); } c.restore();
+        c.strokeStyle = 'rgba(47,36,48,.35)'; c.lineWidth = 2; c.beginPath(); c.moveTo(G.rl, fb); c.lineTo(G.rr, fb); c.stroke(); }
       /* boat + cat + net */
-      { const by = G.boatY, bob = Math.sin(t * 2.4) * 2 * z, nb = s.boing > 0 ? Math.sin(s.boing / .3 * Math.PI) * 9 * z : 0, ny = G.netY + bob + nb, nw = G.netW;
-        c.fillStyle = 'rgba(20,60,90,.25)'; ell(c, bx, by + 18 * z, 80 * z, 9 * z); c.fill();
+      const bob = Math.sin(t * 2.2) * 3 * z, roll = Math.sin(t * 1.7 + .6) * .035 + clamp((s.vx || 0) / (1600 * z), -1, 1) * .05;
+      { const by = G.boatY, wlY = by + 11 * z + Math.sin(t * 2.2 + 1.2) * 1.5 * z;
+        /* painted reflection under the hull */
+        c.save(); c.globalAlpha = .28; c.fillStyle = '#b5643c'; c.beginPath(); c.moveTo(bx - 70 * z, by + 22 * z + bob); c.lineTo(bx + 70 * z, by + 22 * z + bob); c.lineTo(bx + 50 * z, by + 36 * z + bob); c.lineTo(bx - 50 * z, by + 36 * z + bob); c.closePath(); c.fill();
+        c.globalAlpha = .22; for (let k = 0; k < 3; k++) { const yy = by + 25 * z + k * 4.5 * z + bob; const ww = (62 - k * 12) * z; c.beginPath(); c.moveTo(bx - ww + Math.sin(t * 3 + k) * 3 * z, yy); c.lineTo(bx + ww + Math.sin(t * 3 + k) * 3 * z, yy); c.lineWidth = 2 * z; c.strokeStyle = '#d8f4ff'; c.stroke(); } c.restore();
+        /* ripples + wake */
+        { const spd = Math.abs(s.vx || 0), mv = clamp(spd / (700 * z), 0, 1);
+          c.lineWidth = 2 * z; for (let k = 0; k < 3; k++) { const ph = ((t * .7) + k / 3) % 1; c.strokeStyle = 'rgba(230,248,255,' + (.55 * (1 - ph)).toFixed(3) + ')'; c.beginPath(); c.ellipse(bx, wlY + 3 * z, (78 + ph * 34) * z, (5 + ph * 5) * z, 0, 0, Math.PI * 2); c.stroke(); }
+          if (mv > .05) { const dir = Math.sign(s.vx), tail = bx - dir * 70 * z; c.strokeStyle = 'rgba(240,252,255,' + (.75 * mv).toFixed(3) + ')'; c.lineWidth = 2.6 * z; c.lineCap = 'round';
+            for (let k = 0; k < 3; k++) { const off = ((t * 60 + k * 22) % 66) * z; c.beginPath(); c.moveTo(tail - dir * off, wlY + (2 + k * 3) * z); c.quadraticCurveTo(tail - dir * (off + 12 * z), wlY - 2 * z + k * 3 * z, tail - dir * (off + 24 * z), wlY + (2 + k * 3) * z); c.stroke(); }
+            c.fillStyle = 'rgba(255,255,255,' + (.8 * mv).toFixed(3) + ')'; for (let k = 0; k < 4; k++) { const ph = (t * 2.2 + k * .25) % 1; c.beginPath(); c.arc(bx - dir * (72 + ph * 30) * z, wlY - ph * 12 * z + (k % 2) * 3 * z, (3.2 - ph * 2) * z + .6, 0, Math.PI * 2); c.fill(); } } }
+        c.save(); c.translate(bx, by + bob); c.rotate(roll); c.translate(-bx, -(by + bob)); }
+      { const by = G.boatY, nb = s.boing > 0 ? Math.sin(s.boing / .3 * Math.PI) * 9 * z : 0, ny = G.netY + bob + nb, nw = G.netW;
         drawCat(c, bx, by - 2 * z + bob, .4 * z, s.cats[0], { t, mood: s.boing > 0 ? 'happy' : 'normal', tailAmp: .5 });
         for (const sd of [-1, 1]) { c.strokeStyle = INK; c.lineWidth = 6 * z; c.beginPath(); c.moveTo(bx + sd * nw * .46, by + bob); c.lineTo(bx + sd * nw / 2, ny); c.stroke(); c.strokeStyle = '#d9a95a'; c.lineWidth = 3.4 * z; c.stroke(); }
         c.beginPath(); c.moveTo(bx - nw / 2, ny); c.quadraticCurveTo(bx, ny + 10 * z + nb, bx + nw / 2, ny); c.quadraticCurveTo(bx, ny - 6 * z, bx - nw / 2, ny); c.closePath(); c.fillStyle = 'rgba(255,250,240,.75)'; c.fill(); c.save(); c.clip(); c.strokeStyle = 'rgba(160,110,80,.7)'; c.lineWidth = 1.2; for (let k2 = -6; k2 <= 6; k2++) { c.beginPath(); c.moveTo(bx + k2 * nw / 12 - 6, ny - 8 * z); c.lineTo(bx + k2 * nw / 12 + 6, ny + 12 * z); c.stroke(); c.beginPath(); c.moveTo(bx + k2 * nw / 12 + 6, ny - 8 * z); c.lineTo(bx + k2 * nw / 12 - 6, ny + 12 * z); c.stroke(); } c.restore();
         c.strokeStyle = '#e0484e'; c.lineWidth = 3.4 * z; c.beginPath(); c.moveTo(bx - nw / 2, ny); c.quadraticCurveTo(bx, ny - 6 * z, bx + nw / 2, ny); c.stroke(); c.strokeStyle = INK; c.lineWidth = 1.6; c.stroke();
         c.fillStyle = '#ffffff'; c.strokeStyle = INK; c.lineWidth = 1.5; c.beginPath(); c.moveTo(bx, ny - 10 * z); c.lineTo(bx - 4 * z, ny - 17 * z); c.lineTo(bx + 4 * z, ny - 17 * z); c.closePath(); c.fill(); c.stroke();
         nmText(c, '◀', bx - nw * .28, ny - 13 * z, clamp(10 * z, 9, 13), '#ffffff', 'center', INK); nmText(c, '▶', bx + nw * .28, ny - 13 * z, clamp(10 * z, 9, 13), '#ffffff', 'center', INK);
-        c.fillStyle = '#c0643a'; c.beginPath(); c.moveTo(bx - 76 * z, by + bob); c.lineTo(bx + 76 * z, by + bob); c.lineTo(bx + 58 * z, by + 20 * z + bob); c.lineTo(bx - 58 * z, by + 20 * z + bob); c.closePath(); c.fill(); c.strokeStyle = INK; c.lineWidth = 3; c.stroke(); c.fillStyle = '#8a3f22'; c.fillRect(bx - 66 * z, by + 12 * z + bob, 132 * z, 4 * z); c.fillStyle = '#f2d484'; rr(c, bx - 40 * z, by + 4 * z + bob, 80 * z, 6 * z, 3 * z); c.fill(); }
+        c.fillStyle = '#c0643a'; c.beginPath(); c.moveTo(bx - 76 * z, by + bob); c.lineTo(bx + 76 * z, by + bob); c.lineTo(bx + 58 * z, by + 20 * z + bob); c.lineTo(bx - 58 * z, by + 20 * z + bob); c.closePath(); c.fill(); c.strokeStyle = INK; c.lineWidth = 3; c.stroke(); c.fillStyle = '#8a3f22'; c.fillRect(bx - 66 * z, by + 12 * z + bob, 132 * z, 4 * z); c.fillStyle = '#f2d484'; rr(c, bx - 40 * z, by + 4 * z + bob, 80 * z, 6 * z, 3 * z); c.fill(); c.restore(); }
+      /* foreground water: animated waterline + foam lapping across the lower hull */
+      { const by = G.boatY, fb = G.fgBot, wlY = by + 11 * z + Math.sin(t * 2.2 + 1.2) * 1.5 * z;
+        const wave = x => wlY + Math.sin(x * .045 / z + t * 3.2) * 2.2 * z + Math.sin(x * .11 / z - t * 2.1) * 1.1 * z;
+        c.save(); c.beginPath(); c.rect(G.rl, G.waterY, G.rr - G.rl, fb - G.waterY); c.clip();
+        c.beginPath(); c.moveTo(G.rl, wave(G.rl)); for (let x = G.rl; x <= G.rr; x += 6) c.lineTo(x, wave(x)); c.lineTo(G.rr, fb); c.lineTo(G.rl, fb); c.closePath();
+        c.fillStyle = 'rgba(58,150,196,.62)'; c.fill();
+        c.beginPath(); c.moveTo(G.rl, wave(G.rl)); for (let x = G.rl; x <= G.rr; x += 6) c.lineTo(x, wave(x)); c.strokeStyle = 'rgba(235,250,255,.85)'; c.lineWidth = 2.6 * z; c.lineJoin = 'round'; c.stroke();
+        const hw = 76 * z - (wlY - by) / (20 * z) * 18 * z;
+        c.strokeStyle = 'rgba(255,255,255,.92)'; c.lineWidth = 3.2 * z; c.lineCap = 'round'; c.beginPath(); c.moveTo(bx - hw - 6 * z, wave(bx - hw - 6 * z) + 1); c.quadraticCurveTo(bx, wave(bx) + 4 * z + Math.sin(t * 4) * 1.2 * z, bx + hw + 6 * z, wave(bx + hw + 6 * z) + 1); c.stroke();
+        c.fillStyle = 'rgba(255,255,255,.8)'; for (const sd of [-1, 1]) { c.beginPath(); c.arc(bx + sd * (hw + 4 * z), wave(bx + sd * hw) - 1 * z, 2.6 * z, 0, Math.PI * 2); c.fill(); }
+        c.restore(); }
       for (const it of s.items) itemArt(c, it, z);
       /* hearts + wave (top-left pill, off the play lane) */
       { const x = G.port ? 8 : W / 2 - 59, y = G.port ? G.top + 4 : 8; c.fillStyle = 'rgba(255,250,242,.92)'; rr(c, x, y, 118, 22, 11); c.fill(); c.strokeStyle = INK; c.lineWidth = 1.6; c.stroke(); for (let i = 0; i < 3; i++) { c.fillStyle = i < s.hp ? '#ff5a7a' : '#e6d6da'; heartPath(c, x + 14 + i * 18, y + 11, 13); c.fill(); } nmText(c, '🌊 ' + Math.max(1, s.wave), x + 92, y + 11, 12, INK, 'center'); }
@@ -31248,7 +31275,7 @@ wgAdd('diner_jukebox', (() => {
   /* ---------- strikes ---------- */
   function strike(x, y, label) {
     if (s.over || s.fin > 0) return;
-    s.strikes++; s.strikeAt = s.t; s.combo = 0; s.fever = 0; s.wince = .8; s.scratch = 1;
+    s.strikes++; s.strikeAt = s.t; s.combo = 0; s.fever = 0; s.wince = .8; s.scratch = 1; s.rhodesStep = 0;
     try { Sfx.tone(170, .16, 'square', .035, 90); } catch (_) {}
     if (s.strikes >= JUKE_LIVES) { s.over = 1; s.activeHold = [null, null]; nmEnd(Math.min(g.acc(), .35), 'Record Scratched! Out of lives!'); return; }
     nmPop(x, y - 34, '✗ ' + label + ' · ♥ ' + (JUKE_LIVES - s.strikes) + ' left', '#ffb0a0');
@@ -31266,13 +31293,75 @@ wgAdd('diner_jukebox', (() => {
     }
   }
   function good(perfect) { s.combo++; s.bestCombo = Math.max(s.bestCombo, s.combo); s.drop = 1; if (s.combo >= 6 && !s.fever) { s.fever = 1; s.feverAt = s.t; nmPop(NM.w * .5, geo(NM.w, NM.h).ay + 22, '🔥 DINER FEVER!', '#ffd27a'); } if (s.combo >= 3) s.cheer = .6; }
+  /* ---------- Warm Rhodes Chords tap SFX (sample #1): shared Sfx AudioContext, respects mute ---------- */
+  const RHODES_SCALE = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25];
+  const RHODES_ARP = [261.63, 329.63, 392.0, 493.88, 587.33];
+  const RHODES_VOL = .78; // balanced against the jukebox bassline, leaves headroom for stacked chord voices
+  function rhodesCtx() {
+    if (typeof Sfx === 'undefined' || Sfx.muted) return null;
+    if (!Sfx.ctx) { try { Sfx.init(); } catch (_) {} }
+    if (!Sfx.ctx) return null;
+    if (Sfx.ctx.state === 'suspended') { try { Sfx.ctx.resume().catch(() => {}); } catch (_) {} }
+    return Sfx.ctx;
+  }
+  function rhodesTone(ctx, out, freq, when, dur, type, peak, fltHz) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, when);
+    g.gain.setValueAtTime(0.0008, when);
+    g.gain.linearRampToValueAtTime(peak * RHODES_VOL, when + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0008, when + dur);
+    if (fltHz != null) {
+      const f = ctx.createBiquadFilter(); f.type = 'lowpass';
+      f.frequency.setValueAtTime(fltHz, when);
+      f.frequency.exponentialRampToValueAtTime(Math.max(220, fltHz * 0.35), when + dur);
+      o.connect(f); f.connect(g);
+    } else o.connect(g);
+    g.connect(out);
+    o.start(when); o.stop(when + dur + 0.02);
+  }
+  /* mode: 'tap' | 'perfect' | 'hold' (hold start stab) | 'arp' (hold finish) */
+  function rhodes(mode, chordMate) {
+    if (!s) return;
+    s.rhodesLog = s.rhodesLog || [];
+    // chord pairs strike both platters together: one chord sound, one scale step
+    if (chordMate && s.rhodesChordT === s.t) return;
+    if (chordMate) s.rhodesChordT = s.t;
+    const step = s.rhodesStep || 0;
+    if (mode !== 'arp') s.rhodesStep = (step + 1) % 8;
+    s.rhodesLog.push({ mode, step: mode === 'arp' ? -1 : step % 8 });
+    if (s.rhodesLog.length > 60) s.rhodesLog.shift();
+    try {
+      const ctx = rhodesCtx(); if (!ctx) return;
+      const out = Sfx.master || ctx.destination, when = ctx.currentTime + 0.005;
+      if (mode === 'arp') {
+        RHODES_ARP.forEach((f, k) => rhodesTone(ctx, out, f, when + k * 0.032, 0.42, 'sine', 0.10));
+        return;
+      }
+      const r = RHODES_SCALE[step % 8];
+      if (mode === 'perfect') {
+        rhodesTone(ctx, out, r, when, 0.32, 'sine', 0.16);
+        rhodesTone(ctx, out, r * 1.25, when + 0.01, 0.30, 'triangle', 0.095, 2800);
+        rhodesTone(ctx, out, r * 1.5, when + 0.022, 0.28, 'sine', 0.09);
+        rhodesTone(ctx, out, r * 2, when + 0.03, 0.18, 'sine', 0.075);
+      } else if (mode === 'hold') {
+        rhodesTone(ctx, out, r, when, 0.34, 'sine', 0.16);
+        rhodesTone(ctx, out, r * 1.25, when + 0.008, 0.32, 'triangle', 0.09, 2400);
+        rhodesTone(ctx, out, r * 1.5, when + 0.016, 0.30, 'sine', 0.085);
+        rhodesTone(ctx, out, r * 4, when, 0.055, 'sine', 0.04);
+      } else {
+        rhodesTone(ctx, out, r, when, 0.24, 'sine', 0.16);
+        rhodesTone(ctx, out, r * 1.25, when + 0.008, 0.22, 'triangle', 0.085, 2200);
+        rhodesTone(ctx, out, r * 4, when, 0.055, 'sine', 0.05);
+      }
+    } catch (_) {}
+  }
   function scratch() { try { Sfx.nz ? Sfx.nz(.22, .08, 'bandpass', 2600) : Sfx.tone(2400, .15, 'sawtooth', .04, 600); } catch (_) {} }
 
   function hitNote(n, lane, G) {
     if (n.crack) { n.hit = -2; scratch(); s.rings.push({ x: G.hitX, y: G.ly[lane], r: G.rr * .7, maxR: G.rr * 1.8, col: '#b8343a', a: 1 }); strike(G.hitX, G.ly[lane], 'Cracked record!'); return; }
     if (n.dur > 0) {
       n.holding = 1; n.hit = 1; s.activeHold[n.lane] = n;
-      Sfx.tone(520, .14, 'triangle', .045, 580);
+      rhodes('hold', n.chord);
       react(G, n.lane, false, true);
       nmPop(G.hitX, G.ly[n.lane] - G.rr * 1.6, 'HOLD! 🎵', '#ffe27a');
     } else {
@@ -31281,7 +31370,7 @@ wgAdd('diner_jukebox', (() => {
       s[n.hit === 2 ? 'perf' : 'good']++;
       s.bop = .22; s.paw = 1; notePuff(G, n.lane);
       react(G, n.lane, n.hit === 2, false);
-      Sfx.tone(n.hit === 2 ? 880 : 660, .07, 'triangle', .045);
+      rhodes(n.hit === 2 ? 'perfect' : 'tap', n.chord);
       nmBurst(G.hitX, G.ly[n.lane], ['#ffe27a', '#c9706a', '#ffffff'], n.hit === 2 ? 9 : 5);
       nmPop(G.hitX, G.ly[n.lane] - G.rr * 1.6, n.hit === 2 ? 'Perfect!' : 'Good!', n.hit === 2 ? '#ffe27a' : '#ffffff');
       good(n.hit === 2);
@@ -31322,13 +31411,14 @@ wgAdd('diner_jukebox', (() => {
     n.holding = 0; n.holdDone = 1; s.activeHold[L] = null;
     if (auto || ratio >= .72) {
       s.perf++; n.hit = 2; s.paw = 1;
-      Sfx.tone(980, .1, 'triangle', .045, 1180);
+      rhodes('arp', n.chord);
       nmBurst(G.hitX, G.ly[L], ['#ffe27a', '#8fb8cc', '#ffffff'], 10); react(G, L, true, true);
       nmPop(G.hitX, G.ly[L] - G.rr * 1.7, 'FULL HOLD! ⭐', '#ffe27a');
       notePuff(G, L); good(true);
     } else if (ratio >= .35) {
       s.good++; n.hit = 1; notePuff(G, L);
       nmPop(G.hitX, G.ly[L] - G.rr * 1.7, 'Nice Hold!', '#ffffff');
+      rhodes('tap', n.chord);
       good(false);
     } else {
       s.miss++; n.hit = -1;
@@ -31672,7 +31762,7 @@ wgAdd('diner_jukebox', (() => {
       }
       return wkTap(x, y, 20);
     },
-    state() { return { perf: s.perf, good: s.good, miss: s.miss, extra: s.extra, strikes: s.strikes, lives: JUKE_LIVES - (s.strikes || 0), combo: s.combo, bestCombo: s.bestCombo, fever: s.fever, skipped: s.skipped || 0, cracks: s.N.filter(n => n.crack).length, chords: s.N.filter(n => n.chord).length / 2, over: s.over, t: +s.t.toFixed(2) }; }
+    state() { return { perf: s.perf, good: s.good, miss: s.miss, extra: s.extra, strikes: s.strikes, lives: JUKE_LIVES - (s.strikes || 0), combo: s.combo, bestCombo: s.bestCombo, rhodes: (s.rhodesLog || []).slice(-12), rhodesStep: s.rhodesStep || 0, fever: s.fever, skipped: s.skipped || 0, cracks: s.N.filter(n => n.crack).length, chords: s.N.filter(n => n.chord).length / 2, over: s.over, t: +s.t.toFixed(2) }; }
   };
 
   function keyLanePick() {
