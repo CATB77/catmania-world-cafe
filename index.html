@@ -14714,6 +14714,17 @@ const wkL = (a, b, t) => a + (b - a) * t;
     stopSrc(XF); W.src = s; W.loc = loc; W.playing = true;
     W.log.push({ loc, file: W.url(loc), t: Math.round(performance.now()) }); if (W.log.length > 40) W.log.shift();
   }
+  /* read-only playback clock: pos = exact position (s) inside the looping buffer */
+  W.clock = function () {
+    try {
+      const c = W.ctx, buf = W.loc ? W.bufs.get(W.loc) : null, dur = buf ? buf.duration : 0;
+      if (!W.src || !W.playing || !c || !dur || c.state !== 'running') return { playing: false, loc: W.loc, pos: 0, dur };
+      let pos = ((c.currentTime - (W.srcAt != null ? W.srcAt : c.currentTime)) + (W.srcOff || 0)) % dur;
+      if (pos < 0) pos += dur;
+      return { playing: true, loc: W.loc, pos, dur };
+    } catch (e) { return { playing: false, loc: W.loc, pos: 0, dur: 0 }; }
+  };
+  W.getTrackClock = W.clock;
   W.offsets = {};
   function pause() {   /* pause keeps the position so the song continues where it left off */
     if (!W.src) { W.playing = false; return; }
@@ -25405,6 +25416,122 @@ wgAdd('neon_rhythm', (() => {
     o.connect(g); g.connect(out); o.start(now); o.stop(now + 0.09);
   }
 
+
+  /* ---------- Beat sync to the real Neon City song (music/neon.mp3 via WorldMusic.clock) ----------
+     Measured from the decoded track (onset-envelope DP beat tracker): the song sits near 98 BPM
+     (intro 97.51 BPM, first beat 0.360 s; after a short fill around 16-20 s it settles near 97.97 BPM),
+     but the tempo drifts slightly and the loop seam is not a whole number of beats, so notes are placed on the
+     tracked beat positions of the file (NEON_BEATS) instead of one rigid grid. Subdivisions interpolate between beats. */
+  const NEON_BPM = 97.97, NEON_OFF = 0.360;
+  const NEON_BEATS = [0.360,0.975,1.591,2.206,2.821,3.437,4.052,4.667,5.283,5.898,6.513,7.129,7.755,8.359,8.975,9.590,10.205,10.820,11.436,12.051,12.666,13.282,13.897,14.512,15.128,15.743,16.417,17.125,17.740,18.437,19.110,19.749,20.341,20.956,21.571,22.175,22.790,23.406,24.009,24.625,25.240,25.855,26.471,27.086,27.690,28.317,28.920,29.571,30.163,30.766,31.382,31.997,32.612,33.228,33.843,34.458,35.062,35.677,36.293,36.920,37.523,38.139,38.754,39.393,39.985,40.600,41.204,41.819,42.434,43.050,43.665,44.280,44.884,45.500,46.115,46.730,47.345,47.961,48.576,49.203,49.807,50.422,51.037,51.653,52.268,52.883,53.487,54.102,54.729,55.333,55.948,56.564,57.179,57.806,58.410,59.014,59.629,60.244,60.848,61.475,62.079,62.694,63.309,63.913,64.528,65.144,65.759,66.374,66.990,67.593,68.209,68.824,69.439,70.055,70.670,71.285,71.889,72.516,73.120,73.723,74.339,74.954,75.569,76.185,76.800,77.427,78.019,78.634,79.250,79.853,80.469,81.084,81.688,82.303,82.918,83.534,84.138,84.764,85.368,85.983,86.599,87.214,87.818,88.433,89.049,89.664,90.268,90.883,91.498,92.114,92.717,93.344,93.948,94.563,95.167,95.794,96.398,97.013,97.628,98.244,98.859,99.463,100.078,100.693,101.297,101.912,102.528,103.143,103.747,104.362,104.977,105.593,106.196,106.812,107.427,108.042,108.646,109.261,109.877,110.492,111.107,111.723,112.327,112.942,113.546,114.173,114.776,115.392,115.995,116.611,117.226,117.841,118.445,119.060,119.676,120.291,120.895,121.510,122.125,122.741,123.344,123.960,124.575,125.179,125.794,126.409,127.013,127.628,128.244,128.859,129.463,130.078,130.694,131.309,131.913,132.528,133.143,133.759,134.362,134.978,135.581,136.197,136.812,137.439,138.031,138.646,139.250,139.865,140.481,141.096,141.700,142.315,142.919,143.534,144.149,144.765,145.369,145.984,146.588,147.203,147.818,148.434,149.037,149.653,150.256,150.883,151.487,152.102,152.706,153.321,153.937,154.540,155.156,155.759,156.375,156.990,157.594,158.209,158.813,159.440,160.044,160.659,161.263,161.878,162.482,163.097,163.712,164.316,164.931,165.547,166.150,166.766,167.381,167.985,168.600,169.204,169.819,170.423,171.038,171.654,172.257,172.873,173.488,174.092,174.707,175.322,175.926,176.541,177.145,177.760,178.364,178.979,179.595,180.198,180.814,181.429,182.033,182.648,183.263,183.867,184.483,185.098,185.702,186.329,186.932,187.536,188.151];
+  const NEON_NB = NEON_BEATS.length;
+  function musicClock() {
+    try { const W = window.WorldMusic; if (!W || typeof W.clock !== 'function') return null; const k = W.clock(); return k && k.playing && k.loc === 'neon' && k.dur > 0 ? k : null; } catch (_) { return null; }
+  }
+  /* unwrapped song position: monotonic across loop boundaries (no jump when the mp3 loops) */
+  function songAbs(k) {
+    if (s.songLast == null) { s.songLast = k.pos; s.songU = k.pos; return s.songU; }
+    let d = k.pos - s.songLast;
+    if (d < -k.dur / 2) d += k.dur; else if (d > k.dur / 2) d -= k.dur;
+    s.songU += d; s.songLast = k.pos;
+    return s.songU;
+  }
+  /* absolute time of beat number m (m may run past the file: beats restart at the top of each loop) */
+  function beatAbs(m, dur) {
+    const lp = Math.floor(m / NEON_NB), i = m - lp * NEON_NB;
+    return lp * dur + NEON_BEATS[i];
+  }
+  /* beat number (fractional) at absolute song position u */
+  function beatNumAt(u, dur) {
+    let lp = Math.floor(u / dur), pos = u - lp * dur;
+    if (pos < NEON_BEATS[0]) { // before the first beat of this loop: between the previous loop's last beat and this first beat
+      const a = (lp - 1) * dur + NEON_BEATS[NEON_NB - 1], b = lp * dur + NEON_BEATS[0];
+      return (lp * NEON_NB - 1) + (u - a) / (b - a);
+    }
+    let lo = 0, hi = NEON_NB - 1;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (NEON_BEATS[mid] <= pos) lo = mid; else hi = mid - 1; }
+    const a = lp * dur + NEON_BEATS[lo], b = beatAbs(lp * NEON_NB + lo + 1, dur);
+    return lp * NEON_NB + lo + Math.min(1, (u - a) / (b - a));
+  }
+  /* absolute song position of a fractional beat number */
+  function absOfBeat(x, dur) {
+    const m = Math.floor(x + 1e-9), f = x - m;
+    const a = beatAbs(m, dur); if (f < 1e-9) return a;
+    return a + f * (beatAbs(m + 1, dur) - a);
+  }
+  const gOfU = u => s.songBase + (u - s.uBase);
+  /* Follow the live song while it plays; if it stops (muted / paused audio) carry on with the internal timer from the same spot.
+     Coming back re-anchors without moving s.song, so notes never jump. */
+  function syncSong(dt) {
+    const k = musicClock();
+    if (k) {
+      const u = songAbs(k);
+      if (!s.syncOn) {
+        if (!s.chartSync) { s.song += dt; return; }   // chart was built on the internal timer: keep it
+        s.syncOn = true; s.uBase = u; s.songBase = s.song; s.dur = k.dur;
+      }
+      s.song = gOfU(u); s.songU = u; s.dur = k.dur;
+    } else {
+      if (s.syncOn) s.syncOn = false;
+      s.song += dt;
+      if (s.chartSync) s.songU += dt;
+    }
+  }
+  function beatPhase() {
+    if (!s || !s.chartSync || !(s.dur > 0)) return null;
+    const x = beatNumAt(s.songU, s.dur);
+    return x;
+  }
+  /* musical patterns on the Neon beat grid, per variation: returns [{b: beat position, chord, glitch}] */
+  function songChart(vi, v) {
+    const out = []; let b = 0, i = 0;
+    const R = Math.random;
+    while (b < 120) {
+      const bi = Math.round(b), onBeat = Math.abs(b - bi) < 1e-6, down = onBeat && bi % 4 === 0;
+      let chord = false, gl = false, rest = false, st = 1;
+      if (vi === 0) { rest = R() < .12 && !down; st = 1; }                                   // Synth Groove: steady one-beat groove
+      else if (vi === 1) { chord = R() < Math.max(.3, v.chords) || (down && R() < .6); st = (i % 8 === 6) ? 2 : 1; } // Double Drop: two-lane chords, often on downbeats
+      else if (vi === 2) { gl = R() < Math.max(.3, v.glitch); rest = R() < .08 && !down; st = 1; }  // Glitch Mode: lane-hoppers + half-beat pickups
+      else if (vi === 3) { chord = R() < .25 || (down && R() < .5); gl = !chord && R() < .25; st = (i % 3 === 2) ? .5 : 1; } // Glitch Drop: chords + hoppers + off-beats
+      else { chord = down && R() < .5; st = (i % 8 === 7) ? 1 : .5; }                          // Turbo Groove: driving eighth notes
+      if (!rest) out.push({ b, chord, glitch: gl });
+      b += st;
+      if (vi === 2 && i % 4 === 3) { out.push({ b: b - .5, chord: false, glitch: false }); }   // half-beat pickup before the next beat
+      i++;
+    }
+    out.sort((p, q) => p.b - q.b);
+    return out;
+  }
+  function buildSynced(k) {
+    const v = NM.v, vi = Math.max(0, VARS.indexOf(v)), dur = k.dur, out = [];
+    const u = s.songU;
+    // first note lands on a real beat at least ~2.4 s ahead (game song clock starts at -0.4, first note ~2.0 like before)
+    let x = beatNumAt(u + 2.4, dur); x = Math.ceil(x - 1e-6);
+    if (vi !== 4 && vi !== 0) x = Math.ceil(x / 4 - 1e-6) * 4;   // start phrase-based variations on a downbeat
+    const chart = songChart(vi, v);
+    for (const e of chart) {
+      const ua = absOfBeat(x + e.b, dur), t = gOfU(ua);
+      if (t >= v.len) break;
+      const l = Math.floor(Math.random() * 4);
+      const gl = e.glitch && t > 3 ? (l + 1 + Math.floor(Math.random() * 3)) % 4 : -1;
+      out.push({ t, l, hit: 0, glitch: gl, swapped: false, u: ua, beat: x + e.b });
+      if (e.chord) { const l2 = (l + 1 + Math.floor(Math.random() * 3)) % 4; out.push({ t, l: l2, hit: 0, glitch: -1, chord: true, u: ua, beat: x + e.b }); out[out.length - 2].chord = true; }
+    }
+    out.sort((a, b) => a.t - b.t);
+    return out;
+  }
+  /* init() runs when the game opens, before the start card is dismissed and often before the song has started,
+     so the chart is locked to the live song on the first playing tick instead (before any note is hit or missed). */
+  function trySyncChart() {
+    if (!s || s.chartSync) return;
+    const k0 = musicClock();
+    if (!k0) return;
+    if (s.notes.some(n => n.hit) || s.lost || s.song > 1.2) { s.noLateSync = true; return; }
+    if (s.noLateSync) return;
+    s.songLast = null; songAbs(k0);
+    s.chartSync = true; s.syncOn = true; s.uBase = s.songU; s.songBase = s.song; s.dur = k0.dur;
+    s.notes = buildSynced(k0);
+  }
   const LEAD = 1.5; // seconds a note is visible before its hit time
   function noteY(G, n) { const k = 1 - (n.t - s.song) / LEAD; return G.topY + (G.padY - G.topY) * k; }
   function laneX(G, l) { return G.L + G.lw * (l + .5); }
@@ -25426,6 +25553,8 @@ wgAdd('neon_rhythm', (() => {
         press: [0, 0, 0, 0], flash: [0, 0, 0, 0], hitPop: [0, 0, 0, 0], rings: [], sparks: [],
         cat: wgCats('neon', 1)[0], cheer: 0, oops: 0, fin: 0, rain: [], judge: [], lost: 0, lostAt: -9, over: 0
       };
+      s.chartSync = false; s.syncOn = false;
+      trySyncChart();
       for (let i = 0; i < 40; i++) s.rain.push({ x: Math.random() * NM.w, y: Math.random() * NM.h, v: 260 + Math.random() * 140 });
       NM.msg = 'Tap the lane when the note hits the pad!';
     },
@@ -25444,7 +25573,7 @@ wgAdd('neon_rhythm', (() => {
       c.fillStyle = 'rgba(120,100,200,.25)'; ell(c, W * .2, H - 6, 50, 5); c.fill(); ell(c, W * .6, H - 4, 40, 4); c.fill();
     },
     tick(dt) {
-      s.t += dt; s.song += dt; s.cheer = Math.max(0, s.cheer - dt); s.oops = Math.max(0, s.oops - dt);
+      s.t += dt; trySyncChart(); syncSong(dt); s.cheer = Math.max(0, s.cheer - dt); s.oops = Math.max(0, s.oops - dt);
       for (let l = 0; l < 4; l++) {
         s.press[l] = Math.max(0, s.press[l] - dt * 6);
         s.flash[l] = Math.max(0, s.flash[l] - dt * 3.8);
@@ -25565,7 +25694,8 @@ wgAdd('neon_rhythm', (() => {
         c.restore();
       }
       // Original DJ cat with headphones, bobbing to the beat
-      const beat = Math.sin(s.song * Math.PI * 2 * (NM.v.bpm / 60) / 2);
+      const bp = beatPhase();
+      const beat = bp == null ? Math.sin(s.song * Math.PI * 2 * (NM.v.bpm / 60) / 2) : Math.cos(bp * Math.PI); // synced: peak of the bob lands on each real beat
       const cy = G.catY - (s.cheer > 0 ? Math.sin(s.cheer * 18) * 5 : 0);
       drawCat(c, G.catX, cy, G.catS, s.cat, { t, mood: s.oops > 0 ? 'nervous' : s.cheer > 0 ? 'happy' : 'focus', headRot: beat * .12, pawUp: s.cheer > 0 ? .95 : Math.max(0, beat) * .4, tailAmp: s.cheer > 0 ? 1.0 : .6, noShadow: true, breath: beat * .02 });
       // Original turntable in front of the DJ cat
@@ -25584,7 +25714,7 @@ wgAdd('neon_rhythm', (() => {
       const dt = up.t - s.song; if (dt > .05) return { type: 'ff', s: Math.min(dt - .03, .4) };
       return { type: 'tap', x: laneX(G, up.l), y: G.padY, after: 5 };
     },
-    state() { return { notes: s.notes.length, perfect: s.perfect, good: s.good, missed: s.missed, stray: s.stray, best: s.best, lost: s.lost, lives: RHYTHM_LIVES - s.lost, over: s.over }; }
+    state() { return { sync: !!s.syncOn, chartSync: !!s.chartSync, song: +s.song.toFixed(4), songU: s.songU != null ? +s.songU.toFixed(4) : null, noteTimes: s.notes.map(n => [+n.t.toFixed(4), n.l, n.u != null ? +n.u.toFixed(4) : null, n.beat != null ? +n.beat.toFixed(3) : null, n.hit]), notes: s.notes.length, perfect: s.perfect, good: s.good, missed: s.missed, stray: s.stray, best: s.best, lost: s.lost, lives: RHYTHM_LIVES - s.lost, over: s.over }; }
   };
 
   function lifeHeart(c, x, y, r, col) { c.fillStyle = col; c.beginPath(); c.moveTo(x, y + r * .95); c.bezierCurveTo(x - r * 1.5, y - r * .05, x - r * .75, y - r * 1.25, x, y - r * .4); c.bezierCurveTo(x + r * .75, y - r * 1.25, x + r * 1.5, y - r * .05, x, y + r * .95); c.closePath(); c.fill(); }
@@ -27341,31 +27471,78 @@ wgAdd('neon_wires', (() => {
 wgAdd('space_hop', (() => {
   const PL = [['#f2a65e', '#d9773a'], ['#7fc6e8', '#4f9ac0'], ['#b49ae8', '#8a6fd1'], ['#8fd6a8', '#56b07a'], ['#f28ab0', '#cc5a86'], ['#f7d86a', '#d4ac3a']];
   const VARS = [
-    { name: 'Easy Orbit', d: 0, desc: 'The cat runs around its planet. Tap to launch straight out and land on the next planet!', goal: 8, r: [40, 52], spin: 1.5, alt: false, rocks: 0 },
-    { name: 'Spinning Moons', d: 0, desc: 'Smaller moons that spin faster, and every other one spins the other way!', goal: 8, r: [30, 40], spin: 2.1, alt: true, rocks: 0 },
-    { name: 'Asteroid Belt', d: 0, desc: 'Drifting asteroids cross the gaps. Wait for a clear path before you jump!', goal: 8, r: [36, 48], spin: 1.7, alt: false, rocks: 1 },
-    { name: 'Rocky Moons', d: 0, desc: 'Small spinning moons AND drifting asteroids.', goal: 8, r: [30, 40], spin: 2.0, alt: true, rocks: 1 },
-    { name: 'Giant Planets', d: 0, desc: 'Big slow planets, but asteroids cross the long gaps.', goal: 9, r: [50, 62], spin: 1.1, alt: false, rocks: 1 }
+    { name: 'Easy Orbit', d: 0, desc: 'The cat runs around its planet. Tap to launch straight out and land on the next planet!', goal: 8, r: [40, 52], spin: 1.5, alt: false, rocks: 0, pk: 1 },
+    { name: 'Spinning Moons', d: 0, desc: 'Smaller moons that spin faster, and every other one spins the other way!', goal: 8, r: [30, 40], spin: 2.1, alt: true, rocks: 0, pk: 2 },
+    { name: 'Asteroid Belt', d: 0, desc: 'Drifting asteroids cross the gaps. Wait for a clear path before you jump!', goal: 8, r: [36, 48], spin: 1.7, alt: false, rocks: 1, pk: 3 },
+    { name: 'Rocky Moons', d: 0, desc: 'Small spinning moons AND drifting asteroids.', goal: 8, r: [30, 40], spin: 2.0, alt: true, rocks: 1, pk: 4 },
+    { name: 'Giant Planets', d: 0, desc: 'Big slow planets, but asteroids cross the long gaps.', goal: 9, r: [50, 62], spin: 1.1, alt: false, rocks: 1, pk: 5 }
   ];
   let s = null;
   function geo(W, H) { const port = W / H < 1.2; return port ? { port, W, H, k: clamp(Math.min(W / 300, H / 560), 1, 1.45), gap: clamp(H * .3, 150, 250) } : { port, W, H, k: clamp(H / 300, .75, 1), gap: clamp(W * .3, 170, 230) }; }
   function addPlanet(G) {
     const v = NM.v, p0 = s.pl[s.pl.length - 1], r = nmRand(v.r[0], v.r[1]) * G.k * (1 - NM.lvl * .1), i = s.pl.length;
     let x, y; if (G.port) { x = clamp(p0.x + nmRand(-1, 1) * G.W * .32, 70 * G.k, G.W - 70 * G.k); y = p0.y - G.gap * nmRand(.9, 1.1); } else { x = p0.x + G.gap * nmRand(.9, 1.1); y = clamp(p0.y + nmRand(-1, 1) * G.H * .3, 70, G.H - 50); }
-    const dir = v.alt && i % 2 ? -1 : 1; s.pl.push({ x, y, r, col: PL[i % PL.length], dir, spin: (v.spin + i * .04 + NM.lvl * .3) * dir, ring: i % 3 === 1, face: i % 2 === 0, cr: Math.random() * 6 });
+    const dir = v.alt && i % 2 ? -1 : 1; s.pl.push({ x, y, r, col: PL[i % PL.length], dir, spin: (v.spin + i * .04 + NM.lvl * .3) * dir, ring: i % 3 === 1, face: i % 2 === 0, cr: Math.random() * 6 }); addPickups(G, p0, s.pl[i], i);
     if (v.rocks && i > 1) { for (let k = 0; k < 1 + (i > 4 ? 1 : 0); k++) { const m = { x: (p0.x + x) / 2, y: (p0.y + y) / 2 }; s.rocks.push({ cx: m.x, cy: m.y, ax: G.port ? G.W * .5 : 40, ay: G.port ? 30 : G.H * .32, ph: Math.random() * 6, sp: nmRand(.9, 1.4) * (Math.random() < .5 ? -1 : 1), r: nmRand(12, 17) * G.k }); } }
   }
   function camT(G) { const p = s.pl[s.cur]; return G.port ? { x: 0, y: G.H * .72 - p.y } : { x: G.W * .28 - p.x, y: 0 }; }
   function rockPos(r) { return [r.cx + Math.cos(s.t * r.sp + r.ph) * r.ax, r.cy + Math.sin(s.t * r.sp * 1.3 + r.ph) * r.ay]; }
   function catPos(p, a) { return [p.x + Math.cos(a) * p.r, p.y + Math.sin(a) * p.r]; }
+  /* ---- mid-air pickups: space stars, cosmic boba pearls and golden treats floating between planets ---- */
+  function addPickups(G, a, b, i) {
+    const v = NM.v, dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
+    const d0 = a.r + 26 * G.k, d1 = L - b.r - 26 * G.k;
+    if (d1 - d0 < 20 * G.k) { /* short gap (big planets): arc the pickups sideways around the middle of the gap so they never sit on the waiting cat */
+      const m0 = a.r + 10 * G.k, m1 = L - b.r - 10 * G.k, dm = (m0 + m1) / 2, span = Math.max(0, m1 - m0), side = i % 2 ? 1 : -1;
+      const list = v.pk === 1 ? [['star', 1, 0]] : v.pk === 2 ? [['star', -1, .3], [i % 2 ? 'pearl' : 'star', 1, .3]] : v.pk === 3 ? [['pearl', -1, .2], ['star', 1, .55]] : v.pk === 4 ? [['star', -1, .35], ['pearl', 1, .1], ['gold', side, .8]] : [['star', -1, .45], ['pearl', 1, .45], ['star', -1, .9], ['gold', 1, .95]];
+      for (const [kind, sd, o] of list) { const off = sd * (30 + o * 22) * G.k, d = dm + (sd * o - .3) * Math.min(span * .3, 10 * G.k); s.picks.push({ bx: a.x + ux * d + nx * off, by: a.y + uy * d + ny * off, nx, ny, kind, mv: 0, amp: 0, ph: Math.random() * 6, got: 0, gap: i, bonus: o > .5, wide: 1 }); }
+      return; }
+    const side = i % 2 ? 1 : -1, put = (u, off, kind, mv) => { const d = d0 + (d1 - d0) * u; s.picks.push({ bx: a.x + ux * d + nx * off, by: a.y + uy * d + ny * off, nx, ny, kind, mv: mv || 0, amp: mv ? Math.min(26 * G.k, (d1 - d0) * .3) : 0, ph: Math.random() * 6, got: 0, gap: i, bonus: off !== 0 }); };
+    if (v.pk === 1) put(.5, 0, 'star');
+    else if (v.pk === 2) { put(.32, 0, 'star'); put(.68, 0, i % 2 ? 'pearl' : 'star'); }
+    else if (v.pk === 3) { put(.5, 0, 'pearl'); put(.5, side * 40 * G.k, 'star'); }
+    else if (v.pk === 4) { put(.3, 0, 'star'); put(.7, 0, 'pearl'); put(.5, side * 44 * G.k, 'gold'); }
+    else { put(.25, 0, 'star'); put(.5, 0, 'pearl'); put(.75, 0, 'star'); put(.62, side * 46 * G.k, 'gold', 1.3); }
+  }
+  function pickPos(pk) { const w = Math.sin(s.t * 2.2 + pk.ph) * 2.5, m = pk.mv ? Math.sin(s.t * pk.mv + pk.ph) * pk.amp : 0; return [pk.bx + pk.nx * (w + m), pk.by + pk.ny * (w + m)]; }
+  function drawPick(c, pk, G, t) {
+    const [x, y] = pickPos(pk), u = G.k * (pk.kind === 'gold' ? 1.2 : 1), bob = 1 + Math.sin(t * 4 + pk.ph) * .06;
+    c.save(); c.translate(x, y); c.scale(u * bob, u * bob); c.lineJoin = 'round';
+    c.fillStyle = pk.kind === 'gold' ? 'rgba(255,214,90,.22)' : pk.kind === 'pearl' ? 'rgba(190,160,255,.2)' : 'rgba(255,230,140,.18)'; circ(c, 0, 0, 17); c.fill();
+    if (pk.kind === 'pearl') {
+      c.fillStyle = '#b79cf0'; c.strokeStyle = '#4a3478'; c.lineWidth = 2; circ(c, 0, 0, 10); c.fill(); c.stroke();
+      c.save(); circ(c, 0, 0, 9); c.clip(); c.fillStyle = '#8a6fd1'; circ(c, 3.5, 3.5, 8.5); c.fill(); c.restore();
+      c.fillStyle = '#e6dcff'; ell(c, -3.4, -3.8, 3, 2); c.fill();
+      c.strokeStyle = 'rgba(255,240,200,.8)'; c.lineWidth = 1.6; c.beginPath(); c.ellipse(0, 0, 15, 4.5, -.35, 0, Math.PI * 2); c.stroke();
+    } else {
+      const gold = pk.kind === 'gold';
+      c.fillStyle = gold ? '#ffc93c' : '#ffe27a'; c.strokeStyle = gold ? '#8a5a10' : '#9a6a1a'; c.lineWidth = 2; nmStarP(c, 0, 0, gold ? 13 : 11, Math.sin(t * 1.5 + pk.ph) * .15); c.fill(); c.stroke();
+      c.fillStyle = gold ? '#e8a020' : '#f2c24a'; nmStarP(c, 1.2, 1.6, gold ? 7.5 : 6.2, Math.sin(t * 1.5 + pk.ph) * .15); c.fill();
+      c.fillStyle = '#fffbe6'; ell(c, -3, -4, 2.2, 1.4); c.fill();
+      if (gold) { c.fillStyle = '#fff6c8'; const tw = (Math.sin(t * 6 + pk.ph) + 1) / 2; nmStarP(c, 11, -10, 2 + tw * 2.5, t * 2); c.fill(); }
+    }
+    c.restore();
+  }
+  function collect(G) {
+    const f = s.fly; if (!f) return;
+    for (const pk of s.picks) { if (pk.got || pk.gap < s.cur || pk.gap > s.cur + 2) continue; const [x, y] = pickPos(pk);
+      if (nmDist(f.x, f.y, x, y) < (pk.wide ? 58 * G.k : (pk.kind === 'gold' ? 24 : 20) * G.k + 6)) {
+        pk.got = 1; const val = pk.kind === 'gold' ? 3 : 1; s.got += val; s.chain++; s.bestChain = Math.max(s.bestChain, s.chain);
+        const sx = x + s.cam.x, sy = y + s.cam.y;
+        nmBurst(sx, sy, pk.kind === 'pearl' ? ['#d8c8ff', '#b79cf0', '#ffffff', '#ffe27a'] : ['#ffe27a', '#ffc93c', '#ffffff', '#fff6c8'], pk.kind === 'gold' ? 16 : 11, true);
+        const lbl = '+' + val + (s.chain > 1 ? '  ×' + s.chain : ''); nmPop(sx, sy - 18, lbl, pk.kind === 'gold' ? '#ffd24a' : '#ffe9a0');
+        const fr = 660 * Math.pow(2, Math.min(s.chain - 1, 7) * 2 / 12); Sfx.tone(fr, .09, 'triangle', .06, fr * 1.5); Sfx.tone(fr * 1.5, .14, 'sine', .035, fr * 2);
+        if (pk.kind === 'gold') Sfx.tone(fr * 2, .18, 'triangle', .04, fr * 3);
+      } }
+  }
   const g = {
     cafe: 'space', short: 'Planet Hop', icon: '🪐', title: 'Planet Hop', wname: 'Planet Hop', sub: 'Tap to jump from planet to planet', dur: 50, action: 'JUMP! · Tap', go: 'Blast off!', vars: VARS,
     ticket: 'Planet Hop!', done: 'A true astro-cat!',
     help: 'The astro-cat runs around its little planet. Tap to jump straight out from the planet. Time it so the cat flies toward the next planet and lands on it!',
-    help2: 'If the cat drifts off into space, a friendly tractor beam brings it back (it costs points). Hop across 8 planets for 3 stars.',
-    init() { const G = geo(NM.w, NM.h); s = { t: 0, pl: [], rocks: [], cur: 0, a: -Math.PI / 2, fly: null, hops: 0, lost: 0, cam: { x: 0, y: 0 }, cat: wgCats('space', 1)[0], cheer: 0, oops: 0, fin: 0, trail: [], stars: [], back: 0 };
+    help2: 'Grab the space stars, cosmic boba pearls and golden treats floating between the planets while you jump — each one adds bonus points, and grabbing several in one jump builds a rising chime combo! If the cat drifts off into space, a friendly tractor beam brings it back (it costs points). Hop across 8 planets for 3 stars.',
+    init() { const G = geo(NM.w, NM.h); s = { t: 0, pl: [], rocks: [], cur: 0, a: -Math.PI / 2, fly: null, hops: 0, lost: 0, cam: { x: 0, y: 0 }, cat: wgCats('space', 1)[0], cheer: 0, oops: 0, fin: 0, trail: [], stars: [], back: 0, picks: [], got: 0, chain: 0, bestChain: 0 };
       s.pl.push({ x: G.port ? G.W / 2 : 90, y: G.port ? G.H * .72 : G.H * .55, r: 50 * G.k, col: PL[0], dir: 1, spin: NM.v.spin, ring: false, face: true, cr: 1 }); for (let i = 0; i < 3; i++) addPlanet(G); s.cam = camT(G);
-      for (let i = 0; i < 70; i++) s.stars.push({ x: Math.random() * NM.w, y: Math.random() * NM.h, r: Math.random() * 1.6 + .4, z: Math.random() * .6 + .2, ph: Math.random() * 6 }); NM.msg = 'Tap to jump toward the next planet!'; },
+      for (let i = 0; i < 70; i++) s.stars.push({ x: Math.random() * NM.w, y: Math.random() * NM.h, r: Math.random() * 1.6 + .4, z: Math.random() * .6 + .2, ph: Math.random() * 6 }); NM.msg = 'Tap to jump toward the next planet and grab the stars!'; },
     bg(c, W, H) {
       const G = geo(W, H);
       nmGrad(c, 0, 0, W, H, [[0, '#14143a'], [.6, '#24205a'], [1, '#3a2a6a']]);
@@ -27377,25 +27554,25 @@ wgAdd('space_hop', (() => {
     },
     tick(dt) {
       const v = NM.v, G = geo(NM.w, NM.h); s.t += dt; s.cheer = Math.max(0, s.cheer - dt); s.oops = Math.max(0, s.oops - dt);
-      if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) { nmEnd(g.acc(), 'Across the galaxy!'); return; } }
+      if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) { nmEnd(g.acc(), 'Across the galaxy!' + (s.got ? ' · ⭐ ' + s.got + ' collected' : '')); return; } }
       const p = s.pl[s.cur]; const ct = camT(G); s.cam.x += (ct.x - s.cam.x) * Math.min(1, dt * 3); s.cam.y += (ct.y - s.cam.y) * Math.min(1, dt * 3);
       for (const t of s.trail) t.t += dt; s.trail = s.trail.filter(t => t.t < .5);
-      if (s.back > 0) { s.back -= dt; if (s.back <= 0) { s.fly = null; s.a = -Math.PI / 2; } return; }
+      if (s.back > 0) { s.back -= dt; if (s.back <= 0) { s.fly = null; s.a = -Math.PI / 2; s.chain = 0; } return; }
       if (!s.fly) { s.a += p.spin * dt; return; }
-      const f = s.fly; f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; s.trail.push({ x: f.x, y: f.y, t: 0 }); f.spin += dt * 8;
+      const f = s.fly; f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; s.trail.push({ x: f.x, y: f.y, t: 0 }); f.spin += dt * 8; collect(G);
       const nx = s.pl[s.cur + 1];
-      if (nmDist(f.x, f.y, nx.x, nx.y) < nx.r + 8 * G.k) { s.cur++; s.hops++; s.a = Math.atan2(f.y - nx.y, f.x - nx.x); s.fly = null; s.cheer = 1; Sfx.boing ? Sfx.boing() : Sfx.good(); Sfx.tone(520 + s.hops * 40, .1, 'triangle', .05, 880); nmBurst(f.x, f.y, [nx.col[0], '#ffffff', '#ffe27a'], 10, true); nmPop(nx.x, nx.y - nx.r - 30, s.hops >= v.goal ? 'Final planet!' : 'Hop ' + s.hops + '!', '#ffe27a'); NM.msg = 'Landed! ' + s.hops + '/' + v.goal;
+      if (nmDist(f.x, f.y, nx.x, nx.y) < nx.r + 8 * G.k) { collect(G); s.cur++; s.hops++; s.a = Math.atan2(f.y - nx.y, f.x - nx.x); s.fly = null; s.cheer = 1; s.chain = 0; Sfx.boing ? Sfx.boing() : Sfx.good(); Sfx.tone(520 + s.hops * 40, .1, 'triangle', .05, 880); nmBurst(f.x, f.y, [nx.col[0], '#ffffff', '#ffe27a'], 10, true); nmPop(nx.x, nx.y - nx.r - 30, s.hops >= v.goal ? 'Final planet!' : 'Hop ' + s.hops + '!', '#ffe27a'); NM.msg = 'Landed! ' + s.hops + '/' + v.goal;
         if (s.pl.length < s.cur + 3) addPlanet(G); if (s.hops >= v.goal) s.fin = 1; return; }
       for (const r of s.rocks) { const [rx, ry] = rockPos(r); if (nmDist(f.x, f.y, rx, ry) < r.r + 10 * G.k) { s.lost++; s.oops = 1.2; Sfx.bad(); nmPop(f.x - s.cam.x * 0 , f.y - 20, 'Bonk! Asteroid!', '#ffb0a0'); s.back = .7; f.vx = f.vy = 0; NM.msg = 'Wait for a clear path!'; return; } }
       const sx = f.x + s.cam.x, sy = f.y + s.cam.y; if (f.t > 2 || sx < -40 || sx > G.W + 40 || sy < -40 || sy > G.H + 40) { s.lost++; s.oops = 1.2; Sfx.bad(); nmPop(p.x + s.cam.x * 0, p.y - p.r - 30, 'Lost in space!', '#ffb0a0'); s.back = .7; NM.msg = 'Tractor beam! Aim at the next planet.'; }
     },
     down() {
-      if (s.fin > 0 || s.fly || s.back > 0) return; const G = geo(NM.w, NM.h), p = s.pl[s.cur], [x, y] = catPos(p, s.a), sp = 360 * G.k; s.fly = { x, y, vx: Math.cos(s.a) * sp, vy: Math.sin(s.a) * sp, t: 0, spin: 0 }; Sfx.whee ? Sfx.whee() : Sfx.click();
+      if (s.fin > 0 || s.fly || s.back > 0) return; const G = geo(NM.w, NM.h), p = s.pl[s.cur], [x, y] = catPos(p, s.a), sp = 360 * G.k; s.chain = 0; s.fly = { x, y, vx: Math.cos(s.a) * sp, vy: Math.sin(s.a) * sp, t: 0, spin: 0 }; Sfx.whee ? Sfx.whee() : Sfx.click();
     },
     act(on) { if (on) g.down(); },
-    acc() { const v = NM.v; return clamp((s.hops / v.goal) * .92 + (s.hops >= v.goal ? .08 : 0) - s.lost * .06, 0, 1); },
-    hud() { return { right: '🪐 ' + s.hops + '/' + NM.v.goal }; },
-    timeUp() { nmEnd(g.acc(), s.hops >= NM.v.goal ? 'Across the galaxy!' : 'A lovely space stroll'); },
+    acc() { const v = NM.v; return clamp((s.hops / v.goal) * .92 + (s.hops >= v.goal ? .08 : 0) - s.lost * .06 + Math.min(s.got, v.goal * 3) * .01, 0, 1); },
+    hud() { return { right: '🪐 ' + s.hops + '/' + NM.v.goal + '   ⭐ ' + s.got }; },
+    timeUp() { nmEnd(g.acc(), (s.hops >= NM.v.goal ? 'Across the galaxy!' : 'A lovely space stroll') + (s.got ? ' · ⭐ ' + s.got + ' collected' : '')); },
     draw(c, W, H) {
       const G = geo(W, H), t = s.t;
       for (const st of s.stars) { let x = (st.x + s.cam.x * st.z * .3) % W, y = (st.y + s.cam.y * st.z * .3) % H; if (x < 0) x += W; if (y < 0) y += H; c.fillStyle = 'rgba(255,248,220,' + (.5 + .5 * Math.sin(t * 2 + st.ph)) + ')'; circ(c, x, y, st.r); c.fill(); }
@@ -27410,6 +27587,7 @@ wgAdd('space_hop', (() => {
         if (q.face) { c.fillStyle = '#2a2040'; for (const sd of [-1, 1]) { ell(c, q.x + sd * q.r * .3, q.y - q.r * .05, q.r * .08, q.r * .11); c.fill(); } c.strokeStyle = '#2a2040'; c.lineWidth = 2; c.beginPath(); c.arc(q.x, q.y + q.r * .12, q.r * .14, .2, Math.PI - .2); c.stroke(); c.fillStyle = 'rgba(255,140,170,.5)'; for (const sd of [-1, 1]) { ell(c, q.x + sd * q.r * .5, q.y + q.r * .12, q.r * .1, q.r * .06); c.fill(); } }
         if (i === s.pl.length - 1 || i > s.cur + 1) continue; if (i === s.cur + 1) { c.strokeStyle = 'rgba(255,240,180,.55)'; c.lineWidth = 2; c.setLineDash([6, 6]); circ(c, q.x, q.y, q.r + 8 * G.k + Math.sin(t * 5) * 2); c.stroke(); c.setLineDash([]); } }
       for (const r of s.rocks) { const [rx, ry] = rockPos(r); c.fillStyle = '#8a7a6a'; c.strokeStyle = '#4a3e34'; c.lineWidth = 2; c.beginPath(); for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + s.t * r.sp * .5, rr2 = r.r * (k % 2 ? .82 : 1); k ? c.lineTo(rx + Math.cos(a) * rr2, ry + Math.sin(a) * rr2) : c.moveTo(rx + Math.cos(a) * rr2, ry + Math.sin(a) * rr2); } c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#6a5a4a'; circ(c, rx - r.r * .3, ry - r.r * .2, r.r * .22); c.fill(); }
+      for (const pk of s.picks) { if (!pk.got && pk.gap >= s.cur && pk.gap <= s.cur + 3) drawPick(c, pk, G, t); }
       for (const tr of s.trail) { c.globalAlpha = 1 - tr.t / .5; c.fillStyle = '#ffe27a'; nmStarP(c, tr.x, tr.y, 4 * (1 - tr.t), tr.t * 6); c.fill(); } c.globalAlpha = 1;
       // the cat
       const cs = .45 * G.k; if (s.fly && s.back <= 0) { c.save(); c.translate(s.fly.x, s.fly.y); c.rotate(Math.atan2(s.fly.vy, s.fly.vx) + Math.PI / 2); drawCat(c, 0, 30 * cs, cs, s.cat, { t, mood: 'happy', noShadow: true, pawUp: 1, tailAmp: .8 }); c.restore(); }
@@ -27427,7 +27605,7 @@ wgAdd('space_hop', (() => {
       if (s.rocks.length) { const G = geo(NM.w, NM.h); for (let k = 0; k < 8; k++) { const tk = k * .06, fx = p.x + Math.cos(s.a) * (p.r + 360 * G.k * tk), fy = p.y + Math.sin(s.a) * (p.r + 360 * G.k * tk); for (const r of s.rocks) { const rx = r.cx + Math.cos((s.t + tk) * r.sp + r.ph) * r.ax, ry = r.cy + Math.sin((s.t + tk) * r.sp * 1.3 + r.ph) * r.ay; if (nmDist(fx, fy, rx, ry) < r.r + 22 * G.k) return { type: 'ff', s: .2 }; } } }
       return { type: 'tap', x: NM.w / 2, y: NM.h / 2, after: 40 };
     },
-    state() { return { hops: s.hops, goal: NM.v.goal, lost: s.lost, cur: s.cur, rocks: s.rocks.length }; }
+    state() { return { hops: s.hops, goal: NM.v.goal, lost: s.lost, cur: s.cur, rocks: s.rocks.length, got: s.got, chain: s.chain, bestChain: s.bestChain, fly: !!s.fly, picks: s.picks.filter(pk => !pk.got).length, pickList: s.picks.map(pk => { const [x, y] = pickPos(pk); return { x: Math.round(x + s.cam.x), y: Math.round(y + s.cam.y), got: pk.got, kind: pk.kind, gap: pk.gap, bonus: pk.bonus }; }), flyPos: s.fly ? { x: Math.round(s.fly.x + s.cam.x), y: Math.round(s.fly.y + s.cam.y) } : null }; }
   };
   return g;
 })());
@@ -31069,6 +31247,168 @@ wgAdd('diner_jukebox', (() => {
   let s = null;
   const INK = '#2a1b18';
 
+
+  /* ---------- Beat sync to the real Diner song (music/diner.mp3 via WorldMusic) ----------
+     Measured from the decoded track: 122.672 BPM, first beat at 0.1575 s (onset-envelope tempo/phase fit). */
+  const DINER_BPM = 122.6723, DINER_OFF = 0.1575, DINER_BEAT = 60 / DINER_BPM;
+  function musicClock() {
+    try { const W = window.WorldMusic; if (!W || typeof W.clock !== 'function') return null; const k = W.clock(); return k && k.playing && k.loc === 'diner' && k.dur > 0 ? k : null; } catch (_) { return null; }
+  }
+  /* unwrapped song position: monotonic across loop boundaries */
+  function songAbs(k) {
+    if (s.songLast == null) { s.songLast = k.pos; s.songU = k.pos; return s.songU; }
+    let d = k.pos - s.songLast;
+    if (d < -k.dur / 2) d += k.dur; else if (d > k.dur / 2) d -= k.dur;
+    s.songU += d; s.songLast = k.pos;
+    return s.songU;
+  }
+  /* song-time -> game-time */
+  const gOf = u => u - s.songOrg;
+  /* next downbeat grid point at song position >= target */
+  function nextGrid(target, dur) {
+    const step = DINER_BEAT;
+    const loop = Math.floor(target / dur), base = loop * dur;
+    const pos = target - base;
+    const k = Math.ceil((pos - DINER_OFF) / step - 1e-6);
+    const p = DINER_OFF + k * step;
+    if (p >= dur - 0.01) return (loop + 1) * dur + DINER_OFF;
+    return base + p;
+  }
+  /* advance a song position by musical beats, re-locking to the new loop's grid if the loop wraps */
+  /* advance a song position by musical beats; if the loop wraps, continue from the new loop start and snap to that note's subdivision grid */
+  function advSong(u, beats, dur, div) {
+    const t = u + beats * DINER_BEAT;
+    const lb = Math.floor((u + 1e-6) / dur), la = Math.floor((t + 1e-6) / dur);
+    if (la > lb) {
+      const pos = t - la * dur; // seconds into the new loop
+      const step = DINER_BEAT / (div || 1);
+      const kk = Math.round((pos - DINER_OFF) / step);
+      if (kk < 0) return la * dur + Math.max(0, pos);
+      return la * dur + DINER_OFF + kk * step;
+    }
+    return t;
+  }
+  function subdivOf(vi, b) {
+    if (vi === 2) return 3;            // swing: thirds of a beat
+    const f = b - Math.floor(b);
+    return Math.abs(f - .5) < 1e-6 ? 2 : 1;
+  }
+  /* musical patterns on the Diner beat grid: [beatOffsetFromStart, kind, lane] ; kind: 'n' tap, 'h' hold, 'c' crack, 'b' chord, 'bh' chord hold */
+  function songPattern(vi) {
+    const P = [];
+    const add = (b, kind, lane) => P.push([b, kind, lane || 0]);
+    if (vi === 0) { // Doo-Wop: relaxed 1- and 2-beat groove, holds on strong beats
+      let b = 0; const steps = [2, 2, 1, 2, 1, 2];
+      for (let i = 0; i < 22; i++) {
+        const strong = Math.abs(b % 4) < 1e-6;
+        const hold = strong && i > 1 && i % 3 === 0 && i < 21;
+        add(b, hold ? 'h' : 'n');
+        let st = steps[i % steps.length];
+        if (hold) st = Math.max(st, 3);
+        b += st;
+      }
+    } else if (vi === 1) { // Rock and Roll: every-beat groove with half-beat pickups and holds
+      let b = 0;
+      for (let i = 0; i < 26; i++) {
+        const hold = i > 2 && i % 6 === 4 && i < 25;
+        add(b, hold ? 'h' : 'n');
+        let st = 1;
+        if (i % 4 === 2) st = 0.5;
+        if (hold) st = 3;
+        b += st;
+      }
+    } else if (vi === 2) { // Swing: swung off-beat subdivisions (2/3 beat), cracked records on off-beats
+      let b = 0;
+      for (let i = 0; i < 24; i++) {
+        const off = Math.abs(b - Math.round(b)) > 1e-6;
+        const crack = i > 2 && i < 23 && off && i % 3 === 1;
+        const hold = !crack && i > 1 && i % 5 === 3;
+        add(b, crack ? 'c' : hold ? 'h' : 'n');
+        const seq = [1, 2 / 3, 4 / 3, 1, 2 / 3, 4 / 3];
+        let st = seq[i % seq.length];
+        if (hold) st = 2 + 2 / 3;
+        b += st;
+      }
+    } else if (vi === 3) { // Double Platters: alternating beats, cracked records, chords on strong downbeats
+      let b = 0, lane = 0;
+      for (let i = 0; i < 24; i++) {
+        const down = Math.abs(b % 4) < 1e-6;
+        const chord = down && i > 2 && i < 23;
+        const crack = !chord && i > 2 && i < 23 && i % 6 === 4;
+        const hold = !chord && !crack && i > 1 && i % 5 === 3;
+        if (chord) add(b, 'b');
+        else { add(b, crack ? 'c' : hold ? 'h' : 'n', lane); lane = 1 - lane; }
+        let st = 1;
+        if (hold) st = 3;
+        if (i % 8 === 6) st = 2;
+        b += st;
+      }
+    } else { // Encore Medley: downbeat chords, brisk half-beat fills, holds, cracked records
+      let b = 0, lane = 0;
+      for (let i = 0; i < 28; i++) {
+        const down = Math.abs(b % 4) < 1e-6;
+        const chord = down && i > 1 && i < 27 && i % 2 === 1;
+        const crack = !chord && i > 2 && i < 27 && i % 6 === 2;
+        const hold = !chord && !crack && i > 1 && i % 5 === 3;
+        if (chord) add(b, i % 8 === 1 ? 'bh' : 'b');
+        else { add(b, crack ? 'c' : hold ? 'h' : 'n', lane); lane = 1 - lane; }
+        let st = (i % 3 === 1) ? 0.5 : 1;
+        if (hold || (chord && i % 8 === 1)) st = 2.5;
+        b += st;
+      }
+    }
+    return P;
+  }
+  function buildSongChart(k) {
+    const vi = Math.max(0, VARS.indexOf(NM.v));
+    const u = s.songU, dur = k.dur;
+    // first vinyl lands on a real downbeat at least ~4 beats ahead
+    const start = nextGrid(u + Math.max(2.0, 4 * DINER_BEAT), dur);
+    s.songOrg = u - s.t;
+    const P = songPattern(vi), N = [];
+    let prevU = null;
+    for (let i = 0; i < P.length; i++) {
+      const [b, kind, lane] = P[i];
+      const div = subdivOf(vi, b);
+      let uu = advSong(start, b, dur, div);
+      if (prevU != null && uu <= prevU + DINER_BEAT * .2) uu = advSong(prevU, 0.5, dur, 2);
+      prevU = uu;
+      const holdB = kind === 'h' || kind === 'bh' ? 2 : 0;
+      const base = { t: gOf(uu), songU: uu, dur: holdB ? holdB * DINER_BEAT : 0, hit: 0, holding: 0, holdDone: 0, crack: kind === 'c' ? 1 : 0, chord: 0, mate: null };
+      if (kind === 'b' || kind === 'bh') {
+        const a = Object.assign({}, base, { lane: 0, chord: 1 }), c2 = Object.assign({}, base, { lane: 1, chord: 1 });
+        a.mate = c2; c2.mate = a; N.push(a, c2);
+      } else N.push(Object.assign(base, { lane: NM.v.lanes ? lane : 0 }));
+    }
+    s.N = N;
+    const last = N[N.length - 1];
+    s.end = last.t + last.dur + 1.1;
+    s.score = N.filter(n => !n.crack).length;
+    s.songChart = 1;
+  }
+  /* called each tick: returns true while the game clock is locked to the live Diner track */
+  function syncToSong(dt) {
+    s.simT = (s.simT || 0) + dt;
+    const wall = performance.now() / 1000;
+    if (s.wall0 == null) s.wall0 = wall;
+    const fast = s.simT - (wall - s.wall0) > 0.45; // fast-forwarded simulation: keep the internal timer
+    const k = fast ? null : musicClock();
+    if (!k) {
+      if (s.songLock) { s.songLock = 0; s.songLast = null; }
+      s.musicLive = 0;
+      return false;
+    }
+    const u = songAbs(k);
+    if (!s.songChart && !s.N.some(n => n.hit) && s.t < 1.6) buildSongChart(k);
+    if (!s.songChart) { s.musicLive = 1; return false; }
+    if (s.songOrg == null) s.songOrg = u - s.t;
+    const target = gOf(u);
+    const diff = target - s.t;
+    s.t = target;
+    s.songLock = 1; s.musicLive = 1;
+    return true;
+  }
+
   function chart() {
     const v = NM.v, N = [];
     let t = 2.1;
@@ -31504,7 +31844,8 @@ wgAdd('diner_jukebox', (() => {
     tick(dt) {
       if (s.over) return;
       const G = geo(NM.w, NM.h);
-      s.t += dt; s.bop = Math.max(0, s.bop - dt);
+      if (!syncToSong(dt)) s.t += dt;
+      s.bop = Math.max(0, s.bop - dt);
       s.wince = Math.max(0, s.wince - dt); s.paw = Math.max(0, s.paw - dt * 4); s.cheer = Math.max(0, s.cheer - dt);
       s.platterAnim[0] = Math.max(0, s.platterAnim[0] - dt * 5);
       s.platterAnim[1] = Math.max(0, s.platterAnim[1] - dt * 5);
@@ -31537,7 +31878,7 @@ wgAdd('diner_jukebox', (() => {
       for (const b of s.beats) {
         if (!b.done && s.t >= b.t) {
           b.done = 1;
-          if (s.t - b.t < .1) {
+          if (s.t - b.t < .1 && !s.musicLive) {
             Sfx.tone(BASS[b.i % 8], .2, 'triangle', .055);
             if (b.i % 2) Sfx.nz ? Sfx.nz(.07, .03, 'bandpass', 1800) : 0;
             else Sfx.tone(BASS[b.i % 8] * 2, .08, 'square', .015);
@@ -31582,8 +31923,9 @@ wgAdd('diner_jukebox', (() => {
     timeUp() { nmEnd(g.acc(), 'Song over!'); },
     draw(c, W, H) {
       const v = NM.v, G = geo(W, H), t = s.t;
-      const bpmNow = v.enc ? v.bpm + 40 * Math.min(1, Math.max(0, (t - 2.1) / Math.max(1, s.end - 3.1))) : v.bpm;
-      const beatPh = (t * bpmNow / 60) % 1;
+      const bpmNow = s.songLock ? DINER_BPM : v.enc ? v.bpm + 40 * Math.min(1, Math.max(0, (t - 2.1) / Math.max(1, s.end - 3.1))) : v.bpm;
+      let beatPh = (t * bpmNow / 60) % 1;
+      if (s.songLock && s.songOrg != null) { const ph = ((t + s.songOrg - DINER_OFF) / DINER_BEAT) % 1; beatPh = ph < 0 ? ph + 1 : ph; }
       const holding = !!(s.activeHold[0] || s.activeHold[1]);
       drawJukebox(c, G, t, bpmNow, holding);
       // DJ cat
@@ -31762,7 +32104,7 @@ wgAdd('diner_jukebox', (() => {
       }
       return wkTap(x, y, 20);
     },
-    state() { return { perf: s.perf, good: s.good, miss: s.miss, extra: s.extra, strikes: s.strikes, lives: JUKE_LIVES - (s.strikes || 0), combo: s.combo, bestCombo: s.bestCombo, rhodes: (s.rhodesLog || []).slice(-12), rhodesStep: s.rhodesStep || 0, fever: s.fever, skipped: s.skipped || 0, cracks: s.N.filter(n => n.crack).length, chords: s.N.filter(n => n.chord).length / 2, over: s.over, t: +s.t.toFixed(2) }; }
+    state() { return { perf: s.perf, good: s.good, miss: s.miss, extra: s.extra, strikes: s.strikes, lives: JUKE_LIVES - (s.strikes || 0), combo: s.combo, bestCombo: s.bestCombo, rhodes: (s.rhodesLog || []).slice(-12), rhodesStep: s.rhodesStep || 0, songLock: !!s.songLock, musicLive: !!s.musicLive, songChart: !!s.songChart, songOrg: s.songOrg, songU: s.songU, notes: s.N.map(n => ({ t: +n.t.toFixed(4), u: n.songU == null ? null : +n.songU.toFixed(4), d: +n.dur.toFixed(3), c: n.crack, ch: n.chord, l: n.lane })), fever: s.fever, skipped: s.skipped || 0, cracks: s.N.filter(n => n.crack).length, chords: s.N.filter(n => n.chord).length / 2, over: s.over, t: +s.t.toFixed(2) }; }
   };
 
   function keyLanePick() {
