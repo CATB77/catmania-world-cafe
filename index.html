@@ -25317,7 +25317,7 @@ wgAdd('neon_rhythm', (() => {
      (A C D E G). Two-lane chord notes tapped together play one snap, not a doubled hit.
      Shared Sfx AudioContext, silent while Sfx.muted. Miss / stray / life-loss sounds are unchanged. */
   /* ---------- shared Kit synthesis helpers (ported from jukebox-sfx.html) ---------- */
-  const SNAP_MAX = 1.9; // max SFX volume: slightly above the sampler's 100% slider, caught by a soft limiter
+  const SNAP_MAX = 1.33; // max SFX volume: slightly above the sampler's 100% slider, caught by a soft limiter
   let snapNoise = null, snapNoiseCtx = null, snapBus = null, snapBusCtx = null;
   function snapCtx() {
     if (typeof Sfx === 'undefined' || Sfx.muted) return null;
@@ -31654,7 +31654,7 @@ wgAdd('diner_jukebox', (() => {
      Good: tight finger snap. Perfect: brighter double-snap + soft shaker. Hold start: gentle shaker roll for the
      ribbon length. Hold release: short shaker + snap. Shared Sfx AudioContext, silent while Sfx.muted. */
   /* ---------- shared Kit synthesis helpers (ported from jukebox-sfx.html) ---------- */
-  const SNAP_MAX = 1.9; // max SFX volume: slightly above the sampler's 100% slider, caught by a soft limiter
+  const SNAP_MAX = 1.33; // max SFX volume: slightly above the sampler's 100% slider, caught by a soft limiter
   let snapNoise = null, snapNoiseCtx = null, snapBus = null, snapBusCtx = null;
   function snapCtx() {
     if (typeof Sfx === 'undefined' || Sfx.muted) return null;
