@@ -35644,8 +35644,8 @@ wgAdd('paris_waiter', (() => {
   const VARS = [
     { name: 'Quiet Lunch', d: 0, desc: 'Carry each tall order to the right table. Tap LEFT or RIGHT to lean the tray and keep the tower level!', sizes: [5, 6, 7, 9, 11], dist: .3, walk: .2 },
     { name: 'Busy Bistro', d: 0, desc: 'Customers scoot their chairs out and bump you! Watch for the "!" and steady the tower.', sizes: [6, 7, 8, 10, 12], dist: .3, walk: .2, bumps: 1 },
-    { name: 'Cobblestone Terrace', d: 0, desc: 'Bumpy cobblestones jiggle the tower with every step.', sizes: [6, 7, 8, 10, 12], dist: .6, walk: .19 },
-    { name: 'Windy Terrace', d: 0, desc: 'Gusts of wind push the tall towers. The arrow shows which way!', sizes: [6, 7, 8, 10, 12], dist: .3, walk: .19, wind: 1 },
+    { name: 'Cobblestone Terrace', d: 0, desc: 'Bumpy cobblestones jolt the tray with every step. Watch the stones and steady the tower after each bump!', sizes: [6, 7, 8, 10, 12], dist: .6, walk: .19, cobble: 1 },
+    { name: 'Windy Terrace', d: 0, desc: 'Strong gusts of wind push the tall towers. Watch the arrow and ribbons, and lean into the wind!', sizes: [6, 7, 8, 10, 12], dist: .3, walk: .19, wind: 1 },
     { name: 'Tall Orders', d: 0, desc: 'The hungriest customers ever: sky-high towers of food for all five tables!', sizes: [8, 9, 11, 12, 14], dist: .32, walk: .2 }
   ];
   let s = null;
@@ -35934,7 +35934,7 @@ wgAdd('paris_waiter', (() => {
       if (s.pose) return;
       const tgtW = R.tables[s.tbl] - STAND * k, prog = clamp(s.wx / Math.max(1, tgtW), 0, 1);
       s.wspd = v.walk * (G.W - G.x0) * (1 - s.items.length * .02) * (G.port ? 1 : .85); s.wx += dt * s.wspd;
-      if (v.wind) { s.windT -= dt; if (s.windT <= 0) { s.windT = nmRand(2.2, 3.6); s.wind = s.wind ? 0 : (Math.random() < .5 ? -1 : 1) * nmRand(.7, 1.0); } }
+      if (v.wind) { s.windT -= dt; if (s.windT <= 0) { s.windT = nmRand(1.8, 3.0); s.wind = s.wind && Math.random() < .2 ? 0 : (Math.random() < .5 ? -1 : 1) * nmRand(1.5, 2.1); } }
       let d = Math.sin(s.t * 8) * v.dist + (v.wind ? s.wind : 0) + Math.sin(s.t * 2.7) * .15 + s.bias;
       if (s.bmp && !s.bmp.done) { if (prog > s.bmp.at - .1) s.bmp.warn = 1; if (prog > s.bmp.at) { s.bmp.done = 1; s.w += (Math.random() < .5 ? -1 : 1) * .55; Sfx.tone(160, .1, 'square', .03); } }
       if (s.hold) d += s.hold * CTL.hold;
@@ -35943,6 +35943,8 @@ wgAdd('paris_waiter', (() => {
       s.w += ((-PHYS.traySpring + PHYS.tallK * towerFrac()) * Math.sin(s.a) + d * .7) * dt; s.w *= 1 - PHYS.trayDamp * dt; s.a += s.w * dt;
       const dw = s.w - w0;                                   // change of tray angular velocity = tray "acceleration" felt by the stack
       s.stepPh = (s.stepPh || 0) + dt * 8; if (Math.floor(s.stepPh / Math.PI) !== s.stepN) { s.stepN = Math.floor(s.stepPh / Math.PI); if (s.pc) for (let i = 0; i < s.pc.length; i++) { const p = s.pc[i], j = nmRand(-1, 1) * (.3 + .1 * i) * (SOFT[s.items[i]] ? 1.5 : 1); p.v += j; p.lw += j * .05; p.vy -= Math.abs(j) * (1.2 + 3 * mat(s.items[i]).kb); } }   /* pastries hop a little on each step */   /* small random jostle from each step */
+      if (v.cobble && s.ph === 'walk' && s.pc) { const sn = Math.floor((s.stepPh || 0) / Math.PI); if (s.cobN !== sn) { if (s.cobN != null) { const dir = sn % 2 ? 1 : -1; s.w += dir * .62; s.a += dir * .012; for (let i = 0; i < s.pc.length; i++) { const p = s.pc[i]; p.v += dir * (2.2 + .45 * i); p.lw += dir * (.05 + .012 * i); p.vy -= 1.5; } s.cobFlash = .3; s.cobDir = dir; try { Sfx.tone(140, .06, 'square', .03, 80); } catch (_) {} } s.cobN = sn; } }
+      s.cobFlash = Math.max(0, (s.cobFlash || 0) - dt);
       stepStack(dt, dw);
       if (Math.abs(s.a) > TIP) { doSpill(G, 0); return; }
       for (let i = s.pc.length - 1; i >= 0; i--) { const p = s.pc[i]; if (Math.abs(p.o) > PHYS.slip || Math.abs(p.ln) > PHYS.lmax) { if (i === 0 || (s.lostNow || 0) + 1 > Math.floor(s.order0 / 2)) { doSpill(G, i === 0 ? 0 : i); return; } dropOne(G, i); break; } }
@@ -35959,6 +35961,37 @@ wgAdd('paris_waiter', (() => {
       const v = NM.v, G = geo(W, H), R = route(G), t = s.t, k = G.k;
       // painted floor route + tables (world scrolls past the waiter)
       drawPath(c, G, R, -20, W + 20);
+      if (v.cobble) { // painted cobblestone street scrolling under the waiter's feet
+        const kk = Math.min(k, 1.3), sw = 24 * kk, sh = 9 * kk, top = G.fy + 2 * kk;
+        c.save(); c.beginPath(); c.rect(0, top, W, Math.max(0, (G.bar ? G.bar.y0 : H) - top)); c.clip();
+        let row = 0;
+        for (let y = top; y < H; y += sh + 2 * kk, row++) {
+          const off = ((s.wx + (row % 2) * sw * .5) % (sw + 2 * kk));
+          for (let x = -sw - 2 * kk + off - (sw + 2 * kk); x < W + sw; x += sw + 2 * kk) {
+            const idx = Math.round((x + s.wx) / sw) + row * 3, tone = ((idx % 4) + 4) % 4;
+            c.fillStyle = ['#cfc0b4', '#c2b0a4', '#d9ccc2', '#b8a69a'][tone]; rr(c, x, y, sw, sh, 3.5 * kk); c.fill();
+            c.strokeStyle = '#94827a'; c.lineWidth = 1.1; rr(c, x, y, sw, sh, 3.5 * kk); c.stroke();
+          }
+          row++;
+        }
+        c.restore();
+        if ((s.cobFlash || 0) > 0) { c.globalAlpha = Math.min(1, s.cobFlash * 3.2); c.fillStyle = '#f3ebe3'; c.strokeStyle = 'rgba(120,95,90,.45)'; c.lineWidth = 1; for (const sd of [-1, 1]) { circ(c, R.wsx + sd * 22 * k, G.fy - 2, (4 + (.3 - s.cobFlash) * 16) * k); c.fill(); c.stroke(); } c.globalAlpha = 1;
+          nmText(c, 'BUMP!', R.wsx + 4 * k, G.fy - 150 * k * 1.0, 15 * Math.min(k, 1.2), '#c8503a', 'center', '#fff'); }
+      }
+      if (v.wind && s.ph === 'walk' && s.wind) { // painted gust ribbons + drifting petals in the wind direction
+        const dir = Math.sign(s.wind), mag = Math.min(1, Math.abs(s.wind) / 2), y0 = G.chrome + 6, y1 = G.fy - 30 * k;
+        c.save(); c.lineCap = 'round';
+        for (let i = 0; i < 5; i++) {
+          const yy = y0 + (i + .5) * (y1 - y0) / 5 + Math.sin(t * 1.8 + i) * 5, span = W + 240;
+          const xx = ((t * (140 + 110 * mag) * dir + i * W * .41) % span + span) % span - 120, len = (70 + 40 * mag) * Math.min(k, 1.3);
+          c.strokeStyle = 'rgba(110,140,185,' + (.5 + .3 * mag) + ')'; c.lineWidth = 3;
+          c.beginPath(); c.moveTo(xx, yy); c.bezierCurveTo(xx + dir * len * .3, yy - 9, xx + dir * len * .6, yy + 9, xx + dir * len, yy - 2); c.stroke();
+          c.fillStyle = 'rgba(110,140,185,' + (.6 + .3 * mag) + ')'; const txp = xx + dir * len;
+          c.beginPath(); c.moveTo(txp + dir * 9, yy - 2); c.lineTo(txp - dir * 2, yy - 8); c.lineTo(txp - dir * 2, yy + 4); c.closePath(); c.fill();
+        }
+        for (let i = 0; i < 8; i++) { const span = W + 40, xx = ((t * (90 + 70 * mag) * dir + i * W * .17) % span + span) % span - 20, yy = y0 + ((i * 53 + t * 30) % Math.max(20, y1 - y0)); c.fillStyle = i % 2 ? 'rgba(226,150,170,.9)' : 'rgba(240,200,170,.9)'; c.save(); c.translate(xx, yy); c.rotate(t * 3 + i); ell(c, 0, 0, 4.2, 2.4); c.fill(); c.restore(); }
+        c.restore();
+      }
       R.tables.forEach((tw, i) => { const x = scrX(G, R, tw); if (x < -80 * k || x > W + 80 * k) return;
         const target = s.tbl === i && (s.ph === 'walk' || s.ph === 'serve');
         if (target && !s.served[i]) floorRing(c, scrX(G, R, tw - STAND * k), G.fy, k, t);
@@ -35979,7 +36012,10 @@ wgAdd('paris_waiter', (() => {
         armsAndTrayProfile(c, G, cx, bob, 'tray', s.ph !== 'spill');
         if (s.ph === 'walk') nmText(c, s.items.length + ' dishes', cx, G.fy + 14 * k, 10 * k, '#ffffff', 'center', '#7a4a3a'); }
       drawMag(c, G); drawMeter(c, G);
-      if (v.wind && s.wind && s.ph === 'walk') nmText(c, s.wind > 0 ? '💨 ➜' : '⬅ 💨', W * .82, G.mag.y, 16, '#ffffff', 'center', '#5a7aa8');
+      if (v.wind && s.ph === 'walk') { const dir = Math.sign(s.wind || 0), px = W * .8, py = G.mag.y;
+        nmPill(c, px - 52, py - 14, 104, 28, 'rgba(255,255,255,.94)');
+        nmText(c, dir ? (dir > 0 ? 'WIND ▶▶' : '◀◀ WIND') : 'calm', px, py, 14, dir ? '#2f5f92' : '#7a5a68');
+        if (dir) { const m = Math.min(1, Math.abs(s.wind) / 2); c.fillStyle = '#5a8cc0'; c.fillRect(px - 40, py + 9, 80 * m, 3); } }
       G.bar.btns.forEach((b, j) => wkBtn(c, b, j ? 'Lean ▶' : '◀ Lean', '#cf6b7c', { on: s.hold === (j ? 1 : -1), dim: s.ph !== 'walk' }));
     },
     plan(win) { if (!s || s.fin > 0) return wkF(.1); if (s.ph !== 'walk') return wkF(s.pt + .02); if (!win) return wkF(60); const G = geo(NM.w, NM.h), p = leanPred(); if (Math.abs(p) > DEAD) { const b = G.bar.btns[p > 0 ? 0 : 1]; return wkTap(b.x + b.w / 2, b.y + b.h / 2, 12); } return { type: 'wait', ms: 10 }; },
@@ -36000,7 +36036,7 @@ wgAdd('paris_waiter', (() => {
    Clean override of NG.paris. Same 7 variations, mechanics, scoring, wobble/bat rules,
    wind/size/crane twists and plan()/state() hooks. Painted CAT-MANIA art with shading painted in; no glow effects. */
 NG.paris = (() => {
-  let s = null; const NEED = 5;
+  let s = null; const NEED = 15;   // every variation: stack 15 macarons to complete the tower
   // flavors: rose raspberry, pistachio, lavender, lemon, salted caramel, blueberry, chocolate
   const FLAV = [
     { n: 'rose', a: '#e9a3b6', hi: '#f6c9d5', lo: '#c97f94', fill: '#fbe3e8', ink: '#8e4f62', deco: 'berry' },
@@ -36015,11 +36051,12 @@ NG.paris = (() => {
     { name: 'Classic Crane', d: 0, desc: 'The crane swings back and forth. Drop each macaron onto the tower!', pat: 'sine', sp: 1 },
     { name: 'Pendulum Crane', d: 0, desc: 'A rope-swinging crane that speeds up and slows down as it swings.', pat: 'comp', sp: .85 },
     { name: 'Speedy Crane', d: 0, desc: 'Zoom! A faster crane. Wait for the right moment.', pat: 'sine', sp: 1.4 },
-    { name: 'Stop & Go', d: 1, desc: 'The crane lurches and pauses. Drop while it hovers over the tower.', pat: 'hop', sp: 1 },
-    { name: 'Windy Day', d: 2, desc: 'Wind gusts push the falling macaron. Watch the arrow and aim upwind!', pat: 'sine', sp: .95, wind: true },
-    { name: 'Big & Small', d: 3, desc: 'Macarons come in mixed sizes. Big ones wobble more!', pat: 'sine', sp: 1, sizes: true },
-    { name: 'Sliding Tray', d: 4, desc: 'The tray slides along the table, carrying your tower with it.', pat: 'sine', sp: .9, slide: true }];
-  const GRAV = 1500, CARRY = .07, WACC = 1.25;
+    { name: 'Stop & Go', d: 0, desc: 'The crane lurches and pauses. Drop while it hovers over the tower.', pat: 'hop', sp: 1 },
+    { name: 'Windy Day', d: 0, desc: 'Wind gusts push the falling macaron. Watch the arrow and aim upwind!', pat: 'sine', sp: .95, wind: true },
+    { name: 'Big & Small', d: 0, desc: 'Macarons come in mixed sizes. Big ones wobble more!', pat: 'sine', sp: 1, sizes: true },
+    { name: 'Sliding Tray', d: 0, desc: 'The tray slides along the table, carrying your tower with it.', pat: 'sine', sp: .9, slide: true },
+    { name: 'Cobblestone Street', d: 0, desc: 'The tray rides a little cart over bumpy cobblestones. Every bump jolts the tower — drop between the bumps!', pat: 'sine', sp: 1, cobble: true }];
+  const GRAV = 1500, CARRY = .07, WACC = 2.3;   // wind acceleration on the falling macaron (was 1.25: barely felt)
   const INK = '#5a3a40';
 
   function geo(W, H) {
@@ -36084,6 +36121,16 @@ NG.paris = (() => {
   const trayX = (G, t) => G.tx + (G.amp ? Math.sin((t == null ? s.ph2 : t) * .95) * G.amp : 0);
   const stackH = (G, n) => { let h = 0; for (let i = 0; i < n; i++) h += G.step * (s.tw[i] ? s.tw[i].sz : 1); return h; };
   const absX = (G, m) => trayX(G) + m.rx;
+  /* camera: a 15-high tower (esp. in landscape) would reach the crane / top HUD, so the scene below the crane
+     pans down smoothly to keep the tower top a clear gap under the hanging macaron. Screen-fixed: bg, crane, cat, HUD. */
+  function camLimit(G) { return G.rail + 9 + G.rope + G.mh * 1.32 * .55 + Math.max(26, G.mh * 1.4); }
+  function camWant(G) { if (!s || !s.tw) return 0; return Math.max(0, camLimit(G) - (G.trayY - stackH(G, s.tw.length))); }
+  const camNow = () => (s && s.cam) || 0;
+  /* Cobblestone Street: rhythmic bumps. bumpPhase 0..1 within a cycle; the jolt hits at phase 0. */
+  const BUMP_T = 1.35;
+  function bumpPhase() { return ((s.bumpT || 0) % BUMP_T) / BUMP_T; }
+  function bumpKick() { // 0..1 jolt envelope right after a bump
+    const ph = bumpPhase(); return ph < .28 ? Math.sin(ph / .28 * Math.PI) : 0; }
   const refX = G => s.tw.length ? absX(G, s.tw[s.tw.length - 1]) : trayX(G);
   function nextHang() { s.hang = { ci: s.made % FLAV.length, sz: NM.v.sizes ? [.74, 1, 1.32][Math.floor(Math.random() * 3)] : 1 }; s.made++; s.fall = null; }
   const fallT = G => { const surf = G.trayY - stackH(G, s.tw.length) - G.mh * (s.hang ? s.hang.sz : 1) * .5, d = Math.max(10, surf - (G.rail + G.rope)); return Math.sqrt(2 * d / GRAV); };
@@ -36106,7 +36153,7 @@ NG.paris = (() => {
       const dir = dx > 0 ? 1 : -1;
       s.slide = { x: f.x, y: G.trayY - G.mh * f.sz / 2 - stackH(G, n), vx: dir * 90 + f.vx * .5, vy: -60, ci: f.ci, sz: f.sz, r: 0, vr: dir * 5, t: 0, b: 0 };
       s.mood = 'oops'; s.moodT = 1.1; cloud(f.x, G.trayY - stackH(G, n) - 4, 4, dir);
-      Sfx.boing(); NM.msg = 'Oh no — it slipped off! Time the drop when the macaron is right over the tower.'; wkStrike(f.x, G.trayY - stackH(G, n) - 20); return;
+      Sfx.boing(); NM.msg = 'Oh no — it slipped off! Time the drop when the macaron is right over the tower.'; wkStrike(f.x, G.trayY - stackH(G, n) - 20 + camNow()); return;
     }
     if (ay <= G.mw * .13 * szr + (n === 0 ? 6 : 0)) { sc = 1; label = 'Perfect!'; col = '#ffe27a'; s.wob = Math.max(0, s.wob - .22); s.perfects++; }
     else if (ay <= G.mw * .42 * szr) { sc = .75; label = 'Nice!'; col = '#fff'; s.wob += ay / G.mw * 1.1 * f.sz; }
@@ -36120,8 +36167,8 @@ NG.paris = (() => {
     s.leanV += off * 1.6 * imp * (1 + .12 * s.tw.length); s.leanV += f.vx * .004;
     if (sc === 1) { s.mood = 'star'; s.moodT = 1.2; puff(f.x, G.trayY - stackH(G, n + 1) + G.mh * .3, 9); }
     else { s.mood = sc === .75 ? 'happy' : 'wow'; s.moodT = .9; puff(f.x, G.trayY - stackH(G, n + 1) + G.mh * .3, 4, 'crumb'); }
-    Sfx.pop(); nmPop(f.x, G.trayY - stackH(G, n) - 24, label, col);
-    nmBurst(f.x, G.trayY - stackH(G, n + 1), ['#f6d3dc', '#fff', '#d6e4c4'], 6, true);
+    Sfx.pop(); nmPop(f.x, G.trayY - stackH(G, n) - 24 + camNow(), label, col);
+    nmBurst(f.x, G.trayY - stackH(G, n + 1) + camNow(), ['#f6d3dc', '#fff', '#d6e4c4'], 6, true);
     NM.msg = s.tw.length + ' of ' + NEED + ' stacked' + (sc < 1 ? ' — steady the tower!' : ' — lovely!');
     if (s.tw.length >= NEED) { s.fin = 1.1; s.mood = 'cheer'; s.moodT = 3; NM.msg = 'Tower complete! Magnifique!'; Sfx.coin(); for (let i = 0; i < 14; i++) puff(trayX(G), G.trayY - stackH(G, s.tw.length), 1); }
   }
@@ -36131,7 +36178,7 @@ NG.paris = (() => {
     const A = G.A;
     if (v.pat === 'hop') {
       const h = s.hp; h.t += dt;
-      if (h.t >= h.dur) { h.from = h.to; let k; do { k = Math.floor(Math.random() * 5); } while (k === h.k); h.k = k; h.to = (k - 2) / 2; h.t = 0; h.dur = .9; }
+      if (h.t >= h.dur) { h.from = h.to; let k; do { k = Math.floor(Math.random() * 5); } while (k === h.k); h.k = k; h.to = (k - 2) / 2; h.t = 0; h.dur = .58; }   // shorter pauses so 15 macarons fit comfortably in 45 s
       const mv = .32 / spd, f = Math.min(1, h.t / mv), e = f * f * (3 - 2 * f);
       return G.tx + A * (h.from + (h.to - h.from) * e);
     }
@@ -36192,6 +36239,20 @@ NG.paris = (() => {
     c.fillStyle = '#9a7a72'; c.fillRect(qx - qw * .3, qy + qh * .68, qw * .6, 2.5); c.fillRect(qx - qw * .2, qy + qh * .78, qw * .4, 2);
     // marble counter with brass trim
     nmGrad(c, 0, counterY, W, H - counterY, [[0, '#efe8e2'], [1, '#dcd2cc']]);
+    if (NM.v && NM.v.cobble) { // painted cobblestone street: staggered rounded stones with darker mortar
+      c.fillStyle = '#b9a59c'; c.fillRect(0, counterY + 3, W, H - counterY);
+      const sw = port ? 26 : 32, sh = 11; let row = 0;
+      for (let y = counterY + 5; y < H + sh; y += sh + 2, row++) {
+        const off = (row % 2) * sw * .5;
+        for (let x = -sw + off; x < W + sw; x += sw + 2) {
+          const tone = ((Math.round(x / sw) * 7 + row * 3) % 4);
+          c.fillStyle = ['#d8c8be', '#cdb9ae', '#e0d2c8', '#c6b1a6'][tone];
+          rr(c, x, y, sw, sh, 4.5); c.fill();
+          c.strokeStyle = '#9c877e'; c.lineWidth = 1.2; rr(c, x, y, sw, sh, 4.5); c.stroke();
+          c.fillStyle = 'rgba(255,255,255,.45)'; rr(c, x + 4, y + 2, sw * .45, 2, 1); c.fill();
+        }
+      }
+    }
     c.strokeStyle = 'rgba(160,140,140,.28)'; c.lineWidth = 1.5;
     for (let i = 0; i < 4; i++) { c.beginPath(); const y0 = counterY + 6 + i * 9; c.moveTo(0, y0); c.bezierCurveTo(W * .3, y0 + 6 * (i % 2 ? -1 : 1), W * .6, y0 - 5, W, y0 + 3); c.stroke(); }
     c.fillStyle = '#b8955a'; c.fillRect(0, counterY - 3, W, 5); c.fillStyle = '#e6cf98'; c.fillRect(0, counterY - 3, W, 1.6); c.fillStyle = '#8a6a3a'; c.fillRect(0, counterY + 2, W, 1.2);
@@ -36200,6 +36261,23 @@ NG.paris = (() => {
   /* ---------- brass cake stand ---------- */
   function drawStand(c, G, tX) {
     const y = G.trayY, rx = Math.max(70, G.mw * 1.2);
+    if (NM.v.cobble) { // little wooden cart with spoked wheels rolling over the cobbles; jolts on each bump
+      const jolt = -(s.cartJolt || 0) * 4, cw = rx * 1.15, cy = y + 12 + jolt;
+      c.fillStyle = '#a8744a'; c.strokeStyle = '#5e3c24'; c.lineWidth = 2; rr(c, tX - cw, cy, cw * 2, 9, 3); c.fill(); c.stroke();
+      c.strokeStyle = '#8a5a36'; c.lineWidth = 1.2; for (let k = -2; k <= 2; k++) { c.beginPath(); c.moveTo(tX + k * cw * .38, cy + 1); c.lineTo(tX + k * cw * .38, cy + 8); c.stroke(); }
+      const roll = (s.bumpT || 0) * 3.2;
+      for (const wx of [tX - cw * .62, tX + cw * .62]) {
+        const wy = y + 24 + jolt * .5, wr = 9;
+        c.fillStyle = '#6e4a30'; c.strokeStyle = '#3e2818'; c.lineWidth = 2; circ(c, wx, wy, wr); c.fill(); c.stroke();
+        c.strokeStyle = '#d8b888'; c.lineWidth = 1.4; for (let k = 0; k < 4; k++) { const a = roll + k * Math.PI / 4; c.beginPath(); c.moveTo(wx - Math.cos(a) * (wr - 2), wy - Math.sin(a) * (wr - 2)); c.lineTo(wx + Math.cos(a) * (wr - 2), wy + Math.sin(a) * (wr - 2)); c.stroke(); }
+        c.fillStyle = '#e6cf98'; c.strokeStyle = '#5e3c24'; c.lineWidth = 1.2; circ(c, wx, wy, 2.6); c.fill(); c.stroke();
+      }
+      if ((s.bumpFlash || 0) > 0) { // dust puffs kicked up by the bump
+        c.globalAlpha = Math.min(1, s.bumpFlash * 3); c.fillStyle = '#efe4da'; c.strokeStyle = 'rgba(120,95,90,.4)'; c.lineWidth = 1;
+        for (const sd of [-1, 1]) { circ(c, tX + sd * (cw + 8), y + 30, 5 + (0.35 - s.bumpFlash) * 14); c.fill(); c.stroke(); }
+        c.globalAlpha = 1;
+      }
+    }
     if (NM.v.slide) { // brass rail the tray glides on
       const x0 = G.tx - G.amp - rx - 6, x1 = G.tx + G.amp + rx + 6;
       c.fillStyle = '#9a7a42'; rr(c, x0, y + 15, x1 - x0, 5, 2.5); c.fill(); c.fillStyle = '#e6cf98'; c.fillRect(x0 + 2, y + 15.5, x1 - x0 - 4, 1.4);
@@ -36255,7 +36333,7 @@ NG.paris = (() => {
       // aim guide from the macaron to the landing surface (wind-adjusted)
       const dxw = NM.v.wind ? s.wind * fallT(G) : 0, mx = x + Math.sin(s.swA) * (L + hh * .45), my0 = y + 9 + Math.cos(s.swA) * (L + hh * 1.1);
       c.strokeStyle = 'rgba(170,110,125,.55)'; c.setLineDash([4, 5]); c.lineWidth = 2;
-      c.beginPath(); c.moveTo(mx, my0); c.lineTo(mx + dxw + carryV(G) * fallT(G), G.trayY - stackH(G, s.tw.length)); c.stroke(); c.setLineDash([]);
+      c.beginPath(); c.moveTo(mx, my0); c.lineTo(mx + dxw + carryV(G) * fallT(G), G.trayY - stackH(G, s.tw.length) + camNow()); c.stroke(); c.setLineDash([]);
     } else if (s.grip > 0) {
       // empty open tongs after release
       const hy = y + 9 + G.rope * .55;
@@ -36332,24 +36410,41 @@ NG.paris = (() => {
   const g = {
     id: 'paris', short: 'Macaron Tower', icon: '🧁', title: 'Macaron Tower', sub: 'Drop each macaron so the tower stays balanced', dur: 45, action: 'DROP! · Tap / Space', go: "Let's stack!", vars: VARS,
     ticket: "Macaron bonus ready! Tap the glowing button.", done: 'Tower complete!',
-    help: 'The crane swings a macaron back and forth. Tap anywhere (or DROP, or Space) to let go — aim for the middle of the tower! Off-center drops make it wobble, and if it wobbles too much the beret cat will bat the top macaron away. Stack five to win. Each round brings a new twist.',
+    help: 'The crane swings a macaron back and forth. Tap anywhere (or DROP, or Space) to let go — aim for the middle of the tower! Off-center drops make it wobble, and if it wobbles too much the beret cat will bat the top macaron away. Stack fifteen to win. Each round brings a new twist.',
     init() {
       s = { tw: [], hang: null, fall: null, slide: null, wob: 0, perfects: 0, pts: 0, bats: 0, misses: 0, made: 0, rdy: .4, fin: 0, cx: 0, bat: 0, dizzy: 0, flyer: null, ph: 0, ph2: 0, hp: { t: 0, dur: .9, from: 0, to: 0, k: 2 }, wind: 0, wt: 0, wtarget: 0,
-        cvx: 0, pcx: null, swA: 0, swV: 0, grip: 0, lean: 0, leanV: 0, parts: [], mood: '', moodT: 0, air: [] };
+        cvx: 0, pcx: null, swA: 0, swV: 0, grip: 0, lean: 0, leanV: 0, parts: [], mood: '', moodT: 0, air: [], cam: 0, bumpT: 0, bumpN: 0, bumpFlash: 0, gust: 0 };
       nextHang(); NM.msg = 'Tap to drop the macaron onto the tray!';
+      if (NM.v && NM.v.cobble) NM.msg = 'Cobblestones ahead! Drop between the bumps so the jolt does not topple the tower.';
+      if (NM.v && NM.v.wind) NM.msg = 'Windy day! The wind pushes the falling macaron — drop a little upwind of the tower.';
     },
     bg(c, W, H) { drawBg(c, W, H); },
     tick(dt) {
       const G = geo(NM.w, NM.h), v = NM.v;
+      { const want = camWant(G); s.cam = (s.cam || 0) + (want - (s.cam || 0)) * Math.min(1, dt * 7); if (Math.abs(want - s.cam) < .15) s.cam = want; }
       s.cx = craneX(G, dt);
       if (s.pcx != null && dt > 0) { const nv = (s.cx - s.pcx) / dt; s.cvx += (nv - s.cvx) * Math.min(1, dt * 18); }
       s.pcx = s.cx;
       if (G.amp) s.ph2 += dt;
-      s.wob = Math.max(0, s.wob - .1 * dt); s.bat = Math.max(0, s.bat - dt); s.dizzy = Math.max(0, s.dizzy - dt); s.rdy = Math.max(0, s.rdy - dt);
+      s.wob = Math.max(0, s.wob - .1 * dt);
+      if (v.cobble && s.fin <= 0) {
+        const prev = Math.floor((s.bumpT || 0) / BUMP_T); s.bumpT = (s.bumpT || 0) + dt;
+        if (Math.floor(s.bumpT / BUMP_T) !== prev) {
+          s.bumpN++; s.bumpFlash = .35;
+          const dir = s.bumpN % 2 ? 1 : -1;
+          if (s.tw.length) { s.wob += .13 + .006 * s.tw.length; s.leanV += dir * (2.2 + .12 * s.tw.length); const top = s.tw[s.tw.length - 1]; top.sv += 7; }
+          s.cartJolt = 1;
+          try { Sfx.tone(120, .08, 'square', .035, 70); } catch (_) {}
+          if (s.tw.length >= 2) { const tX = trayX(G); cloud(tX - G.mw * .5, G.trayY, 2, -1); cloud(tX + G.mw * .5, G.trayY, 2, 1); }
+        }
+        s.bumpFlash = Math.max(0, (s.bumpFlash || 0) - dt);
+        s.cartJolt = Math.max(0, (s.cartJolt || 0) - dt * 4);
+      }
+      if (v.wind && s.tw.length) { s.leanV += s.wind * .012 * dt * 60 * (0.5 + .05 * s.tw.length) * Math.sin(NM.t * 2.3); } s.bat = Math.max(0, s.bat - dt); s.dizzy = Math.max(0, s.dizzy - dt); s.rdy = Math.max(0, s.rdy - dt);
       s.moodT = Math.max(0, s.moodT - dt); s.grip = Math.max(0, s.grip - dt * 2.2);
       // pendulum: the hanging macaron lags behind the trolley's acceleration (damped spring)
       const acc = clamp(-s.cvx * .00075, -.22, .22);
-      const drive = s.hang ? acc - s.cvx * .0002 : 0;
+      const drive = (s.hang ? acc - s.cvx * .0002 : 0) + (NM.v && NM.v.wind ? clamp(s.wind / 70, -1, 1) * .16 : 0);
       s.swV += ((drive - s.swA) * 38 - s.swV * 5.5) * dt; s.swA = clamp(s.swA + s.swV * dt, -.3, .3);
       // tower spring-pendulum sway (angular inertia) + per-layer squash springs
       s.leanV += (-s.lean * 46 - s.leanV * 4.2) * dt; s.lean += s.leanV * dt;
@@ -36358,7 +36453,7 @@ NG.paris = (() => {
       s.parts = s.parts.filter(p => p.t < p.life);
       if (v.wind) {
         s.wt -= dt;
-        if (s.wt <= 0) { s.wt = nmRand(2.2, 3.6); const mag = 38 + 30 * NM.lvl; s.wtarget = Math.random() < .25 ? 0 : (Math.random() < .5 ? -1 : 1) * mag * nmRand(.6, 1); }
+        if (s.wt <= 0) { s.wt = nmRand(2.2, 3.6); const mag = 64 + 30 * NM.lvl; s.wtarget = Math.random() < .25 ? 0 : (Math.random() < .5 ? -1 : 1) * mag * nmRand(.6, 1); }
         s.wind += (s.wtarget - s.wind) * Math.min(1, dt * 2.2);
       }
       if (s.fin > 0) { if ((s.fin -= dt) <= 0) nmEnd(g.acc(), 'Tower complete!'); return; }
@@ -36387,7 +36482,7 @@ NG.paris = (() => {
         const top = s.tw.pop(); s.bats++; s.bat = .9; s.dizzy = 1.6; s.wob = .35; s.mood = 'bat'; s.moodT = 1;
         s.flyer = { x: trayX(G) + top.rx, y: G.trayY - stackH(G, s.tw.length) - G.mh * top.sz / 2, vx: -190, vy: -190, ci: top.ci, sz: top.sz, r: 0, vr: -9, t: 0, b: 0 };
         s.leanV -= 1.4; cloud(s.flyer.x, s.flyer.y, 4, -1);
-        Sfx.bat(); nmPop(trayX(G) + top.rx, G.trayY - stackH(G, s.tw.length) - 30, 'BAT!', '#ffb0a0'); NM.msg = 'The beret cat batted the top macaron away! Drop closer to the center.';
+        Sfx.bat(); nmPop(trayX(G) + top.rx, G.trayY - stackH(G, s.tw.length) - 30 + camNow(), 'BAT!', '#ffb0a0'); NM.msg = 'The beret cat batted the top macaron away! Drop closer to the center.';
       }
     },
     down() { drop(); }, act(on) { if (on) drop(); },
@@ -36395,20 +36490,34 @@ NG.paris = (() => {
     hud() { return { right: '🧁 ' + s.tw.length + '/' + NEED }; },
     draw(c, W, H) {
       const G = geo(W, H), t = NM.t, wob = s.wob, v = NM.v, tX = trayX(G);
-      const perf = PERF.on();
+      const perf = PERF.on(), cam = camNow();
       const sw = (i, n) => perf ? 0 : Math.sin(t * 9 + i * .6) * wob * (i + 1) * 1.8;
       // wind ribbons & petals
       if (v.wind && Math.abs(s.wind) > 3) {
         const dir = Math.sign(s.wind), mag = Math.min(1, Math.abs(s.wind) / 50);
+        c.save(); // bold painted gust ribbons: long wavy bands sweeping in the wind direction
+        for (let i = 0; i < 5; i++) {
+          const yy = G.rail + 60 + i * (H - G.rail - 90) / 5 + Math.sin(t * 1.7 + i * 1.3) * 8;
+          const span = W + 260, xx = ((t * (150 + 120 * mag) * dir + i * W * .37) % span + span) % span - 130;
+          const x0 = dir > 0 ? xx : xx, len = 90 + 50 * mag;
+          c.strokeStyle = 'rgba(120,150,190,' + (.45 + .3 * mag) + ')'; c.lineWidth = 3.2; c.lineCap = 'round';
+          c.beginPath(); c.moveTo(x0, yy); c.bezierCurveTo(x0 + dir * len * .3, yy - 10, x0 + dir * len * .6, yy + 10, x0 + dir * len, yy - 2); c.stroke();
+          c.strokeStyle = 'rgba(255,252,248,.85)'; c.lineWidth = 1.3;
+          c.beginPath(); c.moveTo(x0 + dir * 6, yy - 1.5); c.bezierCurveTo(x0 + dir * len * .3, yy - 11, x0 + dir * len * .6, yy + 8, x0 + dir * len * .8, yy - 2); c.stroke();
+          // arrow head at the gust tip
+          const txp = x0 + dir * len; c.fillStyle = 'rgba(120,150,190,' + (.55 + .3 * mag) + ')';
+          c.beginPath(); c.moveTo(txp + dir * 9, yy - 2); c.lineTo(txp - dir * 2, yy - 8); c.lineTo(txp - dir * 2, yy + 4); c.closePath(); c.fill();
+        }
+        c.restore();
         c.save(); c.lineCap = 'round';
         for (let i = 0; i < 4; i++) { const yy = G.rail + 50 + i * (H - G.rail - 70) / 4 + Math.sin(t * 2 + i) * 6; const xx = ((t * (90 + 80 * mag) * dir + i * W * .31) % (W + 120) + W + 120) % (W + 120) - 60; c.strokeStyle = 'rgba(255,250,246,' + (.35 + .3 * mag) + ')'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(xx, yy); c.bezierCurveTo(xx + dir * 20, yy - 8, xx + dir * 36, yy + 8, xx + dir * 60, yy - 2); c.stroke(); }
         for (let i = 0; i < 6; i++) { const xx = ((t * (70 + 60 * mag) * dir + i * W * .19) % (W + 40) + W + 40) % (W + 40) - 20, yy = G.rail + 30 + ((i * 47 + t * 25) % (H - G.rail - 40)); c.fillStyle = i % 2 ? 'rgba(226,176,188,.8)' : 'rgba(240,214,190,.85)'; c.save(); c.translate(xx, yy); c.rotate(t * 3 + i); ell(c, 0, 0, 4, 2.2); c.fill(); c.restore(); }
         c.restore();
       }
-      drawStand(c, G, tX);
+      c.save(); c.translate(0, cam); drawStand(c, G, tX); c.restore();
       // tower: spring-pendulum lean around the stand, wobble sway, per-layer squash
       const lean = perf ? 0 : s.lean * .06 + Math.sin(t * 6.5) * wob * .05;
-      c.save(); c.translate(tX, G.trayY); c.rotate(lean);
+      c.save(); c.translate(tX, G.trayY + cam); c.rotate(lean);
       let acc = 0;
       s.tw.forEach((m, i) => {
         const sq = m.sq || 0, yb = -acc; acc += G.step * m.sz * (1 - clamp(sq, -.3, .5) * .25);
@@ -36416,25 +36525,39 @@ NG.paris = (() => {
         mac(c, m.rx + sw(i, s.tw.length), y, G.mw * m.sz, G.mh * m.sz, m.ci, perf ? 0 : Math.sin(t * 8 + i) * wob * .06 + lean * i * .25, 1 + clamp(sq, -.35, .45) * .5);
       });
       c.restore();
-      if (s.fall) { const f = s.fall, st = clamp(f.vy / 900, 0, .18); c.save(); mac(c, f.x, f.y, G.mw * f.sz, G.mh * f.sz, f.ci, f.rot, 1 - st * .5); c.restore(); }
-      if (s.slide) { const m = s.slide; mac(c, m.x, m.y, G.mw * m.sz, G.mh * m.sz, m.ci, m.r, 1 + (m.b && m.vy < 0 ? .08 : 0)); }
-      if (s.flyer) { const m = s.flyer; mac(c, m.x, m.y, G.mw * m.sz, G.mh * m.sz, m.ci, m.r); }
+      if (s.fall) { // blend from the screen-fixed crane (cam 0) to the panned tower (full cam) along the fall
+        const f = s.fall, st = clamp(f.vy / 900, 0, .18), y0 = G.rail + G.rope, y1 = G.trayY - stackH(G, s.tw.length) - G.mh * f.sz * .5;
+        const k = cam ? clamp((f.y - y0) / Math.max(8, y1 - y0), 0, 1) : 0;
+        c.save(); mac(c, f.x, f.y + cam * k, G.mw * f.sz, G.mh * f.sz, f.ci, f.rot, 1 - st * .5); c.restore(); }
+      if (s.slide) { const m = s.slide; mac(c, m.x, m.y + cam, G.mw * m.sz, G.mh * m.sz, m.ci, m.r, 1 + (m.b && m.vy < 0 ? .08 : 0)); }
+      if (s.flyer) { const m = s.flyer; mac(c, m.x, m.y + cam, G.mw * m.sz, G.mh * m.sz, m.ci, m.r); }
       // particles
       for (const p of s.parts) {
         const k = 1 - p.t / p.life; c.globalAlpha = Math.max(0, k);
-        if (p.kind === 'cloud') { c.fillStyle = '#fbf6f0'; c.strokeStyle = 'rgba(150,120,120,.35)'; c.lineWidth = 1; circ(c, p.x, p.y, p.r * (1.4 - k * .4)); c.fill(); c.stroke(); }
-        else if (p.kind === 'gold') star(c, p.x, p.y, p.r * 1.3 * k + 1, '#e8c46a', p.rot);
-        else if (p.kind === 'sugar') { c.fillStyle = '#fffdf8'; circ(c, p.x, p.y, p.r * .6); c.fill(); }
-        else { c.save(); c.translate(p.x, p.y); c.rotate(p.rot); c.fillStyle = '#e6bfa8'; c.fillRect(-p.r * .5, -p.r * .35, p.r, p.r * .7); c.restore(); }
+        const py = p.y + cam;
+        if (p.kind === 'cloud') { c.fillStyle = '#fbf6f0'; c.strokeStyle = 'rgba(150,120,120,.35)'; c.lineWidth = 1; circ(c, p.x, py, p.r * (1.4 - k * .4)); c.fill(); c.stroke(); }
+        else if (p.kind === 'gold') star(c, p.x, py, p.r * 1.3 * k + 1, '#e8c46a', p.rot);
+        else if (p.kind === 'sugar') { c.fillStyle = '#fffdf8'; circ(c, p.x, py, p.r * .6); c.fill(); }
+        else { c.save(); c.translate(p.x, py); c.rotate(p.rot); c.fillStyle = '#e6bfa8'; c.fillRect(-p.r * .5, -p.r * .35, p.r, p.r * .7); c.restore(); }
       }
       c.globalAlpha = 1;
-      if (wob > .5 && s.tw.length) { const top = s.tw[s.tw.length - 1]; c.globalAlpha = Math.min(1, (wob - .5) * 3); nmText(c, wob > .75 ? '!!' : '!', tX + top.rx + G.mw * .6, G.trayY - stackH(G, s.tw.length) - 10, 18, '#b8485e', 'center', '#fff'); c.globalAlpha = 1; }
+      if (wob > .5 && s.tw.length) { const top = s.tw[s.tw.length - 1]; c.globalAlpha = Math.min(1, (wob - .5) * 3); nmText(c, wob > .75 ? '!!' : '!', tX + top.rx + G.mw * .6, G.trayY - stackH(G, s.tw.length) - 10 + cam, 18, '#b8485e', 'center', '#fff'); c.globalAlpha = 1; }
       if (v.wind) {
-        const w = Math.round(s.wind), dir = w === 0 ? 0 : w > 0 ? 1 : -1, mag = Math.abs(w) / (38 + 30 * NM.lvl), px = 10, py = G.rail + 14;
-        nmPill(c, px, py, 86, 22, 'rgba(255,255,255,.92)'); nmText(c, 'wind', px + 22, py + 11, 10, '#7a5a68');
+        const w = Math.round(s.wind), dir = w === 0 ? 0 : w > 0 ? 1 : -1, mag = Math.abs(w) / (62 + 30 * NM.lvl), px = 10, py = G.rail + 14;
+        nmPill(c, px, py, 118, 26, 'rgba(255,255,255,.94)'); nmText(c, dir ? (dir > 0 ? 'wind ▶' : '◀ wind') : 'calm', px + 34, py + 13, 12, '#3f6f9e');
         c.strokeStyle = '#4a8ac0'; c.fillStyle = '#4a8ac0'; c.lineWidth = 3;
-        if (dir) { const L = 8 + mag * 14, ax = px + 62; c.beginPath(); c.moveTo(ax - dir * L, py + 11); c.lineTo(ax + dir * L, py + 11); c.stroke(); c.beginPath(); c.moveTo(ax + dir * (L + 6), py + 11); c.lineTo(ax + dir * (L - 2), py + 6); c.lineTo(ax + dir * (L - 2), py + 16); c.closePath(); c.fill(); }
-        else nmText(c, 'calm', px + 62, py + 11, 10, '#4a8ac0');
+        if (dir) { const L = 10 + mag * 16, ax = px + 88; c.beginPath(); c.moveTo(ax - dir * L, py + 11); c.lineTo(ax + dir * L, py + 11); c.stroke(); c.beginPath(); c.moveTo(ax + dir * (L + 6), py + 11); c.lineTo(ax + dir * (L - 2), py + 6); c.lineTo(ax + dir * (L - 2), py + 16); c.closePath(); c.fill(); }
+        else nmText(c, '·', px + 88, py + 13, 12, '#4a8ac0');
+      }
+      if (v.cobble) {
+        const px = 10, py = G.rail + 14, pw = 118, ph = 26;
+        nmPill(c, px, py, pw, ph, 'rgba(255,255,255,.94)');
+        nmText(c, 'bumps', px + 26, py + 13, 11, '#6e4a30');
+        const bx = px + 50, bw = pw - 58, phs = bumpPhase(), flash = (s.bumpFlash || 0) > 0;
+        c.fillStyle = '#e6d8cc'; rr(c, bx, py + 9, bw, 8, 4); c.fill();
+        c.fillStyle = flash ? '#d8624a' : phs > .7 ? '#e0a040' : '#8aa86a'; rr(c, bx, py + 9, Math.max(6, bw * phs), 8, 4); c.fill();
+        c.strokeStyle = '#6e4a30'; c.lineWidth = 1.4; rr(c, bx, py + 9, bw, 8, 4); c.stroke();
+        if (flash) nmText(c, 'BUMP!', tX, G.trayY - stackH(G, s.tw.length) + cam - G.mh * 1.6 - 14, 16, '#c8503a', 'center', '#fff');
       }
       drawCat(c, G, t);
       drawCrane(c, G, t);
@@ -36444,7 +36567,7 @@ NG.paris = (() => {
       const tf = fallT(G), px = s.cx + (v.wind ? s.wind * tf : 0), ref = s.tw.length ? trayX(G, s.ph2 + tf) + s.tw[s.tw.length - 1].rx : trayX(G, s.ph2 + tf), dx = Math.abs(px - (G.amp ? ref : refX(G)));
       if (win) return dx < 4 ? { type: 'tap' } : { type: 'wait', ms: 3 }; return dx > G.mw * 1.15 ? { type: 'tap' } : { type: 'wait', ms: 4 };
     },
-    state() { return { n: s.tw.length, perfects: s.perfects, bats: s.bats, misses: s.misses, wob: s.wob, wind: s.wind }; }
+    state() { return { n: s.tw.length, perfects: s.perfects, bats: s.bats, misses: s.misses, wob: s.wob, wind: s.wind, cam: camNow(), stackH: stackH(geo(NM.w, NM.h), s.tw.length), need: NEED, cx: s.cx, fx: s.fall ? s.fall.x : null, top: s.tw.length ? s.tw[s.tw.length-1].rx : 0, bumpT: s.bumpT || 0 }; }
   };
   return g;
 })();
@@ -36978,18 +37101,18 @@ wgAdd('lodge_fish', (() => {
       /* caught flopping on the ice */
       if (s.flop) { const f = s.flop, p = f.t, fx0 = G.ox + 62 * k, fy0 = G.iy + 4 - Math.abs(Math.sin(p * 9)) * 14 * k * Math.max(0, 1 - p / 2); c.save(); c.translate(fx0, fy0); c.rotate(Math.sin(p * 12) * .5); if (f.kind === 'fish') drawFish(c, f.f, k, t, true); else { c.fillStyle = f.kind === 'boot' ? '#5a3e2e' : '#d8503a'; rr(c, -12 * k, -12 * k, 24 * k, 20 * k, 4); c.fill(); } c.restore(); }
       /* cat with rod: casting / reeling poses */
-      const cx = G.ox - 78 * k, cy = G.iy + 16; const fight = s.ph === 'fight', castP = s.cast;
+      const P = catPose(G, k), cx = P.cx, cy = P.cy, F = P.F; const fight = s.ph === 'fight', castP = s.cast;
       const reeling = s.hold || s.tapReel > 0; const lean = fight ? -.12 - s.tens * .12 + (reeling ? Math.sin(t * 16) * .02 : 0) : 0;
       c.save(); c.translate(cx, cy); c.rotate(lean);
-      drawCat(c, 0, 0, .46 * k, s.cat, { t, mood: s.ph === 'got' ? 'happy' : ['snap', 'lost', 'wrong'].includes(s.ph) ? 'sad' : fight || s.ph === 'bite' ? 'nervous' : 'normal', outfit: 'winter', pawUp: 1, tailAmp: fight ? 1 : .4 });
+      drawCat(c, 0, 0, .46 * F * k, s.cat, { t, mood: s.ph === 'got' ? 'happy' : ['snap', 'lost', 'wrong'].includes(s.ph) ? 'sad' : fight || s.ph === 'bite' ? 'nervous' : 'normal', outfit: 'winter', pawUp: 1, tailAmp: fight ? 1 : .4 });
       c.restore();
       /* rod and reel */
-      const hand = [cx + 16 * k, cy - 26 * k]; const tip = rodTip;
-      c.strokeStyle = '#8a5a3a'; c.lineWidth = 3.2 * k; c.lineCap = 'round'; c.beginPath(); c.moveTo(hand[0] - 8 * k, hand[1] + 6 * k); c.quadraticCurveTo((hand[0] + tip[0]) / 2, (hand[1] + tip[1]) / 2 + (fight ? s.tens * 10 * k : 0), tip[0], tip[1]); c.stroke();
-      c.fillStyle = '#4a4a5a'; circ(c, hand[0] + 2 * k, hand[1] + 7 * k, 5 * k); c.fill(); c.strokeStyle = '#c8c8d0'; c.lineWidth = 1.5; c.beginPath(); const ra = fight && reeling ? t * 14 : 0; c.moveTo(hand[0] + 2 * k, hand[1] + 7 * k); c.lineTo(hand[0] + 2 * k + Math.cos(ra) * 6 * k, hand[1] + 7 * k + Math.sin(ra) * 6 * k); c.stroke();
+      const kk = k * F; const hand = [cx + 16 * kk, cy - 26 * kk]; const tip = rodTip;
+      c.strokeStyle = '#8a5a3a'; c.lineWidth = 3.2 * kk; c.lineCap = 'round'; c.beginPath(); c.moveTo(hand[0] - 8 * kk, hand[1] + 6 * kk); c.quadraticCurveTo((hand[0] + tip[0]) / 2, (hand[1] + tip[1]) / 2 + (fight ? s.tens * 10 * kk : 0), tip[0], tip[1]); c.stroke();
+      c.fillStyle = '#4a4a5a'; circ(c, hand[0] + 2 * kk, hand[1] + 7 * kk, 5 * kk); c.fill(); c.strokeStyle = '#c8c8d0'; c.lineWidth = 1.5; c.beginPath(); const ra = fight && reeling ? t * 14 : 0; c.moveTo(hand[0] + 2 * kk, hand[1] + 7 * kk); c.lineTo(hand[0] + 2 * kk + Math.cos(ra) * 6 * kk, hand[1] + 7 * kk + Math.sin(ra) * 6 * kk); c.stroke();
       /* bucket with catches */
-      c.fillStyle = '#8aa0b8'; rr(c, cx - 52 * k, G.iy - 4, 26 * k, 22 * k, 3); c.fill(); c.fillStyle = '#6a8098'; ell(c, cx - 39 * k, G.iy - 4, 13 * k, 4 * k); c.fill();
-      for (let i = 0; i < Math.min(s.caught, 3); i++) { c.fillStyle = '#d08a6a'; ell(c, cx - 46 * k + i * 7 * k, G.iy - 8 * k, 6 * k, 3 * k); c.fill(); }
+      c.fillStyle = '#8aa0b8'; rr(c, cx - 52 * k - 30 * (F - 1) * k, G.iy - 4, 26 * k, 22 * k, 3); c.fill(); c.fillStyle = '#6a8098'; ell(c, cx - 39 * k - 30 * (F - 1) * k, G.iy - 4, 13 * k, 4 * k); c.fill();
+      for (let i = 0; i < Math.min(s.caught, 3); i++) { c.fillStyle = '#d08a6a'; ell(c, cx - 46 * k - 30 * (F - 1) * k + i * 7 * k, G.iy - 8 * k, 6 * k, 3 * k); c.fill(); }
       /* tension meter */
       if (s.ph === 'fight' || ['snap'].includes(s.ph)) { const M = G.meter, [lo, hi] = NM.v.band; c.fillStyle = 'rgba(20,40,70,.55)'; rr(c, M.x - 4, M.y - 18, M.w + 8, M.h + 26, 8); c.fill();
         const yy = f => M.y + M.h * (1 - f); c.fillStyle = '#7aa8d8'; rr(c, M.x, M.y, M.w, M.h, 6); c.fill(); c.fillStyle = '#5fb85a'; c.fillRect(M.x, yy(hi), M.w, yy(lo) - yy(hi)); c.fillStyle = '#e0484e'; c.fillRect(M.x, M.y, M.w, yy(hi) - M.y + 0); c.fillStyle = '#e0b040'; c.fillRect(M.x, yy(lo), M.w, M.y + M.h - yy(lo));
@@ -37017,7 +37140,8 @@ wgAdd('lodge_fish', (() => {
     state() { return { ph: s.ph, caught: s.caught, goal: NM.v.goal, tens: +s.tens.toFixed(2), prog: +s.prog.toFixed(2), hold: s.hold, strikes: NM.strikes || 0, bite: s.bite && s.bite.kind, depth: +s.depth.toFixed(3), hx: +s.hx.toFixed(3), target: s.target ? { kind: s.target.kind, lane: s.target.y, f: s.target.f, interest: +(s.target.interest || 0).toFixed(2), aligned: !!s.target.aligned } : null,
       fish: s.fish.map(f => ({ kind: f.kind, lane: f.y, f: f.f, x: +f.x.toFixed(3), cool: +(f.cool || 0).toFixed(2) })) }; }
   };
-  function rodTipPos(G, k) { const cx = G.ox - 78 * k, cy = G.iy + 16; const fight = s.ph === 'fight'; const cast = s.cast; return [cx + (58 + cast * 10) * k, cy - (78 - (fight ? s.tens * 14 : 0) + cast * 18) * k]; }
+  function catPose(G, k) { const F = G.port ? 1.55 : 1.4; return { F, cx: G.ox - (78 + (G.port ? 14 : 12) * (F - 1) / .5) * k, cy: G.iy + 16 + (G.port ? 4 : 24) * (F - 1) / .5 * k }; }
+  function rodTipPos(G, k) { const P = catPose(G, k), cx = P.cx, cy = P.cy; k = k * P.F; const fight = s.ph === 'fight'; const cast = s.cast; return [cx + (58 + cast * 10) * k, cy - (78 - (fight ? s.tens * 14 : 0) + cast * 18) * k]; }
   function drawFish(c, fi, k, t, struggle, eye) { const F = FISH[fi], z = F.s * k, tw = Math.sin(t * (struggle ? 16 : 7)) * .35, ew = eye || 1; c.fillStyle = F.c; c.strokeStyle = 'rgba(40,40,60,.6)'; c.lineWidth = 1.5;
     c.save(); c.translate(-16 * z, 0); c.rotate(tw); c.beginPath(); c.moveTo(0, 0); c.lineTo(-12 * z, -9 * z); c.lineTo(-12 * z, 9 * z); c.closePath(); c.fill(); c.stroke(); c.restore();
     ell(c, 0, 0, 20 * z, 9.5 * z); c.fill(); c.stroke(); c.fillStyle = wkShade(F.c, -.2); c.beginPath(); c.moveTo(-6 * z, -8 * z); c.lineTo(2 * z, -14 * z); c.lineTo(6 * z, -7.5 * z); c.closePath(); c.fill();
