@@ -36165,7 +36165,7 @@ NG.paris = (() => {
   function comAbove(k) { let m = 0, x = 0; for (let i = k; i < s.tw.length; i++) { const w = s.tw[i].sz * s.tw[i].sz; m += w; x += w * s.tw[i].rx; } return m ? x / m : 0; }
   function stackUpTo(G, idx, gone, from) { let h = 0; for (let k = 0; k < from; k++) h += G.step * s.tw[k].sz; for (let k = from; k < idx; k++) h += G.step * gone[k - from].sz; return h; }
 
-  // a macaron (or a whole section) leaves the tower: falls with rotation, costs a life
+  // a macaron (or a whole section) leaves the tower: falls with rotation and is lost (the stack count drops); no lives, play goes on
   function losePieces(G, from, dir, why) { s.dbg = (s.dbg || []).concat([{ why, from, dir, rx: s.tw.map(m => +m.rx.toFixed(1)), sz: s.tw.map(m => m.sz), lean: +s.lean.toFixed(2), n: s.tw.length }]);
     const tX = trayX(G), yTop = G.trayY - stackH(G, from), gone = s.tw.splice(from);
     gone.forEach((m, j) => {
@@ -36177,7 +36177,7 @@ NG.paris = (() => {
     cloud(tX + (gone[0] ? gone[0].rx : 0), yTop, 5, dir); Sfx.boing();
     nmPop(tX + (gone[0] ? gone[0].rx : 0), yTop - 26 + camNow(), why, '#ffb0a0');
     NM.msg = why === 'TOPPLED!' ? 'The tower toppled! Keep the weight balanced over the base.' : 'It tipped off the edge! Land each macaron so its middle rests on the one below.';
-    wkStrike(tX, yTop - 20 + camNow());
+    
   }
 
   function land(G) {
@@ -36189,7 +36189,7 @@ NG.paris = (() => {
       const dir = dx >= 0 ? 1 : -1;
       s.slide = { x: f.x, y: G.trayY - G.mh * f.sz / 2 - stackH(G, n), vx: dir * 90 + f.vx * .5, vy: -60, ci: f.ci, sz: f.sz, r: 0, vr: dir * 5, t: 0, b: 0 };
       s.mood = 'oops'; s.moodT = 1.1; cloud(f.x, G.trayY - stackH(G, n) - 4, 4, dir);
-      Sfx.boing(); NM.msg = 'Oh no — it missed the tower! Time the drop when the macaron is right over the tower.'; wkStrike(f.x, G.trayY - stackH(G, n) - 20 + camNow());
+      Sfx.boing(); NM.msg = 'Oh no — it missed the tower! Time the drop when the macaron is right over the tower.';
     };
     if (n === 0) { if (ay >= 62) { miss(); return; } }
     else {
@@ -36507,10 +36507,10 @@ NG.paris = (() => {
   const g = {
     id: 'paris', short: 'Macaron Tower', icon: '🧁', title: 'Macaron Tower', sub: 'Drop each macaron so the tower stays balanced', dur: 45, action: 'DROP! · Tap / Space', go: "Let's stack!", vars: VARS,
     ticket: "Macaron bonus ready! Tap the glowing button.", done: 'Tower complete!',
-    help: 'The crane swings a macaron back and forth. Tap anywhere (or DROP, or Space) to let go — aim for the middle of the tower! Off-center drops tilt and slide, and a macaron whose middle hangs past the edge of the one below tips off. If the weight of the tower drifts too far to one side, the top topples. If it wobbles too much the beret cat will bat the top macaron away. Stack fifteen to win. Each round brings a new twist.',
+    help: 'The crane swings a macaron back and forth. Tap anywhere (or DROP, or Space) to let go — aim for the middle of the tower! Off-center drops tilt and slide, and a macaron whose middle hangs past the edge of the one below tips off. If the weight of the tower drifts too far to one side, the top topples. If it wobbles too much the beret cat will bat the top macaron away. There are no lives: macarons that miss, tip off or topple are lost and the stack gets shorter, but you keep playing right away. Stack fifteen to win before the 45 seconds run out; if time runs out, your stars depend on how tall your tower got.',
     init() {
       s = { tw: [], hang: null, fall: null, slide: null, wob: 0, perfects: 0, pts: 0, bats: 0, misses: 0, made: 0, rdy: .4, fin: 0, cx: 0, bat: 0, dizzy: 0, flyer: null, ph: 0, ph2: 0, hp: { t: 0, dur: .9, from: 0, to: 0, k: 2 }, wind: 0, wt: 0, wtarget: 0,
-        cvx: 0, pcx: null, swA: 0, swV: 0, grip: 0, lean: 0, leanV: 0, parts: [], mood: '', moodT: 0, air: [], settle: 0, instab: 0, cam: 0, bumpT: 0, bumpN: 0, bumpFlash: 0, gust: 0 };
+        best: 0, drops: 0, cvx: 0, pcx: null, swA: 0, swV: 0, grip: 0, lean: 0, leanV: 0, parts: [], mood: '', moodT: 0, air: [], settle: 0, instab: 0, cam: 0, bumpT: 0, bumpN: 0, bumpFlash: 0, gust: 0 };
       nextHang(); NM.msg = 'Tap to drop the macaron onto the tray!';
       if (NM.v && NM.v.cobble) NM.msg = 'Cobblestones ahead! Drop between the bumps so the jolt does not topple the tower.';
       if (NM.v && NM.v.wind) NM.msg = 'Windy day! The wind pushes the falling macaron — drop a little upwind of the tower.';
@@ -36548,6 +36548,7 @@ NG.paris = (() => {
       s.swV += ((drive - s.swA) * 38 - s.swV * 5.5) * dt; s.swA = clamp(s.swA + s.swV * dt, -.3, .3);
       // tower sway (damped spring, softer when tall) + stacking physics + per-layer squash springs
       towerPhys(G, dt);
+      s.best = Math.max(s.best || 0, s.tw.length);
       for (let i = 0; i < s.tw.length; i++) { const m = s.tw[i]; if (m.sq == null) { m.sq = 0; m.sv = 0; } m.sv += (-m.sq * 150 - m.sv * 9) * dt; m.sq += m.sv * dt; if (i > 0 && s.tw[i - 1].sq > 0) m.sv += s.tw[i - 1].sq * 6 * dt; }
       for (const p of s.parts) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.kind === 'cloud' ? -20 : 160) * dt; p.rot += dt * 4; }
       s.parts = s.parts.filter(p => p.t < p.life);
@@ -36558,7 +36559,7 @@ NG.paris = (() => {
         if (s.wt <= 0 && !s.fall) { s.wt = nmRand(3.4, 4.8); const mag = 40 + 20 * NM.lvl; s.wtarget = Math.random() < .18 ? 0 : (Math.random() < .5 ? -1 : 1) * mag * nmRand(.6, 1); }
         s.wind += (s.wtarget - s.wind) * Math.min(1, dt * 1.8);
       }
-      if (s.fin > 0) { if ((s.fin -= dt) <= 0) nmEnd(g.acc(), 'Tower complete!'); return; }
+      if (s.fin > 0) { if ((s.fin -= dt) <= 0) s.won = true; nmEnd(g.acc(), 'Tower complete!'); return; }
       if (!s.hang && !s.fall && s.rdy <= 0) nextHang();
       if (s.fall) {
         const f = s.fall; f.t += dt;
@@ -36569,7 +36570,7 @@ NG.paris = (() => {
         f.vr += (-f.rot * 30 - f.vr * 4) * dt + f.vx * .002 * dt * 60; f.rot = clamp(f.rot + f.vr * dt, -.35, .35);
         const n = s.tw.length, surf = G.trayY - stackH(G, n) - G.mh * f.sz * .5;
         if (f.y >= surf) { f.y = surf; land(G); }
-        if (s.fall && f.y > NM.h + 20) { s.fall = null; s.misses++; if (wkStrike()) return; }
+        if (s.fall && f.y > NM.h + 20) { s.fall = null; s.misses++; }
       }
       const floorY = m => G.trayY + 2 - G.mh * m.sz * .25;
       for (const key of ['slide', 'flyer']) {
@@ -36597,7 +36598,23 @@ NG.paris = (() => {
       }
     },
     down() { drop(); }, act(on) { if (on) drop(); },
-    acc() { return clamp(s.pts / NEED - s.bats * .1 - s.misses * .05, 0, 1); },
+    // no lives: stars come from the tower. Win (15 stacked): 5 for a clean fast stack, fewer with lost drops / little time left.
+    // Time out: by the best height reached out of 15 (15 = 5 stars, 12 = 4, 9 = 3, 6 = 2, else 1).
+    acc() {
+      const lost = s.misses + s.bats;
+      if (s.tw.length >= NEED || s.won) {
+        const left = Math.max(0, NM.clock || 0);
+        if (lost === 0 && left >= 8) return 1;
+        if (lost <= 1 && left >= 3) return .88;
+        if (lost <= 3) return .7;
+        if (lost <= 6) return .45;
+        return .2;
+      }
+      const h = Math.max(s.best || 0, s.tw.length);
+      if (h >= NEED) return .8;          // reached 15 but it fell before the round ended
+      return h <= 0 ? .05 : h / NEED;
+    },
+    timeUp() { const h = Math.max(s.best || 0, s.tw.length); nmEnd(g.acc(), h >= NEED ? 'Time is up!' : 'Time is up! Your tower reached ' + h + ' of ' + NEED); },
     hud() { return { right: '🧁 ' + s.tw.length + '/' + NEED }; },
     draw(c, W, H) {
       const G = geo(W, H), t = NM.t, wob = s.wob, v = NM.v, tX = trayX(G);
@@ -39053,6 +39070,7 @@ function wkDrawStrikes(c) {
       g.strikes = false;
       continue;
     }
+    if (id === 'paris') g.noLives = true;   // Macaron Tower: no lives (45 s kept), hearts hidden, misses never end the round
     g.dur = 45;
     if (Array.isArray(g.vars)) {
       for (const v of g.vars) {
@@ -39061,7 +39079,7 @@ function wkDrawStrikes(c) {
         if (v.time != null) v.time = 45;
       }
     }
-    g.strikes = true;
+    g.strikes = !g.noLives;
     if (!g._std3L45) {
       g._std3L45 = true;
       const i0 = g.init;
