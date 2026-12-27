@@ -37127,7 +37127,7 @@ wgAdd('lodge_fish', (() => {
           nmText(c, lab, b.x + b.w / 2, b.y + b.h / 2 + 1, fs, on ? '#3a2a10' : '#ffffff', 'center'); } }
       /* snowflakes */
       c.fillStyle = 'rgba(255,255,255,.9)'; for (const f of s.flakes) { const y = ((f.y + t * f.v) % 1) * H, x = f.x * W + Math.sin(t * .8 + f.ph) * 10; circ(c, x, y, f.r * k * .8); c.fill(); }
-      const ty = ['cast', 'lure'].includes(s.ph) ? G.iy + 27 * k : s.ph === 'bite' ? G.btnD.y - 12 : H - 12;
+      const ty = ['cast', 'lure'].includes(s.ph) ? G.iy + (G.port ? 27 : 27 + 46 * (catPose(G, k).F - 1) / .4) * k : s.ph === 'bite' ? G.btnD.y - 12 : H - 12;
       const tip2 = s.ph === 'idle' ? 'Tap to cast' : s.ph === 'lure' || s.ph === 'cast' ? (G.port ? 'Drag ↕ · DROP / RAISE: line up the bait' : 'Drag ↕ or hold DROP / RAISE to line the bait up with a fish') : s.ph === 'bite' ? 'BITE! Tap to hook!' : s.ph === 'fight' ? (reeling ? 'Reeling… let go if the needle nears red' : 'Hold (or tap) to reel!') : '';
       if (tip2) nmText(c, tip2, W / 2, ty, G.port ? 12 : 13, '#ffffff', 'center', '#1f4f80'); },
     plan(win) { if (!s || s.fin > 0) return wkF(.1); const G = geo(NM.w, NM.h), cx = G.W / 2, cy = G.iy + 60;
