@@ -27181,6 +27181,7 @@ wgAdd('neon_taxi', (() => {
     const inv = (sx, sy) => { const u = (sx - ox) / (tw / 2), v = (sy - oy) / (th / 2); return { x: (u + v) / 2, y: (v - u) / 2 }; };
     const btns = [{ d: [0, -1], l: '▲' }, { d: [-1, 0], l: '◀' }, { d: [1, 0], l: '▶' }, { d: [0, 1], l: '▼' }].map((b, i) => { const o = [[0, -1], [-1, 0], [1, 0], [0, 1]][i]; return Object.assign(b, { x: pad.cx + o[0] * pad.cs - pad.cs / 2, y: pad.cy + o[1] * pad.cs - pad.cs / 2, w: pad.cs - 4, h: pad.cs - 4 }); });
     const catP = P(.2, N + 1.6, 0); catP.y += BASE * .9;
+    if (!G.port) catP.x -= tw * 1.3; /* bigger cat: keep the prize-door label readable in landscape */
     return Object.assign(G, { tw, th, zs, BASE, ox, oy, P, inv, pad, btns, grab, catP }); }
   /* screen 'up' on the d-pad = deeper into the box (toward the back corner); map to world x/y */
   const dirW = d => ({ x: (d[0] + d[1]) * .7071, y: (d[1] - d[0]) * .7071 });
@@ -27411,7 +27412,7 @@ wgAdd('neon_taxi', (() => {
       { const a = P(0, 0, ZH), shh = tw * .8, wl = N * tw / 2; c.save(); c.transform(1, .5, 0, 1, a.x, a.y); c.fillStyle = CAB.trim; rr(c, 4, -shh - 4, wl - 8, shh, 8); c.fill(); c.strokeStyle = INK; c.lineWidth = 2.5; c.stroke(); nmText(c, 'MEOW CLAW', wl / 2, -shh / 2 - 4, clamp(tw * .3, 9, 20), '#3a2a3a', 'center'); c.restore();
         c.save(); c.transform(1, -.5, 0, 1, a.x, a.y); c.fillStyle = CAB.dark; rr(c, -wl + 8, -shh - 4, wl - 12, shh, 8); c.fill(); c.strokeStyle = INK; c.lineWidth = 2.5; c.stroke(); nmText(c, '★ WIN PRIZES ★', -wl / 2 + 2, -shh / 2 - 4, clamp(tw * .21, 8, 13), '#ffe9a8', 'center'); c.restore(); }
       /* the cat beside the cabinet: catches the prize and jumps */
-      { const cp = G.catP, jy = s.jump > 0 ? Math.sin(s.jump / .7 * Math.PI) * 34 * sc : 0, csz = clamp(tw * .011, .34, .62);
+      { const cp = G.catP, jy = s.jump > 0 ? Math.sin(s.jump / .7 * Math.PI) * 34 * sc : 0, csz = clamp(tw * .0192, .50, 1.05); /* cat ~1.25x a plushie (plush scale = tw/33) */
         const pl0 = s.kit[0]; drawCat(c, cp.x, cp.y - jy, csz, pl0, { t, mood: s.cheer > 0 ? 'happy' : (s.ph === 'down' || s.ph === 'grab' ? 'nervous' : 'happy'), pawUp: s.jump > 0 || s.fly ? 1 : 0, tailAmp: .8 });
         if (s.fly) { const f = s.fly, door = P(1.1, N, -.9), dst = { x: cp.x + 2, y: cp.y - jy - 40 * csz / .5 }; const u = Math.min(1, f.t / .55); const x = door.x + (dst.x - door.x) * u, y = door.y + (dst.y - door.y) * u - Math.sin(u * Math.PI) * 50 * sc; plush(c, x, y - 10 * sc, f.p, sc * (1 + u * .15), t); }
         if (s.cheer > 0) nmText(c, s.lastOk ? 'Got it! ★' : 'Oops, wrong one', cp.x, cp.y - 92 * csz / .5 - jy, clamp(tw * .26, 11, 16), s.lastOk ? '#ffe27a' : '#ffb0a0', 'center', '#3a2a3a'); }
