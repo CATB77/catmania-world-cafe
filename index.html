@@ -36146,32 +36146,128 @@ NG.paris = (() => {
   function puff(x, y, n, kind) { if (PERF.on()) n = Math.min(n, 3); for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = 30 + Math.random() * 70; s.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .5 - 30, r: 2 + Math.random() * 3.5, t: 0, life: .5 + Math.random() * .4, kind: kind || (i % 3 === 0 ? 'gold' : i % 3 === 1 ? 'sugar' : 'crumb'), rot: Math.random() * 6 }); } }
   function cloud(x, y, n, dir) { for (let i = 0; i < n; i++) s.parts.push({ x: x + (Math.random() - .5) * 16, y: y + (Math.random() - .5) * 8, vx: (dir || 0) * 40 + (Math.random() - .5) * 60, vy: -20 - Math.random() * 40, r: 6 + Math.random() * 6, t: 0, life: .55 + Math.random() * .3, kind: 'cloud', rot: 0 }); }
 
+  /* ---------- realistic stacking physics ----------
+     Each macaron keeps its real landing x (no snapping). A macaron whose centre hangs past the
+     support edge of the one below tips over that edge and falls, rotating. Partial overhangs lean and,
+     past the friction grip, creep outward. The combined centre of mass of every upper section is
+     checked against its support: if the stack's weight drifts past an edge, that section topples.
+     The tower sways as a damped spring (softer and slower the taller it gets); sway, wind, cobble bumps
+     and the sliding tray all push on the macarons through the same model. */
+  const SUP = .80;          // support half-width as a fraction of a macaron's half-width (rounded shell feet)
+  const GRIP = .62;         // overhang fraction held by friction before a macaron creeps outward
+  const TIP_T = .13;        // seconds a macaron can teeter past the edge before it tips off
+  const TOPPLE_T = .2;      // seconds the combined COM may hang past a support before the section topples
+  const halfW = (G, m) => G.mw * m.sz * .5;
+  const supHalf = (G, below) => halfW(G, below) * SUP;          // support offered by the macaron below
+  const baseHalf = G => Math.max(70, G.mw * 1.2) * .8;           // the plate is wide: the base rarely slides off
+  function supportOf(G, k) { return k === 0 ? { c: 0, h: baseHalf(G) } : { c: s.tw[k - 1].rx, h: supHalf(G, s.tw[k - 1]) }; }
+  // combined centre of mass (x, relative to tray) of macarons k..top, weighted by size (mass ~ area ~ sz^2)
+  function comAbove(k) { let m = 0, x = 0; for (let i = k; i < s.tw.length; i++) { const w = s.tw[i].sz * s.tw[i].sz; m += w; x += w * s.tw[i].rx; } return m ? x / m : 0; }
+  function stackUpTo(G, idx, gone, from) { let h = 0; for (let k = 0; k < from; k++) h += G.step * s.tw[k].sz; for (let k = from; k < idx; k++) h += G.step * gone[k - from].sz; return h; }
+
+  // a macaron (or a whole section) leaves the tower: falls with rotation, costs a life
+  function losePieces(G, from, dir, why) { s.dbg = (s.dbg || []).concat([{ why, from, dir, rx: s.tw.map(m => +m.rx.toFixed(1)), sz: s.tw.map(m => m.sz), lean: +s.lean.toFixed(2), n: s.tw.length }]);
+    const tX = trayX(G), yTop = G.trayY - stackH(G, from), gone = s.tw.splice(from);
+    gone.forEach((m, j) => {
+      const h = stackUpTo(G, from + j, gone, from);
+      s.air.push({ x: tX + m.rx, y: G.trayY - h - G.mh * m.sz / 2, vx: dir * (70 + 40 * j) + (m.vx || 0) * .5, vy: -40 - 20 * j, ci: m.ci, sz: m.sz, r: m.tilt || 0, vr: dir * (4 + j), t: 0, b: 0 });
+    });
+    s.misses++; s.rdy = Math.max(s.rdy, .45); s.mood = 'oops'; s.moodT = 1.1;
+    s.leanV += dir * 1.2; s.wob = Math.min(s.wob, .5); s.toppleT = []; s.settle = 0;
+    cloud(tX + (gone[0] ? gone[0].rx : 0), yTop, 5, dir); Sfx.boing();
+    nmPop(tX + (gone[0] ? gone[0].rx : 0), yTop - 26 + camNow(), why, '#ffb0a0');
+    NM.msg = why === 'TOPPLED!' ? 'The tower toppled! Keep the weight balanced over the base.' : 'It tipped off the edge! Land each macaron so its middle rests on the one below.';
+    wkStrike(tX, yTop - 20 + camNow());
+  }
+
   function land(G) {
-    const f = s.fall, n = s.tw.length, ref = refX(G), dx = f.x - ref, ay = Math.abs(dx); let sc, label, col; const szr = n ? (f.sz + s.tw[n - 1].sz) / 2 : f.sz;
-    const lim = n === 0 ? 62 : G.mw * .8 * szr;
-    if (ay >= lim) {
+    const f = s.fall, n = s.tw.length, tX = trayX(G), ref = refX(G), dx = f.x - ref, ay = Math.abs(dx); let sc, label, col; const szr = n ? (f.sz + s.tw[n - 1].sz) / 2 : f.sz;
+    // tray speed at the moment of landing (Sliding Tray): the tower moves under the falling macaron
+    const trayV = G.amp ? (trayX(G, s.ph2 + .001) - trayX(G, s.ph2 - .001)) / .002 : 0;
+    const miss = () => {
       s.misses++; s.fall = null; s.rdy = .5;
-      const dir = dx > 0 ? 1 : -1;
+      const dir = dx >= 0 ? 1 : -1;
       s.slide = { x: f.x, y: G.trayY - G.mh * f.sz / 2 - stackH(G, n), vx: dir * 90 + f.vx * .5, vy: -60, ci: f.ci, sz: f.sz, r: 0, vr: dir * 5, t: 0, b: 0 };
       s.mood = 'oops'; s.moodT = 1.1; cloud(f.x, G.trayY - stackH(G, n) - 4, 4, dir);
-      Sfx.boing(); NM.msg = 'Oh no — it slipped off! Time the drop when the macaron is right over the tower.'; wkStrike(f.x, G.trayY - stackH(G, n) - 20 + camNow()); return;
+      Sfx.boing(); NM.msg = 'Oh no — it missed the tower! Time the drop when the macaron is right over the tower.'; wkStrike(f.x, G.trayY - stackH(G, n) - 20 + camNow());
+    };
+    if (n === 0) { if (ay >= 62) { miss(); return; } }
+    else {
+      const top = s.tw[n - 1], reach = (halfW(G, f) + halfW(G, top)) * .82;
+      if (ay >= reach) { miss(); return; }
     }
     if (ay <= G.mw * .13 * szr + (n === 0 ? 6 : 0)) { sc = 1; label = 'Perfect!'; col = '#ffe27a'; s.wob = Math.max(0, s.wob - .22); s.perfects++; }
-    else if (ay <= G.mw * .42 * szr) { sc = .75; label = 'Nice!'; col = '#fff'; s.wob += ay / G.mw * 1.1 * f.sz; }
+    else if (ay <= G.mw * .36 * szr) { sc = .75; label = 'Nice!'; col = '#fff'; s.wob += ay / G.mw * 1.1 * f.sz; }
     else { sc = .45; label = 'Wobbly!'; col = '#ffc9a0'; s.wob += .55 * f.sz; }
-    s.pts += sc; s.tw.push({ rx: f.x - trayX(G), ci: f.ci, sz: f.sz, sq: 0, sv: 0 }); s.fall = null; s.rdy = .35;
+    s.pts += sc;
+    const m = { rx: f.x - tX, ci: f.ci, sz: f.sz, sq: 0, sv: 0, vx: (f.vx - trayV) * (NM.v && NM.v.wind ? .2 : .55), tilt: 0, tipT: 0 };
+    s.tw.push(m); s.fall = null; s.rdy = .35;
     // impact: compression ripple down the tower (spring-damper per layer) + torque lean from the off-centre hit
     const imp = clamp(f.vy / 520, .5, 1.4) * (sc === 1 ? .8 : 1);
-    const top = s.tw[s.tw.length - 1]; top.sv += 9 * imp;
+    m.sv += 9 * imp;                                   // landing squash / bounce
     for (let i = s.tw.length - 2, k = 1; i >= 0; i--, k++) s.tw[i].sv += 9 * imp * Math.pow(.62, k);
     const off = clamp(dx / (G.mw * .5), -1.2, 1.2);
-    s.leanV += off * 1.6 * imp * (1 + .12 * s.tw.length); s.leanV += f.vx * .004;
+    s.leanV += off * 1.3 * imp * (1 + .1 * s.tw.length); s.leanV += (f.vx - trayV) * .003;
+    if (n > 0) { const sp = supportOf(G, n); m.tilt = clamp((m.rx - sp.c) / sp.h, -1.3, 1.3) * .22; }
     if (sc === 1) { s.mood = 'star'; s.moodT = 1.2; puff(f.x, G.trayY - stackH(G, n + 1) + G.mh * .3, 9); }
     else { s.mood = sc === .75 ? 'happy' : 'wow'; s.moodT = .9; puff(f.x, G.trayY - stackH(G, n + 1) + G.mh * .3, 4, 'crumb'); }
     Sfx.pop(); nmPop(f.x, G.trayY - stackH(G, n) - 24 + camNow(), label, col);
     nmBurst(f.x, G.trayY - stackH(G, n + 1) + camNow(), ['#f6d3dc', '#fff', '#d6e4c4'], 6, true);
     NM.msg = s.tw.length + ' of ' + NEED + ' stacked' + (sc < 1 ? ' — steady the tower!' : ' — lovely!');
-    if (s.tw.length >= NEED) { s.fin = 1.1; s.mood = 'cheer'; s.moodT = 3; NM.msg = 'Tower complete! Magnifique!'; Sfx.coin(); for (let i = 0; i < 14; i++) puff(trayX(G), G.trayY - stackH(G, s.tw.length), 1); }
+    s.settle = .5;   // the 15th macaron only completes the tower once it has settled (it may still tip or slide)
+  }
+
+  // physics step for the stacked tower
+  function towerPhys(G, dt) {
+    const v = NM.v, tw = s.tw, n = tw.length;
+    // sway: damped spring, softer & slower as the tower grows
+    const k = 46 / (1 + .11 * n), damp = 4.2 / (1 + .05 * n);
+    s.leanV += (-s.lean * k - s.leanV * damp) * dt; s.lean += s.leanV * dt;
+    if (s.settle > 0) s.settle -= dt;
+    if (!n) { s.instab = 0; return; }
+    // external pushes: sway, wind, sliding-tray inertia
+    let push = clamp(s.lean, -3, 3) * .10 + clamp(s.leanV, -8, 8) * .02;
+    // wind only pushes the falling macaron; the landed tower is moved only by off-centre drops, bumps and the tray
+    if (G.amp) { const a = -(trayX(G, s.ph2 + .001) - 2 * trayX(G) + trayX(G, s.ph2 - .001)) / 1e-6; push += clamp(a / 900, -1, 1) * .22; }
+    let worst = 0;
+    for (let i = n - 1; i >= 0; i--) {
+      const m = tw[i], sp = supportOf(G, i);
+      const e = (m.rx - sp.c) / sp.h;              // centre of this macaron relative to its support (-1..1 = on it)
+      const grip = GRIP * (i > 0 ? clamp(tw[i - 1].sz / m.sz, .55, 1.15) : 1.6);   // big on small: less grip
+      const hFac = 1 + .06 * i;                    // higher up, pushes matter more
+      let drive = 0;
+      if (Math.abs(e) > grip) drive = Math.sign(e) * (Math.abs(e) - grip) * 2.2;       // gravity pulls the overhang down & out
+      // pushes only shift a macaron that is already off-centre toward that side (a centred one stays put)
+      const pp = push * hFac * .3; if (Math.abs(e) > .18 && Math.sign(pp) === Math.sign(e)) drive += pp * Math.min(1, (Math.abs(e) - .18) / .4);
+      m.vx = (m.vx || 0) + drive * G.mw * dt;
+      m.vx *= Math.pow(Math.abs(e) > grip ? .25 : .002, dt);                           // friction settles it
+      if (Math.abs(m.vx) < .4 && Math.abs(e) <= grip) m.vx = 0;
+      const mv = m.vx * dt;
+      if (mv) { for (let j = i; j < n; j++) tw[j].rx += mv; }   // macarons above ride along
+      const tgt = clamp(e, -1.4, 1.4) * .24 + clamp(s.lean, -3, 3) * .025 * (1 + .08 * i);
+      m.tilt = (m.tilt || 0) + (tgt - (m.tilt || 0)) * Math.min(1, dt * 12);
+      worst = Math.max(worst, Math.abs(e) * .6);
+    }
+    // tipping: a macaron whose centre is past the edge of its support teeters, then tips off with everything above it
+    for (let i = n - 1; i >= 1; i--) {
+      const m = tw[i], sp = supportOf(G, i), e = (m.rx - sp.c) / sp.h;
+      if (Math.abs(e) > 1) { m.tipT = (m.tipT || 0) + dt; m.tilt += Math.sign(e) * dt * 3.2; if (m.tipT > TIP_T) { losePieces(G, i, Math.sign(e), 'TIPPED!'); return; } }
+      else m.tipT = 0;
+    }
+    // combined centre of mass: every section vs the support under it
+    s.toppleT = s.toppleT || [];
+    for (let kk = 0; kk < n; kk++) {
+      const sp = supportOf(G, kk), com = comAbove(kk);
+      const swayShift = clamp(s.lean, -3, 3) * .012 * G.mw * (n - kk) * .5;
+      const e = (com + swayShift - sp.c) / sp.h;
+      worst = Math.max(worst, Math.abs(e));
+      if (n - kk >= 2 && Math.abs(e) > 1.02) {
+        s.toppleT[kk] = (s.toppleT[kk] || 0) + dt;
+        if (s.toppleT[kk] > TOPPLE_T) { losePieces(G, kk, Math.sign(e), 'TOPPLED!'); return; }
+      } else s.toppleT[kk] = 0;
+    }
+    s.instab = worst;
+    if (tw.length >= NEED && s.settle <= 0 && s.fin <= 0) { s.fin = 1.1; s.mood = 'cheer'; s.moodT = 3; NM.msg = 'Tower complete! Magnifique!'; Sfx.coin(); for (let i = 0; i < 14; i++) puff(trayX(G), G.trayY - stackH(G, tw.length), 1); }
   }
 
   function craneX(G, dt) {
@@ -36179,7 +36275,7 @@ NG.paris = (() => {
     const A = G.A;
     if (v.pat === 'hop') {
       const h = s.hp; h.t += dt;
-      if (h.t >= h.dur) { h.from = h.to; let k; do { k = Math.floor(Math.random() * 5); } while (k === h.k); h.k = k; h.to = (k - 2) / 2; h.t = 0; h.dur = .58; }   // shorter pauses so 15 macarons fit comfortably in 45 s
+      if (h.t >= h.dur) { h.from = h.to; let k; do { k = Math.floor(Math.random() * 5); } while (k === h.k); h.k = k; h.to = (k - 2) / 2; h.t = 0; h.dur = .36; }   // short pauses: 15 macarons fit in 45 s, and a late (sloppy) release lands after the crane moves on
       const mv = .32 / spd, f = Math.min(1, h.t / mv), e = f * f * (3 - 2 * f);
       return G.tx + A * (h.from + (h.to - h.from) * e);
     }
@@ -36411,10 +36507,10 @@ NG.paris = (() => {
   const g = {
     id: 'paris', short: 'Macaron Tower', icon: '🧁', title: 'Macaron Tower', sub: 'Drop each macaron so the tower stays balanced', dur: 45, action: 'DROP! · Tap / Space', go: "Let's stack!", vars: VARS,
     ticket: "Macaron bonus ready! Tap the glowing button.", done: 'Tower complete!',
-    help: 'The crane swings a macaron back and forth. Tap anywhere (or DROP, or Space) to let go — aim for the middle of the tower! Off-center drops make it wobble, and if it wobbles too much the beret cat will bat the top macaron away. Stack fifteen to win. Each round brings a new twist.',
+    help: 'The crane swings a macaron back and forth. Tap anywhere (or DROP, or Space) to let go — aim for the middle of the tower! Off-center drops tilt and slide, and a macaron whose middle hangs past the edge of the one below tips off. If the weight of the tower drifts too far to one side, the top topples. If it wobbles too much the beret cat will bat the top macaron away. Stack fifteen to win. Each round brings a new twist.',
     init() {
       s = { tw: [], hang: null, fall: null, slide: null, wob: 0, perfects: 0, pts: 0, bats: 0, misses: 0, made: 0, rdy: .4, fin: 0, cx: 0, bat: 0, dizzy: 0, flyer: null, ph: 0, ph2: 0, hp: { t: 0, dur: .9, from: 0, to: 0, k: 2 }, wind: 0, wt: 0, wtarget: 0,
-        cvx: 0, pcx: null, swA: 0, swV: 0, grip: 0, lean: 0, leanV: 0, parts: [], mood: '', moodT: 0, air: [], cam: 0, bumpT: 0, bumpN: 0, bumpFlash: 0, gust: 0 };
+        cvx: 0, pcx: null, swA: 0, swV: 0, grip: 0, lean: 0, leanV: 0, parts: [], mood: '', moodT: 0, air: [], settle: 0, instab: 0, cam: 0, bumpT: 0, bumpN: 0, bumpFlash: 0, gust: 0 };
       nextHang(); NM.msg = 'Tap to drop the macaron onto the tray!';
       if (NM.v && NM.v.cobble) NM.msg = 'Cobblestones ahead! Drop between the bumps so the jolt does not topple the tower.';
       if (NM.v && NM.v.wind) NM.msg = 'Windy day! The wind pushes the falling macaron — drop a little upwind of the tower.';
@@ -36433,7 +36529,10 @@ NG.paris = (() => {
         if (Math.floor(s.bumpT / BUMP_T) !== prev) {
           s.bumpN++; s.bumpFlash = .35;
           const dir = s.bumpN % 2 ? 1 : -1;
-          if (s.tw.length) { s.wob += .13 + .006 * s.tw.length; s.leanV += dir * (2.2 + .12 * s.tw.length); const top = s.tw[s.tw.length - 1]; top.sv += 7; }
+          if (s.tw.length) { s.wob += .13 + .006 * s.tw.length; s.leanV += dir * (2.2 + .12 * s.tw.length); const top = s.tw[s.tw.length - 1]; top.sv += 7;
+            for (let i = 1; i < s.tw.length; i++) { const m = s.tw[i], sp = supportOf(G, i), e = (m.rx - sp.c) / sp.h;
+              // a bump jolts the tower: macarons already leaning off-centre get nudged further out; centred ones only shudder
+              if (Math.abs(e) > .2) m.vx = (m.vx || 0) + Math.sign(e) * (Math.abs(e) - .2) * 60 * (1 + .06 * i); } }
           s.cartJolt = 1;
           try { Sfx.tone(120, .08, 'square', .035, 70); } catch (_) {}
           if (s.tw.length >= 2) { const tX = trayX(G); cloud(tX - G.mw * .5, G.trayY, 2, -1); cloud(tX + G.mw * .5, G.trayY, 2, 1); }
@@ -36441,21 +36540,23 @@ NG.paris = (() => {
         s.bumpFlash = Math.max(0, (s.bumpFlash || 0) - dt);
         s.cartJolt = Math.max(0, (s.cartJolt || 0) - dt * 4);
       }
-      if (v.wind && s.tw.length) { s.leanV += s.wind * .012 * dt * 60 * (0.5 + .05 * s.tw.length) * Math.sin(NM.t * 2.3); } s.bat = Math.max(0, s.bat - dt); s.dizzy = Math.max(0, s.dizzy - dt); s.rdy = Math.max(0, s.rdy - dt);
+      s.bat = Math.max(0, s.bat - dt); s.dizzy = Math.max(0, s.dizzy - dt); s.rdy = Math.max(0, s.rdy - dt);
       s.moodT = Math.max(0, s.moodT - dt); s.grip = Math.max(0, s.grip - dt * 2.2);
       // pendulum: the hanging macaron lags behind the trolley's acceleration (damped spring)
       const acc = clamp(-s.cvx * .00075, -.22, .22);
       const drive = (s.hang ? acc - s.cvx * .0002 : 0) + (NM.v && NM.v.wind ? clamp(s.wind / 70, -1, 1) * .16 : 0);
       s.swV += ((drive - s.swA) * 38 - s.swV * 5.5) * dt; s.swA = clamp(s.swA + s.swV * dt, -.3, .3);
-      // tower spring-pendulum sway (angular inertia) + per-layer squash springs
-      s.leanV += (-s.lean * 46 - s.leanV * 4.2) * dt; s.lean += s.leanV * dt;
+      // tower sway (damped spring, softer when tall) + stacking physics + per-layer squash springs
+      towerPhys(G, dt);
       for (let i = 0; i < s.tw.length; i++) { const m = s.tw[i]; if (m.sq == null) { m.sq = 0; m.sv = 0; } m.sv += (-m.sq * 150 - m.sv * 9) * dt; m.sq += m.sv * dt; if (i > 0 && s.tw[i - 1].sq > 0) m.sv += s.tw[i - 1].sq * 6 * dt; }
       for (const p of s.parts) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.kind === 'cloud' ? -20 : 160) * dt; p.rot += dt * 4; }
       s.parts = s.parts.filter(p => p.t < p.life);
       if (v.wind) {
+        // gusts hold steady for a few seconds and ease in/out smoothly; a new gust is never sprung while a macaron is
+        // falling, and the next gust is telegraphed (see the wind pill) shortly before it arrives, so a careful player can read it
         s.wt -= dt;
-        if (s.wt <= 0) { s.wt = nmRand(2.2, 3.6); const mag = 64 + 30 * NM.lvl; s.wtarget = Math.random() < .25 ? 0 : (Math.random() < .5 ? -1 : 1) * mag * nmRand(.6, 1); }
-        s.wind += (s.wtarget - s.wind) * Math.min(1, dt * 2.2);
+        if (s.wt <= 0 && !s.fall) { s.wt = nmRand(3.4, 4.8); const mag = 40 + 20 * NM.lvl; s.wtarget = Math.random() < .18 ? 0 : (Math.random() < .5 ? -1 : 1) * mag * nmRand(.6, 1); }
+        s.wind += (s.wtarget - s.wind) * Math.min(1, dt * 1.8);
       }
       if (s.fin > 0) { if ((s.fin -= dt) <= 0) nmEnd(g.acc(), 'Tower complete!'); return; }
       if (!s.hang && !s.fall && s.rdy <= 0) nextHang();
@@ -36479,6 +36580,15 @@ NG.paris = (() => {
         }
         if (m.y > NM.h + 30 || m.x < -60 || m.x > NM.w + 60 || m.t > 2.6) s[key] = null;
       }
+      for (const m of s.air) {
+        m.t += dt; m.vy += 1100 * dt; m.x += m.vx * dt; m.y += m.vy * dt; m.r += (m.vr || 4) * dt;
+        const fy = floorY(m);
+        if (m.y >= fy && m.vy > 0) {
+          if (m.b < 2) { m.b++; m.y = fy; m.vy = -Math.abs(m.vy) * .38; m.vx *= .78; m.vr = (m.vr || 4) * .6; cloud(m.x, m.y + G.mh * m.sz * .4, 3, Math.sign(m.vx)); }
+          else { m.y = fy; m.vy = 0; m.vx *= Math.pow(.05, dt); m.vr *= Math.pow(.05, dt); }
+        }
+      }
+      s.air = s.air.filter(m => m.t < 2.6 && m.x > -60 && m.x < NM.w + 60);
       if (s.wob >= 1 && s.tw.length > 0 && s.bat <= 0) {
         const top = s.tw.pop(); s.bats++; s.bat = .9; s.dizzy = 1.6; s.wob = .35; s.mood = 'bat'; s.moodT = 1;
         s.flyer = { x: trayX(G) + top.rx, y: G.trayY - stackH(G, s.tw.length) - G.mh * top.sz / 2, vx: -190, vy: -190, ci: top.ci, sz: top.sz, r: 0, vr: -9, t: 0, b: 0 };
@@ -36523,7 +36633,7 @@ NG.paris = (() => {
       s.tw.forEach((m, i) => {
         const sq = m.sq || 0, yb = -acc; acc += G.step * m.sz * (1 - clamp(sq, -.3, .5) * .25);
         const y = yb - G.mh * m.sz / 2 * (1 - clamp(sq, -.3, .5) * .25);
-        mac(c, m.rx + sw(i, s.tw.length), y, G.mw * m.sz, G.mh * m.sz, m.ci, perf ? 0 : Math.sin(t * 8 + i) * wob * .06 + lean * i * .25, 1 + clamp(sq, -.35, .45) * .5);
+        mac(c, m.rx + sw(i, s.tw.length), y, G.mw * m.sz, G.mh * m.sz, m.ci, (m.tilt || 0) + (perf ? 0 : Math.sin(t * 8 + i) * wob * .06 + lean * i * .25), 1 + clamp(sq, -.35, .45) * .5);
       });
       c.restore();
       if (s.fall) { // blend from the screen-fixed crane (cam 0) to the panned tower (full cam) along the fall
@@ -36532,6 +36642,7 @@ NG.paris = (() => {
         c.save(); mac(c, f.x, f.y + cam * k, G.mw * f.sz, G.mh * f.sz, f.ci, f.rot, 1 - st * .5); c.restore(); }
       if (s.slide) { const m = s.slide; mac(c, m.x, m.y + cam, G.mw * m.sz, G.mh * m.sz, m.ci, m.r, 1 + (m.b && m.vy < 0 ? .08 : 0)); }
       if (s.flyer) { const m = s.flyer; mac(c, m.x, m.y + cam, G.mw * m.sz, G.mh * m.sz, m.ci, m.r); }
+      for (const m of s.air || []) mac(c, m.x, m.y + cam, G.mw * m.sz, G.mh * m.sz, m.ci, m.r);
       // particles
       for (const p of s.parts) {
         const k = 1 - p.t / p.life; c.globalAlpha = Math.max(0, k);
@@ -36568,7 +36679,7 @@ NG.paris = (() => {
       const tf = fallT(G), px = s.cx + (v.wind ? s.wind * tf : 0), ref = s.tw.length ? trayX(G, s.ph2 + tf) + s.tw[s.tw.length - 1].rx : trayX(G, s.ph2 + tf), dx = Math.abs(px - (G.amp ? ref : refX(G)));
       if (win) return dx < 4 ? { type: 'tap' } : { type: 'wait', ms: 3 }; return dx > G.mw * 1.15 ? { type: 'tap' } : { type: 'wait', ms: 4 };
     },
-    state() { return { n: s.tw.length, perfects: s.perfects, bats: s.bats, misses: s.misses, wob: s.wob, wind: s.wind, cam: camNow(), stackH: stackH(geo(NM.w, NM.h), s.tw.length), need: NEED, cx: s.cx, fx: s.fall ? s.fall.x : null, top: s.tw.length ? s.tw[s.tw.length-1].rx : 0, bumpT: s.bumpT || 0 }; }
+    state() { return { n: s.tw.length, perfects: s.perfects, bats: s.bats, misses: s.misses, wob: s.wob, wind: s.wind, cam: camNow(), stackH: stackH(geo(NM.w, NM.h), s.tw.length), need: NEED, cx: s.cx, fx: s.fall ? s.fall.x : null, top: s.tw.length ? s.tw[s.tw.length-1].rx : 0, tray: trayX(geo(NM.w, NM.h)), carry: carryV(geo(NM.w, NM.h)), tf: fallT(geo(NM.w, NM.h)), ph2: s.ph2, wtarget: s.wtarget, hang: !!s.hang && !s.fall && s.rdy <= 0 && s.fin <= 0, amp: geo(NM.w, NM.h).amp, instab: +(s.instab || 0).toFixed(2), lean: +s.lean.toFixed(2), air: (s.air || []).length, dbg: s.dbg, rx: s.tw.map(m => +m.rx.toFixed(1)), tilt: s.tw.map(m => +(m.tilt || 0).toFixed(2)), bumpT: s.bumpT || 0 }; }
   };
   return g;
 })();
