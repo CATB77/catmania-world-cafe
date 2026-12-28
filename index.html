@@ -27147,7 +27147,7 @@ wgAdd('neon_taxi', (() => {
     { name: 'Wobbly Claw', d: 0, desc: 'This old claw swings when it moves! Let it settle before you grab.', req: 5, tol: .44, slip: .45, damp: 1.1, wob: 1, conv: 0 },
     { name: 'Slippery Plushies', d: 0, desc: 'Silky plushies slip out of the claw unless its shadow is right in the middle of them!', req: 5, tol: .34, slip: 1.3, damp: 3, wob: 0, conv: 0 },
     { name: 'Conveyor Belt', d: 0, desc: 'The plushies ride a moving belt across the box. Grab slightly ahead of your target!', req: 5, tol: .62, slip: .12, damp: 3, wob: 0, conv: .22 },
-    { name: 'Neon Rush', d: 0, desc: 'Six tickets and a speedy timer. Quick, steady paws!', req: 6, tol: .44, slip: .5, damp: 2.6, wob: 0, conv: 0, dur: 45 }
+    { name: 'Neon Rush', d: 0, desc: 'Six tickets and a speedy timer. Quick, steady paws!', req: 6, tol: .44, slip: .5, damp: 2.6, wob: 0, conv: 0 }
   ];
   const N = 6, ZH = 5, PH = .78, ZTOP = 4.3, HOLE = { x0: .25, x1: 1.75, y0: 4.25, y1: 5.75 }, HX = 1.0, HY = 5.0, SPD = 2.4;
   const INK = '#3a2a3a';
@@ -27187,7 +27187,7 @@ wgAdd('neon_taxi', (() => {
   const dirW = d => ({ x: (d[0] + d[1]) * .7071, y: (d[1] - d[0]) * .7071 });
   function isTop(p) { return !s.pl.some(q => q !== p && !q.gone && !q.held && q.lv === p.lv + 1 && Math.hypot(q.x - p.x, q.y - p.y) < .45); }
   function inHole(x, y) { return x < HOLE.x1 + .35 && y > HOLE.y0 - .35; }
-  function spot(st) { if (st) { const base = s.pl.filter(q => !q.gone && !q.held && q.lv === 0 && isTop(q) && !inHole(q.x, q.y)); if (base.length) { const b = base[Math.floor(Math.random() * base.length)]; return { x: b.x + nmRand(-.08, .08), y: b.y + nmRand(-.08, .08), lv: 1 }; } } for (let n = 0; n < 60; n++) { const x = nmRand(.55, 5.45), y = nmRand(.55, NM.v.conv ? 4.0 : 5.45); if (inHole(x, y)) continue; if (s.pl.some(q => !q.gone && q.lv === 0 && Math.hypot(q.x - x, q.y - y) < .78)) continue; return { x, y, lv: 0 }; }
+  function spot(st) { if (st) { const base = s.pl.filter(q => !q.gone && !q.held && q.lv === 0 && isTop(q) && !inHole(q.x, q.y)); if (base.length) { const b = base[Math.floor(Math.random() * base.length)]; return { x: b.x + nmRand(-.08, .08), y: b.y + nmRand(-.08, .08), lv: 1 }; } } for (let n = 0; n < 60; n++) { const x = nmRand(.55, 5.45), y = nmRand(.55, NM.v.conv ? 4.0 : 5.45); if (inHole(x, y)) continue; if (Math.abs(x - y) > ULIM + .1) continue;   /* keep every plushie within the contained claw's reach */ if (s.pl.some(q => !q.gone && q.lv === 0 && Math.hypot(q.x - x, q.y - y) < .78)) continue; return { x, y, lv: 0 }; }
     if (NM.v.conv) return null; const base = s.pl.filter(q => !q.gone && !q.held && q.lv === 0 && isTop(q)); if (!base.length) return null; const b = base[Math.floor(Math.random() * base.length)]; return { x: b.x + nmRand(-.08, .08), y: b.y + nmRand(-.08, .08), lv: 1 }; }
   function addPlush(dropIn, st) { const used = new Set(s.pl.filter(p => !p.gone).map(p => p.style.id));
     const avail = PLUSH_STYLES.filter(ps => !used.has(ps.id));
@@ -27325,12 +27325,39 @@ wgAdd('neon_taxi', (() => {
     c.fillStyle = Y; c.strokeStyle = ST; c.lineWidth = 2; rr(c, -13, -17, 26, 15, 4); c.fill(); c.stroke(); c.fillStyle = YD; rr(c, -13, -7, 26, 5, 2); c.fill(); c.stroke();
     c.fillStyle = '#5a5a66'; rr(c, -5, -23, 10, 7, 2); c.fill(); c.stroke(); c.fillStyle = '#e8e8f0'; for (const sd of [-1, 1]) { circ(c, sd * 4, -2, 2.4); c.fill(); c.stroke(); } nmText(c, 'MEOW', 0, -11.5, 6, '#3a2a1a', 'center');
     c.restore(); }
+
+  /* ---- containment: the open claw, cable and carriage must stay inside the glass ----
+     Screen-horizontal axis u = x - y (left wall u = -N, right wall u = +N). The fully open claw spans
+     ~30 local units each side; drawn at sc*1.1 that is ~1.0*tw px, i.e. ~2.0 in u, plus outline and the corner posts. */
+  const UHALF = 2.22, POSTU = .3, ULIM = N - UHALF - POSTU;      // max |u| of the claw centre
+  const SWM = .34;                                               // sway reserve kept by the carriage
+  const XYM = .42;                                               // depth margin from the back/front walls
+  const uOf = (x, y) => x - y;
+  /* clamp a point into the box: x,y within [m, N-m] and |x - y| <= L (screen-horizontal claw margin) */
+  function clampUV(x, y, m, L) { x = clamp(x, m, N - m); y = clamp(y, m, N - m);
+    for (let k = 0; k < 3; k++) { const u = x - y; if (u > L) { const d = (u - L) / 2; x -= d; y += d; } else if (u < -L) { const d = (-L - u) / 2; x += d; y -= d; } x = clamp(x, m, N - m); y = clamp(y, m, N - m); }
+    return { x, y }; }
+  function clampHead(x, y) { return clampUV(x, y, XYM, ULIM); }
+  function clampCarr(x, y) { return clampUV(x, y, XYM + .12, ULIM); }   // carriage may go right up to the claw's glass limit; outward sway there is clipped
+  const ACC = 16, BRK = 22;
+  /* move velocity toward a wanted velocity with limited acceleration; returns new velocity */
+  function approachV(v, want, rate, dt) { const d = want - v, m = rate * dt; return Math.abs(d) <= m ? want : v + Math.sign(d) * m; }
+  /* drive the carriage toward (gx, gy) without overshooting it */
+  function driveTo(gx, gy, spd, dt) {
+    const dx = gx - s.cx, dy = gy - s.cy, L = Math.hypot(dx, dy);
+    if (L < 1e-4) { s.vx = 0; s.vy = 0; return true; }
+    const sp = Math.min(spd, Math.sqrt(2 * BRK * L));
+    s.vx = approachV(s.vx, dx / L * sp, ACC * 1.5, dt); s.vy = approachV(s.vy, dy / L * sp, ACC * 1.5, dt);
+    const sx = s.vx * dt, sy = s.vy * dt;
+    if (Math.hypot(sx, sy) >= L) { s.cx = gx; s.cy = gy; s.vx = 0; s.vy = 0; return true; }
+    s.cx += sx; s.cy += sy; return false;
+  }
   const g = {
-    cafe: 'neon', short: 'Claw', icon: '🕹️', title: 'Arcade Claw', wname: 'Arcade Claw', sub: 'Steer the claw in the 3D box, grab the ticket plushie', dur: 45, action: '', go: 'Insert coin!', vars: VARS,
+    cafe: 'neon', short: 'Claw', icon: '🕹️', title: 'Arcade Claw', wname: 'Arcade Claw', sub: 'Steer the claw in the 3D box, grab the ticket plushie', dur: 60, action: '', go: 'Insert coin!', vars: VARS,
     ticket: 'Arcade Claw!', done: 'Jackpot!',
-    help: 'Use the arrows: ◀ ▶ slide the claw left and right, ▲ ▼ move it deeper or closer. You can also tap the glass floor. Put the claw\'s SHADOW on the plushie shown on the ticket, then press GRAB. The prize drops down the hole and your cat catches it!',
+    help: 'Use the arrows: ◀ ▶ slide the claw left and right, ▲ ▼ move it deeper or closer. You can also tap the glass floor. Put the claw\'s SHADOW on the plushie shown on the ticket, then press GRAB. The prize drops down the hole and your cat catches it! You have 60 seconds.',
     help2: 'Grab off-centre and the plushie can slip out on the way. Wrong plushie? It still costs you time!',
-    init() { const v = NM.v; s = { t: 0, pl: [], uid: 0, kit: wgCats('neon', 5), cx: 2.6, cy: 2.6, vx: 0, vy: 0, tx: null, ty: null, dir: null, swx: 0, swy: 0, swvx: 0, swvy: 0, z: ZTOP, ph: 'idle', pt: 0, got: 0, wrong: 0, slips: 0, tries: 0, fin: 0, held: null, grip: 0, open: 1, fly: null, jump: 0, cheer: 0 };
+    init() { const v = NM.v; s = { t: 0, pl: [], uid: 0, kit: wgCats('neon', 5), cx: 3.0, cy: 3.0, vx: 0, vy: 0, tx: null, ty: null, dir: null, swx: 0, swy: 0, swvx: 0, swvy: 0, z: ZTOP, ph: 'idle', pt: 0, got: 0, wrong: 0, slips: 0, tries: 0, fin: 0, held: null, grip: 0, open: 1, fly: null, jump: 0, cheer: 0 };
       fillPile(false); if (!v.conv) for (let i = 0; i < 4; i++) addPlush(false, 1); if (v.dur) NM.clock = v.dur; newReq(); },
     bg(c, W, H) { nmGrad(c, 0, 0, W, H, [[0, '#2a1a48'], [1, '#3a2a5a']]); c.fillStyle = 'rgba(255,255,255,.06)'; for (let x = 0; x < W; x += 40) c.fillRect(x, 0, 20, H); const G = geo(W, H); c.fillStyle = '#4a2a5a'; c.fillRect(0, G.catP.y - 4, W, H); c.fillStyle = 'rgba(0,0,0,.12)'; for (let x = 0; x < W; x += 36) c.fillRect(x, G.catP.y - 4, 18, H); },
     tick(dt) { const v = NM.v; s.t += dt; s.cheer = Math.max(0, s.cheer - dt);
@@ -27339,30 +27366,41 @@ wgAdd('neon_taxi', (() => {
       if (s.fly) { const f = s.fly; f.t += dt; if (f.t >= .55 && !f.caught) { f.caught = 1; s.jump = .7; s.cheer = 1.2; score(f.p); } if (f.t > 1.25) s.fly = null; }
       s.jump = Math.max(0, s.jump - dt);
       if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'Jackpot!'); return; }
-      /* trolley motion */
-      let ax = 0, ay = 0;
-      if (s.ph === 'idle') { if (s.dir) { const d = dirW(s.dir); const vxT = d.x * SPD, vyT = d.y * SPD; ax = (vxT - s.vx) * 10; ay = (vyT - s.vy) * 10; }
-        else if (s.tx != null) { const dx = s.tx - s.cx, dy = s.ty - s.cy, L = Math.hypot(dx, dy), sp = Math.min(SPD, L * 4); const vxT = L > .001 ? dx / L * sp : 0, vyT = L > .001 ? dy / L * sp : 0; ax = (vxT - s.vx) * 10; ay = (vyT - s.vy) * 10; if (L < .01) { s.tx = null; } }
-        else { ax = -s.vx * 10; ay = -s.vy * 10; } }
-      else if (s.ph === 'carry') { const dx = HX - s.cx, dy = HY - s.cy, L = Math.hypot(dx, dy), sp = Math.min(SPD * .8, L * 3); ax = ((L > .001 ? dx / L * sp : 0) - s.vx) * 8; ay = ((L > .001 ? dy / L * sp : 0) - s.vy) * 8; if (L < .06 && Math.hypot(s.vx, s.vy) < .2) { s.ph = 'release'; s.pt = .45; s.open = 1; } }
-      else { ax = -s.vx * 12; ay = -s.vy * 12; }
-      s.vx += ax * dt; s.vy += ay * dt; s.cx = clamp(s.cx + s.vx * dt, .45, 5.55); s.cy = clamp(s.cy + s.vy * dt, .45, 5.55);
-      /* swing of the claw head (pendulum-ish) */
-      const K = v.wob ? 14 : 30; s.swvx += (-K * s.swx - v.damp * 2 * s.swvx - ax * .03 * (v.wob ? 1.6 : .5)) * dt; s.swvy += (-K * s.swy - v.damp * 2 * s.swvy - ay * .03 * (v.wob ? 1.6 : .5)) * dt; s.swx = clamp(s.swx + s.swvx * dt, -.6, .6); s.swy = clamp(s.swy + s.swvy * dt, -.6, .6);
-      if (s.ph === 'down') { s.z -= (v.conv ? 6.2 : 4.6) * dt; s.open = Math.min(1, s.open + dt * 4); let stop = .35; const sr = v.conv ? .68 : .5; for (const p of s.pl) if (!p.gone && !p.held && Math.hypot(p.x - headX(), p.y - headY()) < sr) stop = Math.max(stop, p.z + PH * .85); if (s.z <= stop) { s.z = stop; s.ph = 'grab'; s.pt = v.conv ? .45 : .6; Sfx.tone(200, .1, 'square', .03, 140); } }
+      /* gantry motion: steady speed, smooth accel, firm stop, never past the target, never outside the glass */
+      const px0 = s.cx, py0 = s.cy;
+      if (s.ph === 'idle') {
+        if (s.dir) { const d = dirW(s.dir); s.vx = approachV(s.vx, d.x * SPD, ACC, dt); s.vy = approachV(s.vy, d.y * SPD, ACC, dt); s.cx += s.vx * dt; s.cy += s.vy * dt; s.tx = null; }
+        else if (s.tx != null) { if (driveTo(s.tx, s.ty, SPD, dt) && Math.hypot(s.vx, s.vy) < .01) s.tx = null; }
+        else { s.vx = approachV(s.vx, 0, BRK, dt); s.vy = approachV(s.vy, 0, BRK, dt); s.cx += s.vx * dt; s.cy += s.vy * dt; if (Math.hypot(s.vx, s.vy) < .01) { s.vx = 0; s.vy = 0; } }
+      } else if (s.ph === 'carry') {
+        const hp = clampCarr(HX, HY);
+        if (driveTo(hp.x, hp.y, SPD * .8, dt)) { s.carryWait = (s.carryWait || 0) + dt; if (s.carryWait > .25) { s.ph = 'release'; s.pt = .45; s.open = 1; s.carryWait = 0; Sfx.tone(300, .08, 'triangle', .03, 200); } }
+      } else { s.vx = approachV(s.vx, 0, BRK, dt); s.vy = approachV(s.vy, 0, BRK, dt); s.cx += s.vx * dt; s.cy += s.vy * dt; }
+      { const q = clampCarr(s.cx, s.cy); if (q.x !== s.cx) { s.cx = q.x; s.vx = 0; } if (q.y !== s.cy) { s.cy = q.y; s.vy = 0; } }
+      const acx = (s.cx - px0) / Math.max(dt, 1e-3) - (s.pvx || 0), acy = (s.cy - py0) / Math.max(dt, 1e-3) - (s.pvy || 0);
+      s.pvx = (s.cx - px0) / Math.max(dt, 1e-3); s.pvy = (s.cy - py0) / Math.max(dt, 1e-3);
+      /* slight pendulum sway of the claw on its cable, driven by carriage acceleration; settles when the carriage stops */
+      const settled = Math.hypot(s.vx, s.vy) < .02;
+      const K = v.wob ? 16 : 34, D = v.wob ? 2.2 : 7.5, drive = v.wob ? .05 : .018;
+      s.swvx += (-K * s.swx - D * s.swvx - clamp(acx, -40, 40) * drive - (settled ? s.swvx * 3 : 0)) * dt;
+      s.swvy += (-K * s.swy - D * s.swvy - clamp(acy, -40, 40) * drive - (settled ? s.swvy * 3 : 0)) * dt;
+      s.swx = clamp(s.swx + s.swvx * dt, -SWM, SWM); s.swy = clamp(s.swy + s.swvy * dt, -SWM, SWM);
+      if (settled && Math.hypot(s.swx, s.swy) < .004 && Math.hypot(s.swvx, s.swvy) < .03) { s.swx = 0; s.swy = 0; s.swvx = 0; s.swvy = 0; }
+      { const hx = s.cx + s.swx, hy = s.cy + s.swy, q = clampHead(hx, hy); if (q.x !== hx || q.y !== hy) { s.swx = q.x - s.cx; s.swy = q.y - s.cy; s.swvx *= -.2; s.swvy *= -.2; } }
+      if (s.ph === 'down') { s.z -= (v.conv ? 4.4 : 3.4) * dt; s.open = Math.min(1, s.open + dt * 4); let stop = .35; const sr = v.conv ? .68 : .5; for (const p of s.pl) if (!p.gone && !p.held && Math.hypot(p.x - headX(), p.y - headY()) < sr) stop = Math.max(stop, p.z + PH * .85); if (s.z <= stop) { s.z = stop; s.ph = 'grab'; s.pt = v.conv ? .45 : .6; Sfx.tone(200, .1, 'square', .03, 140); } }
       else if (s.ph === 'grab') { s.pt -= dt; s.open = clamp((s.pt - .25) / .35, 0, 1); s.sq = s.pt < .25 ? Math.sin((.25 - s.pt) / .25 * Math.PI) : 0; if (s.pt <= 0) { let best = null, bd = 1e9; for (const p of s.pl) { if (p.gone || p.held || !isTop(p)) continue; const d = Math.hypot(p.x - headX(), p.y - headY()); if (d < v.tol && Math.abs(p.z + PH * .85 - s.z) < PH * .9 && d < bd) { bd = d; best = p; } }
-          if (best) { best.held = 1; s.held = best; s.grip = 1 - bd / v.tol; Sfx.tone(520, .08, 'triangle', .04); } else { s.missT = 1; Sfx.tone(160, .12, 'sine', .03); } s.ph = 'up'; s.sq = 0; s.swvx += (Math.random() < .5 ? -1 : 1) * .9; s.swvy += .5; } }
-      else if (s.ph === 'up') { s.z = Math.min(ZTOP, s.z + (1.6 + 3.4 * clamp(s.z / ZTOP, 0, 1)) * dt); if (s.z >= ZTOP) s.ph = s.held ? 'carry' : 'idle'; }
+          if (best) { best.held = 1; s.held = best; s.grip = 1 - bd / v.tol; Sfx.tone(520, .08, 'triangle', .04); } else { s.missT = 1; Sfx.tone(160, .12, 'sine', .03); } s.ph = 'up'; s.sq = 0; s.swvx += (Math.random() < .5 ? -1 : 1) * .5; s.swvy += .25; } }
+      else if (s.ph === 'up') { s.z = Math.min(ZTOP, s.z + 3.2 * dt); if (s.z >= ZTOP) s.ph = s.held ? 'carry' : 'idle'; }
       else if (s.ph === 'release') { s.pt -= dt; if (s.held) { const p = s.held; p.held = 0; p.x = headX(); p.y = headY(); p.z = s.z - PH; p.vz = 0; s.held = null; s.drop = p; } if (s.pt <= 0 && !s.drop) { s.ph = 'idle'; } }
       if (s.drop) { const d2 = s.drop; d2.vz -= 30 * dt; d2.z += d2.vz * dt; if (d2.z < -1.4) { s.drop = null; d2.gone = 1; s.fly = { p: d2, t: 0 }; } }
-      if (s.held) { const p = s.held; p.x = headX(); p.y = headY(); p.z = s.z - PH * .95; if (s.ph === 'up' || s.ph === 'carry') { const risk = v.slip * (1 - s.grip) * .5 + Math.hypot(s.swvx, s.swvy) * v.slip * .4; if (Math.random() < risk * dt) { p.held = 0; p.vz = 0; s.held = null; s.slips++; s.open = .7; Sfx.bad(); s.slipT = 1.2; if (inHole(p.x, p.y)) { s.drop = p; } else { const sp = spot(); if (sp) { p.lv = sp.lv; } else p.lv = 0; } if (s.ph === 'carry') s.ph = 'idle'; } } }
+      if (s.held) { const p = s.held; p.x = headX(); p.y = headY(); p.z = s.z - PH * .95; if (s.ph === 'up' || s.ph === 'carry') { const off = 1 - s.grip; const risk = off < .3 ? 0 : v.slip * (off - .3) * 1.1 + Math.hypot(s.swvx, s.swvy) * v.slip * Math.max(0, off - .3) * .5; if (Math.random() < risk * dt) { p.held = 0; p.vz = 0; s.held = null; s.slips++; s.open = .7; Sfx.bad(); s.slipT = 1.2; if (inHole(p.x, p.y)) { s.drop = p; } else { const sp = spot(); if (sp) { p.lv = sp.lv; } else p.lv = 0; } if (s.ph === 'carry') s.ph = 'idle'; } } }
       s.missT = Math.max(0, (s.missT || 0) - dt); s.slipT = Math.max(0, (s.slipT || 0) - dt);
       if (s.ph === 'idle') s.open = Math.max(.45, s.open - dt * 2); },
     down(x, y) { if (s.fin > 0) return; const G = geo(NM.w, NM.h);
       if (wkIn(G.grab, x, y, 8)) { if (s.ph === 'idle') { s.ph = 'down'; s.tries++; s.dir = null; s.tx = null; Sfx.tone(330, .12, 'triangle', .04, 220); } return; }
       for (const b of G.btns) if (wkIn(b, x, y, 4)) { s.dir = b.d; s.tx = null; Sfx.tone(260, .03, 'square', .015); return; }
-      if (s.ph !== 'idle') return; const w = G.inv(x, y); if (w.x > -.2 && w.x < N + .2 && w.y > -.2 && w.y < N + .2) { s.tx = clamp(w.x, .45, 5.55); s.ty = clamp(w.y, .45, 5.55); s.drag = 1; } },
-    move(x, y) { if (!s.drag || s.ph !== 'idle') return; const G = geo(NM.w, NM.h), w = G.inv(x, y); s.tx = clamp(w.x, .45, 5.55); s.ty = clamp(w.y, .45, 5.55); },
+      if (s.ph !== 'idle') return; const w = G.inv(x, y); if (w.x > -.2 && w.x < N + .2 && w.y > -.2 && w.y < N + .2) { { const q = clampCarr(w.x, w.y); s.tx = q.x; s.ty = q.y; } s.drag = 1; } },
+    move(x, y) { if (!s.drag || s.ph !== 'idle') return; const G = geo(NM.w, NM.h), w = G.inv(x, y); { const q = clampCarr(w.x, w.y); s.tx = q.x; s.ty = q.y; } },
     up() { s.drag = 0; s.dir = null; },
     acc() { return clamp(s.got / NM.v.req - s.wrong * .05, 0, 1); },
     hud() { return { right: '🎟️ ' + s.got + '/' + NM.v.req }; },
@@ -27395,6 +27433,8 @@ wgAdd('neon_taxi', (() => {
         if (p.lv === 0 && p.z <= .01) { c.fillStyle = 'rgba(80,30,60,.22)'; ell(c, q.x, q.y + 2, 18 * sc, 7 * sc); c.fill(); } plush(c, q.x, q.y - 22 * sc, p, sc, t);
       };
       items.forEach(o => drawP(o.p)); if (s.drop) drawP(s.drop);
+      /* painted drop-position marker on the floor straight under the claw (flat paint, no glow) */
+      { const sh = P(headX(), headY(), 0), rr2 = tw * .34; c.save(); c.fillStyle = 'rgba(70,35,60,.20)'; ell(c, sh.x, sh.y, rr2, rr2 * .5); c.fill(); c.strokeStyle = 'rgba(90,45,75,.55)'; c.lineWidth = 1.6; c.setLineDash([4, 4]); ell(c, sh.x, sh.y, rr2, rr2 * .5); c.stroke(); c.setLineDash([]); c.strokeStyle = 'rgba(90,45,75,.6)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(sh.x - 5, sh.y); c.lineTo(sh.x + 5, sh.y); c.moveTo(sh.x, sh.y - 3); c.lineTo(sh.x, sh.y + 3); c.stroke(); c.restore(); }
       /* cable + head + held plush */
       const trol = P(s.cx, s.cy, ZH), hd = P(headX(), headY(), s.z);
       c.strokeStyle = '#4a4a5a'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(trol.x, trol.y); c.lineTo(hd.x, hd.y - 14 * sc); c.stroke();
@@ -27434,7 +27474,12 @@ wgAdd('neon_taxi', (() => {
       if (s.tx != null && Math.hypot(s.tx - ax, s.ty - ay) > .08) { const q = G.P(ax, ay, 0); return wkTap(q.x, q.y, 30); }
       if (Math.hypot(headX() - ax, headY() - ay) < v.tol * .25 && Math.hypot(s.vx, s.vy) < .15 && Math.hypot(s.swvx, s.swvy) < .3) return wkTap(G.grab.x + G.grab.w / 2, G.grab.y + G.grab.h / 2, 30); return { type: 'wait', ms: 30 }; },
     shot() { s.cx = 3.2; s.cy = 3.0; s.swx = 0; s.swy = 0; const p = s.pl.filter(q => !q.gone && isTop(q)).sort((a, b) => Math.hypot(a.x - 3.2, a.y - 3) - Math.hypot(b.x - 3.2, b.y - 3))[0]; if (p) { p.held = 1; s.held = p; s.grip = 1; s.z = ZTOP * .7; s.ph = 'up'; } s.fly = { p: s.pl.find(q => !q.gone && q !== p) || p, t: .45 }; },
-    state() { return { got: s.got, wrong: s.wrong, slips: s.slips, tries: s.tries, ph: s.ph, cx: +s.cx.toFixed(2), cy: +s.cy.toFixed(2), wx: s.want ? +s.want.x.toFixed(2) : null, wy: s.want ? +s.want.y.toFixed(2) : null, n: s.pl.filter(p => !p.gone).length, clk: Math.round(NM.clock) }; }
+    state() { return { got: s.got, wrong: s.wrong, slips: s.slips, tries: s.tries, ph: s.ph, cx: +s.cx.toFixed(2), cy: +s.cy.toFixed(2), wx: s.want ? +s.want.x.toFixed(2) : null, wy: s.want ? +s.want.y.toFixed(2) : null, n: s.pl.filter(p => !p.gone).length, clk: Math.round(NM.clock), hx: +headX().toFixed(3), hy: +headY().toFixed(3), z: +s.z.toFixed(2), sw: +Math.hypot(s.swx, s.swy).toFixed(3), held: !!s.held, grip: +s.grip.toFixed(2), ulim: +ULIM.toFixed(3), open: +s.open.toFixed(2) }; },
+    bounds() { const G = geo(NM.w, NM.h), P = G.P, tw = G.tw, sc = tw / 33, cs = sc * 1.1; const trol = P(s.cx, s.cy, ZH), hd = P(headX(), headY(), s.z);
+      const a = -.1 + s.open * .72 - (s.sq || 0) * .1; let hw = 13; const pts = [[-1, -1], [4, -1], [17, 1], [20, 17], [10, 29], [1, 28], [7, 16], [-1, 7], [5, 30.5], [9.5, 28.5]];
+      for (const sd of [-1, 1]) { const r = -sd * a, ca = Math.cos(r), sa = Math.sin(r); for (const [px, py] of pts) { const X = sd * px; hw = Math.max(hw, Math.abs(sd * 4 + X * ca - py * sa)); } }
+      const half = hw * cs + 1.2 * cs; const cabL = P(0, N).x, cabR = P(N, 0).x, post = tw * .1;
+      return { clawL: hd.x - half, clawR: hd.x + half, trolL: trol.x - 11 * sc - 1, trolR: trol.x + 11 * sc + 1, cabL, cabR, innerL: cabL + post, innerR: cabR - post, clawTop: hd.y - 23 * cs - 2, roofY: P(0, 0, ZH).y, hx: headX(), hy: headY(), cx: s.cx, cy: s.cy, open: s.open, tw }; }
   };
   function score(p) { const v = NM.v; const ok = p === s.want; s.lastOk = ok; if (ok) { s.got++; Sfx.coin ? Sfx.coin() : Sfx.good(); } else { s.wrong++; Sfx.bad(); wkStrike(); }
     if (s.got >= v.req) { s.fin = 1.1; Sfx.mgWin ? Sfx.mgWin() : Sfx.good(); NM.msg = 'Jackpot!'; return; } fillPile(true); if (ok || !s.want || s.want.gone) newReq(); }
@@ -36505,9 +36550,9 @@ NG.paris = (() => {
   }
 
   const g = {
-    id: 'paris', short: 'Macaron Tower', icon: '🧁', title: 'Macaron Tower', sub: 'Drop each macaron so the tower stays balanced', dur: 45, action: 'DROP! · Tap / Space', go: "Let's stack!", vars: VARS,
+    id: 'paris', short: 'Macaron Tower', icon: '🧁', title: 'Macaron Tower', sub: 'Drop each macaron so the tower stays balanced', dur: 60, action: 'DROP! · Tap / Space', go: "Let's stack!", vars: VARS,
     ticket: "Macaron bonus ready! Tap the glowing button.", done: 'Tower complete!',
-    help: 'The crane swings a macaron back and forth. Tap anywhere (or DROP, or Space) to let go — aim for the middle of the tower! Off-center drops tilt and slide, and a macaron whose middle hangs past the edge of the one below tips off. If the weight of the tower drifts too far to one side, the top topples. If it wobbles too much the beret cat will bat the top macaron away. There are no lives: macarons that miss, tip off or topple are lost and the stack gets shorter, but you keep playing right away. Stack fifteen to win before the 45 seconds run out; if time runs out, your stars depend on how tall your tower got.',
+    help: 'The crane swings a macaron back and forth. Tap anywhere (or DROP, or Space) to let go — aim for the middle of the tower! Off-center drops tilt and slide, and a macaron whose middle hangs past the edge of the one below tips off. If the weight of the tower drifts too far to one side, the top topples. If it wobbles too much the beret cat will bat the top macaron away. There are no lives: macarons that miss, tip off or topple are lost and the stack gets shorter, but you keep playing right away. Stack fifteen to win before the 60 seconds run out; if time runs out, your stars depend on how tall your tower got.',
     init() {
       s = { tw: [], hang: null, fall: null, slide: null, wob: 0, perfects: 0, pts: 0, bats: 0, misses: 0, made: 0, rdy: .4, fin: 0, cx: 0, bat: 0, dizzy: 0, flyer: null, ph: 0, ph2: 0, hp: { t: 0, dur: .9, from: 0, to: 0, k: 2 }, wind: 0, wt: 0, wtarget: 0,
         best: 0, drops: 0, cvx: 0, pcx: null, swA: 0, swV: 0, grip: 0, lean: 0, leanV: 0, parts: [], mood: '', moodT: 0, air: [], settle: 0, instab: 0, cam: 0, bumpT: 0, bumpN: 0, bumpFlash: 0, gust: 0 };
@@ -36604,8 +36649,8 @@ NG.paris = (() => {
       const lost = s.misses + s.bats;
       if (s.tw.length >= NEED || s.won) {
         const left = Math.max(0, NM.clock || 0);
-        if (lost === 0 && left >= 8) return 1;
-        if (lost <= 1 && left >= 3) return .88;
+        if (lost === 0 && left >= 23) return 1;      // 60 s round: same ~37 s of play as 8 s left of 45
+        if (lost <= 1 && left >= 18) return .88;     // same ~42 s of play as 3 s left of 45
         if (lost <= 3) return .7;
         if (lost <= 6) return .45;
         return .2;
@@ -39004,9 +39049,11 @@ NG.lodge_snow = (() => {
   }
 })();
 
-/* ---------- Global rule: 48 non-rhythm mini-games have 3 lives & 45-second timer ----------
+/* ---------- Global rule: 48 non-rhythm mini-games have 3 lives & 45-second timer (Arcade Claw & Macaron Tower: 60 s) ----------
    Exemptions: diner_jukebox & neon_rhythm remain 60 seconds with zero lives/strikes. */
 const RHYTHM_60S_IDS = new Set(['diner_jukebox', 'neon_rhythm']);
+/* Games that keep the 3-lives rules (Macaron Tower: no lives) but run 60 seconds instead of 45. */
+const LONG_60S_DUR = { neon_taxi: 60, paris: 60 };   // Arcade Claw, Macaron Tower
 
 function wkStrike(x, y) {
   if (!NM.active || NM.phase !== 'play' || !NM.g || !NM.g.strikes) return false;
@@ -39070,13 +39117,14 @@ function wkDrawStrikes(c) {
       g.strikes = false;
       continue;
     }
-    if (id === 'paris') g.noLives = true;   // Macaron Tower: no lives (45 s kept), hearts hidden, misses never end the round
-    g.dur = 45;
+    if (id === 'paris') g.noLives = true;   // Macaron Tower: no lives (60 s), hearts hidden, misses never end the round
+    const DUR = LONG_60S_DUR[id] || 45;
+    g.dur = DUR;
     if (Array.isArray(g.vars)) {
       for (const v of g.vars) {
         if (!v) continue;
-        if (v.dur != null) v.dur = 45;
-        if (v.time != null) v.time = 45;
+        if (v.dur != null) v.dur = DUR;
+        if (v.time != null) v.time = DUR;
       }
     }
     g.strikes = !g.noLives;
@@ -39088,7 +39136,7 @@ function wkDrawStrikes(c) {
         NM.lives = 3;
         NM.strikeAt = -9;
         const out = i0.apply(this, arguments);
-        NM.clock = 45;
+        NM.clock = DUR;
         return out;
       };
     }
@@ -39100,7 +39148,7 @@ function wkDrawStrikes(c) {
     nmStart = function (id) {
       const ok = s0.apply(this, arguments);
       if (ok && NM.active && NM.id && !RHYTHM_60S_IDS.has(NM.id)) {
-        NM.clock = 45;
+        NM.clock = LONG_60S_DUR[NM.id] || 45;
         NM.strikes = 0;
         NM.lives = 3;
         NM.strikeAt = -9;
