@@ -18834,7 +18834,16 @@ wgAdd('beach_shell', (() => {
         NM.msg = 'Hop back left to grab the next camping item!';
       }
     } else if (s.pos === 0 && !s.carrying && s.delivered.length < NM.v.trips) {
+      pickUp();
+    }
+  }
+
+  function pickUp() {
+    if (s.carrying || s.delivered.length >= NM.v.trips) return;
+    const G = geo(NM.w, NM.h);
+    {
       s.carrying = ITEMS[s.delivered.length % ITEMS.length];
+      s.itemBack = null;
       Sfx.tone(620, .08, 'triangle', .04, 820);
       nmPop(G.xs[0] + 24 * G.k, G.riverY - 70 * G.k, 'Picked up ' + s.carrying.name + '!', '#ffffff');
       NM.msg = 'Cross the 7 turtles to Camp Island!';
@@ -18848,6 +18857,7 @@ wgAdd('beach_shell', (() => {
     // return cat to safe shore (left if carrying, right if heading back)
     s.pos = s.carrying ? 0 : 8;
     s.fromPos = s.pos; s.toPos = s.pos;
+    if (s.pos === 0 && !s.carrying && !s.snatch) pickUp();
     s.gullOn = 0; s.gullT = 0; s.gullWarned = 0;
     if (wkStrike(x, y - 40)) return;
   }
@@ -19457,7 +19467,7 @@ wgAdd('beach_shell', (() => {
         t: 0, pos: 0, fromPos: 0, toPos: 0, hopT: 0, splashT: 0, fin: 0,
         carrying: ITEMS[0], delivered: [], turtles: makeTurtles(), fishT: .6,
         rf: [], scenery: makeScenery(),
-        gullT: 0, gullOn: 0, gullWarned: 0, snatch: null, snatched: 0,
+        gullT: 0, gullOn: 0, gullWarned: 0, snatch: null, snatched: 0, itemBack: null,
         cat: wgCats('beach', 1)[0]
       };
       NM.msg = 'Hop right across the 7 turtles to Camp Island!';
@@ -19483,14 +19493,16 @@ wgAdd('beach_shell', (() => {
           try { Sfx.tone(1250, .09, 'sawtooth', .03, 760); } catch (_) {}
         }
         if (sn.t >= SN_DUR) {
-          // cat and item are back at the beach start; delivered items stay delivered, no life lost
+          // SMA-81: only the item goes back to the beach start; the cat stays on its turtle, empty-handed
           s.snatch = null;
-          s.pos = 0; s.fromPos = 0; s.toPos = 0; s.hopT = 0;
-          s.carrying = sn.item || ITEMS[s.delivered.length % ITEMS.length];
+          s.carrying = null;
+          s.itemBack = sn.item || ITEMS[s.delivered.length % ITEMS.length];
           s.gullOn = 0; s.gullT = 0; s.gullWarned = 0;
           const G0 = geo(NM.w, NM.h);
-          nmPop(G0.xs[0] + 24 * G0.k, G0.riverY - 70 * G0.k, 'Back to the start!', '#ffffff');
-          NM.msg = 'The seagull snatched your ' + s.carrying.name + '! Cross again!';
+          nmPop(G0.xs[0] + 24 * G0.k, G0.riverY - 70 * G0.k, 'Item back at the start!', '#ffffff');
+          NM.msg = 'The seagull took your ' + s.itemBack.name + '! Hop back to the beach to pick it up!';
+          if (s.pos === 0) pickUp();
+          else if (s.hopT <= 0 && s.splashT <= 0 && s.pos >= 1 && s.pos <= 7 && s.turtles[s.pos - 1].state === 'down') splash(G0.xs[s.pos], G0.riverY);
         }
       } else if (v.gull && s.gullOn && s.carrying && s.hopT <= 0 && s.splashT <= 0 && s.pos >= 1 && s.pos <= 7) {
         s.gullT += dt;
@@ -19540,7 +19552,7 @@ wgAdd('beach_shell', (() => {
             nmBurst(G.xs[tu.i], G.riverY + 4 * G.k, ['#d8f4ff', '#78d2f4', '#ffffff'], 7);
             Sfx.tone(300, .1, 'sine', .035, 180);
             // If cat is standing on this turtle when it dives -> splash!
-            if (s.hopT <= 0 && s.splashT <= 0 && !s.snatch && s.pos === tu.i) { splash(G.xs[tu.i], G.riverY); return; }
+            if (s.hopT <= 0 && s.splashT <= 0 && s.pos === tu.i) { splash(G.xs[tu.i], G.riverY); return; }
           } else {
             f.ph = 'flee'; f.t = 0;
             tu.state = 'refuse'; tu.timer = 1.0; tu.react = 0;
