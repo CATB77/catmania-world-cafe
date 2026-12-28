@@ -35618,51 +35618,127 @@ wgAdd('paris_mime', (() => {
   function rigAt() { const k = curPose(); if (k !== s.pk) { s.pPrev = s.pCur ? s.pCur.slice() : flat(P.idle); s.pFrom = s.pk; s.pk = k; s.pT = s.t; }
     const u = clamp((s.t - s.pT) / .17, 0, 1), e = easeOut(u), to = flat(P[k] || P.idle), from = s.pPrev || flat(P.idle);
     s.pCur = to.map((v, i) => lerp(from[i], v, e)); s.pU = u; return k; }
-  /* striped arm + white glove */
-  function arm(c, sx, sy, ex, ey, hx, hy, open, flip) { c.lineCap = 'round'; c.lineJoin = 'round';
-    const path = () => { c.beginPath(); c.moveTo(sx, sy); c.quadraticCurveTo(ex, ey, hx, hy); };
-    c.strokeStyle = '#2c2a38'; c.lineWidth = 13; path(); c.stroke(); c.strokeStyle = '#f2f0ec'; c.lineWidth = 9.5; path(); c.stroke();
-    c.strokeStyle = '#3c3a4c'; c.lineWidth = 9.5; c.setLineDash([3.2, 6.5]); path(); c.stroke(); c.setLineDash([]);
-    c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 2; c.beginPath(); c.moveTo(sx - 2, sy); c.quadraticCurveTo(ex - 2, ey, hx - 2, hy); c.stroke();
-    const ang = Math.atan2(hy - ey, hx - ex) + Math.PI / 2;
-    c.save(); c.translate(hx, hy); c.rotate(ang * .35 + (open ? (open - 1.5) * .0 : 0));
-    c.fillStyle = '#fbfaf6'; c.strokeStyle = '#2c2a38'; c.lineWidth = 2;
-    if (open >= 1.5) { rr(c, -6.5, -9, 13, 15, 4.5); c.fill(); c.stroke(); c.lineWidth = 1.6; for (let f = -1; f <= 1; f++) { c.beginPath(); c.moveTo(f * 3.6, -8); c.lineTo(f * 3.6, -14.5); c.stroke(); } c.beginPath(); c.moveTo(flip * 6, -2); c.lineTo(flip * 10, -6); c.stroke(); }
-    else if (open >= .5) { circ(c, 0, -1, 7.5); c.fill(); c.stroke(); c.lineWidth = 1.6; c.beginPath(); c.moveTo(flip * 5, -4); c.quadraticCurveTo(flip * 12, -9, flip * 13, -3); c.stroke(); }
-    else { ell(c, 0, -1, 7, 8); c.fill(); c.stroke(); c.strokeStyle = '#b8b4b0'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(-3, -3); c.quadraticCurveTo(0, -1, 3, -3); c.stroke(); }
-    c.restore(); }
+  /* ===== sample arm styles (SMA-82 sample pass) ===== */
+  const ARM_OUT = '#2c2a38', ARM_STRIPE = '#3c3a4c', ARM_CREAM = '#f2f0ec', GLOVE = '#fbfaf6', GLOVE_SH = '#dcd8d0', GLOVE_SH2 = '#cbc6be', GLOVE_HI = '#ffffff';
+  function bezP(sx, sy, cx, cy, hx, hy, t) { const u = 1 - t; return [u * u * sx + 2 * u * t * cx + t * t * hx, u * u * sy + 2 * u * t * cy + t * t * hy]; }
+  function bezT(sx, sy, cx, cy, hx, hy, t) { let dx = 2 * (1 - t) * (cx - sx) + 2 * t * (hx - cx), dy = 2 * (1 - t) * (cy - sy) + 2 * t * (hy - cy); const l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; }
+  // filled limb along the quadratic curve with half-width function hw(t); round caps
+  function limbPath(c, sx, sy, cx, cy, hx, hy, hw, t0 = 0, t1 = 1, N = 28) {
+    const L = [], R = [];
+    for (let i = 0; i <= N; i++) { const t = t0 + (t1 - t0) * i / N, p = bezP(sx, sy, cx, cy, hx, hy, t), d = bezT(sx, sy, cx, cy, hx, hy, t), w = hw(t);
+      L.push([p[0] - d[1] * w, p[1] + d[0] * w]); R.push([p[0] + d[1] * w, p[1] - d[0] * w]); }
+    c.beginPath(); c.moveTo(L[0][0], L[0][1]); for (const q of L) c.lineTo(q[0], q[1]);
+    const pe = bezP(sx, sy, cx, cy, hx, hy, t1), de = bezT(sx, sy, cx, cy, hx, hy, t1), we = hw(t1);
+    let a0 = Math.atan2(L[N][1] - pe[1], L[N][0] - pe[0]); c.arc(pe[0], pe[1], we, a0, a0 - Math.PI, true);
+    for (let i = N; i >= 0; i--) c.lineTo(R[i][0], R[i][1]);
+    const ps = bezP(sx, sy, cx, cy, hx, hy, t0), ws = hw(t0);
+    a0 = Math.atan2(R[0][1] - ps[1], R[0][0] - ps[0]); c.arc(ps[0], ps[1], ws, a0, a0 - Math.PI, true);
+    c.closePath();
+  }
+  // painted shading inside current path: darker band on the lower-right edge, soft highlight on the upper-left edge
+  function limbShade(c, sx, sy, cx, cy, hx, hy, hw, shade, hi, t0 = 0, t1 = 1) {
+    c.save(); c.clip();
+    c.lineCap = 'round';
+    const off = (k, col, lw, f0, f1) => { c.strokeStyle = col; c.lineWidth = lw; c.beginPath();
+      for (let i = 0; i <= 24; i++) { const t = t0 + (t1 - t0) * i / 24, p = bezP(sx, sy, cx, cy, hx, hy, t), d = bezT(sx, sy, cx, cy, hx, hy, t), w = hw(t) * k; const x = p[0] + d[1] * w * f0, y = p[1] - d[0] * w * f0; i ? c.lineTo(x, y) : c.moveTo(x, y); }
+      c.stroke(); };
+    // choose side: normal pointing roughly down-right gets the shade
+    off(0.78, shade, 3.2, 1); off(-0.55, hi, 1.8, 1);
+    c.restore();
+  }
+  function limbStripes(c, sx, sy, cx, cy, hx, hy, hw, col, period, thick, t0 = 0, t1 = 1) {
+    c.save(); c.clip(); c.strokeStyle = col; c.lineWidth = thick; c.lineCap = 'butt';
+    let dist = 0, prev = bezP(sx, sy, cx, cy, hx, hy, t0), next = period * .55;
+    const N = 80;
+    for (let i = 1; i <= N; i++) { const t = t0 + (t1 - t0) * i / N, p = bezP(sx, sy, cx, cy, hx, hy, t); dist += Math.hypot(p[0] - prev[0], p[1] - prev[1]); prev = p;
+      if (dist >= next) { const d = bezT(sx, sy, cx, cy, hx, hy, t), w = hw(t) + 2; c.beginPath(); c.moveTo(p[0] - d[1] * w, p[1] + d[0] * w); c.lineTo(p[0] + d[1] * w, p[1] - d[0] * w); c.stroke(); next += period; } }
+    c.restore();
+  }
+  // band across the limb at parameter t (cuff), half-length hl, thickness along limb
+  function limbBand(c, sx, sy, cx, cy, hx, hy, t, hl, thick, fill, stroke) {
+    const p = bezP(sx, sy, cx, cy, hx, hy, t), d = bezT(sx, sy, cx, cy, hx, hy, t);
+    c.save(); c.translate(p[0], p[1]); c.rotate(Math.atan2(d[1], d[0]));
+    rr(c, -thick / 2, -hl, thick, hl * 2, Math.min(2, thick / 2)); c.fillStyle = fill; c.fill(); if (stroke) { c.strokeStyle = ARM_OUT; c.lineWidth = 1.8; c.stroke(); }
+    c.restore();
+  }
+  function handFrame(c, sx, sy, ex, ey, hx, hy, flip, fn) { // local: -y points along the forearm toward the fingers; +x = outward side
+    const d = bezT(sx, sy, ex, ey, hx, hy, 1); const ang = Math.atan2(d[1], d[0]) + Math.PI / 2;
+    c.save(); c.translate(hx, hy); c.rotate(ang); if (flip < 0) c.scale(-1, 1); fn(); c.restore();
+  }
+  function shape(c, fill, lw) { c.fillStyle = fill; c.fill(); c.strokeStyle = ARM_OUT; c.lineWidth = lw || 2; c.stroke(); }
+
+  function extStart(sx, sy, ex, ey, back) { const dx = ex - sx, dy = ey - sy, l = Math.hypot(dx, dy) || 1; return [sx - dx / l * back, sy - dy / l * back]; }
+  function outlineLimb(c, a) { limbPath(c, ...a); c.strokeStyle = ARM_OUT; c.lineWidth = 2.2; c.stroke(); }
+  /* ---------- style 2: Plump rubber-hose arms + rounded paw-mittens with pad & French cuff ---------- */
+  function glove2(c, open) {
+    c.lineJoin = 'round'; c.lineCap = 'round';
+    const k = open >= 1.5 ? 1.08 : 1;
+    c.save(); c.scale(k, k);
+    // paw body
+    c.beginPath(); c.moveTo(-7.5, 2); c.bezierCurveTo(-10.5, -4, -9.5, -13, -3, -15); c.bezierCurveTo(3, -16.8, 9.5, -13.5, 9.8, -7.5); c.bezierCurveTo(10, -2, 8.5, 1, 7.5, 2); c.closePath(); shape(c, GLOVE);
+    c.save(); c.clip(); c.fillStyle = GLOVE_SH; c.beginPath(); c.ellipse(8.2, -5, 3, 10, .1, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.9)'; c.beginPath(); c.ellipse(-4.5, -10, 2.8, 1.8, -.6, 0, 7); c.fill(); c.restore();
+    // thumb bump
+    c.beginPath(); c.moveTo(-7.6, -2.5); c.quadraticCurveTo(-12.8, -3.2, -13.2, -7.2); c.quadraticCurveTo(-13.2, -10.2, -10.4, -9.6); c.quadraticCurveTo(-8.4, -9, -7.4, -7); c.closePath(); shape(c, GLOVE, 1.8);
+    if (open >= .5) { // open palm: painted pad hint
+      c.fillStyle = '#cfa3a2'; c.beginPath(); c.ellipse(.6, -6.2, 3.8, 3.1, 0, 0, 7); c.fill();
+      c.fillStyle = '#cfa3a2'; for (const [px, py] of [[-3.6, -10.6], [-.2, -12], [3.2, -10.8]]) { c.beginPath(); c.ellipse(px, py, 1.5, 1.3, 0, 0, 7); c.fill(); }
+      c.strokeStyle = '#bdb8b0'; c.lineWidth = 1; c.beginPath(); c.moveTo(-2.2, -3.2); c.quadraticCurveTo(.6, -1.8, 3.4, -3.4); c.stroke();
+    } else { // closed paw: finger curl lines on the back
+      c.strokeStyle = '#aaa59d'; c.lineWidth = 1.3; for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(-4 + i * 3.6, -13.4 + Math.abs(i - 1) * .8); c.quadraticCurveTo(-3.4 + i * 3.6, -10, -4 + i * 3.6, -7.6); c.stroke(); }
+    }
+    c.restore();
+    // French cuff: turned-back white cuff, slightly flared
+    c.beginPath(); c.moveTo(-7.2, 6.5); c.lineTo(-8.8, 0.2); c.quadraticCurveTo(0, -2.2, 8.8, 0.2); c.lineTo(7.2, 6.5); c.quadraticCurveTo(0, 8.4, -7.2, 6.5); c.closePath(); shape(c, '#f6f4ef', 1.9);
+    c.save(); c.clip(); c.fillStyle = GLOVE_SH; c.fillRect(4.6, -3, 5, 12); c.fillStyle = 'rgba(255,255,255,.9)'; c.fillRect(-6.2, -1, 2, 8); c.restore();
+    c.strokeStyle = '#bdb8b0'; c.lineWidth = 1; c.beginPath(); c.moveTo(-7.6, 1.2); c.quadraticCurveTo(0, -0.8, 7.6, 1.2); c.stroke();
+  }
+  function armStyle2(c, sx, sy, ex, ey, hx, hy, open, flip) {
+    c.lineJoin = 'round'; c.lineCap = 'round';
+    const [ax, ay] = extStart(sx, sy, ex, ey, 7);
+    const hw = t => 7.2 - 0.8 * t;
+    limbPath(c, ax, ay, ex, ey, hx, hy, hw); c.fillStyle = '#3a3848'; c.fill();
+    limbShade(c, ax, ay, ex, ey, hx, hy, hw, 'rgba(20,18,30,.35)', 'rgba(255,255,255,.22)');
+    outlineLimb(c, [ax, ay, ex, ey, hx, hy, hw]);
+    handFrame(c, sx, sy, ex, ey, hx, hy, flip, () => glove2(c, open));
+  }
+
+  /* Rubber-Hose Mittens (approved sample #2): plump dark curved arms, rounded white paw-mittens, French cuffs */
+  function arm(c, sx, sy, ex, ey, hx, hy, open, flip) { armStyle2(c, sx, sy, ex, ey, hx, hy, open, flip); }
+  /* face in Macaron Tower cat styling (head centre 0,-108): big blue cartoon eyes, pink triangle nose, soft mouth, painted cheeks */
   function face(c, f, t, fast, droop) {
-    // white mime makeup
-    c.fillStyle = '#f6f4ee'; ell(c, 0, -108, 27, 24); c.fill();
-    c.strokeStyle = '#d8d4cc'; c.lineWidth = 1.5; c.beginPath(); c.arc(0, -108, 25.5, .35, Math.PI - .35); c.stroke();
+    const FUR = '#f6f4ee';
     // rosy cheeks
-    c.fillStyle = 'rgba(214,128,128,.55)'; ell(c, -17, -101, 5.5, 3.6); c.fill(); ell(c, 17, -101, 5.5, 3.6); c.fill();
+    c.fillStyle = 'rgba(226,150,150,.55)'; ell(c, -27, -99, 7, 4.4); c.fill(); ell(c, 27, -99, 7, 4.4); c.fill();
     const blink = (t % 3.1) < .12, big = f === 'oops';
-    for (const sd of [-1, 1]) { const ex = sd * 10.5, ey = -112;
-      if (f === 'bow' || f === 'cheer' || f === 'bliss' || blink) { c.strokeStyle = '#2c2a38'; c.lineWidth = 2.6; c.beginPath(); c.arc(ex, ey + 1, 5.5, Math.PI + .3, -0.3); c.stroke(); }
-      else { c.fillStyle = '#ffffff'; c.strokeStyle = '#2c2a38'; c.lineWidth = 2; ell(c, ex, ey, big ? 7.5 : 6.5, big ? 8.5 : 7.5); c.fill(); c.stroke();
+    for (const sd of [-1, 1]) { const ex = sd * 15, ey = -113;
+      if (f === 'bow' || f === 'cheer' || f === 'bliss' || blink) { c.strokeStyle = '#6f5d78'; c.lineWidth = 3; c.beginPath(); c.arc(ex, ey + 2, 8.5, Math.PI * 1.15, Math.PI * 1.85); c.stroke(); }
+      else {
+        const wide = big ? 1.12 : 1;
+        c.fillStyle = '#fff9ed'; c.strokeStyle = '#987e79'; c.lineWidth = 1.6; ell(c, ex, ey, 10.5 * wide, 13.5 * wide); c.fill(); c.stroke();
         const px = f === 'effort' ? sd * -1.5 : f === 'focus' ? sd * 2 : 0, py = f === 'focus' ? 1.5 : 0;
-        c.fillStyle = '#2c2a38'; ell(c, ex + px, ey + py + .5, big ? 3.2 : 3.8, big ? 3.6 : 4.4); c.fill(); c.fillStyle = '#ffffff'; circ(c, ex + px - 1.4, ey + py - 1.6, 1.7); c.fill();
-        // mime eye liner
-        c.strokeStyle = '#2c2a38'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(ex + sd * 5, ey - 6); c.lineTo(ex + sd * 8, ey - 9); c.stroke(); }
+        c.fillStyle = '#6f8fc0'; ell(c, ex + px, ey + py + 1, 7.6, 10.6); c.fill();
+        c.fillStyle = '#41343f'; ell(c, ex + px + 1, ey + py + 2, 4.4, 6.8); c.fill();
+        c.fillStyle = '#fff'; circ(c, ex + px - 2.4, ey + py - 4.6, 3.1); c.fill(); circ(c, ex + px + 2.9, ey + py + 3.8, 1.5); c.fill();
+      }
       // brows
-      c.strokeStyle = '#2c2a38'; c.lineWidth = 2.2; c.beginPath();
-      if (f === 'effort' || f === 'focus') { c.moveTo(ex - sd * 6, ey - 10); c.lineTo(ex + sd * 5, ey - 13); }
-      else if (f === 'oops') { c.moveTo(ex - sd * 6, ey - 14); c.lineTo(ex + sd * 5, ey - 11); }
-      else { c.moveTo(ex - 5, ey - 11.5); c.quadraticCurveTo(ex, ey - 14, ex + 5, ey - 11.5); }
+      c.strokeStyle = '#8a7487'; c.lineWidth = 2.2; c.beginPath();
+      if (f === 'effort' || f === 'focus') { c.moveTo(ex - sd * 9, ey - 15); c.lineTo(ex + sd * 8, ey - 18); }
+      else if (f === 'oops') { c.moveTo(ex - sd * 9, ey - 19); c.lineTo(ex + sd * 8, ey - 16); }
+      else { c.moveTo(ex - 7, ey - 16.5); c.quadraticCurveTo(ex, ey - 19.5, ex + 7, ey - 16.5); }
       c.stroke(); }
-    // nose + mouth
-    c.fillStyle = '#3a3444'; ell(c, 0, -104, 3, 2.2); c.fill();
-    c.strokeStyle = '#2c2a38'; c.lineWidth = 2.2; c.lineCap = 'round'; c.beginPath();
-    if (f === 'oops') { c.fillStyle = '#5a2a34'; ell(c, 0, -95, 4, 5); c.fill(); c.stroke(); }
-    else if (f === 'effort') { c.moveTo(-5, -96); c.quadraticCurveTo(0, -99, 5, -96); c.stroke(); c.lineWidth = 1.4; for (let i = -1; i <= 1; i++) { c.beginPath(); c.moveTo(i * 3, -98.5); c.lineTo(i * 3, -95); c.stroke(); } }
-    else if (f === 'cheer' || f === 'happy') { c.fillStyle = '#6a3040'; c.moveTo(-7, -98); c.quadraticCurveTo(0, -88, 7, -98); c.closePath(); c.fill(); c.fillStyle = '#d8808a'; ell(c, 0, -93.5, 3.5, 1.8); c.fill(); }
-    else { c.moveTo(-6, -98); c.quadraticCurveTo(-3, -94.5, 0, -97.5); c.quadraticCurveTo(3, -94.5, 6, -98); c.stroke(); }
-    // 3 animated whiskers per cheek
-    c.strokeStyle = 'rgba(60,56,70,.75)'; c.lineWidth = 1.3; const w = Math.sin(t * 3.2) * 1.6;
-    for (const sd of [-1, 1]) for (let i = 0; i < 3; i++) { const y0 = -103 + i * 3.2; c.beginPath(); c.moveTo(sd * 20, y0); c.quadraticCurveTo(sd * 31, y0 - 3 + i * 3 + w * (i - 1), sd * 40, y0 - 6 + i * 5.5 + w * (i - 1) * 1.4); c.stroke(); }
+    // pink triangle nose + mouth
+    c.fillStyle = '#c98a96'; c.beginPath(); c.moveTo(-4, -101); c.lineTo(4, -101); c.lineTo(0, -97); c.closePath(); c.fill();
+    c.strokeStyle = '#8f6970'; c.lineWidth = 2; c.lineCap = 'round'; c.beginPath();
+    if (f === 'oops') { c.fillStyle = '#9b4a5a'; ell(c, 0, -90, 5.5, 7); c.fill(); }
+    else if (f === 'effort') { c.moveTo(-6, -91); c.quadraticCurveTo(0, -95, 6, -91); c.stroke(); c.lineWidth = 1.4; for (let i = -1; i <= 1; i++) { c.beginPath(); c.moveTo(i * 3.4, -94); c.lineTo(i * 3.4, -90); c.stroke(); } }
+    else if (f === 'cheer' || f === 'happy') { c.fillStyle = '#8a3a48'; c.moveTo(-8, -93); c.quadraticCurveTo(0, -81, 8, -93); c.closePath(); c.fill(); c.fillStyle = '#d8808a'; ell(c, 0, -87.5, 4, 2); c.fill(); }
+    else { c.moveTo(-7, -94); c.quadraticCurveTo(-3, -88.5, 0, -95); c.quadraticCurveTo(3, -88.5, 7, -94); c.stroke(); }
+    // whiskers: three crisp whiskers each side, light under-stroke + ink (Macaron Tower cat style)
+    { const tw = Math.sin(t * 3.2) * .07;
+      for (const sd of [-1, 1]) for (let i = 0; i < 3; i++) { const y0 = -100 + i * 4.4, dy = (i - 1) * 8 + tw * 14;
+        for (const [col, lw] of [['#fff8ec', 3.6], ['#5a3e42', 1.7]]) { c.strokeStyle = col; c.lineWidth = lw; c.lineCap = 'round'; c.beginPath(); c.moveTo(sd * 20, y0); c.quadraticCurveTo(sd * 33, y0 + dy * .45 - 1, sd * (i === 1 ? 48 : 44), y0 + dy); c.stroke(); } } }
     if (fast && f !== 'oops') { // sweat drops during fast sequences
-      for (let i = 0; i < 2; i++) { const ph = (t * 1.6 + i * .5) % 1, x = (i ? 1 : -1) * 25; c.fillStyle = 'rgba(150,190,220,' + (.9 - ph * .6) + ')'; c.beginPath(); c.moveTo(x, -124 + ph * 14); c.quadraticCurveTo(x + 3.5, -119 + ph * 14, x, -117 + ph * 14); c.quadraticCurveTo(x - 3.5, -119 + ph * 14, x, -124 + ph * 14); c.fill(); } }
+      for (let i = 0; i < 2; i++) { const ph = (t * 1.6 + i * .5) % 1, x = (i ? 1 : -1) * 33; c.fillStyle = 'rgba(150,190,220,' + (.9 - ph * .6) + ')'; c.beginPath(); c.moveTo(x, -128 + ph * 14); c.quadraticCurveTo(x + 3.5, -123 + ph * 14, x, -121 + ph * 14); c.quadraticCurveTo(x - 3.5, -123 + ph * 14, x, -128 + ph * 14); c.fill(); } }
   }
   function beret(c, droop, tilt, t) { c.save(); c.translate(-3, -128); c.rotate(-.22 + tilt + droop * .55); c.translate(droop * 4, droop * 5);
     c.fillStyle = '#3a3446'; c.strokeStyle = '#24212e'; c.lineWidth = 2; c.beginPath(); c.moveTo(-27, 2); c.quadraticCurveTo(-34, -12, -14, -17); c.quadraticCurveTo(8, -24, 28, -12); c.quadraticCurveTo(36, -4, 27, 2); c.quadraticCurveTo(0, 8, -27, 2); c.closePath(); c.fill(); c.stroke();
@@ -35675,46 +35751,70 @@ wgAdd('paris_mime', (() => {
     const sq = u < 1 ? Math.sin(u * Math.PI) : 0; // squash-and-stretch on pose change
     c.save(); c.translate(G.mx, G.fy); c.scale(ms, ms);
     // contact shadow (painted flat)
-    c.fillStyle = 'rgba(50,30,30,.22)'; ell(c, 0, 2, 46 - r[13] * -.6, 8); c.fill();
-    c.translate(0, r[13] + Math.sin(t * 2.2) * 1.2 + r[12]);
+    c.fillStyle = 'rgba(50,30,30,.22)'; ell(c, 0, 2, 44, 8); c.fill();
+    const lift = r[13] + Math.sin(t * 2.2) * 1.2 + r[12];
+    c.translate(0, lift);
     let rot = r[10];
     if (oops) { rot += Math.sin((s.t - s.pT) * 22) * .12 * Math.max(0, 1 - (s.t - s.pT) / 1.1); }
-    if (cheer) c.translate(0, -Math.abs(Math.sin((s.t - s.pT) * 7)) * 6);
-    if (key === 'ball') c.translate(0, -Math.sin(t * 3) * 3);
+    let hop = 0;
+    if (cheer) hop = Math.abs(Math.sin((s.t - s.pT) * 7)) * 6;
+    if (key === 'ball') hop = Math.max(hop, Math.sin(t * 3) * 3);
+    c.translate(0, -hop);
     if (key === 'box') c.translate(Math.sin(t * 18) * 1.4, 0);
     if (fast && key !== 'idle') rot += .05;
     c.rotate(rot); c.scale(1 + sq * .08, 1 - sq * .1);
     c.lineJoin = 'round'; c.lineCap = 'round';
-    const OUT = '#2c2a38';
-    // tail: curled striped tail
-    c.save(); c.translate(20, -22); c.rotate(Math.sin(t * 2.4) * .12 + (cheer ? -.3 : 0)); c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(30, 2, 50, -14, 42, -36); c.bezierCurveTo(38, -46, 26, -44, 30, -34);
-    c.strokeStyle = OUT; c.lineWidth = 13; c.stroke(); c.strokeStyle = '#e8e4dc'; c.lineWidth = 9.5; c.stroke(); c.strokeStyle = '#3c3a4c'; c.setLineDash([3.5, 6]); c.stroke(); c.setLineDash([]); c.restore();
-    // legs + shoes
-    for (const sd of [-1, 1]) { const lx = sd * 12; c.fillStyle = '#2e2c3a'; rr(c, lx - 8, -34 + (key === 'bow' ? 4 : 0), 16, 32, 6); c.fill();
-      c.fillStyle = 'rgba(255,255,255,.08)'; rr(c, lx - 5, -32, 4, 26, 2); c.fill();
-      c.fillStyle = '#3a3444'; c.strokeStyle = OUT; c.lineWidth = 2; c.beginPath(); c.moveTo(lx - 9, -8); c.lineTo(lx + 8, -8); c.quadraticCurveTo(lx + sd * 6 + 10 * (sd > 0 ? 1 : 0) + (sd < 0 ? -10 : 0), -6, lx + (sd < 0 ? -15 : 14), -1); c.quadraticCurveTo(lx, 3, lx - 10, -1); c.closePath(); c.fill(); c.stroke();
-      c.fillStyle = 'rgba(255,255,255,.25)'; ell(c, lx + sd * 6, -5, 3, 1.4); c.fill(); }
-    // torso with lean/bend
-    c.save(); c.rotate(r[11] * .0);
-    const bend = r[11]; c.translate(0, bend * 6); c.rotate(bend * .35);
-    // Breton shirt body
-    c.fillStyle = '#f2f0ec'; c.strokeStyle = OUT; c.lineWidth = 2.4; c.beginPath(); c.moveTo(-22, -74); c.quadraticCurveTo(-27, -40, -24, -26); c.quadraticCurveTo(0, -20, 24, -26); c.quadraticCurveTo(27, -40, 22, -74); c.closePath(); c.fill(); c.stroke();
-    c.save(); c.beginPath(); c.moveTo(-22, -74); c.quadraticCurveTo(-27, -40, -24, -26); c.quadraticCurveTo(0, -20, 24, -26); c.quadraticCurveTo(27, -40, 22, -74); c.closePath(); c.clip();
-    c.fillStyle = '#34324a'; for (let y = -70; y < -22; y += 9) c.fillRect(-30, y, 60, 4.2);
-    c.fillStyle = 'rgba(60,50,70,.14)'; c.beginPath(); c.moveTo(8, -80); c.quadraticCurveTo(30, -50, 22, -20); c.lineTo(34, -20); c.lineTo(34, -80); c.fill(); c.restore();
-    // red neckerchief
-    c.fillStyle = '#a8404a'; c.beginPath(); c.moveTo(-12, -78); c.lineTo(12, -78); c.lineTo(0, -64); c.closePath(); c.fill(); c.beginPath(); c.moveTo(0, -66); c.lineTo(6, -56); c.lineTo(-2, -58); c.closePath(); c.fill();
+    // Macaron Tower cat palette: cream fur, warm taupe outline, pink inner ears
+    const FUR = '#f4e6d4', FOOT = '#fff8ee', ST = '#a98179';
+    const bend = r[11];
+    // tail: Macaron Tower cat tail (same curved shape, cream fur, warm outline, gentle sway), rooted behind the right hip
+    c.save(); c.translate(24, -30 + bend * 3); c.rotate(Math.sin(t * 2.6) * .16 - .1 + (cheer ? .25 : 0)); c.fillStyle = FUR; c.strokeStyle = ST; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(48, 0, 54, -52, 30, -62); c.bezierCurveTo(40, -42, 28, -22, 0, -18); c.closePath(); c.fill(); c.stroke();
+    c.save(); c.clip(); c.fillStyle = 'rgba(140,100,96,.14)'; c.beginPath(); c.moveTo(0, -4); c.bezierCurveTo(44, -4, 50, -50, 30, -60); c.bezierCurveTo(44, -44, 40, -14, 0, -10); c.closePath(); c.fill(); c.restore(); c.restore();
+    // legs + small round feet. Legs stretch down to the floor when the body hops, and still end round.
+    const stretch = hop - Math.min(0, lift);
+    for (const sd of [-1, 1]) { const lx = sd * 15, top = -36 + bend * 4, bot = -6 + stretch;
+      c.fillStyle = FUR; c.strokeStyle = ST; c.lineWidth = 2.5;
+      rr(c, lx - 8, top, 16, bot - top + 6, 8); c.fill(); c.stroke();
+      c.fillStyle = 'rgba(255,255,255,.35)'; rr(c, lx - 5, top + 3, 3.5, Math.max(2, bot - top - 2), 1.8); c.fill(); }
+    for (const sd of [-1, 1]) { const lx = sd * 17, fy2 = -5 + stretch;
+      c.fillStyle = FOOT; c.strokeStyle = ST; c.lineWidth = 2.5; ell(c, lx, fy2, 14, 8.5); c.fill(); c.stroke();
+      c.fillStyle = 'rgba(255,255,255,.55)'; ell(c, lx - 3, fy2 - 2.5, 5, 2.2); c.fill();
+      c.strokeStyle = 'rgba(169,129,121,.55)'; c.lineWidth = 1.3; for (const q of [-1, 1]) { c.beginPath(); c.moveTo(lx + q * 4 + sd * 2, fy2 + 1); c.lineTo(lx + q * 4.6 + sd * 2, fy2 + 6); c.stroke(); } }
+    // plump rounded body (Macaron Tower cat silhouette) wearing the muted striped mime shirt
+    c.save();
+    c.translate(0, bend * 6); c.rotate(bend * .35);
+    const bodyPath = () => { c.beginPath(); c.moveTo(-25, -76); c.bezierCurveTo(-37, -66, -38, -40, -31, -28); c.quadraticCurveTo(0, -19, 31, -28); c.bezierCurveTo(38, -40, 37, -66, 25, -76); c.quadraticCurveTo(0, -82, -25, -76); c.closePath(); };
+    bodyPath(); c.fillStyle = '#f2f0ec'; c.fill();
+    c.save(); bodyPath(); c.clip();
+    c.fillStyle = '#4a4860'; for (let y = -74; y < -20; y += 9.5) c.fillRect(-42, y, 84, 4.4);
+    // painted shading on the lower-right and soft highlight upper-left
+    c.fillStyle = 'rgba(60,50,70,.16)'; c.beginPath(); c.moveTo(14, -86); c.quadraticCurveTo(40, -52, 28, -16); c.lineTo(46, -16); c.lineTo(46, -86); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.35)'; ell(c, -18, -66, 7, 4); c.fill();
     c.restore();
-    // arms (behind head for umbrella/balloon hand raised: draw before head)
-    arm(c, -19, -72, r[0], r[1], r[2], r[3], r[4], -1); arm(c, 19, -72, r[5], r[6], r[7], r[8], r[9], 1);
+    bodyPath(); c.strokeStyle = ST; c.lineWidth = 2.6; c.stroke();
+    // red neckerchief (Macaron Tower cat style knot + tails)
+    c.fillStyle = '#b8485a'; c.strokeStyle = '#7e2f40'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(-20, -77); c.quadraticCurveTo(0, -69, 20, -77); c.lineTo(14, -69); c.quadraticCurveTo(0, -64, -14, -69); c.closePath(); c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(-3, -69); c.lineTo(5, -69); c.lineTo(10, -50); c.lineTo(1, -56); c.lineTo(-5, -48); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.25)'; c.beginPath(); c.moveTo(-16, -75.5); c.quadraticCurveTo(0, -69, 16, -75.5); c.lineTo(14.5, -73); c.quadraticCurveTo(0, -67, -14.5, -73); c.closePath(); c.fill();
+    c.restore();
+    // arms (Rubber-Hose Mittens)
+    const SH = 27, SY = -70;
+    arm(c, -SH, SY, r[0], r[1], r[2], r[3], r[4], -1); arm(c, SH, SY, r[5], r[6], r[7], r[8], r[9], 1);
     // head
     c.save(); c.translate(0, bend * 10); c.rotate(bend * .55 + (key === 'wave' ? Math.sin(t * 9) * .05 : 0) + (oops ? Math.sin((s.t - s.pT) * 22) * .08 : 0));
     const earFlat = oops ? 1 : key === 'rope' ? .6 : 0;
-    for (const sd of [-1, 1]) { c.save(); c.translate(sd * 18, -124); c.rotate(sd * (.35 + earFlat * 1.05)); c.fillStyle = '#e8e4dc'; c.strokeStyle = OUT; c.lineWidth = 2.2; c.beginPath(); c.moveTo(-9, 4); c.lineTo(0, -22); c.lineTo(9, 4); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#d8a0a4'; c.beginPath(); c.moveTo(-4.5, 2); c.lineTo(0, -15); c.lineTo(4.5, 2); c.closePath(); c.fill(); c.restore(); }
-    c.fillStyle = '#efece6'; c.strokeStyle = OUT; c.lineWidth = 2.4; ell(c, 0, -108, 30, 26); c.fill(); c.stroke();
+    // Macaron Tower cat ears: tall rounded triangles with pink insides
+    for (const sd of [-1, 1]) { c.save(); c.scale(sd, 1); c.fillStyle = FUR; c.strokeStyle = ST; c.lineWidth = 2.6;
+      c.beginPath(); c.moveTo(34, -120); c.lineTo(32, -156 + earFlat * 20); c.quadraticCurveTo(16, -152 + earFlat * 18, 9, -132); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#eeb8b8'; c.beginPath(); c.moveTo(27, -130); c.lineTo(27, -148 + earFlat * 17); c.lineTo(15, -137); c.closePath(); c.fill(); c.restore(); }
+    c.fillStyle = FUR; c.strokeStyle = ST; c.lineWidth = 2.8; ell(c, 0, -108, 41, 32); c.fill(); c.stroke();
+    // painted highlight on the forehead
+    c.fillStyle = 'rgba(255,255,255,.35)'; ell(c, -20, -128, 9, 3.4); c.fill();
     face(c, oops ? 'oops' : P[key] ? P[key].face : 'idle', t, fast, oops);
     beret(c, oops ? 1 : 0, key === 'bow' || cheer ? .25 : 0, t);
-    if (key === 'umb' || key === 'ball' || key === 'rope' || key === 'wave' || key === 'cheer' || key === 'oops') { const flip = key === 'ball' ? 1 : -1; arm(c, flip * 19, -72, r[flip < 0 ? 0 : 5], r[flip < 0 ? 1 : 6], r[flip < 0 ? 2 : 7], r[flip < 0 ? 3 : 8], r[flip < 0 ? 4 : 9], flip); if (key === 'rope' || key === 'wave' || key === 'cheer' || key === 'oops') arm(c, 19, -72, r[5], r[6], r[7], r[8], r[9], 1); }
+    if (key === 'umb' || key === 'ball' || key === 'rope' || key === 'wave' || key === 'cheer' || key === 'oops') { const flip = key === 'ball' ? 1 : -1; arm(c, flip * SH, SY, r[flip < 0 ? 0 : 5], r[flip < 0 ? 1 : 6], r[flip < 0 ? 2 : 7], r[flip < 0 ? 3 : 8], r[flip < 0 ? 4 : 9], flip); if (key === 'rope' || key === 'wave' || key === 'cheer' || key === 'oops') arm(c, SH, SY, r[5], r[6], r[7], r[8], r[9], 1); }
     c.restore();
     c.restore();
     return key; }
