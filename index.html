@@ -19402,27 +19402,7 @@ wgAdd('beach_shell', (() => {
   function drawGullLayer(c, G, t) {
     const k = G.k, v = NM.v;
     if (!v.gull) return;
-    // warning: approaching silhouette + painted "!" bubble over the cat
-    if (!s.snatch && s.gullWarned && s.gullOn && s.carrying && s.pos >= 1 && s.pos <= 7) {
-      const lead = v.gullLead || 1;
-      const w = clamp((s.gullT - (v.gull - lead)) / lead, 0, 1);
-      const dir = s.pos >= 5 ? -1 : 1;
-      const tx = G.xs[s.pos];
-      const side = tx < G.W * .5 ? 1 : -1; // approach from the open side so the silhouette stays on screen
-      const sx = clamp(tx + side * (34 + (1 - w) * 120) * k, 34 * k, G.W - 34 * k);
-      const sy = G.riverY - (G.port ? 128 : 104) * G.k - (1 - w) * 14 * k + Math.sin(t * 6) * 3 * k;
-      const n = v.gulls === 2 ? 2 : 1;
-      for (let j = 0; j < n; j++) drawGull(c, sx + side * j * 44 * k, sy - j * 14 * k, k * (G.port ? 1.0 : 1.05) * (1 + w * .2), t, { sil: 1, flip: side < 0, ph: j * 2 });
-      // "!" bubble just above the carried item
-      let cx = tx, cy = G.riverY - 8 * k;
-      const bx = cx + 20 * k, by = cy - 70 * k + Math.sin(t * 10) * 2 * k;
-      const r = 11 * k * (1 + Math.sin(t * 12) * .06);
-      c.fillStyle = '#f1e6c8'; circ(c, bx, by, r); c.fill();
-      c.strokeStyle = '#8a6a45'; c.lineWidth = 1.6 * k; circ(c, bx, by, r); c.stroke();
-      c.fillStyle = '#f1e6c8'; c.beginPath(); c.moveTo(bx - 4 * k, by + r - 1); c.lineTo(bx - 9 * k, by + r + 6 * k); c.lineTo(bx + 1 * k, by + r - 1); c.closePath(); c.fill();
-      c.fillStyle = '#b5553f'; c.fillRect(bx - 1.8 * k, by - 7 * k, 3.6 * k, 8.5 * k);
-      circ(c, bx, by + 5 * k, 2 * k); c.fill();
-    }
+    // SMA-80: no visual pre-snatch warning; the squawk sound is the only warning
     if (s.snatch) {
       const sn = s.snatch;
       const P = gullPath(G, sn, sn.t);
@@ -19471,7 +19451,7 @@ wgAdd('beach_shell', (() => {
     sub: 'Hop across 7 turtles and watch for diving fish', dur: 90, action: '', go: 'Hop on!', vars: VARS,
     ticket: 'Turtle Camp Crossing!', done: 'Camp is all set up!',
     help: 'Haul camping gear back and forth across 7 marine turtles! Fish rise from the riverbed toward the turtles: a tasty golden trout or pink salmon makes that turtle dive to eat it, but a spiky pufferfish or whiskered catfish gets refused, and the turtle stays afloat!',
-    help2: 'Tap right/left (or tap a turtle beside you) to hop across safely. Seagulls patrol every variation: if you stand too long on one turtle while carrying gear, a gull shadow and a "!" warn you, then a seagull swoops in and snatches your item back to the beach. Keep hopping!',
+    help2: 'Tap right/left (or tap a turtle beside you) to hop across safely. Seagulls patrol every variation: if you stand too long on one turtle while carrying gear, a squawk warns you, then a seagull swoops in and snatches your item back to the beach. Keep hopping!',
     init() {
       s = {
         t: 0, pos: 0, fromPos: 0, toPos: 0, hopT: 0, splashT: 0, fin: 0,
