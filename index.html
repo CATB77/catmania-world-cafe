@@ -35677,8 +35677,6 @@ wgAdd('paris_mime', (() => {
     // paw body
     c.beginPath(); c.moveTo(-7.5, 2); c.bezierCurveTo(-10.5, -4, -9.5, -13, -3, -15); c.bezierCurveTo(3, -16.8, 9.5, -13.5, 9.8, -7.5); c.bezierCurveTo(10, -2, 8.5, 1, 7.5, 2); c.closePath(); shape(c, GLOVE);
     c.save(); c.clip(); c.fillStyle = GLOVE_SH; c.beginPath(); c.ellipse(8.2, -5, 3, 10, .1, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.9)'; c.beginPath(); c.ellipse(-4.5, -10, 2.8, 1.8, -.6, 0, 7); c.fill(); c.restore();
-    // thumb bump
-    c.beginPath(); c.moveTo(-7.6, -2.5); c.quadraticCurveTo(-12.8, -3.2, -13.2, -7.2); c.quadraticCurveTo(-13.2, -10.2, -10.4, -9.6); c.quadraticCurveTo(-8.4, -9, -7.4, -7); c.closePath(); shape(c, GLOVE, 1.8);
     if (open >= .5) { // open palm: painted pad hint
       c.fillStyle = '#cfa3a2'; c.beginPath(); c.ellipse(.6, -6.2, 3.8, 3.1, 0, 0, 7); c.fill();
       c.fillStyle = '#cfa3a2'; for (const [px, py] of [[-3.6, -10.6], [-.2, -12], [3.2, -10.8]]) { c.beginPath(); c.ellipse(px, py, 1.5, 1.3, 0, 0, 7); c.fill(); }
