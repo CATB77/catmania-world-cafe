@@ -27353,7 +27353,7 @@ wgAdd('neon_taxi', (() => {
     s.cx += sx; s.cy += sy; return false;
   }
   const g = {
-    cafe: 'neon', short: 'Claw', icon: '🕹️', title: 'Arcade Claw', wname: 'Arcade Claw', sub: 'Steer the claw in the 3D box, grab the ticket plushie', dur: 60, action: '', go: 'Insert coin!', vars: VARS,
+    cafe: 'neon', short: 'Claw', icon: '🕹️', title: 'Arcade Claw', wname: 'Arcade Claw', sub: 'Steer the claw in the 3D box, grab the ticket plushie', dur: 120, action: '', go: 'Insert coin!', vars: VARS,
     ticket: 'Arcade Claw!', done: 'Jackpot!',
     help: 'Use the arrows: ◀ ▶ slide the claw left and right, ▲ ▼ move it deeper or closer. You can also tap the glass floor. Put the claw\'s SHADOW on the plushie shown on the ticket, then press GRAB. The prize drops down the hole and your cat catches it! You have 60 seconds.',
     help2: 'Grab off-centre and the plushie can slip out on the way. Wrong plushie? It still costs you time!',
@@ -39053,7 +39053,7 @@ NG.lodge_snow = (() => {
    Exemptions: diner_jukebox & neon_rhythm remain 60 seconds with zero lives/strikes. */
 const RHYTHM_60S_IDS = new Set(['diner_jukebox', 'neon_rhythm']);
 /* Games that keep the 3-lives rules (Macaron Tower: no lives) but run 60 seconds instead of 45. */
-const LONG_60S_DUR = { neon_taxi: 60, paris: 60 };   // Arcade Claw, Macaron Tower
+const LONG_60S_DUR = { neon_taxi: 120, paris: 60 };   // Arcade Claw 2 min, Macaron Tower 60 s
 
 function wkStrike(x, y) {
   if (!NM.active || NM.phase !== 'play' || !NM.g || !NM.g.strikes) return false;
