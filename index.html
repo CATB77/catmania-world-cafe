@@ -18756,11 +18756,11 @@ wgAdd('beach_shell', (() => {
     { icon: '🎸', name: 'Guitar' }
   ];
   const VARS = [
-    { name: 'Sunny Lagoon', d: 0, desc: 'Hop across 7 marine turtles to haul camping gear to the island! Fish rise from the riverbed: turtles dive for tasty fish, but refuse the grumpy ones!', trips: 5, fishRate: 1.55, diveDur: 1.15, warnDur: .95, sunset: 0, refuse: .3 },
-    { name: 'Hungry Shoal', d: 0, desc: 'More fish rise beneath the turtles. Watch which kind is coming before you leap!', trips: 5, fishRate: 1.18, diveDur: 1.25, warnDur: .88, sunset: 0, refuse: .36 },
-    { name: 'High Tide', d: 1, desc: 'Faster rising fish and quicker dives! Time each hop carefully to stay dry.', trips: 5, fishRate: .98, diveDur: 1.3, warnDur: .8, sunset: 0, refuse: .4 },
-    { name: 'Golden Sunset', d: 1, desc: 'A warm sunset crossing with pairs of hungry turtles diving together, and tricky fake-out fish!', trips: 5, fishRate: .88, diveDur: 1.25, warnDur: .78, sunset: 1, dbl: 1, refuse: .4 },
-    { name: 'Campfire Express', d: 2, desc: 'Haul all 5 camping items across the busy lagoon before nightfall, dodging dives and reading the fake-outs!', trips: 5, fishRate: .75, diveDur: 1.3, warnDur: .72, sunset: 1, dbl: 1, refuse: .45 }
+    { name: 'Sunny Lagoon', d: 0, desc: 'Hop across 7 marine turtles to haul camping gear to the island! Fish rise from the riverbed: turtles dive for tasty fish, but refuse the grumpy ones! Seagulls watch from above: linger on one turtle with your gear for 2.6 seconds and a gull snatches it back to the beach!', trips: 5, fishRate: 1.55, diveDur: 1.15, warnDur: .95, sunset: 0, refuse: .3, gull: 2.6, gullLead: 1.0, starT: [30, 40, 55, 75] },
+    { name: 'Hungry Shoal', d: 0, desc: 'More fish rise beneath the turtles. Watch which kind is coming before you leap! Keep hopping, too: stand still on a turtle for 2.6 seconds and a sneaky seagull steals your gear back to the start!', trips: 5, fishRate: 1.18, diveDur: 1.25, warnDur: .88, sunset: 0, refuse: .36, gull: 2.6, gullLead: 1.0, starT: [31, 42, 57, 76] },
+    { name: 'High Tide', d: 1, desc: 'Faster rising fish and quicker dives! Time each hop carefully to stay dry. The seagulls are bolder now: 2.2 seconds on one turtle and your item is snatched back to the beach!', trips: 5, fishRate: .98, diveDur: 1.3, warnDur: .8, sunset: 0, refuse: .4, gull: 2.2, gullLead: 1.0, starT: [35, 45, 60, 78] },
+    { name: 'Golden Sunset', d: 1, desc: 'A warm sunset crossing with pairs of hungry turtles diving together, and tricky fake-out fish! Watch the sky as well: stand on one turtle for 2.2 seconds and a seagull swoops in to steal your gear!', trips: 5, fishRate: .88, diveDur: 1.25, warnDur: .78, sunset: 1, dbl: 1, refuse: .4, gull: 2.2, gullLead: 1.0, starT: [40, 50, 64, 80] },
+    { name: 'Seagull Swoop', d: 2, desc: 'Seagull territory! A pair of gulls circles the busy lagoon, and if you stand on one turtle with your gear for just 1.8 seconds they swoop in together and snatch it back to the beach. Their warning is short, so keep hopping, dodge the dives and read the fake-outs!', trips: 5, fishRate: .85, diveDur: 1.25, warnDur: .8, sunset: 1, dbl: 1, refuse: .42, gull: 1.8, gullLead: .55, gulls: 2, starT: [36, 46, 60, 78] }
   ];
   const RISE = 1.2; // seconds a fish takes to rise from the riverbed into the turtle's warning zone
   let s = null;
@@ -18799,7 +18799,8 @@ wgAdd('beach_shell', (() => {
   }
 
   function hop(dir) {
-    if (!s || s.fin > 0 || s.hopT > 0 || s.splashT > 0) return;
+    if (!s || s.fin > 0 || s.hopT > 0 || s.splashT > 0 || s.snatch) return;
+    s.gullOn = 0; s.gullT = 0; s.gullWarned = 0; // hopping resets the seagull timer
     const next = clamp(s.pos + dir, 0, 8);
     if (next === s.pos) return;
     s.fromPos = s.pos;
@@ -18818,6 +18819,8 @@ wgAdd('beach_shell', (() => {
         return;
       }
     }
+    if (NM.v.gull && s.pos >= 1 && s.pos <= 7 && s.carrying) { s.gullOn = 1; s.gullT = 0; s.gullWarned = 0; }
+    else { s.gullOn = 0; s.gullT = 0; s.gullWarned = 0; }
     if (s.pos === 8 && s.carrying) {
       // Delivered item to camp island!
       s.delivered.push(s.carrying);
@@ -18826,7 +18829,7 @@ wgAdd('beach_shell', (() => {
       nmBurst(G.xs[8], G.riverY - 40 * G.k, ['#ffe27a', '#6af2be', '#ffffff'], 10);
       nmPop(G.xs[8] - 24 * G.k, G.riverY - 70 * G.k, 'Delivered ' + ITEMS[s.delivered.length - 1].name + '!', '#ffe27a');
       if (s.delivered.length >= NM.v.trips) {
-        s.fin = .6;
+        s.fin = .6; s.finishElapsed = Math.max(0, 90 - NM.clock);
       } else {
         NM.msg = 'Hop back left to grab the next camping item!';
       }
@@ -18845,6 +18848,7 @@ wgAdd('beach_shell', (() => {
     // return cat to safe shore (left if carrying, right if heading back)
     s.pos = s.carrying ? 0 : 8;
     s.fromPos = s.pos; s.toPos = s.pos;
+    s.gullOn = 0; s.gullT = 0; s.gullWarned = 0;
     if (wkStrike(x, y - 40)) return;
   }
 
@@ -19333,17 +19337,147 @@ wgAdd('beach_shell', (() => {
     }
   }
 
+  // ---------------- seagulls (SMA-79) ----------------
+  const SN_GRAB = .5, SN_DUR = 1.35;
+  // cartoon gull in side view facing +x, local units
+  function drawGull(c, x, y, k, t, o = {}) {
+    c.save(); c.translate(x, y); c.scale((o.flip ? -1 : 1) * k, k);
+    const fl = Math.sin(t * 13 + (o.ph || 0));
+    const body = o.sil ? 'rgba(58,66,80,.66)' : '#e3e0d8';
+    const wing = o.sil ? 'rgba(58,66,80,.66)' : '#a9adb0';
+    const wingD = o.sil ? 'rgba(58,66,80,.66)' : '#7f858a';
+    // tail
+    c.fillStyle = o.sil ? body : '#c9c7c0';
+    c.beginPath(); c.moveTo(-12, -2); c.lineTo(-24, -6); c.lineTo(-22, 1); c.lineTo(-12, 3); c.closePath(); c.fill();
+    // far wing
+    c.save(); c.rotate(-.25 - fl * .55); c.fillStyle = wingD;
+    c.beginPath(); c.moveTo(-2, -3); c.quadraticCurveTo(-6, -20, -20, -26); c.quadraticCurveTo(-12, -12, -8, -2); c.closePath(); c.fill(); c.restore();
+    // body with painted shading
+    c.fillStyle = body; ell(c, 0, 0, 15, 8); c.fill();
+    if (!o.sil) { c.fillStyle = '#c9c6be'; c.beginPath(); c.ellipse(-2, 3.5, 12, 4, 0, 0, Math.PI); c.fill();
+      c.fillStyle = '#f4f2ec'; c.beginPath(); c.ellipse(1, -3, 11, 3.6, 0, Math.PI, Math.PI * 2); c.fill(); }
+    // near wing
+    c.save(); c.rotate(.15 + fl * .6); c.fillStyle = wing;
+    c.beginPath(); c.moveTo(3, -2); c.quadraticCurveTo(0, -22, -16, -30); c.quadraticCurveTo(-9, -14, -7, -1); c.closePath(); c.fill();
+    if (!o.sil) { c.fillStyle = '#5f656b'; c.beginPath(); c.moveTo(-16, -30); c.quadraticCurveTo(-12, -24, -11, -19); c.lineTo(-14.5, -21); c.closePath(); c.fill();
+      c.strokeStyle = '#8d9296'; c.lineWidth = 1; c.beginPath(); c.moveTo(1, -5); c.quadraticCurveTo(-3, -16, -13, -26); c.stroke(); }
+    c.restore();
+    // head
+    c.fillStyle = body; circ(c, 13, -6, 7); c.fill();
+    if (!o.sil) {
+      c.fillStyle = '#cfccc4'; c.beginPath(); c.ellipse(12, -2.5, 5.5, 2.6, 0, 0, Math.PI); c.fill();
+      // big cartoon eye
+      c.fillStyle = '#ffffff'; circ(c, 15, -7.5, 3.6); c.fill();
+      c.strokeStyle = '#6d7176'; c.lineWidth = .8; circ(c, 15, -7.5, 3.6); c.stroke();
+      c.fillStyle = '#1d1f28'; circ(c, 16, -7.3, 2.1); c.fill();
+      c.fillStyle = '#ffffff'; circ(c, 16.8, -8.2, .8); c.fill();
+      // beak, open when grabbing
+      c.fillStyle = '#d3a85a';
+      if (o.open) {
+        c.beginPath(); c.moveTo(19, -8); c.lineTo(27, -10); c.lineTo(19.5, -5.5); c.closePath(); c.fill();
+        c.beginPath(); c.moveTo(19, -4.5); c.lineTo(26, -2); c.lineTo(19.5, -5); c.closePath(); c.fill();
+      } else {
+        c.beginPath(); c.moveTo(19, -7.5); c.lineTo(27, -5); c.lineTo(19, -3.5); c.closePath(); c.fill();
+        c.fillStyle = '#b98c42'; c.beginPath(); c.moveTo(24, -5.9); c.lineTo(27, -5); c.lineTo(24, -4.4); c.closePath(); c.fill();
+      }
+      // feet tucked
+      c.strokeStyle = '#c99a55'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-2, 7); c.lineTo(-6, 10); c.moveTo(2, 7.5); c.lineTo(-1, 11); c.stroke();
+    }
+    c.restore();
+  }
+
+  function gullPath(G, sn, t) {
+    // flies in from one side, dips to the carried item at SN_GRAB, climbs out the other side
+    const u = clamp(t / SN_DUR, 0, 1);
+    const tx = G.xs[sn.pos], ty = G.riverY - 8 * G.k - 50 * G.k;
+    const x0 = sn.dir > 0 ? -70 : G.W + 70, x1 = sn.dir > 0 ? G.W + 70 : -70;
+    const ug = SN_GRAB / SN_DUR;
+    const x = x0 + (x1 - x0) * u;
+    const cruise = G.riverY - (G.port ? 150 : 110) * G.k;
+    const d = Math.abs(u - ug) / (u < ug ? ug : 1 - ug);
+    const y = ty + (cruise - ty) * Math.pow(d, 1.3) - Math.sin(t * 9) * 2 * G.k;
+    return { x, y, tx, ty };
+  }
+
+  function drawGullLayer(c, G, t) {
+    const k = G.k, v = NM.v;
+    if (!v.gull) return;
+    // warning: approaching silhouette + painted "!" bubble over the cat
+    if (!s.snatch && s.gullWarned && s.gullOn && s.carrying && s.pos >= 1 && s.pos <= 7) {
+      const lead = v.gullLead || 1;
+      const w = clamp((s.gullT - (v.gull - lead)) / lead, 0, 1);
+      const dir = s.pos >= 5 ? -1 : 1;
+      const tx = G.xs[s.pos];
+      const side = tx < G.W * .5 ? 1 : -1; // approach from the open side so the silhouette stays on screen
+      const sx = clamp(tx + side * (34 + (1 - w) * 120) * k, 34 * k, G.W - 34 * k);
+      const sy = G.riverY - (G.port ? 128 : 104) * G.k - (1 - w) * 14 * k + Math.sin(t * 6) * 3 * k;
+      const n = v.gulls === 2 ? 2 : 1;
+      for (let j = 0; j < n; j++) drawGull(c, sx + side * j * 44 * k, sy - j * 14 * k, k * (G.port ? 1.0 : 1.05) * (1 + w * .2), t, { sil: 1, flip: side < 0, ph: j * 2 });
+      // "!" bubble just above the carried item
+      let cx = tx, cy = G.riverY - 8 * k;
+      const bx = cx + 20 * k, by = cy - 70 * k + Math.sin(t * 10) * 2 * k;
+      const r = 11 * k * (1 + Math.sin(t * 12) * .06);
+      c.fillStyle = '#f1e6c8'; circ(c, bx, by, r); c.fill();
+      c.strokeStyle = '#8a6a45'; c.lineWidth = 1.6 * k; circ(c, bx, by, r); c.stroke();
+      c.fillStyle = '#f1e6c8'; c.beginPath(); c.moveTo(bx - 4 * k, by + r - 1); c.lineTo(bx - 9 * k, by + r + 6 * k); c.lineTo(bx + 1 * k, by + r - 1); c.closePath(); c.fill();
+      c.fillStyle = '#b5553f'; c.fillRect(bx - 1.8 * k, by - 7 * k, 3.6 * k, 8.5 * k);
+      circ(c, bx, by + 5 * k, 2 * k); c.fill();
+    }
+    if (s.snatch) {
+      const sn = s.snatch;
+      const P = gullPath(G, sn, sn.t);
+      const gs = k * (G.port ? 1.05 : 1.2);
+      if (sn.two) { const P2 = gullPath(G, sn, Math.max(0, sn.t - .12)); drawGull(c, P2.x - sn.dir * 10 * k, P2.y - 26 * k, gs * .9, t, { flip: sn.dir < 0, ph: 2, open: sn.t > SN_GRAB - .12 && sn.t < SN_GRAB + .2 }); }
+      drawGull(c, P.x, P.y, gs, t, { flip: sn.dir < 0, open: sn.t > SN_GRAB - .12 && sn.t < SN_GRAB + .25 });
+      if (sn.grabbed && sn.item) {
+        // item carried in the beak until just past the cat, then it tumbles back to the beach
+        const rel = SN_GRAB + .18;
+        let ix, iy;
+        if (sn.t < rel) { ix = P.x + sn.dir * 22 * gs; iy = P.y + 2 * gs; }
+        else {
+          const u = clamp((sn.t - rel) / (SN_DUR - rel - .05), 0, 1);
+          const rx = P.x; const ry0 = P.y;
+          // start from where it was released
+          const Pr = gullPath(G, sn, rel);
+          const sx0 = Pr.x + sn.dir * 22 * gs, sy0 = Pr.y + 2 * gs;
+          const ex = G.xs[0], ey = G.riverY - 30 * k;
+          ix = sx0 + (ex - sx0) * u;
+          iy = sy0 + (ey - sy0) * u - Math.sin(u * Math.PI) * 60 * k;
+        }
+        c.save(); c.translate(ix, iy); if (sn.t >= rel) c.rotate(sn.t * 7);
+        nmText(c, sn.item.icon, 0, 0, 18 * k, '#ffffff', 'center');
+        c.restore();
+      }
+    }
+  }
+
+  // star -> accuracy that nmCalcStars turns into that many stars
+  const STAR_ACC = [0, .18, .42, .66, .86, .99];
+  function turtleStars() {
+    const trips = NM.v.trips || 5, d = s.delivered.length, lost = NM.strikes || 0;
+    if (d < trips) {
+      if (d <= 0) return 0;
+      let st = d <= 2 ? 1 : 2;
+      return st;
+    }
+    const th = NM.v.starT || [36, 46, 60, 78];
+    const el = s.finishElapsed != null ? s.finishElapsed : Math.max(0, 90 - NM.clock);
+    let st = el <= th[0] ? 5 : el <= th[1] ? 4 : el <= th[2] ? 3 : el <= th[3] ? 2 : 1;
+    return Math.max(1, st - lost); // each lost life knocks off a star
+  }
+
   const g = {
     cafe: 'beach', short: 'Turtle Camp', icon: '🐢', title: 'Turtle Camp Crossing', wname: 'Turtle Camp Crossing',
-    sub: 'Hop across 7 turtles and watch for diving fish', dur: 45, action: '', go: 'Hop on!', vars: VARS,
+    sub: 'Hop across 7 turtles and watch for diving fish', dur: 90, action: '', go: 'Hop on!', vars: VARS,
     ticket: 'Turtle Camp Crossing!', done: 'Camp is all set up!',
     help: 'Haul camping gear back and forth across 7 marine turtles! Fish rise from the riverbed toward the turtles: a tasty golden trout or pink salmon makes that turtle dive to eat it, but a spiky pufferfish or whiskered catfish gets refused, and the turtle stays afloat!',
-    help2: 'Tap right/left (or tap a turtle beside you) to hop across safely.',
+    help2: 'Tap right/left (or tap a turtle beside you) to hop across safely. Seagulls patrol every variation: if you stand too long on one turtle while carrying gear, a gull shadow and a "!" warn you, then a seagull swoops in and snatches your item back to the beach. Keep hopping!',
     init() {
       s = {
         t: 0, pos: 0, fromPos: 0, toPos: 0, hopT: 0, splashT: 0, fin: 0,
         carrying: ITEMS[0], delivered: [], turtles: makeTurtles(), fishT: .6,
         rf: [], scenery: makeScenery(),
+        gullT: 0, gullOn: 0, gullWarned: 0, snatch: null, snatched: 0,
         cat: wgCats('beach', 1)[0]
       };
       NM.msg = 'Hop right across the 7 turtles to Camp Island!';
@@ -19358,8 +19492,39 @@ wgAdd('beach_shell', (() => {
     tick(dt) {
       const v = NM.v;
       s.t += dt;
-      if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'Cozy island camp ready!'); return; }
+      if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'Finished in ' + (s.finishElapsed || 0).toFixed(1) + 's!'); return; }
       if (s.splashT > 0) { s.splashT = Math.max(0, s.splashT - dt); }
+      if (s.snatch) {
+        const sn = s.snatch;
+        sn.t += dt;
+        if (!sn.grabbed && sn.t >= SN_GRAB) {
+          sn.grabbed = 1;
+          sn.item = s.carrying; s.carrying = null;
+          try { Sfx.tone(1250, .09, 'sawtooth', .03, 760); } catch (_) {}
+        }
+        if (sn.t >= SN_DUR) {
+          // cat and item are back at the beach start; delivered items stay delivered, no life lost
+          s.snatch = null;
+          s.pos = 0; s.fromPos = 0; s.toPos = 0; s.hopT = 0;
+          s.carrying = sn.item || ITEMS[s.delivered.length % ITEMS.length];
+          s.gullOn = 0; s.gullT = 0; s.gullWarned = 0;
+          const G0 = geo(NM.w, NM.h);
+          nmPop(G0.xs[0] + 24 * G0.k, G0.riverY - 70 * G0.k, 'Back to the start!', '#ffffff');
+          NM.msg = 'The seagull snatched your ' + s.carrying.name + '! Cross again!';
+        }
+      } else if (v.gull && s.gullOn && s.carrying && s.hopT <= 0 && s.splashT <= 0 && s.pos >= 1 && s.pos <= 7) {
+        s.gullT += dt;
+        if (!s.gullWarned && s.gullT >= v.gull - (v.gullLead || 1)) {
+          s.gullWarned = 1;
+          try { Sfx.tone(1180, .07, 'square', .028, 1500); Sfx.tone(980, .12, 'sawtooth', .022, 620); } catch (_) {}
+        }
+        if (s.gullT >= v.gull) {
+          s.snatch = { t: 0, pos: s.pos, grabbed: 0, item: null, dir: s.pos >= 5 ? -1 : 1, two: v.gulls === 2 ? 1 : 0 };
+          s.snatched++;
+          s.gullOn = 0;
+          try { Sfx.tone(1400, .16, 'sawtooth', .035, 700); } catch (_) {}
+        }
+      }
       if (s.hopT > 0) {
         s.hopT = Math.max(0, s.hopT - dt);
         if (s.hopT === 0) checkLanding();
@@ -19395,7 +19560,7 @@ wgAdd('beach_shell', (() => {
             nmBurst(G.xs[tu.i], G.riverY + 4 * G.k, ['#d8f4ff', '#78d2f4', '#ffffff'], 7);
             Sfx.tone(300, .1, 'sine', .035, 180);
             // If cat is standing on this turtle when it dives -> splash!
-            if (s.hopT <= 0 && s.splashT <= 0 && s.pos === tu.i) { splash(G.xs[tu.i], G.riverY); return; }
+            if (s.hopT <= 0 && s.splashT <= 0 && !s.snatch && s.pos === tu.i) { splash(G.xs[tu.i], G.riverY); return; }
           } else {
             f.ph = 'flee'; f.t = 0;
             tu.state = 'refuse'; tu.timer = 1.0; tu.react = 0;
@@ -19416,7 +19581,7 @@ wgAdd('beach_shell', (() => {
       }
     },
     down(x, y) {
-      if (s.fin > 0) return;
+      if (s.fin > 0 || s.snatch) return;
       const G = geo(NM.w, NM.h);
       const j = G.bar.btns.findIndex(b => wkIn(b, x, y, 4));
       if (j === 0) { hop(-1); return; }
@@ -19426,7 +19591,8 @@ wgAdd('beach_shell', (() => {
       hop(x >= catX ? 1 : -1);
     },
     acc() {
-      return clamp(s.delivered.length / Math.max(1, NM.v.trips) - (NM.strikes || 0) * .16, 0, 1);
+      // SMA-79: time-based stars on a full delivery (mapped onto nmCalcStars bands), partial rounds capped at 2 stars
+      return STAR_ACC[turtleStars()];
     },
     hud() { return { right: '⛺ ' + s.delivered.length + '/' + NM.v.trips }; },
     timeUp() { nmEnd(g.acc(), 'Camp crossing complete!'); },
@@ -19467,9 +19633,12 @@ wgAdd('beach_shell', (() => {
           cx = G.xs[s.fromPos] + (G.xs[s.toPos] - G.xs[s.fromPos]) * u;
           cy = ry - 8 * k - Math.sin(u * Math.PI) * 44 * k;
         }
-        drawCat(c, cx, cy, (G.port ? .42 : .48) * k, s.cat, { t, mood: 'happy', pawUp: s.hopT > 0 ? 1 : 0, tailAmp: .8, noShadow: true });
+        drawCat(c, cx, cy, (G.port ? .42 : .48) * k, s.cat, { t, mood: s.snatch ? 'sad' : 'happy', pawUp: s.hopT > 0 ? 1 : 0, tailAmp: .8, noShadow: true });
         if (s.carrying) nmText(c, s.carrying.icon, cx, cy - 42 * k, 18 * k, '#ffffff', 'center');
       }
+
+      // Seagulls: warning silhouette, swoop and stolen item
+      drawGullLayer(c, G, t);
 
       // Direction guide banner
       const goalTxt = s.carrying ? 'Carry ' + s.carrying.icon + ' ' + s.carrying.name + ' to Camp ▶' : '◀ Return for next gear!';
@@ -19480,7 +19649,14 @@ wgAdd('beach_shell', (() => {
       wkBtn(c, G.bar.btns[1], 'HOP RIGHT ▶', '#3d9e6a');
     },
     plan(win) {
-      if (!s || s.fin > 0 || s.hopT > 0) return wkF(.12);
+      if (!s || s.fin > 0 || s.hopT > 0 || s.snatch) return wkF(.12);
+      if (NM.v.gull && s.gullOn && s.gullT > NM.v.gull * .45) {
+        const back = s.carrying ? -1 : 1;
+        const bp = s.pos + back;
+        if (bp >= 1 && bp <= 7 && s.turtles[bp - 1].state === 'down') return wkF(.1);
+        const bb = geo(NM.w, NM.h).bar.btns[back > 0 ? 1 : 0];
+        return wkTap(bb.x + bb.w / 2, bb.y + bb.h / 2, 20);
+      }
       const G = geo(NM.w, NM.h);
       const wantDir = s.carrying ? 1 : -1;
       const next = clamp(s.pos + wantDir, 0, 8);
@@ -19488,7 +19664,7 @@ wgAdd('beach_shell', (() => {
       const b = G.bar.btns[wantDir > 0 ? 1 : 0];
       return wkTap(b.x + b.w / 2, b.y + b.h / 2, 20);
     },
-    state() { return { pos: s.pos, delivered: s.delivered.length, trips: NM.v.trips, turtles: s.turtles.map(t => t.state + (t.busy ? '*' : '')).join(','), rf: s.rf.map(f => f.ti + ':' + f.sp + ':' + f.ph + ':' + f.t.toFixed(2)).join(' ') }; }
+    state() { return { gullT: +s.gullT.toFixed(2), gullOn: s.gullOn, gullWarned: s.gullWarned, snatch: s.snatch ? +s.snatch.t.toFixed(2) : null, snatched: s.snatched, carrying: s.carrying ? s.carrying.name : null, clock: +NM.clock.toFixed(1), lives: NM.lives, pos: s.pos, delivered: s.delivered.length, trips: NM.v.trips, turtles: s.turtles.map(t => t.state + (t.busy ? '*' : '')).join(','), rf: s.rf.map(f => f.ti + ':' + f.sp + ':' + f.ph + ':' + f.t.toFixed(2)).join(' ') }; }
   };
   return g;
 })());
@@ -39053,7 +39229,7 @@ NG.lodge_snow = (() => {
    Exemptions: diner_jukebox & neon_rhythm remain 60 seconds with zero lives/strikes. */
 const RHYTHM_60S_IDS = new Set(['diner_jukebox', 'neon_rhythm']);
 /* Games that keep the 3-lives rules (Macaron Tower: no lives) but run 60 seconds instead of 45. */
-const LONG_60S_DUR = { neon_taxi: 120, paris: 60 };   // Arcade Claw 2 min, Macaron Tower 60 s
+const LONG_60S_DUR = { neon_taxi: 120, paris: 60, beach_shell: 90 };   // Arcade Claw 2 min, Macaron Tower 60 s, Turtle Camp 90 s
 
 function wkStrike(x, y) {
   if (!NM.active || NM.phase !== 'play' || !NM.g || !NM.g.strikes) return false;
