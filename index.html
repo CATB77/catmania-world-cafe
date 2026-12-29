@@ -35603,7 +35603,7 @@ wgAdd('paris_mime', (() => {
     umb:   { L: [-16, -108, -30, -140, 0], R: [40, -62, 50, -44, 1], lean: 0, bend: 0, bob: 0, hy: 0, face: 'bliss' },
     wave:  { L: [-38, -96, -42, -136, 1], R: [38, -96, 42, -136, 1], lean: 0, bend: 0, bob: -3, hy: 0, face: 'happy' },
     bow:   { L: [-36, -56, -66, -50, 1], R: [6, -62, -8, -52, 0], lean: 0, bend: .95, bob: 0, hy: 0, face: 'bow' },
-    ball:  { L: [38, -106, 54, -140, 0], R: [-36, -64, -54, -58, 1], lean: -.05, bend: 0, bob: 0, hy: -8, face: 'happy' },
+    ball:  { L: [-36, -64, -54, -58, 1], R: [38, -106, 54, -140, 0], lean: -.05, bend: 0, bob: 0, hy: -8, face: 'happy' },
     cheer: { L: [-36, -100, -56, -128, 1], R: [8, -62, -6, -52, 0], lean: 0, bend: .8, bob: 0, hy: 0, face: 'cheer' },
     oops:  { L: [-36, -90, -50, -118, 1], R: [36, -90, 50, -118, 1], lean: 0, bend: 0, bob: 0, hy: 0, face: 'oops' }
   };
@@ -35761,6 +35761,7 @@ wgAdd('paris_mime', (() => {
     if (key === 'box') c.translate(Math.sin(t * 18) * 1.4, 0);
     if (fast && key !== 'idle') rot += .05;
     c.rotate(rot); c.scale(1 + sq * .08, 1 - sq * .1);
+    s.poseTF = [key === 'box' ? Math.sin(t * 18) * 1.4 : 0, lift - hop, rot, 1 + sq * .08, 1 - sq * .1];
     c.lineJoin = 'round'; c.lineCap = 'round';
     // Macaron Tower cat palette: cream fur, warm taupe outline, pink inner ears
     const FUR = '#f4e6d4', FOOT = '#fff8ee', ST = '#a98179';
@@ -35797,9 +35798,11 @@ wgAdd('paris_mime', (() => {
     c.beginPath(); c.moveTo(-3, -69); c.lineTo(5, -69); c.lineTo(10, -50); c.lineTo(1, -56); c.lineTo(-5, -48); c.closePath(); c.fill(); c.stroke();
     c.fillStyle = 'rgba(255,255,255,.25)'; c.beginPath(); c.moveTo(-16, -75.5); c.quadraticCurveTo(0, -69, 16, -75.5); c.lineTo(14.5, -73); c.quadraticCurveTo(0, -67, -14.5, -73); c.closePath(); c.fill();
     c.restore();
-    // arms (Rubber-Hose Mittens)
-    const SH = 27, SY = -70;
-    arm(c, -SH, SY, r[0], r[1], r[2], r[3], r[4], -1); arm(c, SH, SY, r[5], r[6], r[7], r[8], r[9], 1);
+    // arms (Rubber-Hose Mittens). Shoulders ride the torso's bend transform so the arms stay attached when bowing/cheering.
+    const SH = 27, SY = -70, bA = bend * .35, bC = Math.cos(bA), bS = Math.sin(bA);
+    const bPt = (x, y) => [x * bC - y * bS, x * bS + y * bC + bend * 6];
+    const [LSX, LSY] = bPt(-SH, SY), [RSX, RSY] = bPt(SH, SY);
+    arm(c, LSX, LSY, r[0], r[1], r[2], r[3], r[4], -1); arm(c, RSX, RSY, r[5], r[6], r[7], r[8], r[9], 1);
     // head
     c.save(); c.translate(0, bend * 10); c.rotate(bend * .55 + (key === 'wave' ? Math.sin(t * 9) * .05 : 0) + (oops ? Math.sin((s.t - s.pT) * 22) * .08 : 0));
     const earFlat = oops ? 1 : key === 'rope' ? .6 : 0;
@@ -35812,8 +35815,9 @@ wgAdd('paris_mime', (() => {
     c.fillStyle = 'rgba(255,255,255,.35)'; ell(c, -20, -128, 9, 3.4); c.fill();
     face(c, oops ? 'oops' : P[key] ? P[key].face : 'idle', t, fast, oops);
     beret(c, oops ? 1 : 0, key === 'bow' || cheer ? .25 : 0, t);
-    if (key === 'umb' || key === 'ball' || key === 'rope' || key === 'wave' || key === 'cheer' || key === 'oops') { const flip = key === 'ball' ? 1 : -1; arm(c, flip * SH, SY, r[flip < 0 ? 0 : 5], r[flip < 0 ? 1 : 6], r[flip < 0 ? 2 : 7], r[flip < 0 ? 3 : 8], r[flip < 0 ? 4 : 9], flip); if (key === 'rope' || key === 'wave' || key === 'cheer' || key === 'oops') arm(c, SH, SY, r[5], r[6], r[7], r[8], r[9], 1); }
     c.restore();
+    // raised arms drawn again in front of the head, in the body frame (not the head frame), so they land exactly on the arms drawn above
+    if (key === 'umb' || key === 'ball' || key === 'rope' || key === 'wave' || key === 'cheer' || key === 'oops') { const flip = key === 'ball' ? 1 : -1; arm(c, flip < 0 ? LSX : RSX, flip < 0 ? LSY : RSY, r[flip < 0 ? 0 : 5], r[flip < 0 ? 1 : 6], r[flip < 0 ? 2 : 7], r[flip < 0 ? 3 : 8], r[flip < 0 ? 4 : 9], flip); if (key === 'rope' || key === 'wave' || key === 'cheer' || key === 'oops') arm(c, RSX, RSY, r[5], r[6], r[7], r[8], r[9], 1); }
     c.restore();
     return key; }
   /* ---------------- comic mime-prop cues (painted dotted lines), drawn in mime local units ---------------- */
@@ -35827,9 +35831,9 @@ wgAdd('paris_mime', (() => {
       c.strokeStyle = WHT; c.lineWidth = 3; for (const [x, y, dx, dy] of [[-66, -134, 1, 1], [66, -134, -1, 1], [-66, -22, 1, -1], [66, -22, -1, -1]]) { c.beginPath(); c.moveTo(x + j + dx * 12, y); c.lineTo(x + j, y); c.lineTo(x + j, y + dy * 12); c.stroke(); }
       c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(-50 + j, -40); c.lineTo(-20 + j, -120); c.moveTo(-40 + j, -40); c.lineTo(-10 + j, -120); c.stroke();
     } else if (key === 'rope') { // dashed rope rising to the top-left with taut pull-lines
-      const p = Math.sin(t * 5) * 5, hx = (r[2] + r[7]) / 2 + p, hy = (r[3] + r[8]) / 2 + p;
-      dots(c, INK, 6); c.beginPath(); c.moveTo(hx, hy); c.quadraticCurveTo(hx - 30, hy - 40, hx - 62, hy - 86); c.stroke(); dots(c, '#e6cfa4', 3.2); c.stroke(); c.setLineDash([]);
-      c.strokeStyle = 'rgba(255,250,240,.8)'; c.lineWidth = 2; for (let q = 0; q < 3; q++) { const f = .3 + q * .25, x = lerp(hx, hx - 62, f) - 6, y = lerp(hy, hy - 86, f); c.beginPath(); c.moveTo(x - 8, y - 3); c.lineTo(x - 16, y - 7); c.stroke(); }
+      const p = Math.sin(t * 5) * 3, hx = r[2], hy = r[3];
+      dots(c, INK, 6); c.beginPath(); c.moveTo(r[7], r[8]); c.lineTo(hx, hy); c.quadraticCurveTo(hx - 25, hy - 38, hx - 56 + p, hy - 82); c.stroke(); dots(c, '#e6cfa4', 3.2); c.stroke(); c.setLineDash([]);
+      c.strokeStyle = 'rgba(255,250,240,.8)'; c.lineWidth = 2; for (let q = 0; q < 3; q++) { const f = .3 + q * .25, x = lerp(hx, hx - 56 + p, f) - 6, y = lerp(hy, hy - 82, f); c.beginPath(); c.moveTo(x - 8, y - 3); c.lineTo(x - 16, y - 7); c.stroke(); }
       c.strokeStyle = 'rgba(70,58,78,.6)'; c.lineWidth = 2; for (let q = 0; q < 3; q++) { const yy = -30 - q * 9; c.beginPath(); c.moveTo(34, yy); c.lineTo(46 + q * 2, yy + 3); c.stroke(); }
     } else if (key === 'umb') { // dotted umbrella canopy overhead + rain drops bouncing off
       const hx = r[2], hy = r[3]; dots(c, INK, 5); c.beginPath(); c.arc(hx, hy - 8, 58, Math.PI, 0); c.quadraticCurveTo(hx + 29, hy - 2, hx + 19, hy - 8); c.quadraticCurveTo(hx, hy - 2, hx, hy - 8); c.quadraticCurveTo(hx - 19, hy - 2, hx - 19, hy - 8); c.quadraticCurveTo(hx - 29, hy - 2, hx - 58, hy - 8); c.stroke();
@@ -35847,7 +35851,7 @@ wgAdd('paris_mime', (() => {
       c.fillStyle = 'rgba(200,120,120,.18)'; c.beginPath(); c.ellipse(bx, by, 28, 34, 0, 0, Math.PI * 2); c.fill();
       c.strokeStyle = 'rgba(255,250,240,.7)'; c.lineWidth = 2; c.beginPath(); c.arc(bx - 10, by - 11, 10, Math.PI * 1.05, Math.PI * 1.5); c.stroke();
       c.fillStyle = 'rgba(236,190,190,.95)'; c.beginPath(); c.moveTo(bx - 4, by + 34); c.lineTo(bx + 4, by + 34); c.lineTo(bx, by + 39); c.closePath(); c.fill();
-      dots(c, 'rgba(255,250,240,.9)', 2); c.beginPath(); c.moveTo(bx, by + 39); c.quadraticCurveTo(bx - 4, by + 58, r[2], r[3] - 8); c.stroke(); c.setLineDash([]);
+      dots(c, 'rgba(255,250,240,.9)', 2); c.beginPath(); c.moveTo(bx, by + 39); c.quadraticCurveTo(bx - 4, by + 58, r[7], r[8] - 8); c.stroke(); c.setLineDash([]);
     }
     c.restore(); }
   /* ---------------- feedback particles: notes, sparkles, roses, words ---------------- */
@@ -35933,7 +35937,16 @@ wgAdd('paris_mime', (() => {
       const v = NM.v, G = geo(W, H), t = s.t, cs = curShow(), m = G.ms;
       const key = mimeCat(c, G, t);
       // prop cue follows the rig pose (only for real gestures)
-      if (GES.some(q => q.k === key)) { c.save(); c.translate(G.mx, G.fy); c.scale(m, m); propCue(c, key, s.pCur, t, clamp((t - s.pT) / .2, 0, 1)); c.restore(); }
+      if (GES.some(q => q.k === key)) { c.save(); c.translate(G.mx, G.fy); c.scale(m, m); let pr = s.pCur;
+        if (s.poseTF && key === 'rope') { const tf = s.poseTF; c.translate(tf[0], tf[1]); c.rotate(tf[2]); c.scale(tf[3], tf[4]); }
+        else if (s.poseTF && key === 'ball') {
+          // Anchor the balloon string to the mitten while keeping the balloon below the header.
+          const tf = s.poseTF; pr = s.pCur.slice();
+          const xx = pr[7] * tf[3], yy = (pr[8] - 8) * tf[4];
+          pr[7] = tf[0] + xx * Math.cos(tf[2]) - yy * Math.sin(tf[2]);
+          pr[8] = tf[1] + xx * Math.sin(tf[2]) + yy * Math.cos(tf[2]) + 8;
+        }
+        propCue(c, key, pr, t, clamp((t - s.pT) / .2, 0, 1)); c.restore(); }
       // expanding painted ring pulse when a new pose cue appears during the show
       if (cs >= 0) { const per = v.spd + .25, ph = (s.st % per) / Math.max(.3, v.spd); c.save(); c.strokeStyle = 'rgba(250,240,220,' + (.7 * (1 - ph)) + ')'; c.lineWidth = 3; ell(c, G.mx, G.fy - 95 * m, (50 + ph * 70) * m, (60 + ph * 70) * m); c.stroke(); c.restore(); }
       drawFx(c);
