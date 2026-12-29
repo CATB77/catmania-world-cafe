@@ -16898,14 +16898,14 @@ wgAdd('home_yarn', (() => {
   window.addEventListener('load', wireCanvasTapFallback);
 })();
 
-/* ============ HOME — Sunbeam Nap (Purr Harmony x2, cold-warning rings, richer cozy living room) ============ */
+/* ============ HOME — Sunbeam Nap (Purr Harmony bonus, cold-warning rings, richer cozy living room) ============ */
 NG.home = (() => {
   const VARS = [
-    { name: 'Drifting Beam', d: 0, desc: 'One big sunbeam drifts across the living room rug. Keep all 3 sleepy cats warm and cozy.', cats: 3, pads: 3, beams: 1, cloud: false, curtain: false, roll: false, need: 12, grace: 3.4 },
-    { name: 'Twin Beams & Cloud', d: 0, desc: 'Two beams, 4 cozy nappers, and a drifting cloud that dims the sun — watch for cats rolling off cushions!', cats: 4, pads: 4, beams: 2, cloud: true, curtain: false, roll: true, need: 15, grace: 3.1 },
-    { name: 'Curtain Sway', d: 0, desc: 'A breezy curtain pushes the beam sharply across the rug. Keep 5 cats snug with a short shade grace!', cats: 5, pads: 5, beams: 1, cloud: false, curtain: true, roll: true, need: 17, grace: 2.9 },
-    { name: 'Cloudy Curtain', d: 0, desc: 'A swaying curtain AND drifting clouds. Keep 4 nappers in the moving light.', cats: 4, pads: 4, beams: 1, cloud: true, curtain: true, roll: false, need: 14, grace: 3.2 },
-    { name: 'Sunbeam Party', d: 0, desc: 'Five sleepy cats, two beams and a cloud, and the cats roll off (cushion and all)!', cats: 5, pads: 5, beams: 2, cloud: true, curtain: false, roll: true, need: 18, grace: 3.0 }
+    { name: 'Drifting Beam', d: 0, desc: 'One big sunbeam drifts across the living room rug. Keep all 3 sleepy cats warm and cozy for 45 seconds.', cats: 3, pads: 3, beams: 1, cloud: false, curtain: false, roll: false, grace: 3.4 },
+    { name: 'Twin Beams & Cloud', d: 0, desc: 'Two beams, 4 cozy nappers, and a drifting cloud that dims the sun — watch for cats rolling off cushions!', cats: 4, pads: 4, beams: 2, cloud: true, curtain: false, roll: true, grace: 3.1 },
+    { name: 'Curtain Sway', d: 0, desc: 'A breezy curtain pushes the beam sharply across the rug. Keep 5 cats snug with a short shade grace!', cats: 5, pads: 5, beams: 1, cloud: false, curtain: true, roll: true, grace: 2.9 },
+    { name: 'Cloudy Curtain', d: 0, desc: 'A swaying curtain AND drifting clouds. Keep 4 nappers in the moving light.', cats: 4, pads: 4, beams: 1, cloud: true, curtain: true, roll: false, grace: 3.2 },
+    { name: 'Sunbeam Party', d: 0, desc: 'Five sleepy cats, two beams and a cloud, and the cats roll off (cushion and all)!', cats: 5, pads: 5, beams: 2, cloud: true, curtain: false, roll: true, grace: 3.0 }
   ];
   const SUN_SLOW = 0.6; /* sun/beam drift speed multiplier (was 1.0) */
   const COLS = ['#e898ae', '#8ab9da', '#eac866', '#b1cf92', '#c49fd8'];
@@ -16955,6 +16955,22 @@ NG.home = (() => {
       if (Math.pow((x - b.x) / b.rx, 2) + Math.pow((y - b.y) / b.ry, 2) < 1) return true;
     }
     return false;
+  }
+
+  function cozyRatio() {
+    if (!s) return 0;
+    if (s.catTime > 0) return clamp(s.cozy / s.catTime, 0, 1);
+    return s.cats.length ? s.cats.filter(cat => inBeam(cat.x, cat.y)).length / s.cats.length : 0;
+  }
+
+  function cozyScore() {
+    if (!s || s.catTime <= 0) return 0;
+    const harm = s.t > 0 ? clamp(s.harmT / s.t, 0, 1) : 0;
+    // Each chilly strike costs 10 points; harmony adds up to 5.
+    let c = clamp(cozyRatio() + harm * .05 - s.grumpy * .10, 0, 1);
+    // Losing all three lives always gives 1 star or none.
+    if (s.grumpy >= 3) c = Math.min(c, .34);
+    return c;
   }
 
   function graceLimit() {
@@ -17010,15 +17026,15 @@ NG.home = (() => {
     c.fill();
   }
   function drawHarmBadge(c, G) {
-    const txt = '☀️ Purr Harmony ×2';
+    const txt = '☀️ Purr Harmony';
     c.save(); c.globalAlpha = clamp(s.harmA, 0, 1);
     c.font = 'bold 13px ' + FONT;
     const bw = c.measureText(txt).width + 20, bh = 24;
     let bx, by;
-    if (G.port) { bx = G.W * .5 - bw / 2; by = 6; }
+    if (G.port) { bx = G.W * .5 - bw / 2; by = 34; }
     else {
       const shelfL = G.winX > 78 ? Math.max(12, G.winX - 94) - 6 : G.winX - 6;
-      const left = 114, right = Math.min(G.winX - 6, shelfL);
+      const left = 182, right = Math.min(G.winX - 6, shelfL);
       if (right - left >= bw) { bx = (left + right) / 2 - bw / 2; by = 6; }
       else { bx = G.W - bw - 10; by = 34; }
     }
@@ -17033,12 +17049,12 @@ NG.home = (() => {
   const g = {
     id: 'home', short: 'Sunbeam', icon: '☀️', title: 'Sunbeam Nap', sub: 'Slide cushions so sleepy cats stay in the warm sun', dur: 45, action: '', go: "Let's nap!", vars: VARS,
     ticket: 'Sunbeam Nap bonus ready! Tap the glowing button.', done: 'Toasty naps!',
-    help: 'Drag the plush cushions to keep every napping cat inside the warm sunbeam! Cats left in the shade shiver and hop off grumpy, and sleepy ones may even roll off their cushion.',
+    help: 'Drag the cushions to keep every cat in the sunbeam for all 45 seconds! Your stars depend on how cozy the cats stay. Get every cat into the sun for a small Purr Harmony bonus. Cats left in the shade get chilly and cost a life, which lowers your score.',
     init() {
       const v = NM.v || VARS[0], G = geo(NM.w, NM.h);
       const motes = [];
       for (let i = 0; i < 18; i++) motes.push({ rx: (Math.random() - .5) * 1.5, ry: (Math.random() - .5) * 1.4, sp: .25 + Math.random() * .4, ph: Math.random() * 6.28, r: 1.7 + Math.random() * 1.8 });
-      s = { harmony: false, harmA: 0, harmN: 0, fx: [], t: 0, warm: 0, grumpy: 0, cover: 0, cloudT: 7.2, cloudPos: -0.6, curT: 0, drag: -1, fin: 0, pads: [], cats: [], motes };
+      s = { harmony: false, harmA: 0, harmN: 0, fx: [], t: 0, warm: 0, grumpy: 0, cover: 0, cloudT: 7.2, cloudPos: -0.6, curT: 0, drag: -1, cozy: 0, catTime: 0, harmT: 0, pads: [], cats: [], motes };
       for (let i = 0; i < v.pads; i++) {
         const a = (i + .15) / v.pads * Math.PI * 2;
         s.pads.push({
@@ -17130,7 +17146,6 @@ NG.home = (() => {
       c.setLineDash([7, 5]); c.strokeStyle = '#b47867'; c.lineWidth = 2; ell(c, W * .5, cy, rx * .92, ry * .91); c.stroke(); c.setLineDash([]);
     },
     tick(dt) {
-      if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), s.warm >= NM.v.need ? 'Toasty naps!' : 'The sun moved on'); return; }
       const v = NM.v || VARS[0], G = geo(NM.w, NM.h);
       s.t += dt;
       if (v.cloud) {
@@ -17156,10 +17171,11 @@ NG.home = (() => {
       const wasHarm = s.harmony;
       s.harmony = s.cats.length > 0 && s.cats.every(cat => inBeam(cat.x, cat.y));
       s.harmA += ((s.harmony ? 1 : 0) - s.harmA) * Math.min(1, dt * 6);
-      if (s.harmony && !wasHarm) { s.harmN++; NM.msg = 'Purr Harmony! Every cat is cozy — warmth ×2!'; }
+      if (s.harmony && !wasHarm) { s.harmN++; NM.msg = 'Purr Harmony! Every cat is cozy — bonus points!'; }
       s.fx = s.fx.filter(f => (f.t += dt) < f.life);
 
       const grace = graceLimit();
+      s.catTime += dt * s.cats.length;
       for (const cat of s.cats) {
         const pad = cat.pad >= 0 ? s.pads[cat.pad] : null;
         if (cat.hop > 0) {
@@ -17179,7 +17195,8 @@ NG.home = (() => {
         if (warm) {
           if (cat.wasCold) { cat.thaw = 0.6; cat.wasCold = false; }
           cat.shade = Math.max(0, cat.shade - dt * 1.45);
-          s.warm += dt * (s.harmony ? 2 : 1);
+          s.warm += dt;
+          s.cozy += dt;
           cat.z = Math.min(1, cat.z + dt);
           cat.stretchT -= dt;
           if (cat.stretchT < -1.1) cat.stretchT = 3.5 + Math.random() * 3.5;
@@ -17199,7 +17216,12 @@ NG.home = (() => {
           cat.shade += dt;
           cat.z = Math.max(0, cat.z - dt * .45);
           if (cat.shade >= grace) {
-            cat.shade = 0; cat.mad = 1.4; s.grumpy++; /* keeps its cushion */ if (wkStrike(cat.x, cat.y - 24)) return;
+            cat.shade = 0; cat.mad = 1.4; s.grumpy++; /* keeps its cushion */
+            if (NM.g && NM.g.strikes && NM.active && NM.phase === 'play' && (NM.strikes || 0) >= 2) {
+              // Include the remaining cats in this last frame before the shared strike ends the round.
+              for (const rest of s.cats.slice(s.cats.indexOf(cat) + 1)) if (inBeam(rest.x, rest.y)) { s.cozy += dt; s.warm += dt; }
+            }
+            if (wkStrike(cat.x, cat.y - 24)) return;
             const ang = Math.random() * Math.PI * 2;
             cat.hop = 0.55;
             cat.hopStart = { x: cat.x, y: cat.y };
@@ -17226,10 +17248,9 @@ NG.home = (() => {
           if (best >= 0) cat.pad = best;
         }
       }
-      if (s.warm >= v.need && s.fin <= 0) { s.fin = 1.15; Sfx.purr && Sfx.purr(); NM.msg = 'Toasty, purrfect naps!'; }
+      if (s.cats.length && s.cats.every(cat => inBeam(cat.x, cat.y))) s.harmT += dt;
     },
     down(x, y) {
-      if (s.fin > 0) return;
       let best = -1, bd = 54;
       s.pads.forEach((p, i) => { const d = nmDist(x, y, p.x, p.y); if (d < bd) { bd = d; best = i; } });
       s.drag = best; if (best >= 0) Sfx.pop && Sfx.pop();
@@ -17240,9 +17261,12 @@ NG.home = (() => {
       p.x = clamp(x, 42, G.W - 42); p.y = clamp(y, G.floorY + 26, G.H - 22);
     },
     up() { s.drag = -1; },
-    acc() { const v = NM.v || VARS[0]; return clamp(s.warm / v.need - s.grumpy * .11, 0, 1); },
-    hud() { return { right: '☀️ ' + Math.min(NM.v.need, Math.floor(s.warm)) + '/' + NM.v.need }; },
-    timeUp() { nmEnd(g.acc(), s.warm >= NM.v.need ? 'Toasty naps!' : 'Sun’s gone'); },
+    acc() { return cozyScore(); },
+    hud() { return { right: '☀️ ' + Math.round(cozyRatio() * 100) + '% cozy' }; },
+    timeUp() {
+      const a = g.acc(), stars = nmCalcStars(a, NM.strikes || 0);
+      nmEnd(a, stars >= 4 ? 'Toasty naps!' : stars >= 2 ? 'A pleasant little nap' : 'The sun moved on');
+    },
     draw(c, W, H) {
       const G = geo(W, H), v = NM.v || VARS[0], t = s.t, wx = G.winX, wy = G.winY, ww = G.winW, wh = G.winH;
       const grace = graceLimit();
@@ -17420,9 +17444,8 @@ NG.home = (() => {
     },
     plan(win) {
       const v = NM.v || VARS[0], G = geo(NM.w, NM.h);
-      if (!s || s.fin > 0) return { type: 'wait', ms: 80 };
+      if (!s || NM.phase === 'result') return { type: 'wait', ms: 80 };
       if (!win && s.grumpy >= 2) return { type: 'ff', s: 60 };
-      if (win && s.warm >= v.need) return { type: 'wait', ms: 80 };
       if (win) {
         const beams = [];
         for (let i = 0; i < v.beams; i++) { const b = beamPos(i, s.t + .35, G); if (b.on) beams.push(b); }
@@ -17449,7 +17472,7 @@ NG.home = (() => {
       const pad = s.pads.find(p => inBeam(p.x, p.y)) || s.pads[0];
       return { type: 'drag', pts: [[pad.x, pad.y], [44, G.H - 24]], stepMs: 8 };
     },
-    state() { return { warm: s.warm, grumpy: s.grumpy, cover: s.cover, n: s.cats.length, drag: s.drag, harmony: s.harmony, harmN: s.harmN, cold: s.cats.filter(c => c.coldV > .3).length, cats: s.cats.map(c => [Math.round(c.x), Math.round(c.y), +c.shade.toFixed(2)]), pads: s.pads.map(p => [Math.round(p.x), Math.round(p.y)]) }; }
+    state() { return { warm: s.warm, cozy: s.cozy, catTime: s.catTime, harmT: s.harmT, ratio: cozyRatio(), grumpy: s.grumpy, cover: s.cover, n: s.cats.length, drag: s.drag, harmony: s.harmony, harmN: s.harmN, cold: s.cats.filter(c => c.coldV > .3).length, cats: s.cats.map(c => [Math.round(c.x), Math.round(c.y), +c.shade.toFixed(2)]), pads: s.pads.map(p => [Math.round(p.x), Math.round(p.y)]) }; }
   };
   return g;
 })();
