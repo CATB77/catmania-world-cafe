@@ -35574,24 +35574,28 @@ wgAdd('space_rescue', (() => {
   function applyLand() {
     const v = NM.v;
     for (const c of s.cats) if (!c.got && !c.carried && Math.abs(s.x - c.x) <= c.w / 2 + 30 && s.carry < v.cap) {
-      c.carried = 1; s.carry++; Sfx.tone(640, .08, 'triangle', .04); nmPop(s.sx, s.sy - 24, 'Got one!', '#ffffff');
+      c.carried = 1; s.carry++; Sfx.tone(640, .08, 'triangle', .04); rescuePop('Got one!', '#ffffff');
     }
     if (Math.abs(s.x - s.base.x) <= s.base.w / 2) {
       if (s.fuel < .99) s.fuel = 1;
       if (s.carry > 0) {
         s.saved += s.carry; s.cats.forEach(c => { if (c.carried) { c.carried = 0; c.got = 1; } }); s.carry = 0;
-        Sfx.good(); nmPop(s.sx, s.sy - 24, s.saved >= 5 ? 'All home!' : 'Safe at base!', '#ffffff');
+        Sfx.good(); rescuePop(s.saved >= 5 ? 'All home!' : 'Safe at base!', '#ffffff');
         if (s.saved >= 5) { s.fin = .7; Sfx.mgWin ? Sfx.mgWin() : Sfx.good(); }
       }
     }
-    for (const f of s.fuels) if (Math.abs(s.x - f.x) <= f.w / 2) { if (s.fuel < .99) { s.fuel = 1; Sfx.tone(420, .08, 'sine', .04); nmPop(s.sx, s.sy - 24, 'Refueled!', '#c8f0a8'); } }
+    for (const f of s.fuels) if (Math.abs(s.x - f.x) <= f.w / 2) { if (s.fuel < .99) { s.fuel = 1; Sfx.tone(420, .08, 'sine', .04); rescuePop('Refueled!', '#c8f0a8'); } }
   }
   function crash() {
     if (s.ph === 'crash' || s.air > 0) return;
     s.ph = 'crash'; s.pt = .75; s.crashes++; Sfx.bad();
+    syncRocketScreen();
     nmBurst(s.sx, s.sy, ['#c8c8d0', '#e0484e', '#f2d24a'], 10);
+    NM.part.forEach(p => { if (p.t === 0 && !effects.some(e => e.obj === p)) trackEffect(p); });
     /* crash keeps carried cats on board; costs 1 life */
+    const beforePop = new Set(NM.pop);
     wkStrike(s.sx, s.sy);
+    NM.pop.forEach(p => { if (!beforePop.has(p)) trackEffect(p); });
   }
   function respawn() {
     s.x = s.base.x; s.y = s.base.y - FOOT; s.vx = 0; s.vy = 0; s.a = 0; s.ph = 'land'; s.air = .4;
@@ -35778,6 +35782,267 @@ wgAdd('space_rescue', (() => {
     return { a, burn, descending: false };
   }
 
+  // ===== ZOOM & FOLLOW CAMERA =====
+  const ZMIN = 1, ZMAX = 2, ZSTEP = .5;
+  const touchPtrs = new Map();
+  let pinch = null;
+
+  function playing() {
+    return !!s && NM.active && NM.id === 'space_rescue' && NM.phase === 'play';
+  }
+  function canZoom() {
+    return playing() && !G.paused && !NM.help && !V.tipActive && !(NM.vIntro > 0) && !(s.fin > 0);
+  }
+
+  // Dedicated top HUD strip: portrait beside the fuel gauge, landscape between fuel and score.
+  function zoomButtons(G0) {
+    const W = G0.W, port = G0.port;
+    const w = port ? 58 : 44, h = port ? 25 : 25, gap = port ? 10 : 8;
+    const y = port ? 32 : 3;
+    let x;
+    if (port) x = W - 12 - (w * 2 + gap);
+    else {
+      const left = (W + 130) / 2, right = W - 8 - 78;
+      x = (left + right - (w * 2 + gap)) / 2;
+    }
+    return [
+      { id: 'out', dir: -1, x, y, w, h },
+      { id: 'in', dir: 1, x: x + w + gap, y, w, h }
+    ];
+  }
+  function viewRect(G0) {
+    return { x: 0, y: G0.chrome, w: G0.W, h: Math.max(1, G0.bar.y0 - 3 - G0.chrome) };
+  }
+  function insideView(Vw, x, y) {
+    return x >= Vw.x && x <= Vw.x + Vw.w && y >= Vw.y && y <= Vw.y + Vw.h;
+  }
+
+  // screen = zoom * base + offset; identity at 1x.
+  function axisOffset(wl, wr, vl, vr, z, focus) {
+    const m = (wl + wr) / 2, vc = (vl + vr) / 2;
+    const f = clamp((z - 1) / .5, 0, 1), e = f * f * (3 - 2 * f);
+    const anchor = m + (vc - m) * e;
+    const target = m + (focus - m) * e;
+    const a = anchor - z * target;
+    if (z * (wr - wl) >= vr - vl) return clamp(a, vr - z * wr, vl - z * wl);
+    return clamp(a, vl - z * wl, Math.max(vl - z * wl, vr - z * wr));
+  }
+  function camera(G0) {
+    if (!s || !s.cam || s.cam.z <= 1.0001) return { z: 1, ax: 0, ay: 0 };
+    const F = G0.F, Vw = viewRect(G0), z = s.cam.z;
+    return {
+      z,
+      ax: axisOffset(F.X(0), F.X(WW), Vw.x, Vw.x + Vw.w, z, F.X(s.cam.x)),
+      ay: axisOffset(F.oy, F.Y(WH), Vw.y, Vw.y + Vw.h, z, F.Y(s.cam.y - 30))
+    };
+  }
+  function toWorld(x, y, G0 = geo(NM.w, NM.h), C = camera(G0)) {
+    const F = G0.F;
+    return { x: F.ix((x - C.ax) / C.z), y: F.iy((y - C.ay) / C.z) };
+  }
+  function screenOf(wx, wy, G0 = geo(NM.w, NM.h), C = camera(G0)) {
+    return { x: G0.F.X(wx) * C.z + C.ax, y: G0.F.Y(wy) * C.z + C.ay };
+  }
+  function syncRocketScreen() {
+    if (!s || !NM.w || !NM.h) return;
+    const p = screenOf(s.x, s.y);
+    s.sx = p.x; s.sy = p.y;
+  }
+  function setZoom(z) {
+    if (!s || !s.cam) return;
+    if (s.cam.z <= 1.0001 && s.cam.target <= 1.0001 && z > 1) {
+      s.cam.x = s.x; s.cam.y = s.y;
+    }
+    const val = clamp(z, ZMIN, ZMAX);
+    s.cam.target = Math.abs(val - 1) < .001 ? 1 : val;
+  }
+  function stepZoom(dir) {
+    if (!s || !s.cam) return;
+    const cur = s.cam.target;
+    // Snap back onto the half-step levels after a pinch or wheel gesture.
+    const next = dir > 0 ? (Math.floor(cur / ZSTEP + 1e-4) + 1) * ZSTEP : (Math.ceil(cur / ZSTEP - 1e-4) - 1) * ZSTEP;
+    setZoom(next);
+  }
+
+  // Keep popups and particles attached to the world while the camera moves.
+  const effects = [];
+  function trackEffect(obj) {
+    if (obj && NM.w && NM.h) {
+      const C = camera(geo(NM.w, NM.h));
+      effects.push({ obj, wx: (obj.x - C.ax) / C.z, wy: (obj.y - C.ay) / C.z, lx: obj.x, ly: obj.y, startC: C });
+      // Base coordinates depend on layout; retain the layout size too.
+      effects[effects.length - 1].W = NM.w;
+      effects[effects.length - 1].H = NM.h;
+    }
+  }
+  function rescuePop(txt, col, dy = -24) {
+    syncRocketScreen();
+    nmPop(s.sx, s.sy + dy, txt, col);
+    trackEffect(NM.pop[NM.pop.length - 1]);
+  }
+  function updateEffects() {
+    if (!effects.length || !NM.w || !NM.h) return;
+    const C = camera(geo(NM.w, NM.h));
+    for (let i = effects.length - 1; i >= 0; i--) {
+      const e = effects[i], o = e.obj;
+      if (!NM.pop.includes(o) && !NM.part.includes(o)) { effects.splice(i, 1); continue; }
+      if (e.W !== NM.w || e.H !== NM.h) { effects.splice(i, 1); continue; }
+      // Account for the engine's own drift since the previous camera update.
+      const prev = e.lastC || e.startC;
+      if (prev) {
+        e.wx += (o.x - e.lx) / prev.z;
+        e.wy += (o.y - e.ly) / prev.z;
+      }
+      o.x = e.wx * C.z + C.ax;
+      o.y = e.wy * C.z + C.ay;
+      e.lx = o.x; e.ly = o.y; e.lastC = C;
+    }
+  }
+
+  // Engine overlays are painted after the game; keep them inside the zoomed play area.
+  function boundEffects(C, G0) {
+    if (!C || C.z <= 1.0001) return;
+    const Vw = viewRect(G0);
+    for (const e of effects) {
+      const o = e.obj, ox = o.x, oy = o.y;
+      if (NM.pop.includes(o)) {
+        o.x = clamp(o.x, Vw.x + 48, Vw.x + Vw.w - 48);
+        o.y = clamp(o.y, Vw.y + 14, Vw.y + Vw.h - 12);
+      } else if (NM.part.includes(o) && !insideView(Vw, o.x, o.y)) {
+        o.x = clamp(o.x, Vw.x + 2, Vw.x + Vw.w - 2);
+        o.y = clamp(o.y, Vw.y + 2, Vw.y + Vw.h - 2);
+      }
+      e.lx += o.x - ox; e.ly += o.y - oy;
+    }
+  }
+
+  function updateCamera(dt) {
+    const C = s.cam;
+    if (!C) return;
+    const kz = 1 - Math.exp(-dt * (pinch ? 24 : 14));
+    C.z += (C.target - C.z) * kz;
+    if (Math.abs(C.target - C.z) < .001) C.z = C.target;
+    if (C.z <= 1.0001 && C.target <= 1.0001) {
+      C.x = s.x; C.y = s.y;
+    } else {
+      const k = 1 - Math.exp(-dt * 7.5);
+      C.x += (s.x - C.x) * k;
+      C.y += (s.y - C.y) * k;
+    }
+    updateEffects();
+    syncRocketScreen();
+  }
+
+  function drawZoomButtons(c, G0) {
+    c.save(); c.globalAlpha = 1;
+    for (const b of zoomButtons(G0)) {
+      const disabled = b.dir < 0 ? s.cam.target <= ZMIN + .001 : s.cam.target >= ZMAX - .001;
+      const pressed = s.cam.pressed === b.id && performance.now() < s.cam.pressUntil;
+      const y = b.y + (pressed ? 1 : 0), cx = b.x + b.w / 2, cy = y + b.h / 2;
+      const r = b.h / 2;
+      c.fillStyle = '#6e4b35'; rr(c, b.x, b.y + 2, b.w, b.h, r); c.fill();
+      const gr = c.createLinearGradient(0, y, 0, y + b.h);
+      gr.addColorStop(0, disabled ? '#d9cbb5' : '#a5b9a5');
+      gr.addColorStop(.55, disabled ? '#cbbda7' : '#819d89');
+      gr.addColorStop(1, disabled ? '#b8a98f' : '#688673');
+      c.fillStyle = gr; c.strokeStyle = '#3a2a30'; c.lineWidth = 1.6;
+      rr(c, b.x, y, b.w, b.h, r); c.fill(); c.stroke();
+      c.strokeStyle = disabled ? '#887966' : '#fff5df'; c.lineWidth = 3; c.lineCap = 'round';
+      const a = b.h * .25;
+      c.beginPath(); c.moveTo(cx - a, cy); c.lineTo(cx + a, cy);
+      if (b.dir > 0) { c.moveTo(cx, cy - a); c.lineTo(cx, cy + a); }
+      c.stroke();
+    }
+    if (G0.port) {
+      nmText(c, 'Zoom ' + s.cam.z.toFixed(1) + '×', 16, 45, 13, '#fff4e8', 'left');
+    }
+    c.restore();
+  }
+
+  function drawScene(c, G, W, H, C) {
+      const F = G.F, t = s.t, v = NM.v;
+      // sky bands + stars + earth (painted, no glow)
+      const y0 = F.Y(0), yBot = F.Y(WH);
+      let bgL = 0, bgR = W, bgT = 0, bgB = Math.max(yBot, H);
+      if (C) {
+        const Vw = viewRect(G);
+        bgL = Math.min(0, (Vw.x - C.ax) / C.z - 2);
+        bgR = Math.max(W, (Vw.x + Vw.w - C.ax) / C.z + 2);
+        bgT = Math.min(0, (Vw.y - C.ay) / C.z - 2);
+        bgB = Math.max(bgB, (Vw.y + Vw.h - C.ay) / C.z + 2);
+      }
+      c.fillStyle = SKY[0]; c.fillRect(bgL, bgT, bgR - bgL, bgB - bgT);
+      c.fillStyle = SKY[1]; c.fillRect(bgL, Math.max(0, y0 * .15), bgR - bgL, Math.max(8, F.Y(200) - y0 * .15));
+      /* thin painted horizon hugging the ridgeline */
+      c.beginPath();
+      const hBand = 18 * F.sc;
+      if (C) c.moveTo(bgL, F.Y(surfY(0)) - hBand);
+      else c.moveTo(F.X(-20), F.Y(surfY(-20)) - hBand);
+      for (let x = 0; x <= WW; x += 8) c.lineTo(F.X(x), F.Y(surfY(x)) - hBand);
+      if (C) {
+        c.lineTo(bgR, F.Y(surfY(WW)) - hBand);
+        c.lineTo(bgR, bgB); c.lineTo(bgL, bgB);
+      } else {
+        c.lineTo(F.X(WW + 20), F.Y(surfY(WW + 20)) - hBand);
+        c.lineTo(F.X(WW + 20), F.Y(WH + 40)); c.lineTo(F.X(-20), F.Y(WH + 40));
+      }
+      c.closePath();
+      c.fillStyle = SKY[2]; c.fill();
+      const skyBot = F.Y(200);
+      const er = G.port ? 22 : 16, ey = Math.max(G.chrome + er + 4, G.port ? Math.max(54, Math.min((y0 || 80) * .45, 120)) : 36);
+      c.fillStyle = '#6a9ad0'; circ(c, W * .84, ey, er); c.fill();
+      c.fillStyle = '#5aaa6a'; c.beginPath(); c.arc(W * .84, ey, er, .4, 1.8); c.fill();
+      c.strokeStyle = '#3a4a68'; c.lineWidth = 2; circ(c, W * .84, ey, er); c.stroke();
+      c.fillStyle = '#e8e0c8';
+      for (let i = 0; i < 36; i++) { circ(c, (i * 79 + 20) % W, 8 + (i * 47 % Math.max(24, skyBot * .55)), 1 + i % 2); c.fill(); }
+      if (C) {
+        c.fillStyle = '#e8e0c8';
+        for (let i = 1; i <= 24; i++) {
+          for (const side of [-1, 1]) {
+            const xx = side < 0 ? -i * 61 : W + i * 61;
+            const yy = F.oy + ((i * 47) % 100) / 100 * Math.max(30, skyBot - F.oy) * .65;
+            if (xx >= bgL && xx <= bgR) { circ(c, xx, yy, 1 + i % 2); c.fill(); }
+          }
+        }
+      }
+      // letterbox floor behind terrain
+      c.fillStyle = DEEP;
+      if (C) c.fillRect(bgL, F.Y(WH) - 2, bgR - bgL, Math.max(1, bgB - F.Y(WH) + 2));
+      else c.fillRect(0, F.Y(WH) - 2, W, H);
+      // Continue the moon's outer terrain across side margins while zooming.
+      if (C) {
+        for (const side of [0, 1]) {
+          const l = side === 0 ? bgL : F.X(WW + 10), r = side === 0 ? F.X(-10) : bgR;
+          if (r <= l) continue;
+          const top = F.Y(surfY(side === 0 ? 0 : WW));
+          c.fillStyle = ROCK; c.fillRect(l, top, r - l, F.Y(WH + 40) - top);
+          c.fillStyle = CRUST; c.fillRect(l, top, r - l, 16 * F.sc);
+          c.fillStyle = DEEP; c.fillRect(l, F.Y(WH * .78), r - l, F.Y(WH + 40) - F.Y(WH * .78));
+          c.strokeStyle = STK; c.lineWidth = 3; c.beginPath(); c.moveTo(l, top); c.lineTo(r, top); c.stroke();
+        }
+      }
+      fillTerrain(c, F);
+      for (const cv of s.caves) { c.fillStyle = CAVE; ell(c, F.X(cv.x), F.Y(cv.y), cv.rx * F.sc, cv.ry * F.sc); c.fill(); c.strokeStyle = STK; c.lineWidth = 2; c.stroke(); }
+      for (const o of s.ohs) drawOh(c, F, o);
+      drawPad(c, F, s.base, 'base');
+      s.fuels.forEach(p => drawPad(c, F, p, 'fuel'));
+      s.cats.forEach((k2, i) => {
+        if (k2.got) { drawCat(c, F.X(s.base.x - 24 + (i % 3) * 22), F.Y(s.base.y) - 2, .2 * Math.max(.7, F.sc * .9), k2.cat, { t: t + i, mood: 'happy', noShadow: true, tailAmp: .3, pawUp: i % 2 }); return; }
+        if (k2.carried) return;
+        const hop = Math.abs(Math.sin(t * 4 + i)) * 4;
+        drawCat(c, F.X(k2.x), F.Y(k2.y) - hop, .26 * Math.max(.75, F.sc * .95), k2.cat, { t: t + i, mood: 'nervous', pawUp: Math.sin(t * 3 + i) > 0 ? 1 : 0, tailAmp: .7 });
+        nmText(c, '!', F.X(k2.x), F.Y(k2.y) - 42 * F.sc, clamp(14 * F.sc, 11, 16), '#e0484e', 'center', '#fff8f0');
+      });
+      const thrusting = s.fuel > 0 && (s.hold === 2 || s.burn > 0) && s.ph !== 'crash' && s.ph !== 'land';
+      s.sx = F.X(s.x); s.sy = F.Y(s.y);
+      if (s.ph === 'crash') {
+        c.fillStyle = '#c8c8d0'; for (let i = 0; i < 6; i++) { const a = i * 1.1 + t * 8; circ(c, s.sx + Math.cos(a) * 16 * (1 - s.pt), s.sy + Math.sin(a) * 12 * (1 - s.pt), 3); c.fill(); }
+      } else {
+        drawRocket(c, s.sx, s.sy, F.sc * 1.05, s.a, t, thrusting);
+        for (let q = 0; q < v.cap; q++) { c.fillStyle = q < s.carry ? '#f2c94c' : 'rgba(255,255,255,.4)'; circ(c, s.sx - (v.cap - 1) * 6 + q * 12, s.sy + 28 * F.sc, 4); c.fill(); }
+      }
+  }
+
   const g = {
     cafe: 'space', short: 'Rescue', icon: '🚀', title: 'Rocket Rescue', wname: 'Rocket Rescue',
     sub: 'Land gently · 3 of 5 cats to pass', dur: 45, action: '', go: 'Blast off!', vars: VARS,
@@ -35792,13 +36057,16 @@ wgAdd('space_rescue', (() => {
         fuels: L.fuels.map(f => Object.assign({ kind: 'fuel' }, f)),
         cats: L.cats.map((c, i) => Object.assign({ kind: 'cat', got: 0, carried: 0, cat: cats[i + 1] }, c)),
         caves: L.caves, ohs: L.ohs, pilot: cats[0],
-        x: L.base.x, y: L.base.y - FOOT, vx: 0, vy: 0, a: 0, sx: 0, sy: 0, aim: null };
+        x: L.base.x, y: L.base.y - FOOT, vx: 0, vy: 0, a: 0, sx: 0, sy: 0, aim: null,
+        cam: { z: 1, target: 1, x: L.base.x, y: L.base.y - FOOT, pressed: '', pressUntil: 0 }, pointer: null };
+      touchPtrs.clear(); pinch = null; effects.length = 0;
       NM.msg = ''; NM.vIntro = 0;
       if (v.dur) NM.clock = v.dur;
     },
     tick(dt) {
       dt = Math.min(.05, dt); const v = NM.v, steps = dt > .03 ? 2 : 1, h = dt / steps;
       s.t += dt;
+      updateCamera(dt);
       if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'Every cat made it home!'); return; }
       for (let k = 0; k < steps; k++) {
         if (s.ph === 'crash') continue;
@@ -35831,7 +36099,7 @@ wgAdd('space_rescue', (() => {
               s.y = gy - FOOT; s.vx = 0; s.vy = 0; s.a = 0; s.ph = 'land'; s.burn = 0; applyLand();
             } else if (flat && spd <= v.land * 3.2) {                               // medium bump: bounce instead of crash
               s.y = gy - FOOT - 1; s.vy = -Math.abs(s.vy) * .35 - 20; s.vx *= .5; s.a *= .5; s.air = .25;
-              Sfx.tone(220, .06, 'triangle', .03); nmPop(s.sx, s.sy - 24, 'Boing!', '#ffffff');
+              Sfx.tone(220, .06, 'triangle', .03); rescuePop('Boing!', '#ffffff');
             } else crash();
           }
         }
@@ -35841,61 +36109,59 @@ wgAdd('space_rescue', (() => {
       if (s.ph === 'crash') { s.pt -= dt; if (s.pt <= 0) respawn(); }
     },
     down(x, y) {
-      if (s.fin > 0 || s.ph === 'crash') return;
+      if (s.fin > 0 || pinch) return;
       const G = geo(NM.w, NM.h);
+      for (const b of zoomButtons(G)) if (wkIn(b, x, y, 2)) {
+        stepZoom(b.dir);
+        s.cam.pressed = b.id; s.cam.pressUntil = performance.now() + 140;
+        s.pointer = null;
+        Sfx.tone(b.dir > 0 ? 520 : 390, .045, 'triangle', .018);
+        return;
+      }
+      if (s.ph === 'crash') return;
       for (let i = 0; i < 3; i++) if (wkIn(G.bar.btns[i], x, y, 6)) {
+        s.pointer = null;
         if (i === 1) { s.hold = 2; s.burn = Math.max(s.burn, .08); if (s.ph === 'land') takeoff(); }
         else { const d = i === 0 ? -1 : 1; s.hold = d; s.spin = d; s.a = wrap(s.a + d * .18); }
         Sfx.tone(i === 1 ? 380 : 300, .03, 'square', .02); return;
       }
+      s.pointer = insideView(viewRect(G), x, y) ? Object.assign({ type: 'down' }, toWorld(x, y, G)) : null;
     },
-    up() { s.hold = 0; },
+    move(x, y) {
+      if (!s || pinch) return;
+      if (s.pointer) s.pointer = Object.assign({ type: 'move' }, toWorld(x, y));
+    },
+    up(x, y, was) {
+      if (!s) return;
+      if (x == null && was) { x = was.x; y = was.y; }
+      if (!pinch && s.pointer && Number.isFinite(x) && Number.isFinite(y)) s.pointer = Object.assign({ type: 'up' }, toWorld(x, y));
+      s.hold = 0;
+    },
     acc() { return clamp(s.saved / 3, 0, 1); },   // pass = 3 of 5 home (all 5 = 3 stars / bonus)
     hud() { return { right: '🐱 ' + s.saved + '/5' }; },
     timeUp() { nmEnd(g.acc(), s.saved >= 5 ? 'Every cat made it home!' : s.saved >= 3 ? 'Rescue complete!' : 'Out of time — the moon grows quiet'); },
     draw(c, W, H) {
-      const G = geo(W, H), F = G.F, t = s.t, v = NM.v;
-      // sky bands + stars + earth (painted, no glow)
-      const y0 = F.Y(0), yBot = F.Y(WH);
-      c.fillStyle = SKY[0]; c.fillRect(0, 0, W, Math.max(yBot, H));
-      c.fillStyle = SKY[1]; c.fillRect(0, Math.max(0, y0 * .15), W, Math.max(8, F.Y(200) - y0 * .15));
-      /* thin painted horizon hugging the ridgeline */
-      c.beginPath();
-      const hBand = 18 * F.sc;
-      c.moveTo(F.X(-20), F.Y(surfY(-20)) - hBand);
-      for (let x = 0; x <= WW; x += 8) c.lineTo(F.X(x), F.Y(surfY(x)) - hBand);
-      c.lineTo(F.X(WW + 20), F.Y(surfY(WW + 20)) - hBand);
-      c.lineTo(F.X(WW + 20), F.Y(WH + 40)); c.lineTo(F.X(-20), F.Y(WH + 40)); c.closePath();
-      c.fillStyle = SKY[2]; c.fill();
-      const skyBot = F.Y(200);
-      const ey = G.port ? Math.max(54, Math.min((y0 || 80) * .45, 120)) : 36, er = G.port ? 22 : 16;
-      c.fillStyle = '#6a9ad0'; circ(c, W * .84, ey, er); c.fill();
-      c.fillStyle = '#5aaa6a'; c.beginPath(); c.arc(W * .84, ey, er, .4, 1.8); c.fill();
-      c.strokeStyle = '#3a4a68'; c.lineWidth = 2; circ(c, W * .84, ey, er); c.stroke();
-      c.fillStyle = '#e8e0c8';
-      for (let i = 0; i < 36; i++) { circ(c, (i * 79 + 20) % W, 8 + (i * 47 % Math.max(24, skyBot * .55)), 1 + i % 2); c.fill(); }
-      // letterbox floor behind terrain
-      c.fillStyle = DEEP; c.fillRect(0, F.Y(WH) - 2, W, H);
-      fillTerrain(c, F);
-      for (const cv of s.caves) { c.fillStyle = CAVE; ell(c, F.X(cv.x), F.Y(cv.y), cv.rx * F.sc, cv.ry * F.sc); c.fill(); c.strokeStyle = STK; c.lineWidth = 2; c.stroke(); }
-      for (const o of s.ohs) drawOh(c, F, o);
-      drawPad(c, F, s.base, 'base');
-      s.fuels.forEach(p => drawPad(c, F, p, 'fuel'));
-      s.cats.forEach((k2, i) => {
-        if (k2.got) { drawCat(c, F.X(s.base.x - 24 + (i % 3) * 22), F.Y(s.base.y) - 2, .2 * Math.max(.7, F.sc * .9), k2.cat, { t: t + i, mood: 'happy', noShadow: true, tailAmp: .3, pawUp: i % 2 }); return; }
-        if (k2.carried) return;
-        const hop = Math.abs(Math.sin(t * 4 + i)) * 4;
-        drawCat(c, F.X(k2.x), F.Y(k2.y) - hop, .26 * Math.max(.75, F.sc * .95), k2.cat, { t: t + i, mood: 'nervous', pawUp: Math.sin(t * 3 + i) > 0 ? 1 : 0, tailAmp: .7 });
-        nmText(c, '!', F.X(k2.x), F.Y(k2.y) - 42 * F.sc, clamp(14 * F.sc, 11, 16), '#e0484e', 'center', '#fff8f0');
-      });
-      const thrusting = s.fuel > 0 && (s.hold === 2 || s.burn > 0) && s.ph !== 'crash' && s.ph !== 'land';
-      s.sx = F.X(s.x); s.sy = F.Y(s.y);
-      if (s.ph === 'crash') {
-        c.fillStyle = '#c8c8d0'; for (let i = 0; i < 6; i++) { const a = i * 1.1 + t * 8; circ(c, s.sx + Math.cos(a) * 16 * (1 - s.pt), s.sy + Math.sin(a) * 12 * (1 - s.pt), 3); c.fill(); }
+      const G = geo(W, H), F = G.F, C = camera(G);
+      if (C.z > 1.0001) {
+        const Vw = viewRect(G);
+        c.fillStyle = SKY[0]; c.fillRect(0, 0, W, H);
+        c.fillStyle = DEEP; c.fillRect(0, Vw.y + Vw.h, W, H - Vw.y - Vw.h);
+        c.save();
+        c.beginPath(); c.rect(Vw.x, Vw.y, Vw.w, Vw.h); c.clip();
+        c.transform(C.z, 0, 0, C.z, C.ax, C.ay);
+        drawScene(c, G, W, H, C);
+        c.restore();
+        const p = screenOf(s.x, s.y, G, C);
+        s.sx = p.x; s.sy = p.y;
+        c.save(); c.strokeStyle = '#3a3a68'; c.lineWidth = 1.5;
+        c.beginPath(); c.moveTo(0, Vw.y); c.lineTo(W, Vw.y); c.moveTo(0, Vw.y + Vw.h); c.lineTo(W, Vw.y + Vw.h); c.stroke();
+        c.restore();
       } else {
-        drawRocket(c, s.sx, s.sy, F.sc * 1.05, s.a, t, thrusting);
-        for (let q = 0; q < v.cap; q++) { c.fillStyle = q < s.carry ? '#f2c94c' : 'rgba(255,255,255,.4)'; circ(c, s.sx - (v.cap - 1) * 6 + q * 12, s.sy + 28 * F.sc, 4); c.fill(); }
+        drawScene(c, G, W, H, null);
       }
+      // Fixed top HUD bar, separate from the play area at every zoom level.
+      c.fillStyle = SKY[0]; c.fillRect(0, 0, W, G.chrome);
+      c.fillStyle = '#3a3a68'; c.fillRect(0, G.chrome - 1.5, W, 1.5);
       // fuel HUD pill, in the top chrome, clear of timer / score
       const fw = G.port ? 118 : 130, fh = G.port ? 24 : 22, fx = (W - fw) / 2, fy = G.port ? 32 : 6;
       c.fillStyle = 'rgba(255,244,232,.94)'; rr(c, fx, fy, fw, fh, fh / 2); c.fill();
@@ -35907,10 +36173,19 @@ wgAdd('space_rescue', (() => {
       if (s.ph !== 'crash' && s.fin <= 0) {
         const tg = pickTargetRaw();
         if (tg) {
-          const txx = F.X(tg.kind === 'cat' ? tg.x : tg.x), tyy = F.Y(tg.y) - (tg.kind === 'cat' ? 30 : 10) * F.sc;
-          const ang = Math.atan2(tyy - s.sy, txx - s.sx), rr2 = 56 * Math.max(.8, F.sc);
-          const ax = s.sx + Math.cos(ang) * rr2, ay = s.sy + Math.sin(ang) * rr2;
-          c.save(); c.translate(ax, ay); c.rotate(ang);
+          const txx = F.X(tg.x) * C.z + C.ax, tyy = (F.Y(tg.y) - (tg.kind === 'cat' ? 30 : 10) * F.sc) * C.z + C.ay;
+          const arrowScale = C.z > 1.0001 ? Math.sqrt(C.z) : 1;
+          const ang = Math.atan2(tyy - s.sy, txx - s.sx), rr2 = 56 * Math.max(.8, F.sc) * arrowScale;
+          let ax = s.sx + Math.cos(ang) * rr2, ay = s.sy + Math.sin(ang) * rr2;
+          if (C.z > 1.0001) {
+            const Vw = viewRect(G), m = 21 * Math.max(.9, F.sc) * .65;
+            ax = clamp(ax, Vw.x + m, Vw.x + Vw.w - m);
+            ay = clamp(ay, Vw.y + m, Vw.y + Vw.h - m);
+          }
+          c.save();
+          if (C.z > 1.0001) { const Vw = viewRect(G); c.beginPath(); c.rect(Vw.x, Vw.y, Vw.w, Vw.h); c.clip(); }
+          c.translate(ax, ay); c.rotate(ang);
+          if (C.z > 1.0001) c.scale(arrowScale, arrowScale);
           const L = 21 * Math.max(.9, F.sc);
           c.beginPath(); c.moveTo(L, 0); c.lineTo(-L * .55, -L * .62); c.lineTo(-L * .2, 0); c.lineTo(-L * .55, L * .62); c.closePath();
           c.fillStyle = tg.kind === 'base' ? '#7ec8ff' : tg.kind === 'fuel' ? '#9ad46a' : '#ffd15c'; c.fill();
@@ -35918,6 +36193,8 @@ wgAdd('space_rescue', (() => {
         }
       }
       G.bar.btns.forEach((b, i) => wkBtn(c, b, i === 1 ? '▲  THRUST' : (i === 0 ? '↺  Left' : 'Right  ↻'), i === 1 ? '#e07060' : '#c9a07a', { on: s.hold === (i === 1 ? 2 : i === 0 ? -1 : 1) }));
+      drawZoomButtons(c, G);
+      boundEffects(C, G);
     },
     plan(win) {
       if (!s || s.fin > 0) return wkF(.1);
@@ -35951,8 +36228,132 @@ wgAdd('space_rescue', (() => {
       s.saved = 2; s.carry = 0; s.ph = 'fly'; s.fuel = .62; s.a = -.28; s.vx = 30; s.vy = -10; s.burn = 1;
       s.x = 400; s.y = 180; s.air = .5;
     },
-    state() { const tgt = pickTarget(), des = desired(tgt); return { saved: s.saved, carry: s.carry, fuel: +s.fuel.toFixed(2), ph: s.ph, crashes: s.crashes, x: +s.x.toFixed(0), y: +s.y.toFixed(0), a: +s.a.toFixed(2), vx: +s.vx.toFixed(0), vy: +s.vy.toFixed(0), tgt: +tgt.x.toFixed(0), burn: !!des.burn, desc: !!des.descending }; }
+    state() { const tgt = pickTarget(), des = desired(tgt); return { saved: s.saved, carry: s.carry, fuel: +s.fuel.toFixed(2), ph: s.ph, crashes: s.crashes, x: +s.x.toFixed(0), y: +s.y.toFixed(0), a: +s.a.toFixed(2), vx: +s.vx.toFixed(0), vy: +s.vy.toFixed(0), tgt: +tgt.x.toFixed(0), burn: !!des.burn, desc: !!des.descending,
+        zoom: s.cam.z, zoomTarget: s.cam.target, camera: camera(geo(NM.w, NM.h)),
+        cameraFocus: { x: s.cam.x, y: s.cam.y }, view: viewRect(geo(NM.w, NM.h)),
+        zoomButtons: zoomButtons(geo(NM.w, NM.h)), rocketScreen: { x: s.sx, y: s.sy },
+        pointer: s.pointer, hold: s.hold }; }
   };
+  // Multi-touch and wheel input. Only two fingers on the playfield start a pinch;
+  // fingers on the steering, thrust and zoom buttons keep their normal behavior.
+  (function () {
+    const onCanvas = e => !!e.target && e.target.id === 'nmCanvas';
+    const point = e => {
+      const cv = document.getElementById('nmCanvas'), rc = cv.getBoundingClientRect();
+      return { x: (e.clientX - rc.left) / NM.sc, y: (e.clientY - rc.top) / NM.sc };
+    };
+    const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    const inPlay = p => insideView(viewRect(geo(NM.w, NM.h)), p.x, p.y);
+
+    function beginPinch(source, pts) {
+      pinch = { source, d: Math.max(1, distance(pts[0], pts[1])), z: s.cam.target, active: true };
+      s.pointer = null;
+    }
+    function changePinch(pts) {
+      if (!pinch || !canZoom() || pts.length < 2) return;
+      if (!pinch.active) {
+        pinch.d = Math.max(1, distance(pts[0], pts[1]));
+        pinch.z = s.cam.target; pinch.active = true;
+      }
+      const d = distance(pts[0], pts[1]);
+      setZoom(pinch.z * d / pinch.d);
+    }
+
+    window.addEventListener('keydown', e => {
+      if (!canZoom() || e.ctrlKey || e.metaKey || e.altKey) return;
+      const el = e.target;
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName || ''))) return;
+      let dir = 0;
+      if (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd') dir = 1;
+      else if (e.key === '-' || e.key === '_' || e.key === '−' || e.code === 'NumpadSubtract') dir = -1;
+      if (!dir) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      stepZoom(dir);
+    }, true);
+
+    window.addEventListener('wheel', e => {
+      if (!onCanvas(e) || !canZoom()) return;
+      e.preventDefault();
+      const mult = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? NM.h : 1;
+      const d = clamp(e.deltaY * mult, -300, 300);
+      if (d) setZoom(s.cam.target * Math.exp(-d * .0015));
+    }, { capture: true, passive: false });
+
+    // Remember contacts outside the playfield so pressing a flight control is never treated as a pinch.
+    const otherPtrs = new Set();
+    window.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'touch') return;
+      if (e.isPrimary) { touchPtrs.clear(); otherPtrs.clear(); pinch = null; }
+      if (!onCanvas(e) || !canZoom()) return;
+      const p = point(e);
+      if (!inPlay(p)) {
+        otherPtrs.add(e.pointerId);
+        return;
+      }
+      if (otherPtrs.size && !pinch) return;
+      touchPtrs.set(e.pointerId, p);
+      if (touchPtrs.size >= 2) {
+        if (!pinch) beginPinch('pointer', Array.from(touchPtrs.values()));
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    }, { capture: true, passive: false });
+
+    window.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'touch' || !touchPtrs.has(e.pointerId)) return;
+      touchPtrs.set(e.pointerId, point(e));
+      if (pinch && pinch.source === 'pointer') changePinch(Array.from(touchPtrs.values()));
+    }, true);
+
+    const endPointer = e => {
+      if (e.pointerType !== 'touch') return;
+      otherPtrs.delete(e.pointerId);
+      if (!touchPtrs.has(e.pointerId)) return;
+      touchPtrs.delete(e.pointerId);
+      if (pinch && pinch.source === 'pointer') {
+        if (touchPtrs.size === 0) pinch = null;
+        else {
+          pinch.active = false;
+          if (touchPtrs.size >= 2) {
+            const pts = Array.from(touchPtrs.values());
+            pinch.d = Math.max(1, distance(pts[0], pts[1]));
+            pinch.z = s.cam.target; pinch.active = true;
+          }
+        }
+      }
+    };
+    window.addEventListener('pointerup', endPointer, true);
+    window.addEventListener('pointercancel', endPointer, true);
+
+    // Fallback for browsers without pointer events.
+    if (!window.PointerEvent) {
+      const touchList = e => Array.from(e.touches || []).filter(tc => onCanvas(tc)).map(point);
+      window.addEventListener('touchstart', e => {
+        if (!onCanvas(e) || !canZoom()) return;
+        const pts = touchList(e);
+        if (pts.length >= 2 && pts.every(inPlay)) {
+          if (!pinch) beginPinch('touch', pts);
+          if (e.cancelable) e.preventDefault();
+        }
+      }, { capture: true, passive: false });
+      window.addEventListener('touchmove', e => {
+        if (!pinch || !playing()) return;
+        if (pinch.source === 'touch') changePinch(touchList(e));
+        if (e.cancelable) e.preventDefault();
+      }, { capture: true, passive: false });
+      const endTouch = e => {
+        if (!pinch || pinch.source !== 'touch') return;
+        if (touchList(e).length < 2) pinch.active = false;
+        if (!e.touches || e.touches.length === 0) pinch = null;
+      };
+      window.addEventListener('touchend', endTouch, true);
+      window.addEventListener('touchcancel', endTouch, true);
+    }
+    window.addEventListener('blur', () => {
+      touchPtrs.clear(); otherPtrs.clear(); pinch = null;
+    });
+  })();
+
   return g;
 })());
 
