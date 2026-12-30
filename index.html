@@ -36043,15 +36043,27 @@ wgAdd('paris_waiter', (() => {
     const mag = { R: magR, x: clamp(G.port ? 52 * Math.min(k, 1.2) : magR + 8, magR + 4, W * .3), y: clamp(G.top + magR + (G.port ? 2 : 0), 32 + magR, fy - magR - 8) };
     const meter = { r: G.port ? clamp(30 * Math.min(k, 1.1), 22, 32) : clamp(H * .1, 16, 22), x: clamp(mag.x + mag.R + (G.port ? 44 : 34), mag.x + mag.R + 24, W * .62), y: mag.y };
     const chrome = Math.max(mag.y + mag.R, meter.y + 8) + 8;
-    return Object.assign(G, { bar, fy, k, x0: W * .1, tx: [W * .36, W * .52, W * .68, W * .84], mag, meter, chrome }); }
+    const ws = 1.8;   // waiter-only enlargement; the bistro and customers keep their size
+    return Object.assign(G, { bar, fy, k, ws, x0: W * .1, tx: [W * .36, W * .52, W * .68, W * .84], mag, meter, chrome }); }
   /* v2 route: 5 tables spaced along a world longer than the screen (like skate delivery). The waiter stays at a
      fixed screen x (wsx) and the world scrolls past as he walks (s.wx = world distance walked). */
-  const NT = 5, STAND = 70, TRAY_H = 150;   // tray height above the feet in cat-local units (cat ≈ 110 units tall)   // STAND: how far before its table (in k px) the waiter stops to serve
+  const NT = 5, STAND = 70, TRAY_H = 162, TRAY_X = 72;   // tray height above the feet in cat-local units (cat ≈ 110 units tall)   // STAND: how far before its table (in k px) the waiter stops to serve
   function route(G) { const k = G.k, port = G.port;
-    const wsx = port ? G.W * .27 : G.W * .15;
-    const first = (port ? 150 : 170) * k, spacing = (port ? 125 : 165) * k;
+    const L = s && s.cats ? catLook(s.cats[0]) : { big: 1 };
+    const u = .3 * k * G.ws * L.big;
+    const leftNeed = 72 * u + 6;
+    let wsx = Math.max(port ? G.W * .27 : G.W * .15, leftNeed);
+    // In landscape, stand to the right of the mood indicators so the taller cat still leaves room for the stack.
+    if (!port) {
+      const beside = Math.max(G.mag.x + G.mag.R, G.meter.x + G.meter.r) + 8;
+      const stackLeft = Math.max(24 * k * G.ws, 42 * k * G.ws) - TRAY_X * u;
+      wsx = Math.min(Math.max(wsx, beside + stackLeft), G.W * .38);
+    }
+    const stand = STAND * k + 24 * (G.ws - 1) * k;
+    const shift = stand - STAND * k;
+    const first = (port ? 150 : 170) * k + shift, spacing = (port ? 125 : 165) * k;
     const tables = []; for (let i = 0; i < NT; i++) tables.push(first + i * spacing);
-    return { wsx, tables, spacing }; }
+    return { wsx, tables, spacing, stand }; }
   const scrX = (G, R, world) => R.wsx + (world - s.wx);
   function itemDraw(c, kind, y, sc) { c.strokeStyle = 'rgba(70,40,30,.6)'; c.lineWidth = 1.4; const h = IH[kind] * sc;
     if (kind === 'pasta') { c.fillStyle = '#ffffff'; ell(c, 0, y - 3 * sc, 26 * sc, 5 * sc); c.fill(); c.stroke(); c.fillStyle = '#f2d27a'; ell(c, 0, y - 8 * sc, 17 * sc, 7 * sc); c.fill(); c.strokeStyle = '#d8a84a'; for (let i = -2; i <= 2; i++) { c.beginPath(); c.arc(i * 5 * sc, y - 9 * sc, 4 * sc, 0, Math.PI); c.stroke(); } c.fillStyle = '#d83a2a'; ell(c, 0, y - 12 * sc, 7 * sc, 3.4 * sc); c.fill(); c.fillStyle = '#5fae4a'; circ(c, 3 * sc, y - 14 * sc, 2 * sc); c.fill(); }
@@ -36125,7 +36137,7 @@ wgAdd('paris_waiter', (() => {
     for (let q = 0; q < n; q++) s.bits.push({ x: f.x + nmRand(-8, 8) * G.k, y: G.fy - 2, vx: nmRand(-70, 70) * G.k, vy: -nmRand(40, 150) * G.k, t: 0, life: nmRand(.45, .8), r: (M.liq ? 2.6 : 2) * G.k, col: M.liq ? (f.k === 'shake' ? '#e8a8be' : f.k === 'tea' ? '#b98a5a' : f.k === 'soup' ? '#e0a060' : '#f0a850') : ['#e8dcc4', '#d8b88a', '#ffffff', '#c8a27a'][q % 4] });
     if (s.bits.length > 60) s.bits.splice(0, s.bits.length - 60); }
   /* one piece slides or tips off on its own; the pieces above drop down onto the one below it */
-  function dropOne(G, i) { const R = route(G), cx = trayX(G, R), sc = isc(G); let yy = G.fy - 44 * G.k, ox = 0, la = s.a, fx = 0, fy = 0, fl = 0;
+  function dropOne(G, i) { const R = route(G), cx = trayX(G, R), sc = isc(G); let yy = G.fy - trayHU(G) + 1 * G.k * G.ws, ox = 0, la = s.a, fx = 0, fy = 0, fl = 0;
     for (let j = 0; j <= i; j++) { const p = s.pc[j]; ox += p.o * sc; la += p.ln; if (j === i) { fx = cx + ox + (G.fy - yy) * Math.sin(la) * .25; fy = yy - IH[s.items[j]] * sc * .4; fl = la; } yy -= IH[s.items[j]] * sc * .84; }
     const p = s.pc[i], dir = Math.sign(p.o * .2 + p.ln * 10 + la) || 1;
     s.fall.push({ k: s.items[i], x: fx, y: fy, sc, vx: dir * nmRand(60, 120) + p.v * sc * 1.2, vy: -nmRand(20, 70) + Math.min(0, p.vy) * sc, r: fl, vr: dir * nmRand(3, 7) + p.lw, t: 0, landed: 0 });
@@ -36135,11 +36147,11 @@ wgAdd('paris_waiter', (() => {
   function leanPred() { let m = s.a / TIP + s.w * .18; if (s.pc) for (const p of s.pc) { const q = p.o / PHYS.slip + p.ln / PHYS.lmax + (p.v / PHYS.slip + p.lw / PHYS.lmax) * .2; if (Math.abs(q) > Math.abs(m)) m = q; } return m; }
   /* spill from piece `from` upward (pieces above topple with it). from = 0 → whole tower. */
   function doSpill(G, from) { if (s.ph === 'spill') return; from = from || 0; s.spills++; s.ph = 'spill'; s.pt = 1.35; Sfx.bad();
-    const R = route(G), cx = trayX(G, R), sc = isc(G); let yy = G.fy - 44 * G.k, ox = 0, la = s.a;
+    const R = route(G), cx = trayX(G, R), sc = isc(G); let yy = G.fy - trayHU(G) + 1 * G.k * G.ws, ox = 0, la = s.a;
     s.items.forEach((kk, i) => { const p = s.pc[i] || mkP(); ox += p.o * sc; la += p.ln; yy -= IH[kk] * sc * .84;
       if (i >= from) { const dir = Math.sign(la) || 1; s.fall.push({ k: kk, x: cx + ox + (G.fy - yy) * Math.sin(la) * .25, y: yy + p.oy * sc, sc, vx: dir * nmRand(40, 170) + p.v * sc, vy: -nmRand(10, 110), r: la, vr: dir * nmRand(2, 6) + p.lw * .6, t: 0, landed: 0 }); } });
     s.items = s.items.slice(0, from); s.pc = s.pc.slice(0, from);
-    NM.msg = 'Back to the kitchen for a fresh order!'; wkStrike(cx, G.fy - 130 * G.k); }
+    NM.msg = 'Back to the kitchen for a fresh order!'; wkStrike(cx, G.fy - 130 * G.k * G.ws); }
   function drawPath(c, G, R, x0, x1) { // dotted route on the floor, gently winding between tables (scrolls with the world)
     const k = G.k, yb = G.fy + (G.port ? 9 : 5) * k, amp = (G.port ? 4 : 2.5) * k, ph = s.wx;
     c.save(); c.strokeStyle = 'rgba(122,74,58,.55)'; c.lineWidth = 2.4 * Math.min(k, 1.2); c.setLineDash([5 * k, 5 * k]); c.lineCap = 'round'; c.lineDashOffset = ph;
@@ -36151,7 +36163,7 @@ wgAdd('paris_waiter', (() => {
     c.strokeStyle = '#4f86c6'; c.lineWidth = 3.2 * Math.min(k, 1.3); ell(c, 0, 0, rx, ry); c.stroke();
     c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1.2 * Math.min(k, 1.3); ell(c, 0, -0.8 * k, rx - 3 * k, ry - 1.6 * k); c.stroke();
     c.restore(); }
-  function trayX(G, R) { const L = catLook(s.cats[0]); return R.wsx + 46 * .3 * G.k * L.big; }
+  function trayX(G, R) { const L = catLook(s.cats[0]); return R.wsx + TRAY_X * .3 * G.k * G.ws * L.big; }
   /* v2 side-view of the original waiter cat (from approved mockup menu-concepts/tray/side-cat-v2.html) */
     function drawCatProfile(c, x, y, s, cat, o = {}) {
     const L = catLook(cat), t = o.t || 0, st = L.stroke, lw = 1.8, R = L.headR, mood = o.mood || 'normal';
@@ -36249,30 +36261,58 @@ wgAdd('paris_waiter', (() => {
     c.save(); rr(c, x - w / 2, top - 5 * k * tk, w, 5.5 * k * tk, 2); c.clip(); c.fillStyle = '#e0484e'; const cw = w / 6; for (let q = 0; q < 6; q++) if (q % 2) c.fillRect(x - w / 2 + q * cw, top - 5 * k * tk, cw, 5.5 * k * tk); c.restore();
     c.strokeStyle = 'rgba(90,58,42,.5)'; c.lineWidth = 1; rr(c, x - w / 2, top - 5 * k * tk, w, 5.5 * k * tk, 2); c.stroke();
   }
-  function paw(c, x, y, r, ang, L) { c.save(); c.translate(x, y); c.rotate(ang); c.fillStyle = L.body; c.strokeStyle = L.stroke; c.lineWidth = Math.max(1.2, r * .22); ell(c, 0, 0, r, r * .78); c.fill(); c.stroke(); c.fillStyle = L.chest; ell(c, 0, r * .08, r * .45, r * .32); c.fill(); for (const [dx, dy] of [[-.55, -.15], [0, -.28], [.55, -.15]]) { ell(c, dx * r, dy * r, r * .2, r * .16); c.fill(); } c.restore(); }
-  /* v2 profile arms + tray. Arms/paws are SMALLER and SHORTER than the mockup: the tray sits closer to the
-     body, stubby paws grip the tray edges. part: 'arms' (behind the cat) | 'tray' (tray, stack, paws, in front) */
-  function armsAndTrayProfile(c, G, cx, bob, part, holding) {
-    const k = G.k, t = s.t, L = catLook(s.cats[0]), sc = isc(G), a = holding ? s.a : s.a * .4;
-    const u = .3 * k * L.big;                      // one cat-local unit in px (waiter scale .3*k)
-    const feet = G.fy - bob;
-    const tx = cx + 46 * u, ty = feet - TRAY_H * u;  // overhead tray, just in front of the head; short stubby arms from the shoulders
-    const edge = (dx, dy) => ({ x: tx + Math.cos(a) * dx - Math.sin(a) * dy, y: ty + Math.sin(a) * dx + Math.cos(a) * dy });
-    const tw = 24 * k, grip = 16 * k, left = edge(-grip, 3 * k), right = edge(grip, 3 * k);   // stubby paws grip the near rim, not the far tips
-    const shN = { x: cx + 18 * u, y: feet - 40 * u }, shF = { x: cx + 10 * u, y: feet - 40 * u };
-    function arm(sh, e, col) { const mx = sh.x + (e.x - sh.x) * .25 + 4 * k, my = sh.y - 2 * k;   /* elbow out in front of the chest, forearm up to the tray */ c.strokeStyle = L.stroke; c.lineWidth = 5.2 * k; c.lineCap = 'round'; c.beginPath(); c.moveTo(sh.x, sh.y); c.quadraticCurveTo(mx, my, e.x, e.y); c.stroke(); c.strokeStyle = col; c.lineWidth = 3.6 * k; c.stroke(); }
-    if (part === 'arms') {
-      if (holding) { arm(shF, left, mix(L.body, L.stroke, .22)); arm(shN, right, L.body); }
-      else { arm(shF, { x: shF.x - 8 * k + Math.sin(t * 20) * 5 * k, y: shF.y + 8 * k }, mix(L.body, L.stroke, .22)); arm(shN, { x: shN.x + 8 * k + Math.cos(t * 22) * 5 * k, y: shN.y + 9 * k }, L.body); }
-      return;
+  /* Mime Copycat's rounded paw-mitten: local -y points toward the fingers; +y ends at the French cuff. */
+  function waiterMitten(c, x, y, hs, ang, flip, open) {
+    const OUT = '#2c2a38', SH = '#dcd8d0';
+    c.save(); c.translate(x, y); c.rotate(ang); c.scale(flip * hs, hs);
+    c.lineJoin = 'round'; c.lineCap = 'round';
+    const shape = (fill, lw) => { c.fillStyle = fill; c.fill(); c.strokeStyle = OUT; c.lineWidth = lw || 2; c.stroke(); };
+    c.beginPath(); c.moveTo(-7.5, 2); c.bezierCurveTo(-10.5, -4, -9.5, -13, -3, -15); c.bezierCurveTo(3, -16.8, 9.5, -13.5, 9.8, -7.5); c.bezierCurveTo(10, -2, 8.5, 1, 7.5, 2); c.closePath(); shape(c, '#fbfaf6');
+    c.save(); c.clip(); c.fillStyle = SH; c.beginPath(); c.ellipse(8.2, -5, 3, 10, .1, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.9)'; c.beginPath(); c.ellipse(-4.5, -10, 2.8, 1.8, -.6, 0, 7); c.fill(); c.restore();
+    if (open >= .5) {
+      c.fillStyle = '#cfa3a2'; c.beginPath(); c.ellipse(.6, -6.2, 3.8, 3.1, 0, 0, 7); c.fill();
+      for (const [px, py] of [[-3.6, -10.6], [-.2, -12], [3.2, -10.8]]) { c.beginPath(); c.ellipse(px, py, 1.5, 1.3, 0, 0, 7); c.fill(); }
+      c.strokeStyle = '#bdb8b0'; c.lineWidth = 1; c.beginPath(); c.moveTo(-2.2, -3.2); c.quadraticCurveTo(.6, -1.8, 3.4, -3.4); c.stroke();
+    } else {
+      c.strokeStyle = '#aaa59d'; c.lineWidth = 1.3; for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(-4 + i * 3.6, -13.4 + Math.abs(i - 1) * .8); c.quadraticCurveTo(-3.4 + i * 3.6, -10, -4 + i * 3.6, -7.6); c.stroke(); }
     }
+    // French cuff: turned-back white cuff, slightly flared
+    c.beginPath(); c.moveTo(-7.2, 6.5); c.lineTo(-8.8, 0.2); c.quadraticCurveTo(0, -2.2, 8.8, 0.2); c.lineTo(7.2, 6.5); c.quadraticCurveTo(0, 8.4, -7.2, 6.5); c.closePath(); shape(c, '#f6f4ef', 1.9);
+    c.save(); c.clip(); c.fillStyle = SH; c.fillRect(4.6, -3, 5, 12); c.fillStyle = 'rgba(255,255,255,.9)'; c.fillRect(-6.2, -1, 2, 8); c.restore();
+    c.strokeStyle = '#bdb8b0'; c.lineWidth = 1; c.beginPath(); c.moveTo(-7.6, 1.2); c.quadraticCurveTo(0, -0.8, 7.6, 1.2); c.stroke();
+    c.restore();
+  }
+  /* The waiter has exactly two floating hands and no arms. Both hands follow the rotating tray. */
+  function handsAndTrayProfile(c, G, cx, bob, holding) {
+    const k = G.k * G.ws, t = s.t, L = catLook(s.cats[0]), sc = isc(G), a = holding ? s.a : s.a * .4;
+    const u = .3 * k * L.big;
+    const feet = G.fy - bob;
+    const tx = cx + TRAY_X * u, ty = feet - TRAY_H * u;
+    const tw = 24 * k, grip = 14.5 * k;
     if (s.ph !== 'spill') {
       c.save(); c.translate(tx, ty); c.rotate(a); c.fillStyle = '#c8c8d8'; ell(c, 0, 0, tw, 4 * k); c.fill(); c.strokeStyle = '#7a7a8a'; c.lineWidth = 2; c.stroke(); c.fillStyle = '#e8e8f0'; ell(c, -8 * k, -1.5 * k, 14 * k, 1.6 * k); c.fill();
       // per-item stack: each piece carries its own offset and lean relative to the piece below
       s.items.forEach((it, i) => { const p = s.pc[i] || { o: 0, ln: 0, v: 0, lw: 0 }; c.translate(p.o * sc, 0); c.rotate(p.ln); const amp = (SOFT[it] ? .02 : .011) * (1 + .12 * i), sq = clamp((p.v * .6 + p.lw * 6) * amp, -.22, .22); c.save(); c.translate(0, -1 * sc + (p.oy || 0) * sc); c.scale(1 + sq, 1 - sq); c.translate(0, 1 * sc); itemDraw(c, it, -2 * k, sc); c.restore(); c.translate(0, -IH[it] * sc * .84); });
       c.restore();
-      { const pt = clamp((s.pawT || 0) / .18, 0, 1), hl = s.hold || s.key || 0, push = clamp(a / TIP, -1, 1);   /* paws press / lift crisply with the lean and with the player's input */
-        paw(c, left.x, left.y - (push < 0 ? -push : 0) * 1.2 * k, 3.9 * k * (1 + (hl < 0 ? .16 * pt : 0) + Math.max(0, -push) * .1), a - .4 - push * .25, L); paw(c, right.x, right.y - (push > 0 ? push : 0) * 1.2 * k, 3.9 * k * (1 + (hl > 0 ? .16 * pt : 0) + Math.max(0, push) * .1), a + .4 - push * .25, L); }
+      const pt = clamp((s.pawT || 0) / .18, 0, 1), hl = s.hold || s.key || 0, push = clamp(a / TIP, -1, 1);
+      for (const sd of [-1, 1]) {
+        const active = sd * push > 0 ? Math.abs(push) : 0;
+        const press = hl * sd > 0 ? pt : 0;
+        const hs = k * .40 * (.94 + .03 * active + .03 * press);
+        // anchor the fingertips just under the tray rim, in the tray's rotated coordinates
+        const ang = a - sd * (.30 + .10 * active);
+        const dx = sd * grip, dy = 2.2 * k;
+        const ax = tx + Math.cos(a) * dx - Math.sin(a) * dy;
+        const ay = ty + Math.sin(a) * dx + Math.cos(a) * dy;
+        const reach = 15.5 * hs;
+        waiterMitten(c, ax - Math.sin(ang) * reach, ay + Math.cos(ang) * reach, hs, ang, sd, 1);
+      }
+    } else {
+      // after a spill, the same two open mittens float on either side of the body
+      for (const sd of [-1, 1]) {
+        const flap = Math.sin(t * 16 + (sd > 0 ? 1 : 0));
+        waiterMitten(c, cx + sd * (57 + 3 * flap) * u, feet - (62 + 4 * flap) * u, k * .40, sd * (.85 + .12 * flap), sd, 1);
+      }
     }
     return { tx, ty };
   }
@@ -36301,8 +36341,13 @@ wgAdd('paris_waiter', (() => {
     c.strokeStyle = '#e0484e'; c.beginPath(); c.arc(mx, my + mr * .15, mr, Math.PI * 1.2, Math.PI * 1.28); c.stroke(); c.beginPath(); c.arc(mx, my + mr * .15, mr, Math.PI * 1.72, Math.PI * 1.8); c.stroke();
     const na = -Math.PI / 2 + clamp(s.a / TIP, -1, 1) * Math.PI * .3; c.strokeStyle = '#3a2a2a'; c.lineWidth = 3; c.beginPath(); c.moveTo(mx, my + mr * .15); c.lineTo(mx + Math.cos(na) * mr * .95, my + mr * .15 + Math.sin(na) * mr * .95); c.stroke(); }
 
-  function trayHU(G) { const L = s && s.cats ? catLook(s.cats[0]) : { big: 1 }; return TRAY_H * .3 * G.k * L.big; }
-  function isc(G) { const avail = G.fy - trayHU(G) - 6 * G.k - G.chrome - (G.port ? 4 : 8); return Math.min(G.k * .9, avail / Math.max(1, th() * .84)); }
+  function trayHU(G) { const L = s && s.cats ? catLook(s.cats[0]) : { big: 1 }; return TRAY_H * .3 * G.k * G.ws * L.big; }
+  function stackTop(G) {
+    if (G.port) return G.chrome;
+    const R = route(G), cx = trayX(G, R);
+    return cx - 42 * G.k * G.ws >= Math.max(G.mag.x + G.mag.R, G.meter.x + G.meter.r) ? 38 : G.chrome;
+  }
+  function isc(G) { const avail = G.fy - trayHU(G) - 6 * G.k * G.ws - stackTop(G) - (G.port ? 4 : 8); return Math.max(0, Math.min(G.k * .9 * G.ws, avail / Math.max(1, th() * .84))); }
   const g = {
     cafe: 'paris', short: 'Waiter', icon: '🍽️', title: 'Tower Tray Waiter', wname: 'Tower Tray Waiter', sub: 'Balance sky-high orders to five tables', dur: 45, action: '', go: 'Bon appétit!', vars: VARS,
     ticket: 'Tray Waiter!', done: 'Not a single drop spilled!',
@@ -36320,7 +36365,7 @@ wgAdd('paris_waiter', (() => {
       if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'Not a single drop spilled!'); return; }
       if (s.ph === 'spill' || s.ph === 'serve') { s.pt -= dt; if (s.pt <= 0) { if (s.ph === 'serve') { s.served[s.tbl] = 1; s.done++; if (s.done >= v.sizes.length) { s.fin = .8; Sfx.mgWin ? Sfx.mgWin() : Sfx.good(); return; } } newOrder(); } return; }
       if (s.pose) return;
-      const tgtW = R.tables[s.tbl] - STAND * k, prog = clamp(s.wx / Math.max(1, tgtW), 0, 1);
+      const tgtW = R.tables[s.tbl] - R.stand, prog = clamp(s.wx / Math.max(1, tgtW), 0, 1);
       s.wspd = v.walk * (G.W - G.x0) * (1 - s.items.length * .02) * (G.port ? 1 : .85); s.wx += dt * s.wspd;
       if (v.wind) { s.windT -= dt; if (s.windT <= 0) { s.windT = nmRand(1.8, 3.0); s.wind = s.wind && Math.random() < .2 ? 0 : (Math.random() < .5 ? -1 : 1) * nmRand(1.5, 2.1); } }
       let d = Math.sin(s.t * 8) * v.dist + (v.wind ? s.wind : 0) + Math.sin(s.t * 2.7) * .15 + s.bias;
@@ -36364,7 +36409,7 @@ wgAdd('paris_waiter', (() => {
         }
         c.restore();
         if ((s.cobFlash || 0) > 0) { c.globalAlpha = Math.min(1, s.cobFlash * 3.2); c.fillStyle = '#f3ebe3'; c.strokeStyle = 'rgba(120,95,90,.45)'; c.lineWidth = 1; for (const sd of [-1, 1]) { circ(c, R.wsx + sd * 22 * k, G.fy - 2, (4 + (.3 - s.cobFlash) * 16) * k); c.fill(); c.stroke(); } c.globalAlpha = 1;
-          nmText(c, 'BUMP!', R.wsx + 4 * k, G.fy - 150 * k * 1.0, 15 * Math.min(k, 1.2), '#c8503a', 'center', '#fff'); }
+          nmText(c, 'BUMP!', R.wsx + 4 * k, G.fy - 150 * k * G.ws, 15 * Math.min(k, 1.2), '#c8503a', 'center', '#fff'); }
       }
       if (v.wind && s.ph === 'walk' && s.wind) { // painted gust ribbons + drifting petals in the wind direction
         const dir = Math.sign(s.wind), mag = Math.min(1, Math.abs(s.wind) / 2), y0 = G.chrome + 6, y1 = G.fy - 30 * k;
@@ -36382,22 +36427,22 @@ wgAdd('paris_waiter', (() => {
       }
       R.tables.forEach((tw, i) => { const x = scrX(G, R, tw); if (x < -80 * k || x > W + 80 * k) return;
         const target = s.tbl === i && (s.ph === 'walk' || s.ph === 'serve');
-        if (target && !s.served[i]) floorRing(c, scrX(G, R, tw - STAND * k), G.fy, k, t);
+        if (target && !s.served[i]) floorRing(c, scrX(G, R, tw - R.stand), G.fy, k * (1 + (G.ws - 1) * .6), t);
         smallTable(c, x + 11 * k, G.fy, k, 1);
         const mine = s.ph === 'serve' && s.tbl === i;
         drawCat(c, x + 34 * k, G.fy, .3 * k, s.cats[i + 1], { t: t + i, mood: mine || s.served[i] ? 'happy' : s.tbl === i ? 'normal' : 'sleepy', tailAmp: .4, pawUp: mine ? 1 : 0 });
         if (s.served[i]) nmText(c, '😋', x + 34 * k, G.fy - 52 * k, 14 * k, '#000', 'center');
         if (s.ph === 'walk' && s.tbl === i) { nmText(c, '⬇', x + 11 * k, G.fy - 40 * k + Math.sin(t * 5) * 3, 16 * k, '#e0484e', 'center', '#ffffff'); nmText(c, 'Table ' + (i + 1), x + 11 * k, G.fy - 58 * k, 10 * k, '#8a3a3a', 'center', '#ffffff'); }
         else nmText(c, 'Table ' + (i + 1), x + 11 * k, G.fy - 28 * k, 8 * k, '#8a3a3a', 'center', '#ffffff'); });
-      if (s.bmp && s.bmp.warn && !s.bmp.done) nmText(c, '!', R.wsx + 60 * k, G.fy - 70 * k, 24 * k, '#e0484e', 'center', '#ffffff');
+      if (s.bmp && s.bmp.warn && !s.bmp.done) nmText(c, '!', R.wsx + 60 * k * G.ws, G.fy - 70 * k * G.ws, 24 * k, '#e0484e', 'center', '#ffffff');
       if (s.bits) for (const b of s.bits) { c.globalAlpha = clamp(1 - b.t / b.life, 0, 1); c.fillStyle = b.col; circ(c, b.x, b.y, b.r); c.fill(); } c.globalAlpha = 1;
       for (const f of s.fall) { c.save(); c.translate(f.x, f.y); c.rotate(f.r); itemDraw(c, f.k, 0, f.sc); c.restore(); }
-      if (s.ph === 'walk' || s.ph === 'serve' || s.ph === 'spill') { const cx = R.wsx, bob = s.ph === 'walk' ? Math.abs(Math.sin(t * 8)) * 2.5 * k : 0;
+      if (s.ph === 'walk' || s.ph === 'serve' || s.ph === 'spill') { const cx = R.wsx, bob = s.ph === 'walk' ? Math.abs(Math.sin(t * 8)) * 2.5 * k * G.ws : 0;
         const fo = face(t), e = expr();
-        armsAndTrayProfile(c, G, cx, bob, 'arms', s.ph !== 'spill');
-        drawCatProfile(c, cx, G.fy - bob, .3 * k, s.cats[0], { t, mood: e === 'upset' ? 'upset' : e === 'struggle' ? 'nervous' : 'happy', sweat: e !== 'happy' ? 1 : 0, step: s.ph === 'walk' ? Math.sin(t * 8) : 0 });
-        if (e === 'upset') tears(c, cx + 14 * k, G.fy - bob - 26 * k, k * .85, t);
-        armsAndTrayProfile(c, G, cx, bob, 'tray', s.ph !== 'spill');
+        
+        drawCatProfile(c, cx, G.fy - bob, .3 * k * G.ws, s.cats[0], { t, mood: e === 'upset' ? 'upset' : e === 'struggle' ? 'nervous' : 'happy', sweat: e !== 'happy' ? 1 : 0, step: s.ph === 'walk' ? Math.sin(t * 8) : 0 });
+        if (e === 'upset') tears(c, cx + 14 * k * G.ws, G.fy - bob - 26 * k * G.ws, k * .85 * G.ws, t);
+        handsAndTrayProfile(c, G, cx, bob, s.ph !== 'spill');
         if (s.ph === 'walk') nmText(c, s.items.length + ' dishes', cx, G.fy + 14 * k, 10 * k, '#ffffff', 'center', '#7a4a3a'); }
       drawMag(c, G); drawMeter(c, G);
       if (v.wind && s.ph === 'walk') { const dir = Math.sign(s.wind || 0), px = W * .8, py = G.mag.y;
@@ -36408,7 +36453,7 @@ wgAdd('paris_waiter', (() => {
     },
     plan(win) { if (!s || s.fin > 0) return wkF(.1); if (s.ph !== 'walk') return wkF(s.pt + .02); if (!win) return wkF(60); const G = geo(NM.w, NM.h), p = leanPred(); if (Math.abs(p) > DEAD) { const b = G.bar.btns[p > 0 ? 0 : 1]; return wkTap(b.x + b.w / 2, b.y + b.h / 2, 12); } return { type: 'wait', ms: 10 }; },
     shot(kind) { const G = geo(NM.w, NM.h); s.pose = 1; s.wind = 0; s.w = 0; s.lean = 0; s.hold = 0; if (NM.pop) NM.pop.length = 0; NM.msg = ''; if (kind === 'happy') { s.a = 0; s.ph = 'walk'; s.fall = []; s.pt = 0; } else if (kind === 'struggle') { s.a = .32; s.ph = 'walk'; s.fall = []; s.pt = 0; } else if (kind === 'upset') { s.a = .5; if (s.ph !== 'spill') doSpill(G); } },
-    state() { return { done: s.done, spills: s.spills, a: +s.a.toFixed(2), ph: s.ph, n: s.items.length, expr: expr(), hold: s.hold, drops: s.drops || 0, risk: +(s.pc && s.pc.length ? Math.max(...s.pc.map((_, i) => risk(i))) : 0).toFixed(2), pc: (s.pc || []).map(p => [+p.o.toFixed(1), +p.ln.toFixed(2), +(p.oy || 0).toFixed(1)]), fall: s.fall.length }; }
+    state() { const G = NM.w && NM.h ? geo(NM.w, NM.h) : null, R = G && route(G); return { layout: G ? { ws: G.ws, k: G.k, x: R.wsx, fy: G.fy, tx: trayX(G, R), trayH: trayHU(G), itemScale: isc(G), stackH: th() * .84 * isc(G), chrome: G.chrome, W: G.W, stand: R.stand } : null, done: s.done, spills: s.spills, a: +s.a.toFixed(2), ph: s.ph, n: s.items.length, expr: expr(), hold: s.hold, drops: s.drops || 0, risk: +(s.pc && s.pc.length ? Math.max(...s.pc.map((_, i) => risk(i))) : 0).toFixed(2), pc: (s.pc || []).map(p => [+p.o.toFixed(1), +p.ln.toFixed(2), +(p.oy || 0).toFixed(1)]), fall: s.fall.length }; }
   };
   if (!window.__waiterKeyBound) {
     window.__waiterKeyBound = true;
