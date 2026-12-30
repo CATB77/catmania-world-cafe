@@ -49483,15 +49483,19 @@ NG.lodge_snow = (() => {
    Exemptions: diner_jukebox & neon_rhythm remain 60 seconds with zero lives/strikes. */
 const RHYTHM_60S_IDS = new Set(['diner_jukebox', 'neon_rhythm']);
 /* Games that keep the 3-lives rules (Macaron Tower: no lives) but run 60 seconds instead of 45. */
-const LONG_60S_DUR = { neon_taxi: 120, beach_shell: 90 };   // Arcade Claw 2 min, Macaron Tower 60 s, Turtle Camp 90 s
+const LONG_60S_DUR = { neon_taxi: 120, beach_shell: 90, space_rescue: 60 };   // Arcade Claw 2 min, Macaron Tower 60 s, Turtle Camp 90 s
+
+const MAX_LIVES = { space_rescue: 5 };
+function maxLives(id) { return MAX_LIVES[id] || (NG[id] && NG[id].maxLives) || 3; }
 
 function wkStrike(x, y) {
   if (!NM.active || NM.phase !== 'play' || !NM.g || !NM.g.strikes) return false;
+  const maxL = maxLives(NM.id);
   NM.strikes = (NM.strikes || 0) + 1;
-  NM.lives = Math.max(0, 3 - NM.strikes);
+  NM.lives = Math.max(0, maxL - NM.strikes);
   NM.strikeAt = NM.age;
   try { Sfx.tone(180, .12, 'square', .03, 120); } catch (_) {}
-  if (NM.strikes >= 3) {
+  if (NM.strikes >= maxL) {
     const a = NM.g.acc ? NM.g.acc() : 0;
     nmEnd(Math.min(a, .35), 'Out of lives!');
     return true;
@@ -49526,16 +49530,19 @@ function wkDrawHeart(c, x, y, r, alive) {
 
 function wkDrawStrikes(c) {
   const lost = NM.strikes || 0;
-  const lives = Math.max(0, 3 - lost);
+  const maxL = maxLives(NM.id);
+  const lives = Math.max(0, maxL - lost);
   const fx = Math.max(0, .45 - (NM.age - (NM.strikeAt || -9)));
   const x0 = 110;
-  nmPill(c, x0, 6, 66, 24);
-  for (let i = 0; i < 3; i++) {
+  const compact = maxL !== 3;
+  const step = compact ? 16 : 18;
+  nmPill(c, x0, 6, compact ? 12 + maxL * step : 66, 24);
+  for (let i = 0; i < maxL; i++) {
     const alive = i < lives;
     const justLost = !alive && i === lives;
-    const x = x0 + 15 + i * 18;
+    const x = x0 + (compact ? 14 : 15) + i * step;
     const y = 18 + (justLost ? Math.sin(fx * 40) * fx * 5 : 0);
-    wkDrawHeart(c, x, y, 6.2, alive);
+    wkDrawHeart(c, x, y, compact ? 5.7 : 6.2, alive);
   }
 }
 
@@ -49560,12 +49567,13 @@ function wkDrawStrikes(c) {
       }
     }
     g.strikes = !g.noLives;
+    if (MAX_LIVES[id]) g.maxLives = MAX_LIVES[id];
     if (!g._std3L45) {
       g._std3L45 = true;
       const i0 = g.init;
       g.init = function () {
         NM.strikes = 0;
-        NM.lives = 3;
+        NM.lives = maxLives(NM.id);
         NM.strikeAt = -9;
         const out = i0.apply(this, arguments);
         NM.clock = DUR;
@@ -49582,7 +49590,7 @@ function wkDrawStrikes(c) {
       if (ok && NM.active && NM.id && !RHYTHM_60S_IDS.has(NM.id)) {
         NM.clock = LONG_60S_DUR[NM.id] || 45;
         NM.strikes = 0;
-        NM.lives = 3;
+        NM.lives = maxLives(NM.id);
         NM.strikeAt = -9;
       }
       return ok;
