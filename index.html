@@ -39637,33 +39637,37 @@ wgAdd('paris_waiter', (() => {
     { name: 'Tall Orders', d: 0, desc: 'The hungriest customers ever: sky-high towers of food for all five tables!', sizes: [8, 9, 11, 12, 14], dist: .32, walk: .2 }
   ];
   let s = null;
-  function newOrder() { s.lostNow = 0; const v = NM.v, n = v.sizes[s.done]; s.items = Array.from({ length: n }, (_, i) => i === 0 ? 'plates' : POOL[Math.floor(Math.random() * (POOL.length - 1))]); s.x = 0; s.wx = 0; s.a = 0; s.w = 0; s.pc = s.items.map(mkP); s.relief = 0; s.wmax = 0; s.drag = null; s.stepN = -1; s.order0 = n; s.bias = (Math.random() < .5 ? -1 : 1) * nmRand(.28, .45);   /* each order leans a little one way, so doing nothing eventually topples */ s.tbl = s.tord[s.done]; s.ph = 'walk'; s.bmp = v.bumps ? { at: nmRand(.25, .6), done: 0, warn: 0 } : null; }
+  function newOrder() { s.lostNow = 0; s.idleT = 0; const v = NM.v, n = v.sizes[s.done]; s.items = Array.from({ length: n }, (_, i) => i === 0 ? 'plates' : POOL[Math.floor(Math.random() * (POOL.length - 1))]); s.x = 0; s.wx = 0; s.a = 0; s.w = 0; s.pc = s.items.map(mkP); s.relief = 0; s.wmax = 0; s.drag = null; s.stepN = -1; s.order0 = n; s.bias = (Math.random() < .5 ? -1 : 1) * nmRand(.28, .45);   /* each order leans a little one way, so doing nothing eventually topples */ s.tbl = s.tord[s.done]; s.ph = 'walk'; s.bmp = v.bumps ? { at: nmRand(.25, .6), done: 0, warn: 0 } : null; }
   function geo(W, H) { const G = wkGeo(W, H), bar = wkBar(G, 2, 2), fy = bar.y0 - (G.port ? 14 : 6), k = G.port ? clamp((fy - G.top) / 420, .7, 1.6) : clamp((fy - G.top) / 230, .55, 1.05);
     const magR = G.port ? clamp(28 * Math.min(k, 1.15), 22, 34) : clamp(Math.min(H * .12, W * .07), 16, 24);
     const mag = { R: magR, x: clamp(G.port ? 52 * Math.min(k, 1.2) : magR + 8, magR + 4, W * .3), y: clamp(G.top + magR + (G.port ? 2 : 0), 32 + magR, fy - magR - 8) };
     const meter = { r: G.port ? clamp(30 * Math.min(k, 1.1), 22, 32) : clamp(H * .1, 16, 22), x: clamp(mag.x + mag.R + (G.port ? 44 : 34), mag.x + mag.R + 24, W * .62), y: mag.y };
     const chrome = Math.max(mag.y + mag.R, meter.y + 8) + 8;
-    const ws = 1.8;   // waiter-only enlargement; the bistro and customers keep their size
+    const ws = 1.8;   // waiter and customer enlargement
     return Object.assign(G, { bar, fy, k, ws, x0: W * .1, tx: [W * .36, W * .52, W * .68, W * .84], mag, meter, chrome }); }
   /* v2 route: 5 tables spaced along a world longer than the screen (like skate delivery). The waiter stays at a
      fixed screen x (wsx) and the world scrolls past as he walks (s.wx = world distance walked). */
-  const NT = 5, STAND = 70, TRAY_H = 162, TRAY_X = 72;   // tray height above the feet in cat-local units (cat ≈ 110 units tall)   // STAND: how far before its table (in k px) the waiter stops to serve
+  const NT = 5, STAND = 70, TRAY_H = 64, TRAY_X = 108, PATH_MUL = 3;   // tray height above the feet in cat-local units (cat ≈ 110 units tall)   // STAND: how far before its table (in k px) the waiter stops to serve
   function route(G) { const k = G.k, port = G.port;
     const L = s && s.cats ? catLook(s.cats[0]) : { big: 1 };
     const u = .3 * k * G.ws * L.big;
-    const leftNeed = 72 * u + 6;
-    let wsx = Math.max(port ? G.W * .27 : G.W * .15, leftNeed);
+    const leftNeed = 66 * u + 6;
+    let wsx = Math.max(port ? G.W * .22 : G.W * .15, leftNeed);
     // In landscape, stand to the right of the mood indicators so the taller cat still leaves room for the stack.
     if (!port) {
       const beside = Math.max(G.mag.x + G.mag.R, G.meter.x + G.meter.r) + 8;
       const stackLeft = Math.max(24 * k * G.ws, 42 * k * G.ws) - TRAY_X * u;
       wsx = Math.min(Math.max(wsx, beside + stackLeft), G.W * .38);
     }
-    const stand = STAND * k + 24 * (G.ws - 1) * k;
-    const shift = stand - STAND * k;
-    const first = (port ? 150 : 170) * k + shift, spacing = (port ? 125 : 165) * k;
-    const tables = []; for (let i = 0; i < NT; i++) tables.push(first + i * spacing);
-    return { wsx, tables, spacing, stand }; }
+    // Preserve the original stopping distance only to derive distances; each walk is exactly three times longer.
+    const oldStand = STAND * k + 24 * (G.ws - 1) * k;
+    const shift = oldStand - STAND * k;
+    const first = (port ? 150 : 170) * k + shift, oldSpacing = (port ? 125 : 165) * k;
+    const stand = 194 * u, spacing = oldSpacing * PATH_MUL;
+    const tables = [];
+    for (let i = 0; i < NT; i++) tables.push(stand + (first + i * oldSpacing - oldStand) * PATH_MUL);
+    return { wsx, tables, spacing, stand, custDX: 30 * u, u }; }
+  function custScale(G, i) { const Wl = catLook(s.cats[0]), C = catLook(s.cats[i + 1]); return .3 * G.k * G.ws * Wl.big / (C.big || 1); }
   const scrX = (G, R, world) => R.wsx + (world - s.wx);
   function itemDraw(c, kind, y, sc) { c.strokeStyle = 'rgba(70,40,30,.6)'; c.lineWidth = 1.4; const h = IH[kind] * sc;
     if (kind === 'pasta') { c.fillStyle = '#ffffff'; ell(c, 0, y - 3 * sc, 26 * sc, 5 * sc); c.fill(); c.stroke(); c.fillStyle = '#f2d27a'; ell(c, 0, y - 8 * sc, 17 * sc, 7 * sc); c.fill(); c.strokeStyle = '#d8a84a'; for (let i = -2; i <= 2; i++) { c.beginPath(); c.arc(i * 5 * sc, y - 9 * sc, 4 * sc, 0, Math.PI); c.stroke(); } c.fillStyle = '#d83a2a'; ell(c, 0, y - 12 * sc, 7 * sc, 3.4 * sc); c.fill(); c.fillStyle = '#5fae4a'; circ(c, 3 * sc, y - 14 * sc, 2 * sc); c.fill(); }
@@ -39704,7 +39708,7 @@ wgAdd('paris_waiter', (() => {
     tea:       { mu: .46, slide: 1.00, rock: 1.20, kb: .12, hw: 14, liq: 1 },
     pie:       { mu: .66, slide: .85, rock: .65, kb: .30, hw: 19, liq: 0 } };
   const mat = k => MAT[k] || MAT.plates;
-  const PHYS = { tallK: 4.6, traySpring: 1.2, trayDamp: 1.6, K: 23, C: 4.0, g: 34, KL: 42, CL: 5.4, gL: 16, inert: 9, inertL: .35, lev: .5, slip: 11, lmax: .5,
+  const PHYS = { tallK: 3.2, traySpring: 1.2, trayDamp: 1.9, K: 23, C: 4.0, g: 34, KL: 42, CL: 5.4, gL: 16, inert: 7, inertL: .3, lev: .5, slip: 11, lmax: .5,
     gravY: 140 /* vertical bounce gravity, item units */ };
   const CTL = { tap: .27, kick: .022, hold: 1.9, drag: .0042, key: 1.9 };   // v3: snappier taps / holds (was tap .16 / hold 1.0), plus drag & arrow keys
   const DEAD = .10;                                  // forgiving dead zone: small wobble under 10% of the limit is left alone
@@ -39856,7 +39860,7 @@ wgAdd('paris_waiter', (() => {
   /* small bistro table, smaller than the cats */
   function smallTable(c, x, fy, k, tk) {
     const w = 22 * k * tk, top = fy - 17 * k * tk;
-    c.fillStyle = '#5a3a2a'; c.fillRect(x - 1.5 * k, top, 3 * k, fy - top);
+    c.fillStyle = '#5a3a2a'; c.fillRect(x - 1.5 * k * tk, top, 3 * k * tk, fy - top);
     c.fillStyle = '#ffffff'; rr(c, x - w / 2, top - 5 * k * tk, w, 5.5 * k * tk, 2); c.fill();
     c.save(); rr(c, x - w / 2, top - 5 * k * tk, w, 5.5 * k * tk, 2); c.clip(); c.fillStyle = '#e0484e'; const cw = w / 6; for (let q = 0; q < 6; q++) if (q % 2) c.fillRect(x - w / 2 + q * cw, top - 5 * k * tk, cw, 5.5 * k * tk); c.restore();
     c.strokeStyle = 'rgba(90,58,42,.5)'; c.lineWidth = 1; rr(c, x - w / 2, top - 5 * k * tk, w, 5.5 * k * tk, 2); c.stroke();
@@ -39882,12 +39886,20 @@ wgAdd('paris_waiter', (() => {
     c.strokeStyle = '#bdb8b0'; c.lineWidth = 1; c.beginPath(); c.moveTo(-7.6, 1.2); c.quadraticCurveTo(0, -0.8, 7.6, 1.2); c.stroke();
     c.restore();
   }
+  function handSide(L, sd, k, u) {
+    const bRX = L.bodyRX * .98;
+    const edge = -3 + sd * bRX * (sd < 0 ? .88 : .94);
+    return edge * u + sd * (3 * u + 10 * k * .40);
+  }
   /* The waiter has exactly two floating hands and no arms. Both hands follow the rotating tray. */
   function handsAndTrayProfile(c, G, cx, bob, holding) {
     const k = G.k * G.ws, t = s.t, L = catLook(s.cats[0]), sc = isc(G), a = holding ? s.a : s.a * .4;
     const u = .3 * k * L.big;
     const feet = G.fy - bob;
-    const tx = cx + TRAY_X * u, ty = feet - TRAY_H * u;
+    // Tilt around the supporting hands so the mittens stay beside the chest and clear of the face.
+    const pivot = handSide(L, 1, k, u) - 4 * u + 13.5 * k * .40 - TRAY_X * u;
+    const tx = cx + TRAY_X * u + pivot - Math.cos(a) * pivot;
+    const ty = feet - TRAY_H * u - Math.sin(a) * pivot;
     const tw = 24 * k, grip = 14.5 * k;
     if (s.ph !== 'spill') {
       c.save(); c.translate(tx, ty); c.rotate(a); c.fillStyle = '#c8c8d8'; ell(c, 0, 0, tw, 4 * k); c.fill(); c.strokeStyle = '#7a7a8a'; c.lineWidth = 2; c.stroke(); c.fillStyle = '#e8e8f0'; ell(c, -8 * k, -1.5 * k, 14 * k, 1.6 * k); c.fill();
@@ -39899,19 +39911,23 @@ wgAdd('paris_waiter', (() => {
         const active = sd * push > 0 ? Math.abs(push) : 0;
         const press = hl * sd > 0 ? pt : 0;
         const hs = k * .40 * (.94 + .03 * active + .03 * press);
-        // anchor the fingertips just under the tray rim, in the tray's rotated coordinates
-        const ang = a - sd * (.30 + .10 * active);
-        const dx = sd * grip, dy = 2.2 * k;
+        // both mittens float just in front of the chest, fingertips directly under the tray
+        const ang = a - sd * (.12 + .10 * active);
+        const first = handSide(L, 1, k, u) - 4 * u;
+        const hx = sd < 0 ? first : first + 27 * k * .40;
+        const dx = clamp(hx, -tw + 8 * hs, tw - 8 * hs) - TRAY_X * u;
+        const dy = 2.2 * k;
         const ax = tx + Math.cos(a) * dx - Math.sin(a) * dy;
         const ay = ty + Math.sin(a) * dx + Math.cos(a) * dy;
         const reach = 15.5 * hs;
         waiterMitten(c, ax - Math.sin(ang) * reach, ay + Math.cos(ang) * reach, hs, ang, sd, 1);
       }
     } else {
-      // after a spill, the same two open mittens float on either side of the body
+      // after a spill, the same two open mittens stay close beside the chest
       for (const sd of [-1, 1]) {
         const flap = Math.sin(t * 16 + (sd > 0 ? 1 : 0));
-        waiterMitten(c, cx + sd * (57 + 3 * flap) * u, feet - (62 + 4 * flap) * u, k * .40, sd * (.85 + .12 * flap), sd, 1);
+        const hx = handSide(L, sd, k, u) + sd * (1.2 + flap) * u;
+        waiterMitten(c, cx + hx, feet - (42 + 3 * flap) * u, k * .40, sd * (.35 + .12 * flap), sd, 1);
       }
     }
     return { tx, ty };
@@ -39953,12 +39969,9 @@ wgAdd('paris_waiter', (() => {
     ticket: 'Tray Waiter!', done: 'Not a single drop spilled!',
     help: 'The waiter cat carries a towering order to the table with the ⬇ arrow. The tower wobbles with every step! Tap LEFT or RIGHT (or hold) to lean the tray back and keep it level.',
     help2: 'The taller the tower, the touchier it gets. Tip past the red zone and everything crashes down! Watch the waiter\'s face in the round window: happy when steady, struggling when it wobbles, upset if it spills.',
-    init() { s = { t: 0, done: 0, spills: 0, fin: 0, hold: 0, fall: [], wind: 0, windT: 3, cats: wgCats('paris', 6), served: [0, 0, 0, 0, 0], tord: nmShuffle([0, 1, 2, 3, 4]), wx: 0, bits: [], key: 0, pawT: 0 }; newOrder(); NM.msg = 'Tap LEFT or RIGHT to keep the tower level!'; },
+    init() { s = { t: 0, done: 0, spills: 0, fin: 0, hold: 0, fall: [], wind: 0, windT: 3, cats: wgCats('paris', 6), served: [0, 0, 0, 0, 0], tord: (() => { const a = nmShuffle([0, 1]), b = nmShuffle([2, 3]); return a.concat(b, [4]); })(), wx: 0, bits: [], key: 0, pawT: 0 }; newOrder(); NM.msg = 'Tap LEFT or RIGHT to keep the tower level!'; },
     bg(c, W, H) { const G = geo(W, H), k = G.k; nmGrad(c, 0, 0, W, G.fy, [[0, '#f4e2d0'], [1, '#ecd0b8']]); for (let x = 0; x < W; x += 36) { c.fillStyle = (x / 36) % 2 ? '#ffffff' : '#e0484e'; c.fillRect(x, 0, 36, 20); } c.fillStyle = '#c8384a'; for (let x = 0; x < W; x += 36) { c.beginPath(); c.arc(x + 18, 20, 18, 0, Math.PI); c.fill(); }
-      c.fillStyle = '#8a5a3a'; rr(c, 4, G.fy - 90 * k, 40 * k, 90 * k, 6); c.fill(); c.fillStyle = '#bfe4f6'; circ(c, 4 + 20 * k, G.fy - 66 * k, 9 * k); c.fill(); c.strokeStyle = '#5a3a2a'; c.lineWidth = 3; c.stroke(); nmText(c, 'CUISINE', 4 + 20 * k, G.fy - 98 * k, 8 * k, '#8a5a3a', 'center');
-      for (let x = 0, i = 0; x < W; x += 26, i++) { c.fillStyle = i % 2 ? '#c8a07a' : '#b88e68'; c.fillRect(x, G.fy, 26, H - G.fy); }
-      const wh = clamp(G.fy * .22, 26, 70), wy0 = G.chrome + 2; for (const fx of [.3, .62]) { c.fillStyle = '#9ad0ec'; rr(c, W * fx, wy0, W * .16, wh, 6); c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 3; rr(c, W * fx, wy0, W * .16, wh, 6); c.stroke(); c.beginPath(); c.moveTo(W * (fx + .08), wy0); c.lineTo(W * (fx + .08), wy0 + wh); c.stroke(); }
-      c.fillStyle = '#8a8aa0'; c.beginPath(); c.moveTo(W * .38, wy0 + 5); c.lineTo(W * .36, wy0 + wh); c.lineTo(W * .40, wy0 + wh); c.fill(); },
+      for (let x = 0, i = 0; x < W; x += 26, i++) { c.fillStyle = i % 2 ? '#c8a07a' : '#b88e68'; c.fillRect(x, G.fy, 26, H - G.fy); } },
     tick(dt) { const v = NM.v, G = geo(NM.w, NM.h), R = route(G), k = G.k; s.t += dt; if (s.pawT > 0) s.pawT -= dt;
       const camSpd = s.ph === 'walk' ? s.wspd || 0 : 0; for (const f of s.fall) { f.t += dt; f.x += (f.vx - camSpd) * dt; f.y += f.vy * dt; f.vy += 700 * dt; if (f.y < G.fy - 4 || f.vy < 0) f.r += f.vr * dt; if (f.y > G.fy - 4) { f.y = G.fy - 4; if (!f.landed) { f.landed = 1; landBits(f, G); } if (f.vy > 60) { f.vy *= -(mat(f.k).kb * .45 + .12); f.vx *= .6; f.vr *= .5; } else { f.vy = 0; f.vx *= Math.max(0, 1 - 6 * dt); f.vr *= Math.max(0, 1 - 8 * dt); } } } s.fall = s.fall.filter(f => f.t < 1.4);
       if (s.bits) { for (const b of s.bits) { b.t += dt; b.x += (b.vx - camSpd) * dt; b.y += b.vy * dt; b.vy += 520 * dt; if (b.y > G.fy + 3) { b.y = G.fy + 3; b.vy *= -.25; b.vx *= .6; } } s.bits = s.bits.filter(b => b.t < b.life); }
@@ -39966,32 +39979,69 @@ wgAdd('paris_waiter', (() => {
       if (s.ph === 'spill' || s.ph === 'serve') { s.pt -= dt; if (s.pt <= 0) { if (s.ph === 'serve') { s.served[s.tbl] = 1; s.done++; if (s.done >= v.sizes.length) { s.fin = .8; Sfx.mgWin ? Sfx.mgWin() : Sfx.good(); return; } } newOrder(); } return; }
       if (s.pose) return;
       const tgtW = R.tables[s.tbl] - R.stand, prog = clamp(s.wx / Math.max(1, tgtW), 0, 1);
-      s.wspd = v.walk * (G.W - G.x0) * (1 - s.items.length * .02) * (G.port ? 1 : .85); s.wx += dt * s.wspd;
+      s.wspd = v.walk * (G.port ? 2.0 : 1.2) * (G.W - G.x0) * (1 - s.items.length * .02) * (G.port ? 1 : .85); s.wx += dt * s.wspd;
       if (v.wind) { s.windT -= dt; if (s.windT <= 0) { s.windT = nmRand(1.8, 3.0); s.wind = s.wind && Math.random() < .2 ? 0 : (Math.random() < .5 ? -1 : 1) * nmRand(1.5, 2.1); } }
-      let d = Math.sin(s.t * 8) * v.dist + (v.wind ? s.wind : 0) + Math.sin(s.t * 2.7) * .15 + s.bias;
-      if (s.bmp && !s.bmp.done) { if (prog > s.bmp.at - .1) s.bmp.warn = 1; if (prog > s.bmp.at) { s.bmp.done = 1; s.w += (Math.random() < .5 ? -1 : 1) * .55; Sfx.tone(160, .1, 'square', .03); } }
+      let d = (Math.sin(s.t * 8) * v.dist + (v.wind ? s.wind : 0)) * .75 + Math.sin(s.t * 2.7) * .15 + s.bias * .85;
+      if (!s.controlled) {
+        // A completely unattended tray keeps tipping; every delivery needs the player's attention.
+        s.idleT = (s.idleT || 0) + dt;
+        d += Math.sign(s.bias) * clamp((s.idleT - 2.5) / 1.5, 0, 1) * 2.5;
+      }
+      if (s.bmp && !s.bmp.done) { if (prog > s.bmp.at - .1) s.bmp.warn = 1; if (prog > s.bmp.at) { s.bmp.done = 1; s.w += (Math.random() < .5 ? -1 : 1) * .42; Sfx.tone(160, .1, 'square', .03); } }
       if (s.hold) d += s.hold * CTL.hold;
       if (s.key) d += s.key * CTL.key;
+      if (s.hold || s.key || s.drag) s.idleT = 0;
       const w0 = s.w;
       s.w += ((-PHYS.traySpring + PHYS.tallK * towerFrac()) * Math.sin(s.a) + d * .7) * dt; s.w *= 1 - PHYS.trayDamp * dt; s.a += s.w * dt;
       const dw = s.w - w0;                                   // change of tray angular velocity = tray "acceleration" felt by the stack
-      s.stepPh = (s.stepPh || 0) + dt * 8; if (Math.floor(s.stepPh / Math.PI) !== s.stepN) { s.stepN = Math.floor(s.stepPh / Math.PI); if (s.pc) for (let i = 0; i < s.pc.length; i++) { const p = s.pc[i], j = nmRand(-1, 1) * (.3 + .1 * i) * (SOFT[s.items[i]] ? 1.5 : 1); p.v += j; p.lw += j * .05; p.vy -= Math.abs(j) * (1.2 + 3 * mat(s.items[i]).kb); } }   /* pastries hop a little on each step */   /* small random jostle from each step */
-      if (v.cobble && s.ph === 'walk' && s.pc) { const sn = Math.floor((s.stepPh || 0) / Math.PI); if (s.cobN !== sn) { if (s.cobN != null) { const dir = sn % 2 ? 1 : -1; s.w += dir * .62; s.a += dir * .012; for (let i = 0; i < s.pc.length; i++) { const p = s.pc[i]; p.v += dir * (2.2 + .45 * i); p.lw += dir * (.05 + .012 * i); p.vy -= 1.5; } s.cobFlash = .3; s.cobDir = dir; try { Sfx.tone(140, .06, 'square', .03, 80); } catch (_) {} } s.cobN = sn; } }
+      s.stepPh = (s.stepPh || 0) + dt * 8; if (Math.floor(s.stepPh / Math.PI) !== s.stepN) { s.stepN = Math.floor(s.stepPh / Math.PI); if (s.pc) for (let i = 0; i < s.pc.length; i++) { const p = s.pc[i], j = nmRand(-1, 1) * (.24 + .065 * i) * (SOFT[s.items[i]] ? 1.5 : 1); p.v += j; p.lw += j * .05; p.vy -= Math.abs(j) * (1.2 + 3 * mat(s.items[i]).kb); } }   /* pastries hop a little on each step */   /* small random jostle from each step */
+      if (v.cobble && s.ph === 'walk' && s.pc) { const sn = Math.floor((s.stepPh || 0) / Math.PI); if (s.cobN !== sn) { if (s.cobN != null) { const dir = sn % 2 ? 1 : -1; s.w += dir * .42; s.a += dir * .008; for (let i = 0; i < s.pc.length; i++) { const p = s.pc[i]; p.v += dir * (1.5 + .30 * i); p.lw += dir * (.035 + .008 * i); p.vy -= 1.5; } s.cobFlash = .3; s.cobDir = dir; try { Sfx.tone(140, .06, 'square', .03, 80); } catch (_) {} } s.cobN = sn; } }
       s.cobFlash = Math.max(0, (s.cobFlash || 0) - dt);
       stepStack(dt, dw);
       if (Math.abs(s.a) > TIP) { doSpill(G, 0); return; }
       for (let i = s.pc.length - 1; i >= 0; i--) { const p = s.pc[i]; if (Math.abs(p.o) > PHYS.slip || Math.abs(p.ln) > PHYS.lmax) { if (i === 0 || (s.lostNow || 0) + 1 > Math.floor(s.order0 / 2)) { doSpill(G, i === 0 ? 0 : i); return; } dropOne(G, i); break; } }
       { const wb = wob(); if (wb > .55) s.wmax = Math.max(s.wmax || 0, wb); else if (wb < .3 && (s.wmax || 0) > .55) { s.relief = 1.1; s.wmax = 0; } if (s.relief > 0) s.relief -= dt; }   /* caught a sliding tower → relieved face */
-      if (s.wx >= tgtW) { s.ph = 'serve'; s.pt = 1; Sfx.good(); const tx = scrX(G, R, R.tables[s.tbl]); nmPop(tx, G.fy - 120 * k, 'Served ' + s.items.length + ' dishes!', '#ffffff'); nmBurst(tx, G.fy - 70 * k, ['#ffd36a', '#e0484e', '#ffffff'], 8, true); }
+      if (s.wx >= tgtW) { s.ph = 'serve'; s.pt = .7; Sfx.good(); const tx = clamp(scrX(G, R, R.tables[s.tbl] + R.custDX), 75, G.W - 75); nmPop(tx, G.fy - 175 * R.u, 'Served ' + s.items.length + ' dishes!', '#ffffff'); nmBurst(tx, G.fy - 70 * k, ['#ffd36a', '#e0484e', '#ffffff'], 8, true); }
     },
-    down(x, y) { if (s.ph !== 'walk' || s.fin > 0) return; const G = geo(NM.w, NM.h); const L = x < G.W / 2; s.w += L ? -CTL.tap : CTL.tap; s.a += L ? -CTL.kick : CTL.kick; s.hold = L ? -1 : 1; s.pawT = .18; s.drag = { x, moved: 0 }; Sfx.tone(L ? 420 : 470, .03, 'triangle', .02); },
+    down(x, y) { if (s.ph !== 'walk' || s.fin > 0) return; const G = geo(NM.w, NM.h); const L = x < G.W / 2; s.w += L ? -CTL.tap : CTL.tap; s.a += L ? -CTL.kick : CTL.kick; s.hold = L ? -1 : 1; s.controlled = true; s.idleT = 0; s.pawT = .18; s.drag = { x, moved: 0 }; Sfx.tone(L ? 420 : 470, .03, 'triangle', .02); },
     move(x, y) { if (!s.drag || s.ph !== 'walk' || s.fin > 0) return; const dx = x - s.drag.x; if (Math.abs(dx) < .5) return; s.drag.x = x; s.drag.moved += Math.abs(dx); if (s.drag.moved > 6) { s.a = clamp(s.a + dx * CTL.drag, -TIP * 1.05, TIP * 1.05); s.hold = 0; s.pawT = .18; } },   /* horizontal drag tilts the tray directly and proportionally */
     up() { s.hold = 0; s.drag = null; },
-    acc() { return clamp(s.done / NM.v.sizes.length - s.spills * .07 - (s.drops || 0) * .025, 0, 1); },
+    acc() {
+      if (!s.done || !s.controlled) return 0;
+      // Clean deliveries: 1 -> 1 star, 2 -> 3 stars, 3 or more -> 5 stars.
+      const targets = [0, .22, .68, .97, 1, 1];
+      const acc = targets[Math.min(s.done, 5)] - s.spills * .06 - (s.drops || 0) * .02;
+      // An extra delivery makes up for one spill.
+      if (s.done >= 4 && s.spills === 1 && (s.drops || 0) <= 1) return .98;
+      return clamp(acc, .01, 1);
+    },
     hud() { return { right: '🍽️ ' + s.done + '/' + NM.v.sizes.length }; },
     timeUp() { nmEnd(g.acc(), 'The bistro closes'); },
     draw(c, W, H) {
       const v = NM.v, G = geo(W, H), R = route(G), t = s.t, k = G.k;
+      // the bistro wall scrolls past; the kitchen door leaves as the waiter walks away
+      c.save();
+      {
+        const dx = -s.wx;
+        if (dx > -100 * k) { c.save(); c.translate(dx, 0);
+      c.fillStyle = '#8a5a3a'; rr(c, 4, G.fy - 90 * k, 40 * k, 90 * k, 6); c.fill(); c.fillStyle = '#bfe4f6'; circ(c, 4 + 20 * k, G.fy - 66 * k, 9 * k); c.fill(); c.strokeStyle = '#5a3a2a'; c.lineWidth = 3; c.stroke(); nmText(c, 'CUISINE', 4 + 20 * k, G.fy - 98 * k, 8 * k, '#8a5a3a', 'center');
+        c.restore(); }
+        const win = (x) => { const wh = clamp(G.fy * .22, 26, 70), wy0 = G.chrome + 18, ww = W * .16;
+          c.fillStyle = '#a8cbd8'; rr(c, x, wy0, ww, wh, 6); c.fill(); c.strokeStyle = '#fff8ee'; c.lineWidth = 3; rr(c, x, wy0, ww, wh, 6); c.stroke();
+          c.beginPath(); c.moveTo(x + ww / 2, wy0); c.lineTo(x + ww / 2, wy0 + wh); c.stroke(); };
+        const gap = W * .32;
+        for (let n = 0; n < 100; n++) {
+          const x = W * .3 + n * gap - s.wx * .65;
+          if (x > W) break;
+          if (x + W * .16 < 0) continue;
+          win(x);
+        }
+        c.fillStyle = '#8a8aa0';
+        const ex = W * .38 - s.wx * .65;
+        if (ex + 10 > 0) { const wh = clamp(G.fy * .22, 26, 70), wy0 = G.chrome + 18;
+          c.beginPath(); c.moveTo(ex, wy0 + 5); c.lineTo(ex - W * .02, wy0 + wh); c.lineTo(ex + W * .02, wy0 + wh); c.fill(); }
+      }
+      c.restore();
       // painted floor route + tables (world scrolls past the waiter)
       drawPath(c, G, R, -20, W + 20);
       if (v.cobble) { // painted cobblestone street scrolling under the waiter's feet
@@ -40025,24 +40075,35 @@ wgAdd('paris_waiter', (() => {
         for (let i = 0; i < 8; i++) { const span = W + 40, xx = ((t * (90 + 70 * mag) * dir + i * W * .17) % span + span) % span - 20, yy = y0 + ((i * 53 + t * 30) % Math.max(20, y1 - y0)); c.fillStyle = i % 2 ? 'rgba(226,150,170,.9)' : 'rgba(240,200,170,.9)'; c.save(); c.translate(xx, yy); c.rotate(t * 3 + i); ell(c, 0, 0, 4.2, 2.4); c.fill(); c.restore(); }
         c.restore();
       }
-      R.tables.forEach((tw, i) => { const x = scrX(G, R, tw); if (x < -80 * k || x > W + 80 * k) return;
+      R.tables.forEach((tw, i) => { const x = scrX(G, R, tw); if (x < -180 * k || x > W + 180 * k) return;
         const target = s.tbl === i && (s.ph === 'walk' || s.ph === 'serve');
+        const u = R.u, cs = custScale(G, i), CL = catLook(s.cats[i + 1]);
+        const custX = x + R.custDX, cu = cs * (CL.big || 1);
         if (target && !s.served[i]) floorRing(c, scrX(G, R, tw - R.stand), G.fy, k * (1 + (G.ws - 1) * .6), t);
-        smallTable(c, x + 11 * k, G.fy, k, 1);
         const mine = s.ph === 'serve' && s.tbl === i;
-        drawCat(c, x + 34 * k, G.fy, .3 * k, s.cats[i + 1], { t: t + i, mood: mine || s.served[i] ? 'happy' : s.tbl === i ? 'normal' : 'sleepy', tailAmp: .4, pawUp: mine ? 1 : 0 });
-        if (s.served[i]) nmText(c, '😋', x + 34 * k, G.fy - 52 * k, 14 * k, '#000', 'center');
-        if (s.ph === 'walk' && s.tbl === i) { nmText(c, '⬇', x + 11 * k, G.fy - 40 * k + Math.sin(t * 5) * 3, 16 * k, '#e0484e', 'center', '#ffffff'); nmText(c, 'Table ' + (i + 1), x + 11 * k, G.fy - 58 * k, 10 * k, '#8a3a3a', 'center', '#ffffff'); }
-        else nmText(c, 'Table ' + (i + 1), x + 11 * k, G.fy - 28 * k, 8 * k, '#8a3a3a', 'center', '#ffffff'); });
-      if (s.bmp && s.bmp.warn && !s.bmp.done) nmText(c, '!', R.wsx + 60 * k * G.ws, G.fy - 70 * k * G.ws, 24 * k, '#e0484e', 'center', '#ffffff');
+        drawCat(c, custX, G.fy, cs, s.cats[i + 1], { t: t + i, mood: mine || s.served[i] ? 'happy' : s.tbl === i ? 'normal' : 'sleepy', tailAmp: .4, pawUp: mine ? 1 : 0 });
+        // table on the side of the customer facing away from the wide tray
+        smallTable(c, custX + 70 * u, G.fy, k, 1.45);
+        const hasHat = CL.acc && CL.acc.some(a => THEME_ACC_PART[a] === 'head');
+        const custTop = G.fy - (72 + CL.headR + CL.ear * (CL.fold ? 1.26 : .8) + (hasHat ? 40 : 5)) * cu;
+        const labelSize = clamp((G.port ? 12 : 10) * Math.min(k, 1.2), 9, 16);
+        const lx = clamp(custX, 30, Math.max(30, W - 30));
+        if (s.served[i]) nmText(c, '😋', lx, Math.max(G.chrome + 8, custTop - 10), labelSize + 3, '#000', 'center');
+        if (s.ph === 'walk' && s.tbl === i) {
+          const ay = Math.max(G.top + 12, custTop - 8) + Math.sin(t * 5) * 2;
+          nmText(c, '⬇', lx, ay, labelSize + 4, '#b85c58', 'center', '#ffffff');
+          nmText(c, 'Table ' + (i + 1), lx, ay - labelSize - 4, labelSize, '#8a3a3a', 'center', '#ffffff');
+        } else if (!s.served[i]) nmText(c, 'Table ' + (i + 1), lx, Math.max(G.top + 8, custTop - 8), labelSize, '#8a3a3a', 'center', '#ffffff'); });
+      if (s.bmp && s.bmp.warn && !s.bmp.done) nmText(c, '!', R.wsx, G.fy - 140 * R.u, 24 * k, '#e0484e', 'center', '#ffffff');
       if (s.bits) for (const b of s.bits) { c.globalAlpha = clamp(1 - b.t / b.life, 0, 1); c.fillStyle = b.col; circ(c, b.x, b.y, b.r); c.fill(); } c.globalAlpha = 1;
       for (const f of s.fall) { c.save(); c.translate(f.x, f.y); c.rotate(f.r); itemDraw(c, f.k, 0, f.sc); c.restore(); }
       if (s.ph === 'walk' || s.ph === 'serve' || s.ph === 'spill') { const cx = R.wsx, bob = s.ph === 'walk' ? Math.abs(Math.sin(t * 8)) * 2.5 * k * G.ws : 0;
         const fo = face(t), e = expr();
         
-        drawCatProfile(c, cx, G.fy - bob, .3 * k * G.ws, s.cats[0], { t, mood: e === 'upset' ? 'upset' : e === 'struggle' ? 'nervous' : 'happy', sweat: e !== 'happy' ? 1 : 0, step: s.ph === 'walk' ? Math.sin(t * 8) : 0 });
-        if (e === 'upset') tears(c, cx + 14 * k * G.ws, G.fy - bob - 26 * k * G.ws, k * .85 * G.ws, t);
+        const pose = { t, mood: e === 'upset' ? 'upset' : e === 'struggle' ? 'nervous' : 'happy', sweat: e !== 'happy' ? 1 : 0, step: s.ph === 'walk' ? Math.sin(t * 8) : 0 };
+        drawCatProfile(c, cx, G.fy - bob, .3 * k * G.ws, s.cats[0], pose);
         handsAndTrayProfile(c, G, cx, bob, s.ph !== 'spill');
+        if (e === 'upset') tears(c, cx + 14 * k * G.ws, G.fy - bob - 26 * k * G.ws, k * .85 * G.ws, t);
         if (s.ph === 'walk') nmText(c, s.items.length + ' dishes', cx, G.fy + 14 * k, 10 * k, '#ffffff', 'center', '#7a4a3a'); }
       drawMag(c, G); drawMeter(c, G);
       if (v.wind && s.ph === 'walk') { const dir = Math.sign(s.wind || 0), px = W * .8, py = G.mag.y;
@@ -40053,13 +40114,13 @@ wgAdd('paris_waiter', (() => {
     },
     plan(win) { if (!s || s.fin > 0) return wkF(.1); if (s.ph !== 'walk') return wkF(s.pt + .02); if (!win) return wkF(60); const G = geo(NM.w, NM.h), p = leanPred(); if (Math.abs(p) > DEAD) { const b = G.bar.btns[p > 0 ? 0 : 1]; return wkTap(b.x + b.w / 2, b.y + b.h / 2, 12); } return { type: 'wait', ms: 10 }; },
     shot(kind) { const G = geo(NM.w, NM.h); s.pose = 1; s.wind = 0; s.w = 0; s.lean = 0; s.hold = 0; if (NM.pop) NM.pop.length = 0; NM.msg = ''; if (kind === 'happy') { s.a = 0; s.ph = 'walk'; s.fall = []; s.pt = 0; } else if (kind === 'struggle') { s.a = .32; s.ph = 'walk'; s.fall = []; s.pt = 0; } else if (kind === 'upset') { s.a = .5; if (s.ph !== 'spill') doSpill(G); } },
-    state() { const G = NM.w && NM.h ? geo(NM.w, NM.h) : null, R = G && route(G); return { layout: G ? { ws: G.ws, k: G.k, x: R.wsx, fy: G.fy, tx: trayX(G, R), trayH: trayHU(G), itemScale: isc(G), stackH: th() * .84 * isc(G), chrome: G.chrome, W: G.W, stand: R.stand } : null, done: s.done, spills: s.spills, a: +s.a.toFixed(2), ph: s.ph, n: s.items.length, expr: expr(), hold: s.hold, drops: s.drops || 0, risk: +(s.pc && s.pc.length ? Math.max(...s.pc.map((_, i) => risk(i))) : 0).toFixed(2), pc: (s.pc || []).map(p => [+p.o.toFixed(1), +p.ln.toFixed(2), +(p.oy || 0).toFixed(1)]), fall: s.fall.length }; }
+    state() { const G = NM.w && NM.h ? geo(NM.w, NM.h) : null, R = G && route(G); return { route: R ? { distances: R.tables.map(x => x - R.stand), wx: s.wx, tbl: s.tbl, tord: s.tord.slice(), customerScales: R.tables.map((_, i) => { const z = custScale(G, i); return z * catLook(s.cats[i + 1]).big; }), waiterScale: R.u, customers: R.tables.map(x => scrX(G, R, x + R.custDX)) } : null, layout: G ? { ws: G.ws, k: G.k, x: R.wsx, fy: G.fy, tx: trayX(G, R), trayH: trayHU(G), itemScale: isc(G), stackH: th() * .84 * isc(G), chrome: G.chrome, W: G.W, stand: R.stand } : null, done: s.done, spills: s.spills, a: +s.a.toFixed(2), ph: s.ph, n: s.items.length, expr: expr(), hold: s.hold, drops: s.drops || 0, risk: +(s.pc && s.pc.length ? Math.max(...s.pc.map((_, i) => risk(i))) : 0).toFixed(2), pc: (s.pc || []).map(p => [+p.o.toFixed(1), +p.ln.toFixed(2), +(p.oy || 0).toFixed(1)]), fall: s.fall.length }; }
   };
   if (!window.__waiterKeyBound) {
     window.__waiterKeyBound = true;
     const guard = () => NM.active && NM.g === g && NM.phase === 'play' && s;
     const dirOf = K => (K === 'ArrowLeft' || K === 'a' || K === 'A') ? -1 : (K === 'ArrowRight' || K === 'd' || K === 'D') ? 1 : 0;
-    window.addEventListener('keydown', e => { if (!guard() || e.repeat) return; const d = dirOf(e.key); if (!d || s.ph !== 'walk' || s.fin > 0) return; e.preventDefault(); s.key = d; s.w += d * CTL.tap; s.a += d * CTL.kick; s.pawT = .18; }, true);
+    window.addEventListener('keydown', e => { if (!guard() || e.repeat) return; const d = dirOf(e.key); if (!d || s.ph !== 'walk' || s.fin > 0) return; e.preventDefault(); s.key = d; s.controlled = true; s.idleT = 0; s.w += d * CTL.tap; s.a += d * CTL.kick; s.pawT = .18; }, true);
     window.addEventListener('keyup', e => { if (!s) return; const d = dirOf(e.key); if (d && s.key === d) s.key = 0; }, true);
   }
   return g;
