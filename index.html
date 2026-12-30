@@ -19755,7 +19755,7 @@ wgAdd('beach_shell', (() => {
     const step = size + 2;
     const cols = wide ? 7 : 4;
     const rows = Math.ceil(7 / cols);
-    const width = cols * step + 12;
+    const width = cols * step + (wide ? 12 : 22);
     const left = side < 0 ? 3 : G.W - 3 - width;
     const right = left + width;
     const cx = (left + right) / 2;
@@ -20296,7 +20296,7 @@ wgAdd('beach_shell', (() => {
           cy = ry - 8 * k - Math.sin(u * Math.PI) * 44 * k;
         }
         drawCat(c, cx, cy, (G.port ? .42 : .48) * k, s.cat, { t, mood: s.snatch ? 'sad' : 'happy', pawUp: s.hopT > 0 ? 1 : 0, tailAmp: .8, noShadow: true });
-        if (s.carrying) drawGear(c, s.carrying, cx, cy - 42 * k, (s.carrying.art ? 23 : 18) * k);
+        if (s.carrying) drawGear(c, s.carrying, cx, cy - (s.carrying.art ? 51 : 42) * k, (s.carrying.art ? 23 : 18) * k);
       }
 
       // Seagulls: warning silhouette, swoop and stolen item
