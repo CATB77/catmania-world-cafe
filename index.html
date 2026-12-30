@@ -44666,284 +44666,217 @@ wgAdd('diner_burger', (() => {
   }
   const cY=G=>G.cY;
 
-  /* ---------- expressive chef cat ---------- */
-  function catPath(c,d,fill,stroke='#4a3023',lw=1.8){
-    tracePath(c,d);
-    if(fill){c.fillStyle=fill;c.fill();}
-    if(stroke){c.strokeStyle=stroke;c.lineWidth=lw;c.lineJoin='round';c.lineCap='round';c.stroke();}
-  }
-  function catOval(c,x,y,rx,ry,fill,stroke=null,lw=1.5,rot=0){
-    c.beginPath();c.ellipse(x,y,Math.max(.1,rx),Math.max(.1,ry),rot,0,Math.PI*2);
-    if(fill){c.fillStyle=fill;c.fill();}if(stroke){c.strokeStyle=stroke;c.lineWidth=lw;c.stroke();}
-  }
-  function catArm(c,x0,y0,x1,y1,x2,y2,width=12){
-    c.save();c.lineCap='round';c.lineJoin='round';
-    const path=()=>{c.beginPath();c.moveTo(x0,y0);c.quadraticCurveTo(x1,y1,x2,y2);};
-    path();c.strokeStyle='#4a3023';c.lineWidth=width+3.6;c.stroke();
-    path();c.strokeStyle='#b98550';c.lineWidth=width;c.stroke();
-    c.beginPath();c.moveTo(x0-1,y0-1.5);c.quadraticCurveTo(x1-1,y1-1.5,x2-1,y2-1.5);
-    c.strokeStyle='#d9aa72';c.lineWidth=width*.67;c.stroke();
-    c.restore();
-  }
-  function chefPaw(c,x,y,rot=0,side=1,size=1){
-    c.save();c.translate(x,y);c.rotate(rot);c.scale(side*size,size);
-    catPath(c,'M-9 -3 C-10 -10 -2 -11 3 -9 C10 -9 12 -3 10 3 C10 8 5 10 0 9 C-7 10 -11 5 -9 -3 Z','#f0dfc0','#4a3023',1.7);
-    catPath(c,'M-7 3 Q-3 8 3 7 Q7 7 9 3 Q7 9 0 8 Q-5 9 -7 3 Z','#d7c09d',null);
-    catPath(c,'M-3 8 Q-4 4 -2 2 M3 8 Q4 4 3 2',null,'#74513a',1.05);
-    catPath(c,'M-6 -4 Q-3 -7 1 -6',null,'#fff3d9',1.5);
-    c.restore();
-  }
-
+  /* ---------- chef cat: same shared Macaron Tower cat ---------- */
   function chefPose(t){
     const land=s&&s.landFx>0?s.landFx:0;
-    // landFx counts down; begin at impact, then rebound and settle.
     const age=land>0?1-land/.65:1;
     const wave=land>0?Math.sin(age*Math.PI*3)*(1-age):0;
     return {land,age,wave};
   }
 
+  // Animate the shared Macaron Tower ears without changing the shared renderer.
+  function chefWithEars(c,e,t,wave,render){
+    const names=['beginPath','moveTo','ellipse','translate'];
+    const own=names.map(n=>Object.prototype.hasOwnProperty.call(c,n));
+    const orig=names.map(n=>c[n]);
+    let head=false,active=false;
+    const finish=()=>{if(active){c.restore();active=false;}};
+    try{
+      c.translate=function(x,y){if(x===0&&y===-103)head=true;return orig[3].apply(this,arguments);};
+      c.beginPath=function(){finish();return orig[0].apply(this,arguments);};
+      c.ellipse=function(){finish();head=false;return orig[2].apply(this,arguments);};
+      c.moveTo=function(x,y){
+        if(head&&!active){
+          const sd=x<0?-1:1;
+          const twitch=Math.pow(Math.max(0,Math.sin(t*1.7+sd*1.8)),12)*.13;
+          const angle=sd*(wave*.22+twitch+(e==='nervous'?.18:e==='win'||e==='proud'?-.07:0));
+          c.save();orig[3].call(this,sd*25,-28);
+          c.rotate(angle);orig[3].call(this,-sd*25,28);active=true;
+        }
+        return orig[1].apply(this,arguments);
+      };
+      render();
+    }finally{
+      finish();
+      names.forEach((n,i)=>{if(own[i])c[n]=orig[i];else delete c[n];});
+    }
+  }
+
   function chefCat(c,x,y,S,t,e,o={}){
-    const fur='#d9aa72',furD='#b98550',furL='#e9c493',cream='#f0dfc0',inkc='#4a3023';
-    const look=o.look||0,lookY=o.lookY||0;
+    const F='#f4e6d4',B='#fff8ee',ST='#a98179',EAR='#eeb8b8';
     const happy=e==='win'||e==='proud',shock=e==='shock';
     const {land,age,wave}=chefPose(t);
+    const look=o.look||0,lookY=o.lookY||0;
+    const M=.78; // Fit the shared cat's proportions into the existing chef area.
+    const shape=(d,fill,stroke=ST,lw=2.5)=>{
+      tracePath(c,d);
+      if(fill){c.fillStyle=fill;c.fill();}
+      if(stroke){c.strokeStyle=stroke;c.lineWidth=lw;c.stroke();}
+    };
+    const oval=(x,y,rx,ry,fill,stroke=null,lw=2.5)=>{
+      ell(c,x,y,rx,ry);
+      if(fill){c.fillStyle=fill;c.fill();}
+      if(stroke){c.strokeStyle=stroke;c.lineWidth=lw;c.stroke();}
+    };
+    const lift=e==='win'?Math.sin(clamp(s&&s.served?s.served.t:0,0,1)*Math.PI)*6:0;
+    const bob=Math.sin(t*2.2)*1.2;
     c.save();c.translate(x,y);c.scale(S,S);
-    c.lineJoin='round';c.lineCap='round';
-    catOval(c,0,2,40,6,'rgba(60,40,30,.22)');
-
-    const idle=Math.sin(t*2.4);
-    const celebrate=e==='win'?Math.sin(clamp((s&&s.served)?s.served.t:0,0,1)*Math.PI)*5:0;
-    const sx=1+wave*.065+(shock?.035:0),sy=1-wave*.085+(shock?.025:0)+idle*.006;
-    c.translate(0,-celebrate);c.scale(sx,sy);
+    c.lineCap='round';c.lineJoin='round';
+    oval(0,2,40,6,'rgba(60,40,30,.18)');
+    c.translate(0,-lift-bob*.4);
+    c.scale(1+wave*.065+(shock?.025:0),1-wave*.085+(shock?.025:0));
     if(o.lean)c.rotate(o.lean);
+    c.scale(M,M);
 
-    // Curved tabby tail, with a cream tip and layered painted stripes.
-    const tw=happy?6.5:shock?2:2.5;
-    const amp=happy?.32:shock?.08:.18;
-    c.save();c.translate(23,-15);c.rotate(Math.sin(t*tw)*amp+wave*.35+(shock?.38:0));
-    const tail='M0 0 C22 5 37 -8 34 -27 C33 -39 25 -44 29 -52';
-    catPath(c,tail,null,inkc,16);
-    catPath(c,tail,null,furD,12.4);
-    c.save();c.translate(-1.4,-.6);catPath(c,tail,null,fur,8.4);c.restore();
-    c.save();c.setLineDash([4.5,8]);c.lineDashOffset=2;catPath(c,tail,null,furD,11.7);c.restore();
-    catPath(c,'M29 -53 Q35 -49 32 -40',null,cream,10);
-    catPath(c,'M12 0 Q23 0 27 -6',null,'rgba(239,198,145,.8)',1.6);
-    c.restore();
+    chefWithEars(c,e,t,wave,()=>nmCat(c,0,0,1,{
+      t,fur:F,belly:B,ear:EAR,eye:'#6f8fc0',
+      expr:shock||e==='nervous'?'open':'happy',
+      earsFlat:shock,
+      lookX:look,lookY:lookY,
+      tailUp:(happy?Math.sin(t*8)*.13:Math.sin(t*3)*.03)+wave*.22+(shock?-.25:0),
+      headRot:(e==='focus'?look*.055:0)+wave*.045+(happy?-.035:0)+(shock?Math.sin(t*24)*.035:0),
+      body(c){
+        c.save();
+        // Green diner shirt follows the shared oval body.
+        ell(c,0,-40,37,41);c.fillStyle='#7c9182';c.fill();
+        c.save();ell(c,0,-40,37,41);c.clip();
+        oval(32,-35,15,43,'#657c6e');
+        shape('M-30 -61 Q-23 -75 -12 -78 L-17 -58 Q-28 -48 -32 -35 Z','#9ba796',null);
+        shape('M-37 -19 Q0 -14 37 -19 L37 -13 Q0 -8 -37 -13 Z','#8fa093',null);
+        c.restore();
+        oval(0,-40,37,41,null,ST,3);
 
-    // Feet and rounded body in a sage diner uniform.
-    catOval(c,-17,-3,13,6,cream,inkc,1.8);
-    catOval(c,17,-3,13,6,cream,inkc,1.8);
-    const body='M-29 -4 C-35 -17 -32 -43 -22 -53 Q-12 -62 0 -60 Q17 -62 24 -51 C34 -39 35 -15 29 -4 Q0 3 -29 -4 Z';
-    catPath(c,body,fur,inkc,2.1);
-    c.save();tracePath(c,body);c.clip();
-    catOval(c,25,-24,15,34,furD);
-    c.fillStyle=vgrad(c,-59,0,['#91a092','#788e80','#62796d']);
-    catPath(c,'M-34 -3 L-33 -43 Q-25 -59 -10 -60 L12 -60 Q30 -55 34 -40 L35 -3 Z','#7c9182',null);
-    catPath(c,'M17 -55 Q34 -43 34 -4 L18 -3 Q25 -30 17 -55 Z','#62796d',null);
-    catPath(c,'M-29 -43 Q-25 -53 -15 -56 L-13 -47 Q-23 -40 -25 -25 Z','#9ba796',null);
-    c.restore();catPath(c,body,null,inkc,2.1);
+        // Cream stitched apron and side bow.
+        shape('M-19 -70 L-22 -56 M19 -70 L22 -56',null,'#8e776e',7);
+        shape('M-19 -70 L-22 -56 M19 -70 L22 -56',null,B,3.5);
+        shape('M-22 -58 Q0 -61 22 -58 L24 -40 Q29 -24 28 -9 Q0 -3 -28 -9 Q-29 -24 -24 -40 Z','#fff8ee',ST,2.5);
+        c.save();c.setLineDash([2.8,2.5]);
+        shape('M-18 -54 Q0 -56 18 -54 L21 -39 L24 -12 Q0 -7 -24 -12 L-21 -39 Z',null,'#c6aa9b',1.4);
+        c.restore();
+        shape('M-34 -40 Q0 -35 34 -40 L35 -33 Q0 -28 -35 -33 Z','#b77b80','#8e6265',1.8);
+        shape('M31 -37 Q46 -47 44 -35 Q42 -30 32 -34 Q45 -26 39 -22 Q33 -23 30 -33 Z','#c28e8b','#8e6265',1.8);
+        oval(-24,-55,2,2,'#b77b80');oval(24,-55,2,2,'#b77b80');
+        c.restore();
 
-    // Rolled shirt sleeves and striped neckerchief.
-    catPath(c,'M-14 -56 Q0 -48 15 -56 L20 -48 Q10 -40 0 -43 Q-13 -40 -20 -48 Z','#a97665',inkc,1.4);
-    catPath(c,'M-3 -45 L-12 -34 L-2 -35 L2 -42 L8 -33 L14 -37 L4 -46 Z','#b38370',inkc,1.3);
-    catOval(c,0,-45,3.5,3,'#bd9180',inkc,1.1);
-
-    // Stitched cream apron with pocket, pencil and embroidered burger badge.
-    const apron='M-15 -43 L15 -43 L18 -30 L24 -5 Q24 -1 18 -1 L-19 -1 Q-24 -1 -24 -5 L-18 -30 Z';
-    catPath(c,'M-13 -42 L-15 -54 M13 -42 L15 -54',null,inkc,4.2);
-    catPath(c,'M-13 -42 L-15 -54 M13 -42 L15 -54',null,cream,2.4);
-    catPath(c,apron,vgrad(c,0,0,['#f1e5cb','#eadcc0','#d4c3a3'],-24,24),inkc,1.7);
-    c.save();c.setLineDash([2.2,2]);catPath(c,'M-13 -39 L13 -39 L16 -28 L20 -5 L-20 -5 L-16 -28 Z',null,'#b7a184',.8);c.restore();
-    catPath(c,'M-21 -27 Q0 -24 21 -27 L22 -22 Q0 -19 -22 -22 Z','#a97665',inkc,1);
-    catPath(c,'M20 -26 Q32 -32 30 -23 Q28 -19 21 -23 Q33 -18 29 -13 Q23 -14 20 -23 Z','#b38370',inkc,1.1);
-    catPath(c,'M10 -20 L14 -29',null,inkc,3.2);catPath(c,'M10 -20 L14 -29',null,'#c5a463',1.8);
-    catPath(c,'M-12 -17 L12 -17 L11 -7 Q0 -3 -11 -7 Z','#dfcfaf','#9e8769',1);
-    catPath(c,'M-11 -15 L11 -15',null,'#f5e9d0',1);
-    // Small embroidered burger on the bib.
-    catPath(c,'M-6 -34 Q-5 -40 0 -40 Q5 -40 6 -34 Z','#b88c54',null);
-    catPath(c,'M-6 -32 L6 -32 M-5 -29.5 L5 -29.5',null,'#8c6d4e',1.5);
-    catOval(c,-14,-40,1.3,1.3,'#a97665');catOval(c,14,-40,1.3,1.3,'#a97665');
-
-    // Resting upper arms; the main chef's gripping paws are drawn over the platter later.
-    if(!o.hold){
-      const lift=happy?-9:shock?-15:0;
-      catArm(c,-25,-43,-36,-35+lift*.5,-25,-29+lift,11);
-      catArm(c,25,-43,36,-35+lift*.5,25,-29+lift,11);
-      chefPaw(c,-25,-29+lift,-.2,1,.8);chefPaw(c,25,-29+lift,.2,-1,.8);
-    }
-
-    // Head tilts toward the action and bobs after a catch.
-    const hy=-82-(land>0?Math.sin(age*Math.PI)*2:0);
-    const tilt=(e==='focus'?look*.065:0)+(shock?Math.sin(t*24)*.035:0)+wave*.045+(happy?-.035:0);
-    c.save();c.translate(0,hy);c.rotate(tilt);
-
-    for(const sd of [-1,1]){
-      c.save();c.translate(sd*21,-17);
-      const twitch=Math.pow(Math.max(0,Math.sin(t*1.7+sd*1.8)),12)*.12;
-      const ang=shock?sd*.58:e==='nervous'?sd*.32:sd*(happy?-.1:0);
-      c.rotate(ang+sd*(wave*.28+twitch));
-      c.scale(sd,1);
-      catPath(c,'M-12 7 C-13 -5 -7 -22 -2 -29 Q1 -33 4 -27 C10 -17 15 -3 13 9 Z',fur,inkc,2.1);
-      catPath(c,'M-6 3 C-5 -7 -1 -19 1 -22 C6 -13 8 -3 8 4 Z','#c99b8c',null);
-      catPath(c,'M-3 3 Q0 -5 1 -12 Q2 -4 5 2 Z','#e5c5a7',null);
-      catPath(c,'M-2 -28 Q1 -33 4 -27 L7 -21 Q1 -23 -5 -20 Z',furD,null);
-      c.restore();
-    }
-
-    const head='M0 -32 C19 -33 31 -23 34 -10 L40 -5 L35 -1 L39 4 L32 7 C29 25 17 32 0 32 C-18 32 -30 24 -33 7 L-39 4 L-35 -1 L-40 -5 L-34 -10 C-31 -24 -18 -32 0 -32 Z';
-    catPath(c,head,fur,inkc,2.1);
-    c.save();tracePath(c,head);c.clip();
-    catPath(c,'M20 -30 C39 -17 42 12 28 25 C17 35 -12 35 -27 23 C-4 29 17 23 24 10 C30 -3 28 -19 20 -30 Z',furD,null);
-    catOval(c,-13,-20,15,8,'rgba(239,207,163,.65)',null,1,-.3);
-    catPath(c,'M-3 -32 L-1 -20 L3 -27 L7 -19 L9 -32 Z',furD,null);
-    catPath(c,'M-17 -29 L-12 -20 L-7 -28 M14 -29 L16 -20 L22 -26',null,furD,3);
-    for(const sd of [-1,1]){
-      c.save();c.scale(sd,1);
-      catPath(c,'M35 -8 L25 -5 L34 -1 M36 4 L27 4 L32 9',furD,null);
-      catPath(c,'M-25 14 L-20 17 M-24 19 L-18 21',null,'rgba(245,218,179,.8)',1.2);
-      c.restore();
-    }
-    catPath(c,'M-23 9 Q-31 17 -23 23 Q-16 31 0 30 Q17 31 24 22 Q30 15 22 9 Q12 3 0 8 Q-12 3 -23 9 Z',cream,null);
-    c.restore();catPath(c,head,null,inkc,2.1);
-
-    // Crisp pleated toque, with a unified outer silhouette.
-    c.save();c.translate(0,-27);
-    c.rotate((shock?.12+Math.sin(t*25)*.06:-.045)-wave*.12);
-    const hat='M-20 1 C-23 -6 -29 -8 -29 -17 C-30 -28 -19 -33 -12 -29 C-9 -39 8 -40 13 -30 C24 -34 32 -25 29 -15 C29 -7 22 -4 20 2 Z';
-    catPath(c,hat,'#f1e7d1',inkc,2);
-    c.save();tracePath(c,hat);c.clip();
-    catPath(c,'M15 -32 C26 -29 30 -19 25 -11 L20 3 L8 3 Q20 -12 15 -32 Z','#d8cbb1',null);
-    catPath(c,'M-23 -17 Q-24 -25 -15 -26',null,'#fff7e5',2.5);
-    catPath(c,'M-5 -32 Q2 -35 7 -31',null,'#fff7e5',2);
-    catPath(c,'M-15 -18 Q-16 -7 -11 -1 M0 -23 Q-2 -11 -1 -1 M14 -18 Q15 -8 10 -1',null,'#cbbda3',1.3);
-    c.restore();
-    catPath(c,'M-21 -4 Q0 -7 21 -4 L20 7 Q0 10 -20 7 Z','#f4ead6',inkc,1.7);
-    catPath(c,'M-19 4 Q0 7 19 4 L19 6 Q0 9 -19 6 Z','#d7c8ac',null);
-    catPath(c,'M-19 -1 Q0 -3 19 -1',null,'#8c9d8b',2.5);
-    c.restore();
-
-    // Large expressive eyes follow the falling ingredient.
-    const blink=(t%3.7)>3.55;
-    for(const sd of [-1,1]){
-      const X=sd*13.2,Y=-3;
-      if(e==='win'||(blink&&!shock)){
-        catPath(c,'M'+(X-8)+' '+(Y+1)+' Q'+X+' '+(Y-12)+' '+(X+8)+' '+(Y+1),null,inkc,2.7);
-        if(e==='win')catPath(c,'M'+(X+sd*8)+' '+(Y-2)+' l'+(sd*3)+' -3'.replace(' l','') ,null,null);
-        if(e==='win'){c.beginPath();c.moveTo(X+sd*8,Y-2);c.lineTo(X+sd*11,Y-5);c.strokeStyle=inkc;c.lineWidth=1.5;c.stroke();}
-      }else{
-        const rx=shock?10.1:9.4,ry=shock?12.1:11.2;
-        catOval(c,X,Y,rx,ry,'#fff7e6',inkc,1.7);
-        c.save();c.beginPath();c.ellipse(X,Y,rx-.8,ry-.8,0,0,Math.PI*2);c.clip();
-        const px=X+look*3.1,py=Y+lookY*2.7+.6;
-        if(shock){
-          catOval(c,px,py,3.3,4.5,'#49372b');
-          catOval(c,px-1,py-1.5,1.1,1.3,'#fff9e9');
-        }else{
-          catOval(c,px,py,happy?6.5:6.1,8.5,'#66836d');
-          catOval(c,px,py+2,5.4,5.8,'#8b9e77');
-          catOval(c,px,py-.5,e==='focus'?3.5:4.2,6.6,'#34291f');
-          catOval(c,px-2.1,py-3.3,2.7,2.9,'#fffaf0');
-          catOval(c,px+2.4,py+3.2,1.3,1.4,'#f5ecd5');
-          if(e==='focus'||e==='nervous'){
-            // Focused upper eyelids angle gently inward.
-            c.fillStyle=fur;
-            c.beginPath();c.moveTo(X-12,Y-14);c.lineTo(X+12,Y-14);
-            if(e==='focus'){c.lineTo(X+12,Y-5+(sd<0?3:-1));c.lineTo(X-12,Y-5+(sd<0?-1:3));}
-            else{c.lineTo(X+12,Y-11);c.lineTo(X-12,Y-11);}
-            c.closePath();c.fill();
+        // Rosy neckerchief in the same style as Macaron Tower.
+        c.save();c.lineJoin='round';c.lineCap='round';
+        shape('M-26 -73 Q0 -63 26 -73 L18 -62 Q0 -56 -18 -62 Z','#ad7478','#80575b',2.2);
+        shape('M-4 -62 L6 -62 L12 -43 L1 -49 L-6 -42 Z','#ad7478','#80575b',2.2);
+        c.restore();
+      },
+      head(c){
+        c.save();c.lineCap='round';c.lineJoin='round';
+        const blink=(t%3.7)>3.55;
+        if(happy||blink&&!shock){
+          if(e==='win'||!happy){
+            for(const sd of [-1,1]){
+              oval(sd*17,-5,13,16,F);
+              c.strokeStyle='#6f5d78';c.lineWidth=3;c.beginPath();
+              c.arc(sd*17,-2,9,Math.PI*1.15,Math.PI*1.85);c.stroke();
+            }
+          }
+          if(happy){
+            shape('M-9 14 Q0 28 9 14 Z','#8a3a48',null);
+            oval(0,21,4.3,2.5,'#d89a9b');
+          }
+        }else if(e==='focus'){
+          for(const sd of [-1,1]){
+            c.save();ell(c,sd*17,-5,12,15);c.clip();
+            c.beginPath();c.moveTo(sd*17-14,-23);c.lineTo(sd*17+14,-23);
+            c.lineTo(sd*17+14,sd<0?-12:-16);c.lineTo(sd*17-14,sd<0?-16:-12);c.closePath();
+            c.fillStyle=F;c.fill();c.restore();
+            c.strokeStyle='#6a4a58';c.lineWidth=2.6;c.beginPath();
+            c.moveTo(sd*17-11,-13+(sd<0?-2:2));c.lineTo(sd*17+11,-13+(sd<0?2:-2));c.stroke();
+          }
+        }else if(shock||e==='nervous'){
+          for(const sd of [-1,1]){
+            if(shock){
+              oval(sd*17,-5,12.5,15.5,'#fff9ed','#987e79',1.6);
+              oval(sd*17+look*2,-4,4.4,6.3,'#41343f');
+              oval(sd*17+look*2-1.3,-6,1.7,1.9,'#fff');
+            }
+            c.strokeStyle='#6a4a58';c.lineWidth=2.6;c.beginPath();
+            if(shock){c.moveTo(sd*17-9,-23);c.quadraticCurveTo(sd*17,-29,sd*17+9,-23);}
+            else{c.moveTo(sd*17-sd*9,-25);c.lineTo(sd*17+sd*9,-21);}
+            c.stroke();
+          }
+          if(e==='nervous'){
+            oval(0,20,9,10,F);
+            shape('M-8 19 Q-4 15 0 19 Q4 23 8 18',null,'#8f6970',2);
+            c.save();c.translate(38,-25+(t*12)%7);
+            shape('M0 -7 Q7 3 3 6 Q0 9 -4 4 Q-4 0 0 -7 Z','#b4c8d0','#829ba4',1.5);c.restore();
           }
         }
+
+        // Macaron Tower whiskers.
+        const tw=Math.sin(t*(shock?12:3))*(shock?.12:.07);
+        for(const sd of [-1,1])for(let i=0;i<3;i++){
+          const y0=9+i*4.4,dy=(i-1)*8+tw*14;
+          for(const [col,lw] of [['#fff8ec',3.6],['#5a3e42',1.7]]){
+            c.strokeStyle=col;c.lineWidth=lw;c.beginPath();c.moveTo(sd*16,y0);
+            c.quadraticCurveTo(sd*30,y0+dy*.45-1,sd*(i===1?46:42),y0+dy);c.stroke();
+          }
+        }
+
+        // Tall pleated chef hat sits above the eyes and between the ears.
+        c.save();c.translate(0,-27);
+        c.rotate((shock?.1+Math.sin(t*25)*.05:-.05)-wave*.12);
+        const hat='M-25 2 C-29 -6 -37 -10 -36 -22 C-36 -36 -23 -42 -14 -36 C-10 -49 11 -50 17 -37 C29 -44 39 -32 36 -20 C36 -10 28 -5 25 3 Z';
+        shape(hat,'#fff8ee',ST,2.7);
+        c.save();tracePath(c,hat);c.clip();
+        shape('M19 -40 C33 -36 37 -23 31 -12 L25 4 L12 4 Q25 -16 19 -40 Z','#eadfce',null);
+        shape('M-27 -23 Q-27 -32 -17 -33',null,'#fffef8',3);
+        shape('M-17 -23 Q-19 -10 -13 -1 M1 -29 Q-1 -12 0 -1 M17 -23 Q18 -10 13 -1',null,'#ddcfbd',1.6);
         c.restore();
-        catOval(c,X,Y,rx,ry,null,inkc,1.6);
-        // Upper lash line.
-        c.beginPath();c.ellipse(X,Y,rx,ry,0,Math.PI*1.12,Math.PI*1.88);c.strokeStyle=inkc;c.lineWidth=2.4;c.stroke();
+        rr(c,-26,-4,52,14,4);c.fillStyle='#fff8ee';c.fill();c.strokeStyle=ST;c.lineWidth=2.5;c.stroke();
+        shape('M-23 1 Q0 -1 23 1',null,'#7c9182',3.3);
+        c.restore();
+        c.restore();
       }
-      c.beginPath();
-      if(shock){c.moveTo(X-6,Y-16);c.quadraticCurveTo(X,Y-22,X+6,Y-16);}
-      else if(e==='focus'){c.moveTo(X-sd*7,Y-12);c.lineTo(X+sd*6,Y-16);}
-      else if(e==='nervous'){c.moveTo(X-sd*6,Y-18);c.lineTo(X+sd*6,Y-13);}
-      else if(happy){c.moveTo(X-6,Y-15);c.quadraticCurveTo(X,Y-19,X+6,Y-15);}
-      else {c.moveTo(X-5,Y-15);c.quadraticCurveTo(X,Y-17,X+5,Y-15);}
-      c.strokeStyle=inkc;c.lineWidth=1.8;c.stroke();
-    }
+    }));
 
-    // Muzzle, nose and changing mouth.
-    catOval(c,-3,14,.65,.65,'#a08060');catOval(c,4,14,.65,.65,'#a08060');
-    catOval(c,-7,12,.55,.55,'#a08060');catOval(c,8,12,.55,.55,'#a08060');
-    catPath(c,'M-4 7 Q0 5 4 7 Q4 9 0 12 Q-4 9 -4 7 Z','#9e6d60',inkc,1);
-    catOval(c,-1,7.5,1.5,.7,'#d6aa94');
-    if(shock){
-      catOval(c,0,21,5.5,7,'#684238',inkc,1.5);
-      catOval(c,0,25,3.3,2.2,'#c58e80');
-      catPath(c,'M-3 15 L3 15 L2 17 L-2 17 Z','#fff3da',null);
-    }else if(happy){
-      catPath(c,'M-10 15 Q-4 16 0 14 Q4 16 10 15 Q9 27 0 28 Q-9 27 -10 15 Z','#704638',inkc,1.5);
-      c.save();tracePath(c,'M-9 16 Q0 15 9 16 Q8 26 0 27 Q-8 26 -9 16 Z');c.clip();
-      catOval(c,1,26,5.5,4,'#cc9584');c.fillStyle='#fff3da';c.fillRect(-10,14,20,3.5);c.restore();
-    }else if(e==='nervous'){
-      catPath(c,'M0 12 L0 15 M-7 19 Q-4 15 -1 18 Q2 21 4 17 Q6 16 8 18',null,inkc,1.5);
-    }else{
-      catPath(c,'M0 12 L0 16 Q-3 21 -8 16 M0 16 Q3 21 8 16',null,inkc,1.5);
-      if(e==='focus')catPath(c,'M3 18 Q8 17 8 21 Q7 24 4 22 Z','#c58e80','#805849',.8);
-    }
-    catOval(c,-24,11,5.5,3.2,happy?'rgba(190,119,99,.48)':'rgba(190,119,99,.3)');
-    catOval(c,24,11,5.5,3.2,happy?'rgba(190,119,99,.48)':'rgba(190,119,99,.3)');
+    // Plate and visible apron pocket are drawn in front of the feet area.
+    c.save();
+    const py=-30+(shock?-12:e==='win'?-7:0)-wave*5;
+    // Apron pocket peeks out beneath the plate.
+    shape('M-13 -20 L13 -20 L12 -10 Q0 -6 -12 -10 Z','#f0e5d5','#b39485',1.6);
 
-    const whisk=Math.sin(t*(shock?14:3.2))*(shock?.12:.045);
-    for(const sd of [-1,1])for(let i=0;i<3;i++){
-      const y0=10+i*4,dy=(i-1)*5.5+whisk*12+(shock?(i-1)*3:0);
-      c.beginPath();c.moveTo(sd*19,y0);c.quadraticCurveTo(sd*30,y0+dy*.3-1,sd*41,y0+dy);
-      c.strokeStyle='rgba(250,237,211,.9)';c.lineWidth=2.8;c.stroke();
-      c.strokeStyle='#644532';c.lineWidth=1.15;c.stroke();
-    }
-    if(e==='nervous'){
-      const sy2=-12+(t*10)%6;
-      c.save();c.translate(29,sy2);catPath(c,'M0 -6 Q6 2 3 5 Q0 8 -3 4 Q-4 1 0 -6 Z','#a5b9b5','#718e89',1);c.restore();
-    }
-    if(shock){
-      c.beginPath();c.moveTo(35,-27);c.lineTo(41,-33);c.moveTo(39,-20);c.lineTo(46,-22);
-      c.strokeStyle='#8b6550';c.lineWidth=2;c.stroke();
-    }
-    c.restore();
-    return c.restore();
-  }
-
-  // Both of the chef's paws support a small serving plate carrying a toasted bun.
-  function chefGrip(c,G,t,e,plateX,plateY,w,sc){
-    const S=G.chefS,cx=G.chefX,cy=G.cY-4;
-    const {wave}=chefPose(t);
-    c.save();c.translate(cx,cy);c.scale(S,S);c.lineJoin='round';c.lineCap='round';
-    const sx=1+wave*.065+(e==='shock'?.035:0),sy=1-wave*.085+(e==='shock'?.025:0)+Math.sin(t*2.4)*.006;
-    const celebrate=e==='win'?Math.sin(clamp((s&&s.served)?s.served.t:0,0,1)*Math.PI)*5:0;
-    c.translate(0,-celebrate);c.scale(sx,sy);
-    if(e==='nervous')c.rotate(-.06+Math.sin(t*9)*.015);
-
-    const shock=e==='shock';
-    const py=-20+(shock?-12:e==='win'?-5:0)-wave*4;
-    c.save();c.translate(-3,0);
-    if(shock)c.rotate(-.08);
-    layer(c,'bunT',0,py-1,35,.72,0);
-    catOval(c,0,py+1,25,5.8,'#cdbb9c','#654d3b',1.2);
-    catOval(c,0,py-1,25,5,'#f3e8d0','#654d3b',1.2);
-    catOval(c,0,py-1,18,3,null,'#87998a',.8);
-    c.restore();
-
+    const arms=()=>{
+      for(const sd of [-1,1]){
+        const hx=sd*29,hy=py+1;
+        c.beginPath();c.moveTo(sd*29,-61);c.quadraticCurveTo(sd*45,-44,hx,hy);
+        c.strokeStyle=ST;c.lineWidth=17;c.stroke();
+        c.strokeStyle=F;c.lineWidth=11.5;c.stroke();
+        // Green rolled sleeve.
+        c.beginPath();c.moveTo(sd*29,-61);c.quadraticCurveTo(sd*37,-57,sd*37,-48);
+        c.strokeStyle=ST;c.lineWidth=19;c.stroke();
+        c.strokeStyle='#7c9182';c.lineWidth=13.5;c.stroke();
+        c.beginPath();c.moveTo(sd*32,-46);c.lineTo(sd*43,-50);
+        c.strokeStyle='#dce0cf';c.lineWidth=3.5;c.stroke();
+      }
+    };
+    arms();
+    layer(c,'bunB',0,py-1,43,.95,0);
+    oval(0,py+1,31,7,'#d9c8b0',ST,2.2);
+    oval(0,py-1,31,6,B,ST,2.2);
+    oval(0,py-1,22,3.5,null,'#87998a',1.2);
     for(const sd of [-1,1]){
-      const hx=-3+sd*23,hy=py+.5;
-      catArm(c,sd*24,-43,sd*35,-29,hx,hy,11);
-      catOval(c,sd*24,-43,7,7,'#819585','#4a3023',1.5);
-      chefPaw(c,hx,hy,sd*.25,-sd,.82);
+      const hx=sd*29,hy=py+1;
+      oval(hx,hy,10,9,B,ST,2.5);
+      c.fillStyle=EAR;
+      for(let j=-1;j<=1;j++){circ(c,hx+j*3.5,hy-3,1.4);c.fill();}
+      oval(hx,hy+2,3,2.3,EAR);
     }
     c.restore();
+    c.restore();
   }
-  function heartP(c,x,y,r){c.beginPath();c.moveTo(x,y+r);c.bezierCurveTo(x-r*1.4,y-r*.2,x-r*.6,y-r*1.2,x,y-r*.4);c.bezierCurveTo(x+r*.6,y-r*1.2,x+r*1.4,y-r*.2,x,y+r);c.closePath();}
 
   // Fit the chef to short screens without changing controls, hitboxes or gameplay geometry.
   function artGeo(W,H){
     const G=geo(W,H);
     const fit=(G.cY-4-36)/153;
     if(G.chefS>fit)G.chefS=Math.max(.6,fit);
-    if(G.port)G.chefX=Math.min(G.chefX,W-57*G.chefS);
+    if(G.port)G.chefX=Math.min(G.chefX,W-53*G.chefS);
     return G;
   }
 
@@ -45111,7 +45044,7 @@ wgAdd('diner_burger', (() => {
           c.restore();top=landY-ING[k].h*sc;
         }
       }
-      chefGrip(c,G,t,e,gripX,gripY,w,sc);
+
       if (s.oops > 0 && s.oopsK) { c.save(); c.globalAlpha = s.oops * 2; const u = 1 - s.oops * 2; c.translate(G.px + u * 70 * sc, top - 10 + u * u * 60); c.rotate(u * 1.2); layer(c, s.oopsK, 0, 0, w, sc, t); c.restore(); }
       // Painted crumbs, sesame seeds and four-point sparkles.
       for(const p of s.parts){
