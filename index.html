@@ -51478,6 +51478,7 @@ NG.lodge_cocoa = (() => {
     { name: 'Steamy Rush', d: 0, desc: 'Steam surges and quick paws: stack 14 toppings while the mug shows READY before the tower melts!', goal: 14, wobble: false, surge: true, pattern: false, swatSpd: 1.3, win: .84, winEnd: .66, sweet: .56 }
   ];
   let s = null;
+  const CAT_SLOW = 1.25, FORK_BREAK = 5.0, CAT_TAP_DEBOUNCE = .2;
   function topKind(id) { return TOPS.find(t => t.id === id) || TOPS[0]; }
   function winterCat(idx) {
     const lc = typeof themeCatsAt === 'function' ? themeCatsAt('lodge') : [];
@@ -52109,10 +52110,88 @@ NG.lodge_cocoa = (() => {
     c.restore();
   }
 
+  function drawCocoaFork(c, len, catSc, paw) {
+    if (paw === 'empty') {
+      c.save(); c.rotate(-2.75);
+      const r = Math.max(5.5, 9 * catSc);
+      c.fillStyle = '#f4e6d4'; c.strokeStyle = '#a98179'; c.lineWidth = 2;
+      ell(c, 0, 0, r * 1.05, r); c.fill(); c.stroke();
+      c.fillStyle = '#eeb8b8'; ell(c, 0, .5, r * .36, r * .28); c.fill();
+      for (const sd of [-1, 0, 1]) { circ(c, sd * r * .40, -r * .46 + Math.abs(sd) * r * .18, r * .16); c.fill(); }
+      c.restore(); return;
+    }
+    c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+          const fk = .9 + .2 * catSc;
+          const head = 23 * fk, neck = Math.max(10, len - head);
+          const rod = (x0, x1, w, col) => {
+            c.fillStyle = col; c.strokeStyle = '#626873'; c.lineWidth = 1.2;
+            rr(c, x0, -w / 2, Math.max(1, x1 - x0), w, Math.min(2, w / 2)); c.fill(); c.stroke();
+            c.strokeStyle = 'rgba(255,255,250,.85)'; c.lineWidth = 1;
+            c.beginPath(); c.moveTo(x0 + 2, -w * .18); c.lineTo(x1 - 2, -w * .18); c.stroke();
+          };
+          const widths = [9, 7, 5.3, 4];
+          for (let i = 3; i >= 0; i--) {
+            const x0 = neck * i / 4, x1 = neck * (i + 1) / 4;
+            rod(x0, Math.min(neck, x1 + 1), widths[i], i % 2 ? '#e0e2e3' : '#b9c0c8');
+            if (i < 3) {
+              c.fillStyle = '#8c94a0'; c.strokeStyle = '#626873'; c.lineWidth = 1;
+              rr(c, x1 - 2.5, -widths[i] / 2 - .8, 4, widths[i] + 1.6, 1); c.fill(); c.stroke();
+            }
+          }
+          // fixed-size fork head and three prongs
+          c.save(); c.translate(len, 0); c.rotate(-Math.PI / 2); c.scale(fk, fk);
+          c.strokeStyle = '#626873'; c.lineWidth = 1.4; c.fillStyle = '#d9dee5';
+          for (const px of [-6, 0, 6]) { rr(c, px - 1.7, -22, 3.4, 18, 1.6); c.fill(); c.stroke(); }
+          c.fillStyle = '#c4cbd4'; rr(c, -7.7, -25, 15.4, 7, 2.5); c.fill(); c.stroke();
+          c.restore();
+          // wooden grip at the base
+          c.fillStyle = '#8e5b43'; c.strokeStyle = '#4a2d22'; c.lineWidth = 1.4;
+          rr(c, -9, -5, 20, 10, 3); c.fill(); c.stroke();
+    if (paw === 'hold') {
+          c.fillStyle = '#f4e6d4'; c.strokeStyle = '#a98179'; c.lineWidth = 2;
+          circ(c, 0, 0, Math.max(5.5, 9 * catSc)); c.fill(); c.stroke();
+          c.strokeStyle = '#a98179'; c.lineWidth = 1;
+          c.beginPath(); c.moveTo(1, -3 * catSc); c.lineTo(4 * catSc, -1); c.moveTo(0, 2); c.lineTo(4 * catSc, 2); c.stroke();
+    }
+    c.restore();
+  }
+
+  function drawForkBreak(c, G, catSc, catG) {
+    c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
+    if (s.forkDrop) {
+      const d = s.forkDrop.t, u = clamp(d / 1.15, 0, 1);
+      const sx = G.catX - 22 * catSc + Math.cos(-2.45) * 30 * catSc;
+      const sy = G.catY - 48 * catSc + Math.sin(-2.45) * 30 * catSc;
+      // fling away from the cat's face, then tumble down off the mantel
+      const x = sx - (35 + 40 * catSc) * (1 - Math.exp(-d * 3.2));
+      const y = sy - 65 * d + (G.port ? 370 : 250) * d * d;
+      c.save(); c.globalAlpha = u > .65 ? Math.max(0, (1 - u) / .35) : 1;
+      c.translate(x, y); c.rotate(-2.45 - d * 9);
+      const len = 48 * Math.max(.65, catSc);
+      c.translate(-len * .45, 0);
+      drawCocoaFork(c, len, catSc, 'none');
+      c.restore();
+    }
+    if (s.forkBreak > 0) {
+      const sec = Math.max(1, Math.ceil(s.forkBreak - 1e-7));
+      const label = s.forkBreak > 4 ? 'FORK LOST! 5s BREAK' : 'FORK BREAK · ' + sec + 's';
+      c.font = 'bold 11px ' + FONT;
+      const w = Math.ceil(c.measureText(label).width) + 20, h = 22;
+      // top status bar, between the timer and the topping counter: never over the play area
+      const x = (G.W - w) / 2;
+      const y = 7;
+      rr(c, x, y, w, h, 7); c.fillStyle = '#fff5df'; c.fill(); c.strokeStyle = '#6f8a86'; c.lineWidth = 1.8; c.stroke();
+      nmText(c, label, x + w / 2, y + 9.5, 11, '#3e5c52');
+      c.fillStyle = '#6f8a86'; c.fillRect(x + 8, y + h - 5, (w - 16) * clamp(s.forkBreak / FORK_BREAK, 0, 1), 2.5);
+    }
+    c.restore();
+  }
+
   /* ---------- mantel cat: Macaron Tower cat (shared nmCat renderer) with lively tap reactions ---------- */
   function cocoaCatMood() {
     const v = NM.v || VARS[0];
     if (s.fin > 0 && s.stack.length >= v.goal) return 'cheer';
+    if (s.forkBreak > 0) return s.rxT > 0 && s.rx === 'pet' ? 'pet' : 'rest';
     if (s.rxT > 0) return s.rx;
     if (s.swatWarn > 0 || s.steal) return 'cheeky';
     if (s.oopsT > 0) return 'oops';
@@ -52132,6 +52211,7 @@ NG.lodge_cocoa = (() => {
     else if (kind === 'look') { hop = k * 5; sy = 1 + k * .05; headRot = -.12 * k; }
     if (mood === 'cheer' && !kind) hop = Math.abs(Math.sin(t * 9)) * 7;
     if (mood === 'cheeky' && !kind) tilt = Math.sin(t * 7) * .03;
+    if (mood === 'rest') { tilt = -.06; earsFlat = true; headRot = -.10; }
     const breathe = Math.sin(t * 2.4) * .012;
     const G2 = { ...G, catY: G.catY - hop * cs };
     c.save();
@@ -52141,6 +52221,7 @@ NG.lodge_cocoa = (() => {
     else if (mood === 'oops' || mood === 'slip' || mood === 'steal') { expr = 'sad'; lookY = .4; }
     else if (mood === 'wow' || mood === 'look' || mood === 'cool') { expr = 'open'; }
     else if (mood === 'pet' || mood === 'boop') { expr = 'happy'; lookY = -.2; }
+    else if (mood === 'rest') { expr = 'sad'; lookX = 0; lookY = .7; }
     const closed = mood === 'pet' || mood === 'boop' || mood === 'cheer';
     nmCat(c, G.catX, G2.catY, cs, {
       t, fur: '#f4e6d4', belly: '#fff8ee', ear: '#eeb8b8', eye: '#6f8fc0', expr, paw, earsFlat, lookX, lookY, tilt, headRot,
@@ -52174,6 +52255,10 @@ NG.lodge_cocoa = (() => {
           c.strokeStyle = '#8f6970'; c.lineWidth = 2; c.beginPath(); c.moveTo(-8, 16); c.quadraticCurveTo(-3, 20, 1, 15); c.quadraticCurveTo(6, 22, 10, 14); c.stroke();
         } else if (mood === 'oops' || mood === 'slip' || mood === 'steal') {
           c.fillStyle = '#9b4a5a'; ell(c, 0, 20, 5, 6); c.fill();
+        }
+        if (mood === 'rest') {
+          c.fillStyle = 'rgba(214,120,120,.65)'; for (const sd of [-1, 1]) { ell(c, sd * 30, 12, 7, 3.8); c.fill(); }
+          c.strokeStyle = '#8f6970'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(-8, 19); c.quadraticCurveTo(-4, 15, 0, 19); c.quadraticCurveTo(4, 23, 8, 18); c.stroke();
         }
         if (mood === 'pet' || mood === 'boop' || mood === 'cheer' || mood === 'stack') { c.fillStyle = 'rgba(214,120,120,.45)'; ell(c, -30, 12, 6, 3.4); c.fill(); ell(c, 30, 12, 6, 3.4); c.fill(); }
         // whiskers: three per side, as on the Macaron Tower cat
@@ -52242,7 +52327,7 @@ NG.lodge_cocoa = (() => {
     noLives: true, strikes: false,
     id: 'lodge_cocoa', cafe: 'lodge', short: 'Cocoa', icon: '☕', title: 'Cocoa Topping Tower', sub: 'Stack toppings high before steam melts or paws swat!', dur: 45, action: '', go: "Let's stack!", vars: VARS,
     ticket: 'Cocoa Topping Tower bonus ready! Tap the glowing button.', done: 'Tower topped!',
-    help: 'When the sliding mug is inside the wide green target on the counter, the drop spout shows READY. Tap a topping bowl then to stack it. In order variations, use the gold NEXT bowl. If you tap while it says WAIT, the topping misses the mug. Tap steam puffs or the steam thermometer to cool the tower, and tap the cat on the mantel when it shows TAP CAT! No lives: mistakes lose toppings and lower your accuracy, but you can keep playing until the tower is done or the 45 seconds run out. Play cleanly for 5 stars!',
+    help: 'When the sliding mug is inside the wide green target on the counter, the drop spout shows READY. Tap a topping bowl then to stack it. In order variations, use the gold NEXT bowl. If you tap while it says WAIT, the topping misses the mug. Tap steam puffs or the steam thermometer to cool the tower, and tap the cat on the mantel when it shows TAP CAT! Tap the cat 3 times to knock its fork away and give it a 5-second break. No lives: mistakes lose toppings and lower your accuracy, but you can keep playing until the tower is done or the 45 seconds run out. Play cleanly for 5 stars!',
     init() {
       const v = NM.v || VARS[0];
       const ord = [];
@@ -52252,7 +52337,7 @@ NG.lodge_cocoa = (() => {
         const seed = nmShuffle(TOPS.map(t => t.id));
         for (let i = 0; i < v.goal; i++) ord[i] = seed[(i + Math.floor(i / 3)) % 3];
       }
-      s = { t: 0, stack: [], order: ord, wrong: 0, swats: 0, melts: 0, heat: .12, steam: [], steamT: .2, surgeT: 5.5, surgeOn: 0, swatCD: 2.4, swatWarn: 0, swatMax: Math.max(.9, 1.2 / v.swatSpd), swPh: -Math.asin(v.sweet || .58) - .12, dropCD: 0, slips: 0, rx: '', rxT: 0, rxMax: 1, rxN: 0, boopT: 0, steal: null, forkBack: 0, landT: 0, spark: [], oopsT: 0, prevLoss: 0, fin: 0, cat: winterCat(1), guest: winterCat(0) };
+      s = { t: 0, stack: [], order: ord, wrong: 0, swats: 0, melts: 0, heat: .12, steam: [], steamT: .2, surgeT: 5.5, surgeOn: 0, swatCD: 2.4 * CAT_SLOW, swatWarn: 0, swatMax: Math.max(.9, 1.2 / v.swatSpd) * CAT_SLOW, catTaps: 0, catTapCD: 0, forkWobble: 0, forkBreak: 0, forkDrop: null, forkPop: 0, swPh: -Math.asin(v.sweet || .58) - .12, dropCD: 0, slips: 0, rx: '', rxT: 0, rxMax: 1, rxN: 0, boopT: 0, steal: null, forkBack: 0, landT: 0, spark: [], oopsT: 0, prevLoss: 0, fin: 0, cat: winterCat(1), guest: winterCat(0) };
       NM.msg = v.pattern ? 'Tap the gold NEXT topping when the spout shows READY!' : 'Tap a topping when the spout shows READY!';
     },
     layout() {},
@@ -52264,8 +52349,12 @@ NG.lodge_cocoa = (() => {
       for (const p of s.spark) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 30 * dt; }
       s.spark = s.spark.filter(p => p.life > 0);
       const loss = s.swats + s.melts; if (loss > s.prevLoss) { s.prevLoss = loss; s.oopsT = 1.1; }
-      if (s.steal) { s.steal.t += dt; if (s.steal.t > 1.25) s.steal = null; }
-      s.forkBack = Math.max(0, s.forkBack - dt);
+      if (s.steal) { s.steal.t += dt / CAT_SLOW; if (s.steal.t > 1.25) s.steal = null; }
+      s.forkBack = Math.max(0, s.forkBack - dt / CAT_SLOW);
+      s.catTapCD = Math.max(0, s.catTapCD - dt);
+      s.forkWobble = Math.max(0, s.forkWobble - dt);
+      s.forkPop = Math.max(0, s.forkPop - dt);
+      if (s.forkDrop) { s.forkDrop.t += dt; if (s.forkDrop.t >= 1.15) s.forkDrop = null; }
       if (s.slipFx) { s.slipFx.t -= dt; if (s.slipFx.t <= 0) s.slipFx = null; }
       if (s.dropFx) { s.dropFx.t += dt; if (s.dropFx.t >= .18) s.dropFx = null; }
       {
@@ -52295,22 +52384,31 @@ NG.lodge_cocoa = (() => {
       }
       for (const p of s.steam) { p.y -= p.vy * dt; p.x += Math.sin(s.t * 3 + p.y * .06) * 14 * dt; p.life -= dt; }
       s.steam = s.steam.filter(p => p.life > 0 && p.y > 32);
-      // mantel cat swat cycle
-      if (s.swatWarn > 0) {
+      // mantel cat swat cycle: three taps knock the fork away for a five-second break
+      if (s.forkBreak > 0) {
+        s.forkBreak = Math.max(0, s.forkBreak - dt);
+        s.swatWarn = 0; s.steal = null;
+        if (s.forkBreak < 1e-7) {
+          s.forkBreak = 0; s.catTaps = 0; s.forkWobble = 0; s.forkDrop = null; s.forkPop = .45;
+          s.catTapCD = CAT_TAP_DEBOUNCE;
+          s.swatCD = clamp(3.4 - NM.lvl * .6 - swayProg() * .8, 1.9, 3.6) / v.swatSpd * CAT_SLOW;
+          NM.msg = 'The mantel cat pulled out a fresh fork!';
+        }
+      } else if (s.swatWarn > 0) {
         s.swatWarn -= dt;
         if (s.swatWarn <= 0) {
           if (s.stack.length > 0) {
             const stolen = s.stack.pop(); s.swats++; Sfx.boing ? Sfx.boing() : Sfx.bad();
             /* fork steal animation: the topping is skewered where it was, lifted to the cat and munched (visual only, timing unchanged) */
             s.steal = { t: 0, id: stolen.id, dx: stolen.dx || 0, x: mugCurX(G), y: towerTopY(G) - 4 };
-            react('steal', 1.2);
+            react('steal', 1.2 * CAT_SLOW);
             nmPop(mugCurX(G), towerTopY(G) - 10, 'Forked! −8%', '#ffb0a0'); NM.msg = 'The mantel cat stole your top layer — accuracy −8%. Tap the cat next time.';
           }
-          s.swatCD = clamp(3.4 - NM.lvl * .6 - swayProg() * .8, 1.9, 3.6) / v.swatSpd;
+          s.swatCD = clamp(3.4 - NM.lvl * .6 - swayProg() * .8, 1.9, 3.6) / v.swatSpd * CAT_SLOW;
         }
       } else if (s.stack.length >= 1) {
         s.swatCD -= dt;
-        if (s.swatCD <= 0) { s.swatMax = Math.max(.85, 1.2 / v.swatSpd - swayProg() * .15); s.swatWarn = s.swatMax; NM.msg = 'Watch out — tap the mantel cat before it swats!'; }
+        if (s.swatCD <= 0) { s.swatMax = Math.max(.85, 1.2 / v.swatSpd - swayProg() * .15) * CAT_SLOW; s.swatWarn = s.swatMax; NM.msg = 'Watch out — tap the mantel cat before it swats!'; }
       }
       if (s.stack.length >= v.goal && s.fin <= 0) { s.fin = 1.05; Sfx.coin(); NM.msg = 'Cocoa tower complete!'; }
     },
@@ -52326,17 +52424,44 @@ NG.lodge_cocoa = (() => {
       const onFork = s.swatWarn > 0 && nmDist(x, y, (G.catX + mx) / 2, (G.catY + topY) / 2) < 50;
       if (!bowl && !thermTap && (onCat || onFork || (s.swatWarn > 0 && nmDist(x, y, G.catX, G.catY - 22) < 58))) {
         s.boopT = .8;
-        if (s.swatWarn > 0) {
-          s.swatWarn = 0; s.forkBack = .45; s.swatCD = clamp(4.2 - NM.lvl * .6, 2.6, 4.6) / v.swatSpd;
+        if (s.forkBreak > 0) {
+          react('pet', .7);
+          Sfx.purr ? Sfx.purr() : Sfx.click();
+          return;
+        }
+        const deflected = s.swatWarn > 0;
+        if (deflected) {
+          s.swatWarn = 0; s.forkBack = .45; s.swatCD = clamp(4.2 - NM.lvl * .6, 2.6, 4.6) / v.swatSpd * CAT_SLOW;
+          NM.msg = 'Nice boop! Keep stacking.';
+        }
+        // Accidental double-taps still react and deflect, but only count once.
+        const counted = s.catTapCD <= 1e-7;
+        if (counted) { s.catTaps++; s.catTapCD = CAT_TAP_DEBOUNCE; }
+        if (s.catTaps >= 3) {
+          s.swatWarn = 0; s.steal = null; s.forkBack = 0; s.forkWobble = 0; s.forkPop = 0;
+          s.forkBreak = FORK_BREAK;
+          s.forkDrop = { t: 0 };
+          react('oops', .65);
+          Sfx.boing ? Sfx.boing() : Sfx.good();
+          NM.pop = NM.pop.filter(q => !['Boop!', 'Nya!', 'Nom!'].includes(q.txt));
+          NM.msg = 'FORK LOST! 5s BREAK — the mantel cat is taking a rest.';
+          return;
+        }
+        if (counted) s.forkWobble = .75;
+        if (deflected) {
           react('boop', .75);
           Sfx.purr ? Sfx.purr() : Sfx.good();
-          nmBurst(G.catX, G.catY - 60 * cs, ['#ffd95a', '#fff4d0', '#f4a8c4'], 7, true);
-          nmPop(G.catX - 62 * cs - 6, G.catY - 150 * cs, 'Boop!', '#fff'); NM.msg = 'Nice boop! Keep stacking.';
+          if (counted) {
+            nmBurst(G.catX, G.catY - 60 * cs, ['#ffd95a', '#fff4d0', '#f4a8c4'], 7, true);
+            nmPop(G.catX - 62 * cs - 6, G.catY - 150 * cs, 'Boop!', '#fff');
+          }
         } else {
           react('pet', .7);
           Sfx.purr ? Sfx.purr() : Sfx.click();
-          nmBurst(G.catX, G.catY - 120 * cs, ['#ffd95a', '#fff4d0', '#f4a8c4'], 5, true);
-          nmPop(G.catX - 62 * cs - 6, G.catY - 150 * cs, s.steal ? 'Nom!' : 'Nya!', '#fff');
+          if (counted) {
+            nmBurst(G.catX, G.catY - 120 * cs, ['#ffd95a', '#fff4d0', '#f4a8c4'], 5, true);
+            nmPop(G.catX - 62 * cs - 6, G.catY - 150 * cs, s.steal ? 'Nom!' : 'Nya!', '#fff');
+          }
         }
         return;
       }
@@ -52509,7 +52634,7 @@ NG.lodge_cocoa = (() => {
             }
             len = Math.max(30 * catSc, Math.hypot(dx, dy) - 30 * catSc);
           } else {
-            ang = -2.45;
+            ang = s.forkBreak > 0 ? 2.75 : -2.45;
             len = 60 * Math.max(.65, catSc);
           }
           const armLen = 30 * catSc;
@@ -52522,36 +52647,22 @@ NG.lodge_cocoa = (() => {
           c.strokeStyle = '#f4e6d4'; c.lineWidth = 8.5 * catSc; arm(); c.stroke();
 
           c.translate(gx, gy); c.rotate(ang);
-          const fk = .9 + .2 * catSc;
-          const head = 23 * fk, neck = Math.max(10, len - head);
-          const rod = (x0, x1, w, col) => {
-            c.fillStyle = col; c.strokeStyle = '#626873'; c.lineWidth = 1.2;
-            rr(c, x0, -w / 2, Math.max(1, x1 - x0), w, Math.min(2, w / 2)); c.fill(); c.stroke();
-            c.strokeStyle = 'rgba(255,255,250,.85)'; c.lineWidth = 1;
-            c.beginPath(); c.moveTo(x0 + 2, -w * .18); c.lineTo(x1 - 2, -w * .18); c.stroke();
-          };
-          const widths = [9, 7, 5.3, 4];
-          for (let i = 3; i >= 0; i--) {
-            const x0 = neck * i / 4, x1 = neck * (i + 1) / 4;
-            rod(x0, Math.min(neck, x1 + 1), widths[i], i % 2 ? '#e0e2e3' : '#b9c0c8');
-            if (i < 3) {
-              c.fillStyle = '#8c94a0'; c.strokeStyle = '#626873'; c.lineWidth = 1;
-              rr(c, x1 - 2.5, -widths[i] / 2 - .8, 4, widths[i] + 1.6, 1); c.fill(); c.stroke();
+          if (s.forkBreak > 0) drawCocoaFork(c, len, catSc, 'empty');
+          else {
+            if (s.catTaps > 0) {
+              const w = s.forkWobble / .75;
+              const second = s.catTaps >= 2;
+              const tilt = second ? .16 + w * .48 * Math.cos(s.forkWobble * 30) : .04 + w * .20 * Math.cos(s.forkWobble * 28);
+              c.rotate(tilt);
+              c.translate((second ? 5 : 1) * ( .4 + .6 * w), 0);
             }
+            if (s.forkPop > 0) {
+              const u = clamp(1 - s.forkPop / .45, 0, 1);
+              const sc = u < .65 ? .15 + 1.03 * (u / .65) : 1.18 - .18 * ((u - .65) / .35);
+              c.rotate((1 - u) * -.65); c.scale(sc, sc);
+            }
+            drawCocoaFork(c, len, catSc, 'hold');
           }
-          // fixed-size fork head and three prongs
-          c.save(); c.translate(len, 0); c.rotate(-Math.PI / 2); c.scale(fk, fk);
-          c.strokeStyle = '#626873'; c.lineWidth = 1.4; c.fillStyle = '#d9dee5';
-          for (const px of [-6, 0, 6]) { rr(c, px - 1.7, -22, 3.4, 18, 1.6); c.fill(); c.stroke(); }
-          c.fillStyle = '#c4cbd4'; rr(c, -7.7, -25, 15.4, 7, 2.5); c.fill(); c.stroke();
-          c.restore();
-          // wooden grip at the base
-          c.fillStyle = '#8e5b43'; c.strokeStyle = '#4a2d22'; c.lineWidth = 1.4;
-          rr(c, -9, -5, 20, 10, 3); c.fill(); c.stroke();
-          c.fillStyle = '#f4e6d4'; c.strokeStyle = '#a98179'; c.lineWidth = 2;
-          circ(c, 0, 0, Math.max(5.5, 9 * catSc)); c.fill(); c.stroke();
-          c.strokeStyle = '#a98179'; c.lineWidth = 1;
-          c.beginPath(); c.moveTo(1, -3 * catSc); c.lineTo(4 * catSc, -1); c.moveTo(0, 2); c.lineTo(4 * catSc, 2); c.stroke();
           c.restore();
         }
         /* skewered topping on the tines */
@@ -52567,6 +52678,7 @@ NG.lodge_cocoa = (() => {
           nmPill(c, pcx - 40, pcy - 11, 80, 22, '#fff0f2', '#e25656');
           nmText(c, 'TAP CAT!', pcx, pcy + 1, 11, '#c83b4a');
         }
+        drawForkBreak(c, G, catSc, catG);
       }
       // successful topping drops from the center spout onto the tower
       if (s.dropFx) {
