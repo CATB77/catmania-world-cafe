@@ -28870,18 +28870,24 @@ wgAdd('forest_acorn', (() => {
 /* ---------- Forest · Leaf Pile Dive ---------- */
 wgAdd('forest_leaf', (() => {
   const VARS = [
-    { name: 'Quiet Glade', d: 0, desc: 'The mouse scurries into a pile and hides deep under the leaves. Catch its quick ear-and-tail twitch, then tap that pile!', n: 3, hops: 1, gap: 1.0, R: 5, tell: .55, tun: 0, wind: .35 },
-    { name: 'Big Pile Row', d: 0, desc: 'Five piles, shorter twitches, and the mouse tunnels to a neighbouring pile if you wait too long. Follow the leaf ripple!', n: 5, hops: 2, gap: .95, R: 5, tell: .46, tun: 1, wind: .5 },
-    { name: 'Quick Mouse', d: 0, desc: 'Tiny, fast twitches, prickly hedgehogs and pinecones in decoy piles, and sneaky underground tunnels.', n: 5, hops: 2, gap: .85, R: 5, tell: .4, tun: 2, wind: .6, haz: 1 },
-    { name: 'Windy Decoys', d: 0, desc: 'Gusts of wind keep rustling empty piles. Only the quick pink-ear twitch and the tunnel ripples reveal the mouse!', n: 5, hops: 3, gap: .8, R: 5, tell: .36, tun: 2, wind: 1.1, haz: 1 },
-    { name: 'Pile Shuffle', d: 0, desc: 'Squirrels push the piles around, the mouse tunnels fast, and six piles hide prickly surprises. Keep tracking!', n: 6, hops: 2, gap: .8, R: 5, tell: .34, tun: 3, wind: .9, haz: 1, shuf: 3 }
+    { name: 'Quiet Glade', d: 0, desc: '45 seconds of catches in three piles! Watch for the pink ears and thin pink tail, and don\'t be fooled by hedgehogs, squirrels or beetles peeking from other piles. Later on, two mice sometimes hide at once — tap both!', n: 3, hops: 1, gap: 1.0, tell: .55, tun: 0, wind: .3, two: .3, twoFrom: 3, sw: [0, 0], swFrom: 99, goal: 9 },
+    { name: 'Big Pile Row', d: 0, desc: 'Five piles, shorter twitches, and two mice hiding at once from round 3. Mice tunnel to neighbouring piles, decoy critters peek out, and squirrels sometimes swap 1–2 piles. Follow the leaf ripples!', n: 5, hops: 2, gap: .95, tell: .46, tun: 1, wind: .4, two: .5, twoFrom: 2, sw: [1, 2], swFrom: 3, goal: 6 },
+    { name: 'Quick Mouse', d: 0, desc: 'Tiny, fast twitches, sneaky tunnels, and hedgehogs, squirrels and beetles peeking from decoy piles. Two mice hide together often, and from round 3 squirrels swap the piles 2–4 times.', n: 5, hops: 2, gap: .85, tell: .4, tun: 2, wind: .45, two: .6, twoFrom: 1, sw: [2, 4], swFrom: 2, goal: 7 },
+    { name: 'Windy Decoys', d: 0, desc: 'Gusts of wind rustle piles while decoy critters peek out. Only pink ears and a thin pink tail mean mouse! Two mice hide together often, and later rounds bring 2–4 pile swaps.', n: 5, hops: 3, gap: .8, tell: .36, tun: 2, wind: .9, two: .65, twoFrom: 1, sw: [2, 4], swFrom: 2, goal: 7 },
+    { name: 'Pile Shuffle', d: 0, desc: 'Squirrels shuffle the six piles 5–7 times per round, faster as rounds go on, while two mice hide and decoy critters peek. Track every mouse through the swaps!', n: 6, hops: 2, gap: .8, tell: .34, tun: 3, wind: .6, two: .7, twoFrom: 1, sw: [5, 7], swFrom: 0, goal: 6 }
   ];
   const LEAF = ['#b5652f', '#9e4430', '#c9973f', '#8a5a30', '#bd7a38', '#a8513a'];
-  const DECOYS = ['hedgehog', 'squirrel', 'pinecone'];
+  const DECOYS = ['hedgehog', 'squirrel', 'beetle'];
   let s = null;
-  const pickLim = () => [4.4, 4.2, 4.0, 3.8, 3.6][clamp(NM.vi | 0, 0, 4)] - s.rd * .12;
-  const tellDur = () => Math.max(.26, NM.v.tell - s.rd * .035);
+  const ramp = () => Math.min(s.rd, 8);
+  const pickLim = () => Math.max(2.5, [4.4, 4.2, 4.0, 3.8, 3.6][clamp(NM.vi | 0, 0, 4)] - ramp() * .09) + (s.two ? 1.5 : 0);
+  const tellDur = () => Math.max(.26, NM.v.tell - ramp() * .03);
   const mult = () => s.streak >= 3 ? 3 : s.streak >= 2 ? 2 : 1;
+  const isMouse = i => s.mice.includes(i);
+  const isCaught = i => s.caught.includes(i);
+  // piles that hold a hidden or already-caught mouse this round
+  const busy = i => isMouse(i) || isCaught(i);
+  const rnd = a => a[Math.floor(Math.random() * a.length)];
   // neighbouring piles by current slot (same row side-by-side, or directly above/below in a 2-row layout)
   function adjOf(i) { const n = NM.v.n, G = geo(NM.w, NM.h), rows = G.rows, per = Math.ceil(n / rows), a = s.piles[i].slot, out = [];
     const rc = q => rows === 2 ? [q < per ? 0 : 1, q < per ? q : q - per] : [0, q]; const [ra, ca] = rc(a);
@@ -28949,6 +28955,19 @@ wgAdd('forest_leaf', (() => {
   function acorn(c, x, y, k, rot) { c.save(); c.translate(x, y); c.rotate(rot); c.scale(k, k); c.fillStyle = '#c89a5a'; c.beginPath(); c.ellipse(0, 1, 5, 6.5, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = '#7a4e28'; c.beginPath(); c.ellipse(0, -4, 6, 3.4, 0, Math.PI, 0); c.fill(); c.fillRect(-1, -9, 2, 3); c.restore(); }
   function pinecone(c, x, y, k, rot) { c.save(); c.translate(x, y); c.rotate(rot); c.scale(k, k); c.fillStyle = '#7a5230'; c.beginPath(); c.ellipse(0, 0, 6.5, 10, 0, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#4e3218'; c.lineWidth = 1.2; c.stroke();
     c.strokeStyle = '#a87a48'; c.lineWidth = 1.4; for (let r = -6; r <= 6; r += 4) { c.beginPath(); c.moveTo(-5.5, r); c.quadraticCurveTo(0, r + 3.5, 5.5, r); c.stroke(); } c.fillStyle = 'rgba(255,220,170,.3)'; ell(c, -2, -4, 2, 3.5); c.fill(); c.restore(); }
+  // shiny cartoon beetle: domed shell with a centre seam, little head, antennae and legs (origin = feet)
+  function beetle(c, x, y, k, t, run) { c.save(); c.translate(x, y); c.scale(k, k); const bob = Math.sin(t * (run ? 22 : 10)) * (run ? 1.4 : .6);
+    c.strokeStyle = '#2e2a33'; c.lineWidth = 1.6; for (let q = -1; q <= 1; q++) for (const sd of [-1, 1]) { const lg = run ? Math.sin(t * 24 + q * 2 + sd) * 2.5 : 0; c.beginPath(); c.moveTo(sd * 7, -5 + q * 3); c.lineTo(sd * 15, -1 + q * 4 + lg); c.stroke(); }
+    c.translate(0, bob);
+    c.fillStyle = '#3e3a46'; circ(c, 0, -15, 5.2); c.fill();
+    c.strokeStyle = '#2e2a33'; c.lineWidth = 1.4; for (const sd of [-1, 1]) { c.beginPath(); c.moveTo(sd * 2, -18); c.quadraticCurveTo(sd * 6, -25, sd * 10 + Math.sin(t * 12) * 1.5, -27); c.stroke(); c.fillStyle = '#2e2a33'; circ(c, sd * 10 + Math.sin(t * 12) * 1.5, -27, 1.5); c.fill(); }
+    c.fillStyle = '#fff'; circ(c, -2.2, -16, 1.9); c.fill(); circ(c, 2.2, -16, 1.9); c.fill(); c.fillStyle = '#1a1620'; circ(c, -2.2, -16.2, 1.1); c.fill(); circ(c, 2.2, -16.2, 1.1); c.fill();
+    c.fillStyle = '#4f5d6b'; c.beginPath(); c.ellipse(0, -7, 11, 9, 0, Math.PI, 0); c.lineTo(11, -6); c.quadraticCurveTo(0, 1, -11, -6); c.closePath(); c.fill(); c.strokeStyle = '#2b333c'; c.lineWidth = 1.5; c.stroke();
+    c.fillStyle = '#5f7080'; c.beginPath(); c.ellipse(0, -7.5, 9.5, 7.6, 0, Math.PI, 0); c.fill();
+    c.strokeStyle = '#2b333c'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(0, -15); c.lineTo(0, -1); c.stroke();
+    c.fillStyle = 'rgba(226,232,226,.55)'; ell(c, -4, -11, 3, 1.8); c.fill();
+    c.fillStyle = '#2b333c'; for (const [dx, dy] of [[-5, -6], [5, -6], [-4, -3], [4, -3]]) { circ(c, dx, dy, 1.1); c.fill(); }
+    c.restore(); }
   /* ---------- cat poses (drawn, painted shading only) ---------- */
   function catCols() { const L = catLook(s.cats[0]); return { body: L.body, st: L.stroke, chest: L.chest || '#fff1e0', ear: '#e8a8a8', dark: L.dark || L.stroke }; }
   function catEye(c, x, y, r, mode, lx) { if (mode === 'happy') { c.strokeStyle = '#2a1a1e'; c.lineWidth = 2.2; c.beginPath(); c.arc(x, y + r * .3, r * .8, Math.PI * 1.15, Math.PI * 1.85); c.stroke(); return; }
@@ -29011,36 +29030,59 @@ wgAdd('forest_leaf', (() => {
       c.fillStyle = '#fff3b0'; for (let i = 0; i < 5; i++) { const a = t * 2 + i * 1.2566, sx = Math.cos(a) * 42, sy = -70 + Math.sin(a) * 26, r = 3 + (i % 2) * 1.5; c.beginPath(); for (let q = 0; q < 8; q++) { const b = q / 8 * Math.PI * 2, rr2 = q % 2 ? r * .4 : r; c.lineTo(sx + Math.cos(b) * rr2, sy + Math.sin(b) * rr2); } c.closePath(); c.fill(); } }
     c.restore(); }
   /* ---------- rounds ---------- */
-  function newRound() { const v = NM.v, G = geo(NM.w, NM.h), rd = s.rd; s.piles = Array.from({ length: v.n }, (_, i) => ({ slot: i, px: G.slots[i].x, py: G.slots[i].y, sh: 0, fake: 0, tail: 0, open: 0, decoy: null, dk: null, dt: 0, rip: 0 }));
-    s.mouse = Math.floor(Math.random() * v.n);
-    const hops = v.hops + (rd >= 3 ? 1 : 0), gap = v.gap * (1 - rd * .06);
-    s.ev = []; let tt = 1.0, m = s.mouse; const hopTs = [];
-    s.ev.push({ t: .95, kind: 'tell', p: m });
-    for (let i = 0; i < hops; i++) { tt += gap * .9; let to = m; const nb = []; for (let q = 0; q < v.n; q++) if (q !== m) nb.push(q); to = nb[Math.floor(Math.random() * nb.length)]; s.ev.push({ t: tt, kind: 'hop', p: to }); hopTs.push(tt); m = to; tt += gap * .35; }
+  function swapCount(v, rd) { if (rd < v.swFrom) return 0; const [a, b] = v.sw; if (b <= a) return a; const vi = NM.vi | 0;
+    if (vi === 4) return Math.min(b, a + Math.floor(rd / 2));
+    if (vi === 1) return (rd % 2 === 1) ? a : Math.min(b, a + 1);
+    return Math.min(b, a + Math.floor((rd - v.swFrom) / 2)); }
+  function newRound() { const v = NM.v, G = geo(NM.w, NM.h), rd = s.rd, vi = NM.vi | 0;
+    s.piles = Array.from({ length: v.n }, (_, i) => ({ slot: i, px: G.slots[i].x, py: G.slots[i].y, sh: 0, fake: 0, tail: 0, open: 0, decoy: null, dk: null, dt: 0, rip: 0, sw: 0, arc: 0 }));
+    const two = rd >= v.twoFrom && ((rd >= v.twoFrom + 1 && !s.hadTwo) || Math.random() < v.two + Math.min(.15, rd * .02));
+    if (two) s.hadTwo = true;
+    const all = s.piles.map((_, i) => i); const a0 = rnd(all); let b0 = a0; while (two && b0 === a0) b0 = rnd(all);
+    s.mice = two ? [a0, b0] : [a0]; s.caught = []; s.two = two; s.nm = s.mice.length;
+    s.mouseStart = s.mice.slice();
+    const hops = v.hops + (rd >= 3 ? 1 : 0), gap = v.gap * (1 - ramp() * .045);
+    s.ev = []; let tt = 1.0; const hopTs = [];
+    s.mice.forEach((m, mi) => s.ev.push({ t: .95 + mi * .12, kind: 'tell', mi }));
+    const pos = s.mice.slice();
+    for (let i = 0; i < hops; i++) { tt += gap * .9;
+      for (let mi = 0; mi < pos.length; mi++) { const nb = all.filter(q => q !== pos[mi] && !pos.includes(q)); if (!nb.length) continue; if (pos.length > 1 && Math.random() < .25) continue;
+        const to = rnd(nb); s.ev.push({ t: tt + mi * .18, kind: 'hop', mi, p: to }); pos[mi] = to; }
+      hopTs.push(tt + .2); tt += gap * .35; }
     const lastHop = hopTs[hopTs.length - 1];
-    // wind-gust decoys during the watch (empty piles only, decided at trigger time)
-    const nw = Math.round((v.wind || 0) * (1.5 + rd * .5));
+    // wind gusts (rustle only) during the watch
+    const nw = Math.round((v.wind || 0) * (1.2 + rd * .3));
     for (let i = 0; i < nw; i++) s.ev.push({ t: 1.2 + Math.random() * Math.max(.3, lastHop - .6), kind: 'wind' });
-    // hazards peek briefly from decoy piles (vars 3-5)
-    const nh = v.haz ? 1 + Math.floor(rd / 2) : (rd >= 3 ? 1 : 0);
-    for (let i = 0; i < nh; i++) s.ev.push({ t: 1.3 + Math.random() * Math.max(.3, lastHop - .7), kind: 'haz', dk: DECOYS[(i + rd + Math.floor(Math.random() * 3)) % 3] });
+    // decoy critters peek from piles without mice, some together with the mouse tell, some staggered
+    const nd = (vi === 0 ? 1 + (rd >= 2 ? 1 : 0) : vi === 1 ? 1 + (rd >= 1 ? 1 : 0) : 2 + (rd >= 3 ? 1 : 0));
+    const tellTimes = [1.0, lastHop - .1];
+    for (let i = 0; i < nd; i++) { const t0 = i < tellTimes.length && Math.random() < .6 ? tellTimes[i] + nmRand(-.05, .12) : 1.25 + Math.random() * Math.max(.3, lastHop - .6);
+      s.ev.push({ t: Math.max(1.0, t0), kind: 'haz', dk: DECOYS[(i + rd + Math.floor(Math.random() * 3)) % 3] }); }
     s.ev.sort((a, b) => a.t - b.t);
     tt = lastHop + gap * .55 + tellDur();
-    const nsw = (v.shuf || 0) + (v.shuf ? Math.floor(rd * .75) : 0);
-    s.swaps = []; for (let i = 0; i < nsw; i++) { const a = Math.floor(Math.random() * v.n); let b = a; while (b === a) b = Math.floor(Math.random() * v.n); s.swaps.push({ t: tt + .2 + i * Math.max(.42, .65 - rd * .05), a, b }); } tt += nsw ? .2 + nsw * Math.max(.42, .65 - rd * .05) + .3 : .15;
-    // underground tunnels during the pounce window (vars 2-5): first one never before 1.5 s so a quick pounce is safe
+    // shell-game swaps: sequential, each finishes before the next starts so they can be tracked
+    const nsw = swapCount(v, rd), sdur = Math.max(.34, (vi === 4 ? .5 : .58) - ramp() * .018);
+    s.swaps = []; let prev = null;
+    for (let i = 0; i < nsw; i++) { let a, b, tries = 0; do { a = Math.floor(Math.random() * v.n); b = Math.floor(Math.random() * v.n); tries++; } while ((a === b || (prev && a === prev[0] && b === prev[1]) || (prev && a === prev[1] && b === prev[0])) && tries < 20);
+      prev = [a, b]; s.swaps.push({ t: tt + .25 + i * sdur, a, b, d: sdur }); }
+    tt += nsw ? .25 + nsw * sdur + .25 : .15;
+    // underground tunnels during the pounce window (vars 2-5), each assigned to one mouse; first never before 1.5 s
     const nt = (v.tun || 0) + (v.tun && rd >= 2 ? 1 : 0) + (v.tun >= 2 && rd >= 4 ? 1 : 0);
-    const tgap = Math.max(.75, 1.25 - rd * .08 - (v.tun || 0) * .06);
-    s.tuns = []; for (let i = 0; i < nt; i++) s.tuns.push({ t: 1.5 + rd * 0 + i * tgap - Math.min(.25, rd * .06), done: 0 });
+    const tgap = Math.max(.75, 1.25 - ramp() * .07 - (v.tun || 0) * .06);
+    s.tuns = []; for (let i = 0; i < nt; i++) s.tuns.push({ t: 1.5 + i * tgap - Math.min(.25, ramp() * .06), mi: i % s.nm, done: 0 });
     s.gusts = []; { let g0 = .7; const lim = pickLim(); while (g0 < lim - .3) { if (Math.random() < Math.min(1, (v.wind || 0) * 1.1)) s.gusts.push({ t: g0, done: 0 }); g0 += .55 + Math.random() * .4; } }
-    s.mouseStart = s.mouse; s.tt = 0; s.tEnd = tt; s.ph = 'watch'; s.dive = null; s.pick = -1; s.pk = 0; s.esc = null; s.trail = null; s.gapNow = gap; s.told = 0; }
+    // decoy critter peeks during the pounce window in higher variations
+    s.dpeeks = []; if (vi >= 2) { const np = 1 + (rd >= 3 ? 1 : 0); for (let i = 0; i < np; i++) s.dpeeks.push({ t: .6 + i * 1.1 + Math.random() * .4, dk: DECOYS[(i + rd + 1) % 3], done: 0 }); }
+    s.tt = 0; s.tEnd = tt; s.ph = 'watch'; s.dive = null; s.pick = -1; s.pk = 0; s.esc = null; s.trails = []; s.gapNow = gap; s.nsw = nsw; s.grace = 0; }
   function burst(G, p, n, pw) { for (let q = 0; q < n; q++) { const a = -Math.PI / 2 + nmRand(-1.3, 1.3); s.fl.push({ x: p.px + nmRand(-G.pw * .3, G.pw * .3), y: p.py - G.ph * .3, vx: Math.cos(a) * nmRand(60, 220) * pw, vy: Math.sin(a) * nmRand(120, 300) * pw, t: 0, life: nmRand(1, 1.6), c: LEAF[q % LEAF.length], k: q % 2, r: nmRand(.7, 1.3) * G.pw / 90, rot: nmRand(0, 6) }); } }
+  function emptyPiles() { return s.piles.map((_, q) => q).filter(q => !busy(q)); }
+  function decoyPeek(dk, dur) { const cand = emptyPiles(); if (!cand.length) return; const p = s.piles[rnd(cand)]; dk = DECOYS[(s.decoyCycle || 0) % 3]; s.decoyCycle = (s.decoyCycle || 0) + 1; p.fake = .45; p.dk = dk; p.dt = dur; p.decoy = dk; Sfx.tone(150, .15, 'sine', .02, 120); }
   const g = {
     cafe: 'forest', short: 'Leaf Pile', icon: '🍂', title: 'Leaf Pile Dive', wname: 'Leaf Pile Dive', sub: 'Watch the rustle, dive into the right pile', dur: 45, action: '', go: 'Pounce ready!', vars: VARS,
-    ticket: 'Leaf Pile Dive!', done: 'Caught the sneaky mouse!',
-    help: 'A toy mouse scurries into a leaf pile and hides deep under the leaves. Watch for its brief tell — a quick pink ear-and-tail twitch or a tiny leaf pop — then keep your eyes on that pile and tap it before the pounce bar runs out!',
-    help2: 'Wind gusts rustle empty piles, but only the mouse shows pink ears. In later variations the mouse tunnels underground to a neighbouring pile, leaving a quick leaf ripple between the two piles, so keep tracking! Prickly hedgehogs and pinecones hide in some decoy piles. Clean catches in a row build a Quick-Pounce streak ×2, ×3.',
-    init() { s = { t: 0, rd: 0, ok: 0, fin: 0, fl: [], cats: wgCats('forest', 1), streak: 0, best: 0, bonus: 0 }; newRound(); NM.msg = 'Watch where the mouse hides!'; },
+    ticket: 'Leaf Pile Dive!', done: 'Caught the sneaky mice!',
+    help: 'Toy mice scurry into leaf piles and hide under the leaves — sometimes two at once! Watch for each mouse\'s brief tell, a quick pink ear-and-tail twitch, keep your eyes on those piles and tap every mouse pile before the pounce bar runs out. Catch as many mice as you can in 45 seconds!',
+    help2: 'Hedgehogs, squirrels and beetles peek out of decoy piles, and wind rustles leaves, but only a mouse shows pink ears and a thin pink tail. Tapping a decoy or empty pile costs a life (3 lives). When two mice hide, catching the first shows 1/2 and gives a little extra time for the second. Mice may tunnel underground to a neighbouring pile, leaving a leaf ripple, and squirrels swap piles around in later rounds. Clean catches in a row build a Quick-Pounce streak ×2, ×3.',
+    init() { s = { t: 0, rd: 0, ok: 0, fin: 0, fl: [], cats: wgCats('forest', 1), streak: 0, best: 0, bonus: 0, rounds: 0, miss: 0, mice: [], caught: [], trails: [] }; newRound(); NM.msg = 'Watch where the mice hide!'; },
     bg(c, W, H) { const G = geo(W, H), hz = G.gy - G.ph * (G.port ? 1.9 : 1.35);
       nmGrad(c, 0, 0, W, H, [[0, '#d9cfae'], [.45, '#cfc9a6'], [1, '#b9bf98']]);
       // distant misty treeline
@@ -29063,88 +29105,114 @@ wgAdd('forest_leaf', (() => {
       c.fillStyle = 'rgba(120,130,80,.35)'; for (let i = 0; i < 40; i++) { const x = (i * 97) % W, y = hz + 14 + (i * 53) % Math.max(10, H - hz - 14); c.beginPath(); c.moveTo(x, y); c.lineTo(x + 2, y - 6); c.lineTo(x + 4, y); c.fill(); }
       c.fillStyle = 'rgba(150,110,60,.28)'; for (let i = 0; i < 9; i++) { const x = (i * 131 + 40) % W, y = H - 6 - (i * 29) % 22; ell(c, x, y, 6, 2.6); c.fill(); } },
     tick(dt) {
-      const v = NM.v, G = geo(NM.w, NM.h); s.t += dt; for (const p of s.piles) { p.sh = Math.max(0, p.sh - dt); p.fake = Math.max(0, p.fake - dt); p.tail = Math.max(0, p.tail - dt); p.dt = Math.max(0, p.dt - dt); p.rip = Math.max(0, (p.rip || 0) - dt); const sl = G.slots[p.slot]; p.px += (sl.x - p.px) * Math.min(1, dt * 7); p.py += (sl.y - p.py) * Math.min(1, dt * 7); }
+      const v = NM.v, G = geo(NM.w, NM.h); s.t += dt;
+      for (const p of s.piles) { p.sh = Math.max(0, p.sh - dt); p.fake = Math.max(0, p.fake - dt); p.tail = Math.max(0, p.tail - dt); p.dt = Math.max(0, p.dt - dt); p.rip = Math.max(0, (p.rip || 0) - dt); p.sw = Math.max(0, (p.sw || 0) - dt);
+        const sl = G.slots[p.slot];
+        if (p.moving) { const u = clamp(1 - p.sw / (p.swD || .4), 0, 1), e = u * u * (3 - 2 * u); p.px = p.sx + (sl.x - p.sx) * e; p.py = p.sy + (sl.y - p.sy) * e; if (u >= 1) p.moving = false; }
+        else { const kk = Math.min(1, dt * 7); p.px += (sl.x - p.px) * kk; p.py += (sl.y - p.py) * kk; } }
       for (const f of s.fl) { f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 160 * dt; f.vx *= 1 - dt * .8; } s.fl = s.fl.filter(f => f.t < f.life);
-      if (s.trail) { s.trail.t += dt; if (s.trail.t > (s.trail.under ? .95 : .6)) s.trail = null; }
-      if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), 'Caught the sneaky mouse!'); return; }
+      for (const tr of s.trails) tr.t += dt; s.trails = s.trails.filter(tr => tr.t < (tr.under ? .95 : .6));
+      if (s.grace > 0) s.grace -= dt;
       if (NM.phase && NM.phase !== 'play') return;
       if (s.ph === 'watch') { const pt = s.tt; s.tt += dt;
-        for (const e of s.ev) if (pt < e.t && s.tt >= e.t) { 
-          if (e.kind === 'tell') { const p = s.piles[s.mouse]; p.tail = tellDur(); p.sh = tellDur() * .6; Sfx.tone(520, .05, 'triangle', .02, 700); }
-          else if (e.kind === 'hop') { const p = s.piles[e.p]; const from = s.piles[s.mouse]; s.trail = { x0: from.px, y0: from.py, x1: p.px, y1: p.py, t: 0 }; s.mouse = e.p; p.decoy = null; p.sh = tellDur() * .7; p.tail = tellDur(); Sfx.tone(260, .08, 'triangle', .03, 340); for (let q = 0; q < 4; q++) s.fl.push({ x: p.px, y: p.py - G.ph * .6, vx: nmRand(-50, 50), vy: nmRand(-80, -40), t: 0, life: .8, c: LEAF[q], k: q % 2, r: .7, rot: q }); }
-          else if (e.kind === 'wind') { const cand = s.piles.map((_, q) => q).filter(q => q !== s.mouse); const p = s.piles[cand[Math.floor(Math.random() * cand.length)]]; p.fake = .5; p.dk = 'wind'; p.dt = .55; for (let q = 0; q < 3; q++) s.fl.push({ x: p.px - G.pw * .3, y: p.py - G.ph * .7, vx: nmRand(50, 110), vy: nmRand(-40, 0), t: 0, life: .9, c: LEAF[q], k: q % 2, r: .7, rot: q }); Sfx.tone(180, .2, 'sine', .015, 140); }
-          else if (e.kind === 'haz') { const cand = s.piles.map((_, q) => q).filter(q => q !== s.mouse); const qi = cand[Math.floor(Math.random() * cand.length)], p = s.piles[qi]; p.fake = .45; p.dk = e.dk; p.dt = .7; p.decoy = e.dk; Sfx.tone(150, .15, 'sine', .02, 120); } }
-        for (const w of s.swaps) if (pt < w.t && s.tt >= w.t) { const A = s.piles[w.a], B = s.piles[w.b]; [A.slot, B.slot] = [B.slot, A.slot]; Sfx.tone(220, .1, 'triangle', .03, 180); }
-        if (s.tt >= s.tEnd) { s.ph = 'pick'; s.pk = 0; for (const p of s.piles) { p.tail = 0; } NM.msg = 'Which pile? Pounce before the bar runs out!'; } }
+        for (const e of s.ev) if (pt < e.t && s.tt >= e.t) {
+          if (e.kind === 'tell') { const mi = s.mice[e.mi]; if (mi == null) continue; const p = s.piles[mi]; p.tail = tellDur(); p.sh = tellDur() * .6; Sfx.tone(520, .05, 'triangle', .02, 700); }
+          else if (e.kind === 'hop') { const cur = s.mice[e.mi]; if (cur == null || busy(e.p)) continue; const p = s.piles[e.p], from = s.piles[cur]; s.trails.push({ x0: from.px, y0: from.py, x1: p.px, y1: p.py, t: 0 }); s.mice[e.mi] = e.p; p.decoy = null; p.dk = null; p.dt = 0; p.fake = 0; p.sh = tellDur() * .7; p.tail = tellDur(); Sfx.tone(260, .08, 'triangle', .03, 340); for (let q = 0; q < 4; q++) s.fl.push({ x: p.px, y: p.py - G.ph * .6, vx: nmRand(-50, 50), vy: nmRand(-80, -40), t: 0, life: .8, c: LEAF[q], k: q % 2, r: .7, rot: q }); }
+          else if (e.kind === 'wind') { const cand = emptyPiles(); if (!cand.length) continue; const p = s.piles[rnd(cand)]; p.fake = .5; p.dk = 'wind'; p.dt = .55; for (let q = 0; q < 3; q++) s.fl.push({ x: p.px - G.pw * .3, y: p.py - G.ph * .7, vx: nmRand(50, 110), vy: nmRand(-40, 0), t: 0, life: .9, c: LEAF[q], k: q % 2, r: .7, rot: q }); Sfx.tone(180, .2, 'sine', .015, 140); }
+          else if (e.kind === 'haz') decoyPeek(e.dk, Math.max(.5, tellDur() * 1.25)); }
+        for (const w of s.swaps) if (pt < w.t && s.tt >= w.t) { const A = s.piles[w.a], B = s.piles[w.b]; A.arc = -1; B.arc = 1; A.sw = w.d * .9; B.sw = w.d * .9; A.swD = w.d * .9; B.swD = w.d * .9; for (const P of [A, B]) { P.sx = P.px; P.sy = P.py; P.moving = true; } [A.slot, B.slot] = [B.slot, A.slot]; Sfx.tone(220, .1, 'triangle', .03, 180); }
+        if (s.tt >= s.tEnd) { s.ph = 'pick'; s.pk = 0; for (const p of s.piles) { p.tail = 0; } NM.msg = s.mice.length > 1 ? 'Two mice! Tap both mouse piles before the bar runs out!' : 'Which pile? Pounce before the bar runs out!'; } }
       else if (s.ph === 'pick') { s.pk += dt;
-        for (const tu of s.tuns) if (!tu.done && s.pk >= tu.t) { tu.done = 1; const nb = adjOf(s.mouse), to = nb[Math.floor(Math.random() * nb.length)], from = s.piles[s.mouse], p = s.piles[to];
-          s.trail = { x0: from.px, y0: from.py, x1: p.px, y1: p.py, t: 0, under: 1 }; from.rip = .5; p.rip = .5; s.mouse = to; p.decoy = null; Sfx.tone(140, .12, 'sine', .025, 110); }
-        for (const gu of s.gusts) if (!gu.done && s.pk >= gu.t) { gu.done = 1; const cand = s.piles.map((_, q) => q).filter(q => q !== s.mouse); const p = s.piles[cand[Math.floor(Math.random() * cand.length)]]; p.fake = .5; p.dk = 'wind'; p.dt = .55; }
-        if (s.pk >= pickLim()) { s.streak = 0; s.ph = 'escape'; s.esc = { t: 0 }; s.piles[s.mouse].open = 1; Sfx.tone(900, .18, 'sine', .04, 1500); const out = wkStrike(); nmPop(s.piles[s.mouse].px, s.piles[s.mouse].py - G.ph * 2.2, 'The mouse escaped!', '#ffb0a0'); NM.msg = 'Too slow — the mouse escaped!'; if (out) return; } }
-      else if (s.ph === 'escape') { s.esc.t += dt; if (s.esc.t > 1.5) g.next(); }
-      else if (s.ph === 'dive') { s.dive.t += dt; if (s.dive.t >= .5 && !s.dive.done) { s.dive.done = 1; const ok = s.pick === s.mouse, P = s.piles[s.pick]; P.open = 1; burst(G, P, 34, 1.15); if (ok) { s.ok++; s.streak++; s.best = Math.max(s.best, s.streak); const mu = mult(); s.bonus += mu - 1; Sfx.good(); nmPop(P.px, P.py - G.ph * 2.6, mu > 1 ? 'Quick pounce ×' + mu + '!' : 'Got it!', '#ffffff'); } else { s.streak = 0; s.piles[s.mouse].open = 1; Sfx.bad(); const out = wkStrike(P.px, P.py - G.ph * 1.2); nmPop(P.px, P.py - G.ph * 2.6, P.decoy === 'hedgehog' ? 'Ouch! Hedgehog!' : P.decoy === 'squirrel' ? 'Squirrel decoy!' : 'Just leaves!', '#ffb0a0'); if (out) return; } }
-        if (s.dive.t > 2.1) g.next(); }
+        for (const tu of s.tuns) if (!tu.done && s.pk >= tu.t) { tu.done = 1; if (!s.mice.length) continue; let mi = tu.mi % s.nm; if (s.mice[mi] == null) mi = 0; const cur = s.mice[mi];
+          const nb = adjOf(cur).filter(q => !busy(q)); if (!nb.length) continue; const to = rnd(nb), from = s.piles[cur], p = s.piles[to];
+          s.trails.push({ x0: from.px, y0: from.py, x1: p.px, y1: p.py, t: 0, under: 1 }); from.rip = .5; p.rip = .5; s.mice[mi] = to; p.decoy = null; p.dk = null; p.dt = 0; p.fake = 0; Sfx.tone(140, .12, 'sine', .025, 110); }
+        for (const gu of s.gusts) if (!gu.done && s.pk >= gu.t) { gu.done = 1; const cand = emptyPiles(); if (!cand.length) continue; const p = s.piles[rnd(cand)]; p.fake = .5; p.dk = 'wind'; p.dt = .55; }
+        for (const dp of s.dpeeks) if (!dp.done && s.pk >= dp.t) { dp.done = 1; decoyPeek(dp.dk, .6); }
+        if (s.pk >= pickLim()) { s.streak = 0; s.miss++; s.ph = 'escape'; s.esc = { t: 0 }; for (const m of s.mice) s.piles[m].open = 1; Sfx.tone(900, .18, 'sine', .04, 1500); const mp = s.piles[s.mice[0]]; const out = wkStrike(mp.px, mp.py - G.ph * 1.2); nmPop(mp.px, mp.py - G.ph * 2.2, s.mice.length > 1 && s.caught.length ? 'The other mouse escaped!' : s.mice.length > 1 ? 'The mice escaped!' : 'The mouse escaped!', '#ffb0a0'); NM.msg = 'Too slow — the mouse got away!'; if (out) return; } }
+      else if (s.ph === 'escape') { s.esc.t += dt; if (s.esc.t > 1.15) g.next(); }
+      else if (s.ph === 'dive') { const d = s.dive; d.t += dt; if (d.t >= .5 && !d.done) { d.done = 1; const P = s.piles[s.pick]; P.open = 1; burst(G, P, 34, 1.15);
+          if (d.hit) { s.ok++; s.streak++; s.best = Math.max(s.best, s.streak); const mu = mult(); s.bonus += mu - 1; s.mice = s.mice.filter(q => q !== s.pick); s.caught.push(s.pick); Sfx.good();
+            if (s.mice.length) { nmPop(P.px, P.py - G.ph * 2.6, s.caught.length + '/' + s.nm + '!', '#ffffff'); }
+            else { s.rounds++; nmPop(P.px, P.py - G.ph * 2.6, s.nm > 1 ? 'Both caught!' : mu > 1 ? 'Quick pounce ×' + mu + '!' : 'Got it!', '#ffffff'); } }
+          else { s.streak = 0; s.miss++; for (const m of s.mice) s.piles[m].open = 1; Sfx.bad(); const out = wkStrike(P.px, P.py - G.ph * 1.2); nmPop(P.px, P.py - G.ph * 2.6, P.decoy === 'hedgehog' ? 'Ouch! Hedgehog!' : P.decoy === 'squirrel' ? 'Cheeky squirrel!' : P.decoy === 'beetle' ? 'Scuttling beetle!' : 'Just leaves!', '#ffb0a0'); if (out) return; } }
+        if (d.hit && s.mice.length) { if (d.t > 1.1) { s.ph = 'pick'; s.pk = Math.max(-.2, s.pk - 1.3); s.grace = .9; s.dive = null; NM.msg = 'One more mouse! Tap its pile!'; } }
+        else if (d.t > (d.hit ? 1.35 : 1.4)) g.next(); }
     },
-    next() { const v = NM.v; s.rd++; if (s.rd >= v.R) { s.fin = .6; if (s.ok >= v.R - 1) Sfx.mgWin ? Sfx.mgWin() : Sfx.good(); } else newRound(); },
-    down(x, y) { if (s.ph !== 'pick' || s.fin > 0) return; const G = geo(NM.w, NM.h); const i = s.piles.findIndex(p => Math.abs(x - p.px) < G.pw * .55 && y > p.py - G.ph * 1.5 && y < p.py + G.ph * .5); if (i < 0) return; s.pick = i; s.ph = 'dive'; s.dive = { t: 0, x0: G.cx, y0: G.cyy }; Sfx.tone(400, .2, 'sine', .04, 200); },
-    acc() { return clamp(s.ok / NM.v.R, 0, 1); },
-    hud() { return { right: '🍂 ' + s.ok + '/' + NM.v.R + (mult() > 1 ? ' ×' + mult() : '') + ' · R' + (Math.min(s.rd, NM.v.R - 1) + 1) }; },
-    timeUp() { nmEnd(g.acc(), 'The mouse wins this time!'); },
+    next() { s.rd++; newRound(); },
+    down(x, y) { if (s.ph !== 'pick' || s.fin > 0) return; const G = geo(NM.w, NM.h); const i = s.piles.findIndex(p => Math.abs(x - p.px) < G.pw * .55 && y > p.py - G.ph * 1.5 && y < p.py + G.ph * .5); if (i < 0 || isCaught(i)) return; s.pick = i; s.ph = 'dive'; s.dive = { t: 0, x0: G.cx, y0: G.cyy, hit: isMouse(i) }; Sfx.tone(400, .2, 'sine', .04, 200); },
+    acc() {
+      if (s.ok <= 0) return 0;
+      const vi = clamp(NM.vi | 0, 0, 4), five = (NM.v && NM.v.goal) || 8;
+      const [three, four] = [[4, 6], [4, 5], [4, 6], [4, 6], [3, 5]][vi];
+      const misses = Math.max(s.miss, NM.strikes || 0);
+      let stars = s.ok >= five ? 5 : s.ok >= four ? 4 : s.ok >= three ? 3 : s.ok >= 2 ? 2 : 1;
+      // Five stars rewards precise tracking; an ordinary round with one or two mistakes can still earn 3–4.
+      if (misses === 1 && s.ok < five + 2) stars = Math.min(stars, 4);
+      else if (misses >= 2) stars = Math.min(stars, 3);
+      return [0, .15, .45, .68, .86, 1][stars];
+    },
+    hud() { return { right: '🐭 ' + s.ok + (mult() > 1 ? '  ×' + mult() : '') }; },
+    timeUp() { const a = g.acc(); nmEnd(a, s.ok > 0 ? s.ok + (s.ok === 1 ? ' mouse' : ' mice') + ' caught!' : 'The mice win this time!'); },
     draw(c, W, H) {
       const v = NM.v, G = geo(W, H), t = s.t;
       // drifting falling leaves in the air
       for (let i = 0; i < 12; i++) { const sp = 14 + (i % 4) * 5, y = ((t * sp + i * 83) % (H + 40)) - 20, x = ((i * 137 + 30) % W) + Math.sin(t * .8 + i) * 22; c.save(); c.globalAlpha = .55; leafAt(c, x, y, 6 + (i % 3) * 2, t * (1 + i % 3 * .4) + i, LEAF[(i * 5) % LEAF.length], i % 2, false); c.restore(); } c.globalAlpha = 1;
-      if (s.ph === 'watch' && s.tt < .9) { const p = s.piles[s.mouseStart], f = s.tt / .9; mouse(c, wkL(-30, p.px, f), p.py - Math.abs(Math.sin(f * 12)) * 10, G.k * .9, t, -1); }
       const order = s.piles.slice().sort((a, b) => a.py - b.py);
+      const arcY = p => p.sw > 0 ? Math.sin(clamp(1 - p.sw / (p.swD || .4), 0, 1) * Math.PI) * G.ph * .5 * (p.arc || 0) : 0;
       const reveal = s.ph === 'dive' && s.dive.t >= .5, ku = Math.max(.75, G.pw / 110);
       for (const p of order) { const i = s.piles.indexOf(p);
-        if (p.open && s.mouse === i && (reveal || s.ph === 'escape') && !(reveal && s.pick === i)) { const ef = s.ph === 'escape' ? s.esc.t : 0; mouse(c, p.px + ef * 160 * G.k, p.py - G.ph * .35 - (ef ? Math.abs(Math.sin(ef * 14)) * 8 : 0), G.k, t, 1); }
-        leafPile(c, p.px, p.py, G.pw, G.ph, p.sh > 0 ? .8 : p.rip > 0 ? .55 : p.fake > 0 ? .28 : 0, t, i * 3.1, p.open ? 1 : 0, G);
-        if (p.rip > 0 && !p.open) { c.save(); c.globalAlpha = Math.min(1, p.rip * 3) * .8; c.strokeStyle = '#6b4526'; c.lineWidth = 2; c.beginPath(); c.ellipse(p.px, p.py + G.ph * .02, G.pw * (.2 + (0.5 - p.rip) * .5), G.ph * (.08 + (0.5 - p.rip) * .18), 0, 0, Math.PI * 2); c.stroke(); c.restore(); }
+        const oy = arcY(p), pyy = p.py + oy;
+        // swap pusher: a small squirrel trotting along under the moving pile
+        if (p.sw > 0 && s.ph === 'watch') { const sl = G.slots[p.slot]; squirrel(c, p.px + (sl.x >= p.px ? -1 : 1) * G.pw * .42, pyy + G.ph * .42, ku * .8, t, sl.x >= p.px ? 1 : -1); }
+        if (p.open && isMouse(i) && (reveal || s.ph === 'escape') && !(reveal && s.pick === i)) { const ef = s.ph === 'escape' ? s.esc.t : 0; mouse(c, p.px + ef * 160 * G.k * (i % 2 ? -1 : 1), pyy - G.ph * .35 - (ef ? Math.abs(Math.sin(ef * 14)) * 8 : 0), G.k, t, i % 2 ? -1 : 1); }
+        if (p.open && isCaught(i) && !(reveal && s.pick === i)) { mouse(c, p.px + G.pw * .3, pyy - G.ph * .12, G.k * .8, t, 1); }
+        leafPile(c, p.px, pyy, G.pw, G.ph, p.sh > 0 ? .8 : p.rip > 0 ? .55 : p.fake > 0 ? .28 : 0, t, i * 3.1, p.open ? 1 : 0, G);
+        if (p.rip > 0 && !p.open) { c.save(); c.globalAlpha = Math.min(1, p.rip * 3) * .8; c.strokeStyle = '#6b4526'; c.lineWidth = 2; c.beginPath(); c.ellipse(p.px, pyy + G.ph * .02, G.pw * (.2 + (0.5 - p.rip) * .5), G.ph * (.08 + (0.5 - p.rip) * .18), 0, 0, Math.PI * 2); c.stroke(); c.restore(); }
         // real mouse peek: tail + ears
-        if (p.tail > 0 && s.mouse === i && s.ph === 'watch') { const td = tellDur(), u = p.tail / td, rise = Math.sin(Math.min(1, Math.max(0, 1 - u)) * Math.PI); mousePeek(c, p.px, p.py - G.ph * .72 + (1 - rise) * G.ph * .22, G, t, Math.min(1, rise * 1.6)); }
+        if (p.tail > 0 && isMouse(i) && s.ph === 'watch') { const td = tellDur(), u = p.tail / td, rise = Math.sin(Math.min(1, Math.max(0, 1 - u)) * Math.PI); mousePeek(c, p.px, pyy - G.ph * .72 + (1 - rise) * G.ph * .22, G, t, Math.min(1, rise * 1.6)); }
         // decoy peeks
-        if (p.dt > 0 && s.ph === 'watch' && p.dk) { const a = Math.min(1, p.dt * 3), top = p.py - G.ph * .8; c.save(); c.globalAlpha = a;
-          if (p.dk === 'hedgehog') hedgehog(c, p.px - G.pw * .05, top + G.ph * .18, ku * .85, t);
-          else if (p.dk === 'squirrel') { squirrelTail(c, p.px - G.pw * .02, top + G.ph * .2, ku * .9, t); acorn(c, p.px + G.pw * .28, top + G.ph * .1 - Math.abs(Math.sin(t * 9)) * G.ph * .35, ku, t * 6); }
-          else if (p.dk === 'pinecone') { pinecone(c, p.px + G.pw * .05, top - G.ph * .1 - Math.abs(Math.sin(t * 7)) * G.ph * .3, ku * 1.1, t * 7); for (let q = 0; q < 3; q++) leafAt(c, p.px + G.pw * (.2 + q * .14), top - G.ph * .2 + Math.sin(t * 5 + q) * 6, 7 * ku, t * 4 + q, LEAF[q], q % 2, false);
-            c.strokeStyle = 'rgba(240,240,230,.6)'; c.lineWidth = 2; for (let q = 0; q < 2; q++) { c.beginPath(); c.moveTo(p.px - G.pw * .6, top - G.ph * (.1 + q * .25)); c.quadraticCurveTo(p.px, top - G.ph * (.45 + q * .25), p.px + G.pw * .6, top - G.ph * (.15 + q * .2)); c.stroke(); } }
+        if (p.dt > 0 && (s.ph === 'watch' || s.ph === 'pick') && p.dk && !busy(i)) { const a = Math.min(1, p.dt * 3), top = pyy - G.ph * .8; c.save(); c.globalAlpha = a;
+          if (p.dk === 'hedgehog') hedgehog(c, p.px - G.pw * .05, top + G.ph * .03, ku * 1.05, t);
+          else if (p.dk === 'squirrel') { squirrel(c, p.px - G.pw * .02, top + G.ph * .08, ku * 1.05, t, 1); acorn(c, p.px + G.pw * .28, top + G.ph * .1 - Math.abs(Math.sin(t * 9)) * G.ph * .35, ku, t * 6); }
+          else if (p.dk === 'beetle') beetle(c, p.px + G.pw * .02, top + G.ph * .03, ku * 1.25, t);
           else { c.strokeStyle = 'rgba(240,240,230,.6)'; c.lineWidth = 2; for (let q = 0; q < 3; q++) { c.beginPath(); c.moveTo(p.px - G.pw * .6 + q * 10, top - G.ph * (q * .25)); c.quadraticCurveTo(p.px, top - G.ph * (.3 + q * .25), p.px + G.pw * .6, top - G.ph * (q * .2)); c.stroke(); } }
           c.restore(); }
       }
+      if (s.ph === 'watch' && s.tt < 1.0) { (s.mouseStart || []).forEach((mi, k) => { const p = s.piles[mi], f = clamp((s.tt - k * .1) / .85, 0, 1); if (f <= 0 || f >= 1) return; const right = k === 1; const sx = right ? W + 30 : -30; c.save(); c.globalAlpha = clamp((1 - f) / .18, 0, 1); mouse(c, wkL(sx, p.px, f), p.py - G.ph * .05 - Math.abs(Math.sin(f * 12)) * 10 - (right ? G.ph * .12 : 0), G.k * .9, t, right ? 1 : -1); c.restore(); }); }
       if (s.fl.length) for (const f of s.fl) { c.save(); c.translate(f.x, f.y); c.rotate(f.rot + f.t * 7); c.globalAlpha = Math.min(1, (f.life - f.t) * 2); leafShape(c, 8 * (f.r || 1), f.c, f.k, false); c.restore(); } c.globalAlpha = 1;
       // scurry trail
-      if (s.trail) { const tr = s.trail, f = tr.t / .5; if (tr.under) { c.save(); const prog = Math.min(1, tr.t / .55); for (let q = 0; q <= 12; q++) { const u = q / 12; if (u > prog + .02) break; const x = wkL(tr.x0, tr.x1, u), y = wkL(tr.y0, tr.y1, u) + G.ph * .3, bump = Math.sin(u * Math.PI) * G.ph * .1; c.globalAlpha = .95 * Math.min(1, (0.95 - tr.t) * 3); c.fillStyle = '#5e3d22'; ell(c, x, y - bump + 2, G.pw * .075, G.ph * .07); c.fill(); c.fillStyle = '#b9844c'; ell(c, x, y - bump - G.ph * .015, G.pw * .055, G.ph * .05); c.fill(); c.fillStyle = '#d9a86a'; ell(c, x - G.pw * .012, y - bump - G.ph * .03, G.pw * .022, G.ph * .018); c.fill(); }
+      for (const tr of s.trails) { const f = tr.t / .5; if (tr.under) { c.save(); const prog = Math.min(1, tr.t / .55); for (let q = 0; q <= 12; q++) { const u = q / 12; if (u > prog + .02) break; const x = wkL(tr.x0, tr.x1, u), y = wkL(tr.y0, tr.y1, u) + G.ph * .3, bump = Math.sin(u * Math.PI) * G.ph * .1; c.globalAlpha = .95 * Math.min(1, (0.95 - tr.t) * 3); c.fillStyle = '#5e3d22'; ell(c, x, y - bump + 2, G.pw * .075, G.ph * .07); c.fill(); c.fillStyle = '#b9844c'; ell(c, x, y - bump - G.ph * .015, G.pw * .055, G.ph * .05); c.fill(); c.fillStyle = '#d9a86a'; ell(c, x - G.pw * .012, y - bump - G.ph * .03, G.pw * .022, G.ph * .018); c.fill(); }
         for (const [ex, ey] of [[tr.x0, tr.y0], [prog > .9 ? tr.x1 : -999, tr.y1]]) { if (ex < 0) continue; c.globalAlpha = .9 * Math.min(1, (0.95 - tr.t) * 3); c.strokeStyle = '#5e3d22'; c.lineWidth = 3; c.beginPath(); c.ellipse(ex, ey + G.ph * .3, G.pw * .2, G.ph * .1, 0, 0, Math.PI * 2); c.stroke(); }
         c.restore(); } }
-      if (s.trail) { const tr = s.trail, f = tr.t / .5;c.save(); for (let q = 0; q < 6; q++) { const u = q / 5; if (u > f + .1) break; const x = wkL(tr.x0, tr.x1, u), y = wkL(tr.y0, tr.y1, u) + G.ph * .12 - Math.sin(u * Math.PI) * 8; c.globalAlpha = (tr.under ? .35 : .7) * (1 - tr.t / .6); leafAt(c, x, y - Math.abs(Math.sin(t * 20 + q)) * 6, 6, u * 5 + t * 6, LEAF[(q * 3) % 6], q % 2, false); } c.restore(); }
+      for (const tr of s.trails) { const f = tr.t / .5; c.save(); for (let q = 0; q < 6; q++) { const u = q / 5; if (u > f + .1) break; const x = wkL(tr.x0, tr.x1, u), y = wkL(tr.y0, tr.y1, u) + G.ph * .12 - Math.sin(u * Math.PI) * 8; c.globalAlpha = (tr.under ? .35 : .7) * (1 - tr.t / .6); leafAt(c, x, y - Math.abs(Math.sin(t * 20 + q)) * 6, 6, u * 5 + t * 6, LEAF[(q * 3) % 6], q % 2, false); } c.restore(); }
       // cat
       const dir = 1;
       if (s.ph === 'dive') { const p = s.piles[s.pick], d = s.dive, f = Math.min(1, d.t / .5), dd = p.px >= G.cx ? 1 : -1;
         if (d.t < .5) { const cx = wkL(G.cx, p.px - dd * G.pw * .05, f), cy = wkL(G.cyy, p.py - G.ph * .2, f) - Math.sin(f * Math.PI) * (G.port ? 90 : 70) * G.k * 1.2; leapCat(c, cx, cy, G.cs * 1.0, t, dd, f); }
-        else { const rt = d.t - .5, pop = Math.min(1, rt / .28), e = 1 + Math.sin(Math.min(1, rt / .28) * Math.PI) * .12, ok = s.pick === s.mouse, mode = ok ? 'caught' : p.decoy === 'hedgehog' ? 'startled' : 'sheepish';
+        else { const rt = d.t - .5, pop = Math.min(1, rt / .28), e = 1 + Math.sin(Math.min(1, rt / .28) * Math.PI) * .12, ok = d.hit, mode = ok ? 'caught' : p.decoy === 'hedgehog' ? 'startled' : 'sheepish';
           const up = 1 - Math.pow(1 - pop, 3), cy = p.py + G.ph * .42 + (1 - up) * G.ph * .9;
           revealCat(c, p.px, p.py + G.ph * .3 + (1 - up) * G.ph * 1.4, G.cs * 1.1 * e, t, mode, 1);
           // scattered leaves in front of the cat's lower body
           for (let q = 0; q < 8; q++) leafAt(c, p.px - G.pw * .46 + q * G.pw * .13, p.py + G.ph * (.2 + (q % 2) * .1), G.pw * .12, q * 1.3, LEAF[(q * 5) % 6], q % 2, false);
           if (!ok && p.decoy === 'hedgehog') hedgehog(c, p.px + G.pw * .42, p.py + G.ph * .22, ku * 1.25, t, 1);
           if (!ok && p.decoy === 'squirrel') squirrel(c, p.px + G.pw * .38 + Math.min(1, rt / 1.2) * G.pw * .55, p.py + G.ph * .2 - Math.abs(Math.sin(rt * 12)) * 8, ku * 1.2, t, 1);
-          if (!ok && p.decoy === 'pinecone') pinecone(c, p.px + G.pw * .35 + Math.min(1, rt / 1.1) * G.pw * .4, p.py + G.ph * .22, ku * 1.2, rt * 9);
+          if (!ok && p.decoy === 'beetle') beetle(c, p.px + G.pw * .35 + Math.min(1, rt / 1.1) * G.pw * .5, p.py + G.ph * .24, ku * 1.3, t, 1);
         } }
       else if (s.ph === 'pick') { const flip = G.port ? 1 : 1; crouchCat(c, G.cx, (G.port ? G.cyy : G.cyy + G.cs * 30), G.cs * 1.05, t, flip); }
       else { const cr = s.ph === 'watch'; if (cr) crouchCat(c, G.cx, (G.port ? G.cyy : G.cyy + G.cs * 30), G.cs * 1.05, t * .35, 1, { calm: 1 }); else crouchCat(c, G.cx, (G.port ? G.cyy : G.cyy + G.cs * 30), G.cs * 1.05, t, 1); }
       // pounce countdown bar in the top chrome, between strikes and the score pill
-      if (s.ph === 'pick') { const lim = pickLim(), f = clamp(1 - s.pk / lim, 0, 1); c.font = 'bold 13px ' + FONT; const rw = Math.max(70, c.measureText('🍂 0/5 · R1').width + 24), x0 = 180, x1 = W - rw - 16, bw = G.port ? Math.min(W - 80, 230) : Math.min(x1 - x0, 260), bx = G.port ? W / 2 - bw / 2 : (x0 + x1) / 2 - bw / 2, by = G.port ? 34 : 9, bh = G.port ? 20 : 18;
+      if (s.ph === 'pick') { const lim = pickLim(), f = clamp(1 - s.pk / lim, 0, 1); c.font = 'bold 13px ' + FONT; const rw = Math.max(70, c.measureText(g.hud().right).width + 24), x0 = 180, x1 = W - rw - 16, bw = G.port ? Math.min(W - 80, 230) : Math.min(x1 - x0, 260), bx = G.port ? W / 2 - bw / 2 : (x0 + x1) / 2 - bw / 2, by = G.port ? 34 : 9, bh = G.port ? 20 : 18;
         nmPill(c, bx, by, bw, bh, 'rgba(255,250,240,.92)', '#a8835a'); c.save(); rr(c, bx + 2, by + 2, bw - 4, bh - 4, bh / 2); c.clip(); c.fillStyle = f < .3 ? '#c0564a' : f < .6 ? '#c9983f' : '#8a9a52'; c.fillRect(bx + 2, by + 2, (bw - 4) * f, bh - 4); c.restore();
-        nmText(c, '🐾 Pounce! ' + Math.max(0, lim - s.pk).toFixed(1) + 's', bx + bw / 2, by + bh / 2 + 1, G.port ? 13 : Math.min(12, bw / 10), '#ffffff', 'center', '#5a3d2a'); }
+        nmText(c, (s.nm > 1 ? '🐭 ' + s.caught.length + '/' + s.nm + ' · ' : '🐾 ') + 'Pounce! ' + Math.max(0, lim - s.pk).toFixed(1) + 's', bx + bw / 2, by + bh / 2 + 1, G.port ? 13 : Math.min(12, bw / 10), '#ffffff', 'center', '#5a3d2a'); }
     },
     plan(win) {
-      if (!s || s.fin > 0) return wkF(.1); if (s.ph !== 'pick') return wkF(.15); const G = geo(NM.w, NM.h); let i = s.mouse; if (!win) i = (i + 1) % NM.v.n; const p = s.piles[i]; return wkTap(p.px, p.py - G.ph * .4, 40);
+      if (!s || s.fin > 0) return wkF(.1); if (s.ph !== 'pick') return wkF(.15); const G = geo(NM.w, NM.h); let i = s.mice.length ? s.mice[0] : 0; if (!win) { const e = emptyPiles(); i = e.length ? e[0] : (i + 1) % NM.v.n; } const p = s.piles[i]; return wkTap(p.px, p.py - G.ph * .4, 40);
     },
-    state() { return { rd: s.rd, ok: s.ok, ph: s.ph, mouse: s.mouse, streak: s.streak, mult: mult(), bonus: s.bonus, tt: s.tt, tails: s.piles.map(p => +p.tail.toFixed(2)), tuns: (s.tuns || []).map(x => x.done), decoys: s.piles.map(p => p.decoy), pk: s.pk }; }
+    state() { return { rd: s.rd, ok: s.ok, ph: s.ph, mice: s.mice.slice(), caught: s.caught.slice(), nm: s.nm, nsw: s.nsw, miss: s.miss, rounds: s.rounds, strikes: NM.strikes || 0, clock: NM.clock, phase: NM.phase, acc: g.acc(), piles: s.piles.map(p => ({ x: Math.round(p.px), y: Math.round(p.py), slot: p.slot, dk: p.dt > 0 ? p.dk : null, decoy: p.decoy, sw: +(p.sw || 0).toFixed(2), open: p.open })), dks: s.piles.map(p => p.dk), streak: s.streak, mult: mult(), bonus: s.bonus, tt: s.tt, tails: s.piles.map(p => +p.tail.toFixed(2)), tuns: (s.tuns || []).map(x => x.done), decoys: s.piles.map(p => p.decoy), pk: s.pk }; }
   };
   return g;
 })());
+
 
 /* ---------- Forest · River Bounce (round 3: replaces Mushroom Garden) — bounce jumping fish off the boat net up to the hungry cats on the cliffs ---------- */
 wgAdd('forest_river', (() => {
