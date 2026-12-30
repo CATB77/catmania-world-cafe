@@ -51580,6 +51580,293 @@ NG.lodge_cocoa = (() => {
     if (snow) { c.fillStyle = snow; c.beginPath(); c.moveTo(x, baseY - h); c.lineTo(x + w * .16, baseY - h * .72); c.lineTo(x, baseY - h * .66); c.lineTo(x - w * .16, baseY - h * .72); c.closePath(); c.fill(); }
   }
   /* ---------- background ---------- */
+  /* ---------- detailed rustic hearth: static parts are painted into cached canvases ---------- */
+  function hearthGeo(G) {
+    const fx = G.port ? 28 : G.board.x + G.board.w + 14;
+    const fw = G.port ? G.W - 56 : (G.W - 140 - fx);
+    const aw = Math.min(G.port ? 250 : 290, fw * .76), ah = Math.min(G.port ? 190 : 172, (G.counterY - G.mantelY) * .78);
+    return { fx, fw, fy: G.mantelY, aw, ah, ax: fx + fw * .45 - aw / 2, ay: G.counterY - ah, base: G.counterY, rim: clamp(ah * .13, 7, 15) };
+  }
+  function hearthPoint(F, u, out) {
+    const th = Math.PI + u * Math.PI;
+    const spring = F.ay + F.ah * .48;
+    return [F.ax + F.aw / 2 + Math.cos(th) * (F.aw / 2 + out), spring + Math.sin(th) * (F.ah * .48 + out)];
+  }
+  function hearthPath(c, F, out = 0) {
+    const cx = F.ax + F.aw / 2, spring = F.ay + F.ah * .48;
+    c.beginPath(); c.moveTo(F.ax - out, F.base); c.lineTo(F.ax - out, spring);
+    c.ellipse(cx, spring, F.aw / 2 + out, F.ah * .48 + out, 0, Math.PI, Math.PI * 2);
+    c.lineTo(F.ax + F.aw + out, F.base); c.closePath();
+  }
+  function hearthStone(c, x, y, w, h, n) {
+    const pal = ['#877d73', '#7c736b', '#91857a', '#746b65', '#82786e'];
+    c.fillStyle = pal[n % pal.length]; c.strokeStyle = '#514943'; c.lineWidth = 1.2;
+    c.beginPath();
+    const k = Math.min(4, w * .15, h * .25);
+    c.moveTo(x + k, y); c.lineTo(x + w - k * .7, y + .4); c.lineTo(x + w, y + k);
+    c.lineTo(x + w - .5, y + h - k); c.lineTo(x + w - k, y + h); c.lineTo(x + k * .6, y + h - .3);
+    c.lineTo(x, y + h - k); c.lineTo(x + .4, y + k); c.closePath(); c.fill(); c.stroke();
+    c.lineCap = 'round';
+    c.strokeStyle = 'rgba(226,216,200,.40)'; c.lineWidth = 1.6;
+    c.beginPath(); c.moveTo(x + 2, y + h - 3); c.lineTo(x + 2, y + 2); c.lineTo(x + w - 3, y + 2); c.stroke();
+    c.strokeStyle = 'rgba(49,40,35,.38)'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(x + 3, y + h - 1.8); c.lineTo(x + w - 2, y + h - 1.8); c.lineTo(x + w - 2, y + 3); c.stroke();
+    c.fillStyle = 'rgba(62,53,46,.20)';
+    c.beginPath(); c.ellipse(x + w * (.25 + (n % 3) * .2), y + h * .48, Math.min(3.2, w * .08), Math.min(1.5, h * .1), 0, 0, 7); c.fill();
+    if (n % 3 === 1 && w > 22 && h > 12) {
+      c.strokeStyle = 'rgba(62,52,45,.32)'; c.lineWidth = 1;
+      c.beginPath(); c.moveTo(x + w * .68, y + 3); c.lineTo(x + w * .64, y + h * .32); c.lineTo(x + w * .71, y + h * .48); c.stroke();
+    }
+  }
+
+  let hearthFront = null, hearthFrontKey = '';
+  function hearthLog(c, x0, y0, x1, y1, th, seed) {
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    c.save(); c.translate(x0, y0); c.rotate(Math.atan2(y1 - y0, x1 - x0)); c.lineCap = 'round'; c.lineJoin = 'round';
+    c.fillStyle = seed % 2 ? '#765036' : '#6b4731'; c.strokeStyle = '#2d201c'; c.lineWidth = 1.5;
+    rr(c, 0, -th / 2, len, th, th * .38); c.fill(); c.stroke();
+    c.save(); rr(c, 0, -th / 2, len, th, th * .38); c.clip();
+    // split pale wood along the upper face
+    c.fillStyle = '#a77b50'; c.beginPath(); c.moveTo(1, -th * .08); c.lineTo(3, -th * .43); c.lineTo(len * .55, -th * .5); c.lineTo(len, -th * .25); c.lineTo(len, th * .02); c.lineTo(len * .4, th * .10); c.closePath(); c.fill();
+    c.strokeStyle = '#76502f'; c.lineWidth = .9;
+    for (let i = 0; i < 3; i++) {
+      const yy = -th * (.36 - i * .13);
+      c.beginPath(); c.moveTo(len * .06, yy); c.bezierCurveTo(len * .3, yy - 1.5, len * .55, yy + 2, len * .94, yy + .4); c.stroke();
+    }
+    // bark and charred patches
+    c.fillStyle = '#3c2a23';
+    for (let i = 0; i < 3; i++) {
+      const xx = len * (.18 + i * .27 + (seed % 2) * .04);
+      c.beginPath(); c.moveTo(xx, -th * .5); c.lineTo(xx + len * .13, -th * .45); c.lineTo(xx + len * .10, -th * .05);
+      c.lineTo(xx + len * .16, th * .5); c.lineTo(xx - len * .02, th * .5); c.lineTo(xx + len * .03, 0); c.closePath(); c.fill();
+      c.strokeStyle = i === 1 ? '#e0a451' : '#c9793d'; c.lineWidth = 1.15;
+      c.beginPath(); c.moveTo(xx + 2, th * .36); c.lineTo(xx + len * .05, th * .12); c.lineTo(xx + len * .08, th * .30); c.lineTo(xx + len * .12, th * .05); c.stroke();
+    }
+    c.strokeStyle = '#3d2a20'; c.lineWidth = 1.4;
+    for (let i = 0; i < 5; i++) { const xx = len * (.08 + i * .18); c.beginPath(); c.moveTo(xx, th * .43); c.lineTo(xx + len * .1, th * .38); c.stroke(); }
+    c.restore();
+    // cut end with growth rings
+    c.fillStyle = '#c29a68'; c.strokeStyle = '#34241e'; c.lineWidth = 1.5;
+    ell(c, len - 1, 0, th * .32, th * .50); c.fill(); c.stroke();
+    c.strokeStyle = '#8c623d'; c.lineWidth = .9;
+    ell(c, len - 1, 0, th * .18, th * .30); c.stroke();
+    c.fillStyle = '#704a30'; circ(c, len - 1, 0, 1); c.fill();
+    c.restore();
+  }
+  function paintHearthFront(c, F) {
+    const w = F.aw, h = F.ah, x = F.ax, b = F.base;
+    c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+    hearthPath(c, F); c.clip();
+    const lh = clamp(h * .13, 7, 15);
+    hearthLog(c, x + w * .17, b - h * .30, x + w * .79, b - h * .15, lh, 1);
+    hearthLog(c, x + w * .84, b - h * .29, x + w * .20, b - h * .13, lh * 1.08, 2);
+    hearthLog(c, x + w * .27, b - h * .09, x + w * .72, b - h * .10, lh * .78, 3);
+    // glowing painted cracks between the crossed logs
+    c.strokeStyle = '#e3a94f'; c.lineWidth = 1.4;
+    c.beginPath(); c.moveTo(x + w * .43, b - h * .19); c.lineTo(x + w * .49, b - h * .16); c.lineTo(x + w * .55, b - h * .20); c.stroke();
+
+    // wrought-iron grate and curled andirons
+    const iron = '#29292a';
+    c.strokeStyle = iron; c.lineWidth = 2.2;
+    for (let i = 0; i < 7; i++) {
+      const gx = x + w * (.20 + i * .10);
+      c.beginPath(); c.moveTo(gx, b - 2); c.lineTo(gx, b - h * .19); c.stroke();
+      c.fillStyle = '#514b46'; circ(c, gx, b - h * .19 - 1, 1.8); c.fill();
+    }
+    c.strokeStyle = iron; c.lineWidth = 3.6;
+    c.beginPath(); c.moveTo(x + w * .13, b - h * .11); c.lineTo(x + w * .87, b - h * .11); c.stroke();
+    c.strokeStyle = '#68615a'; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(x + w * .14, b - h * .11 - 1); c.lineTo(x + w * .86, b - h * .11 - 1); c.stroke();
+    for (const sd of [-1, 1]) {
+      const ax = x + w / 2 + sd * w * .37;
+      c.strokeStyle = '#242323'; c.lineWidth = 3.2;
+      c.beginPath(); c.moveTo(ax - sd * 5, b); c.lineTo(ax, b - 4); c.lineTo(ax, b - h * .32);
+      c.quadraticCurveTo(ax, b - h * .40, ax - sd * 5, b - h * .38);
+      c.quadraticCurveTo(ax - sd * 8, b - h * .34, ax - sd * 3, b - h * .33); c.stroke();
+      c.beginPath(); c.moveTo(ax - 6, b - 1); c.lineTo(ax + 6, b - 1); c.stroke();
+      c.strokeStyle = '#756a5e'; c.lineWidth = .9;
+      c.beginPath(); c.moveTo(ax - .8, b - 5); c.lineTo(ax - .8, b - h * .31); c.stroke();
+    }
+    c.restore();
+  }
+
+  function drawHearth(c, G) {
+    const F = hearthGeo(G), { fx, fw, fy, aw, ah, ax, base } = F;
+    c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
+    // mortar bed and individual beveled stones
+    rr(c, fx, fy, fw, base - fy + 4, 9); c.fillStyle = '#625b55'; c.fill(); c.strokeStyle = '#47403b'; c.lineWidth = 2.5; c.stroke();
+    c.fillStyle = 'rgba(160,148,133,.28)'; rr(c, fx + 3, fy + 3, fw - 6, base - fy, 6); c.fill();
+    c.save(); rr(c, fx + 3, fy + 3, fw - 6, base - fy + 1, 6); c.clip();
+    const rows = Math.max(3, Math.round((base - fy) / 32)), rh = (base - fy) / rows;
+    let n = 0;
+    for (let r = 0; r < rows; r++) {
+      let x = fx + 3 - (r % 2 ? 22 : 0);
+      for (let j = 0; x < fx + fw; j++, n++) {
+        const sw = 43 + ((r * 7 + j * 11) % 4) * 9;
+        hearthStone(c, x + 1.5, fy + r * rh + 1.5, sw - 3, rh - 3, n);
+        x += sw;
+      }
+    }
+    // flat shadow band beneath the mantel
+    c.fillStyle = 'rgba(40,29,24,.24)'; c.fillRect(fx, fy + 4, fw, 7);
+    c.restore();
+
+    if (G.port) {
+      const rx = fx + fw * .45, ry = fy + Math.min(58, (base - fy) * .22);
+      if (ry + 32 < F.ay - F.rim) {
+        c.strokeStyle = '#4d6656'; c.lineWidth = 9; circ(c, rx, ry, 23); c.stroke();
+        c.strokeStyle = '#647c6b'; c.lineWidth = 3; circ(c, rx, ry, 23); c.stroke();
+        for (const [bx, by] of [[-17, -14], [17, -12], [0, 23], [-14, 17], [16, 15]]) { c.fillStyle = '#9c4f50'; circ(c, rx + bx, ry + by, 3.6); c.fill(); }
+        c.fillStyle = '#9a5658'; c.beginPath(); c.moveTo(rx, ry + 20); c.lineTo(rx - 12, ry + 32); c.lineTo(rx + 4 - 8, ry + 24); c.lineTo(rx + 4, ry + 24); c.lineTo(rx + 12, ry + 32); c.closePath(); c.fill();
+      }
+    }
+
+    // arched surround of brick voussoirs and side jambs
+    hearthPath(c, F, F.rim + 2); c.fillStyle = '#554a42'; c.fill(); c.strokeStyle = '#443a34'; c.lineWidth = 2; c.stroke();
+    const count = 11;
+    for (let i = 0; i < count; i++) {
+      const key = i === 5, u0 = i / count + .006, u1 = (i + 1) / count - .006, out = F.rim + (key ? 4 : 0);
+      const p0 = hearthPoint(F, u0, 1), p1 = hearthPoint(F, u1, 1), p2 = hearthPoint(F, u1, out), p3 = hearthPoint(F, u0, out);
+      c.beginPath(); c.moveTo(p0[0], p0[1]);
+      for (let k = 1; k <= 4; k++) { const p = hearthPoint(F, u0 + (u1 - u0) * k / 4, 1); c.lineTo(p[0], p[1]); }
+      c.lineTo(p2[0], p2[1]);
+      for (let k = 3; k >= 0; k--) { const p = hearthPoint(F, u0 + (u1 - u0) * k / 4, out); c.lineTo(p[0], p[1]); }
+      c.closePath();
+      c.fillStyle = key ? '#a08a72' : (i % 2 ? '#92745f' : '#876b59'); c.fill(); c.strokeStyle = '#514239'; c.lineWidth = 1.2; c.stroke();
+      const h0 = hearthPoint(F, u0 + .008, out - 2), h1 = hearthPoint(F, u1 - .008, out - 2);
+      c.strokeStyle = 'rgba(232,211,181,.42)'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(h0[0], h0[1]); c.lineTo(h1[0], h1[1]); c.stroke();
+    }
+    const spring = F.ay + ah * .48, jambN = Math.max(2, Math.round((base - spring) / 20)), jh = (base - spring) / jambN;
+    for (const sd of [-1, 1]) for (let j = 0; j < jambN; j++) {
+      const x = sd < 0 ? ax - F.rim : ax + aw;
+      const y = spring + j * jh;
+      c.fillStyle = j % 2 ? '#876b59' : '#92745f'; c.strokeStyle = '#514239'; c.lineWidth = 1.2;
+      rr(c, x, y + 1, F.rim, jh - 2, 2); c.fill(); c.stroke();
+      c.fillStyle = 'rgba(232,211,181,.35)'; c.fillRect(x + 2, y + 2.5, F.rim - 4, 1.4);
+      // subtle flat warm tint on the lower inner bricks
+      const warm = (j + 1) / jambN;
+      c.fillStyle = 'rgba(190,125,62,' + (.10 + warm * .16).toFixed(2) + ')';
+      c.fillRect(sd < 0 ? x + F.rim * .55 : x + 1, y + 2, F.rim * .45 - 1, jh - 4);
+    }
+
+    // soot-darkened firebox interior
+    c.save(); hearthPath(c, F); c.clip();
+    nmGrad(c, ax, F.ay, aw, ah, [[0, '#201a19'], [.40, '#2c211e'], [.75, '#473025'], [1, '#5c3b27']]);
+    const bh = Math.max(7, ah / 10), bw = aw / 7;
+    for (let r = 0; r < 11; r++) {
+      const y = F.ay + r * bh;
+      for (let j = -1; j < 8; j++) {
+        const x = ax + (j + (r % 2) * .5) * bw;
+        c.fillStyle = (r + j) % 3 === 0 ? 'rgba(112,77,59,.30)' : 'rgba(91,64,52,.28)';
+        c.fillRect(x + 1, y + 1, bw - 2, bh - 2);
+        c.fillStyle = 'rgba(20,16,15,.48)';
+        c.fillRect(x, y + bh - 1.2, bw, 1.2); c.fillRect(x, y, 1.2, bh);
+      }
+    }
+    // painted soot streaks descending from the arch
+    for (let i = 0; i < 5; i++) {
+      const x = ax + aw * (.18 + i * .16);
+      c.fillStyle = 'rgba(24,19,18,.34)'; c.beginPath(); c.moveTo(x - 12, F.ay);
+      c.quadraticCurveTo(x - 8, F.ay + ah * (.35 + (i % 2) * .12), x + 2, F.ay + ah * (.43 + (i % 3) * .07));
+      c.quadraticCurveTo(x + 9, F.ay + ah * .22, x + 15, F.ay); c.closePath(); c.fill();
+    }
+    // flat warm ochre bands inside the firebox
+    const cx = ax + aw / 2;
+    for (const [rx, ry, col] of [[.50, .72, 'rgba(167,105,51,.18)'], [.40, .53, 'rgba(184,115,52,.20)'], [.29, .35, 'rgba(200,132,61,.20)']]) {
+      c.fillStyle = col; c.beginPath(); c.ellipse(cx, base, aw * rx, ah * ry, 0, Math.PI, Math.PI * 2); c.closePath(); c.fill();
+    }
+    // sloping side walls inside the firebox
+    for (const sd of [-1, 1]) {
+      const edge = sd < 0 ? ax : ax + aw;
+      c.fillStyle = 'rgba(31,23,21,.58)'; c.beginPath(); c.moveTo(edge, spring); c.lineTo(edge - sd * aw * .09, F.ay + ah * .28);
+      c.lineTo(edge - sd * aw * .09, base - 6); c.lineTo(edge, base); c.closePath(); c.fill();
+      c.strokeStyle = 'rgba(145,99,67,.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(edge - sd * aw * .09, F.ay + ah * .28); c.lineTo(edge - sd * aw * .09, base - 6); c.stroke();
+    }
+    // ember bed
+    c.fillStyle = '#3a2923'; c.fillRect(ax, base - 7, aw, 7);
+    for (let i = 0; i < 15; i++) {
+      const x = ax + aw * (.10 + i * .055), y = base - 3 - (i % 3) * 1.8;
+      c.fillStyle = ['#594037', '#9b5937', '#47332b', '#bd7440'][i % 4]; ell(c, x, y, 4 + i % 3, 2.5); c.fill();
+    }
+    // deep inner edge shadow
+    hearthPath(c, F); c.strokeStyle = 'rgba(23,18,17,.8)'; c.lineWidth = 6; c.stroke();
+    c.restore();
+    hearthPath(c, F); c.strokeStyle = '#3e302a'; c.lineWidth = 1.8; c.stroke();
+
+    // projecting hearth slab
+    c.fillStyle = '#9a8b7b'; c.strokeStyle = '#4d4037'; c.lineWidth = 1.5;
+    rr(c, ax - F.rim - 5, base - 3, aw + F.rim * 2 + 10, 5, 1.5); c.fill(); c.stroke();
+
+    // oak corbels under the mantel
+    for (const sd of [0, 1]) {
+      const x = sd ? fx + fw - 20 : fx + 8;
+      c.fillStyle = '#67452f'; c.strokeStyle = '#3f2819'; c.lineWidth = 1.6;
+      c.beginPath(); c.moveTo(x, fy + 5); c.lineTo(x + 12, fy + 5); c.lineTo(x + 12, fy + 12);
+      c.quadraticCurveTo(x + 9, fy + 16, x + (sd ? 12 : 0), fy + 25); c.lineTo(x + (sd ? 12 : 0), fy + 5); c.closePath(); c.fill(); c.stroke();
+    }
+    // thick oak mantel shelf with painted grain
+    rr(c, fx - 10, fy - 10, fw + 20, 16, 5); c.fillStyle = '#6b4630'; c.fill(); c.strokeStyle = '#3f2819'; c.lineWidth = 2.5; c.stroke();
+    c.fillStyle = '#87603f'; rr(c, fx - 8, fy - 8, fw + 16, 5, 2.5); c.fill();
+    c.strokeStyle = 'rgba(50,28,16,.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(fx + 10, fy + 1); c.quadraticCurveTo(fx + fw * .4, fy - 2, fx + fw * .7, fy + 1); c.stroke();
+    c.beginPath(); c.moveTo(fx + fw * .2, fy + 3); c.quadraticCurveTo(fx + fw * .5, fy + 1, fx + fw * .88, fy + 3); c.stroke();
+    c.restore();
+  }
+
+  function fireTongue(c, x, base, w, h, t, ph, col) {
+    const sway = Math.sin(t * 4.3 + ph) * w * .20 + Math.sin(t * 7.1 + ph * 1.6) * w * .08;
+    const hh = h * (.90 + .06 * Math.sin(t * 6.2 + ph) + .04 * Math.sin(t * 9.7 + ph * 2.3));
+    c.fillStyle = col; c.beginPath(); c.moveTo(x - w * .5, base);
+    c.bezierCurveTo(x - w * .66, base - hh * .28, x - w * .24, base - hh * .40, x - w * .31 + sway * .35, base - hh * .66);
+    c.quadraticCurveTo(x - w * .12 + sway * .3, base - hh * .54, x - w * .05 + sway * .5, base - hh * .65);
+    c.quadraticCurveTo(x + sway * .25, base - hh * .84, x + sway, base - hh);
+    c.bezierCurveTo(x + w * .08 + sway * .8, base - hh * .70, x + w * .20, base - hh * .53, x + w * .34 + sway * .3, base - hh * .59);
+    c.bezierCurveTo(x + w * .29, base - hh * .31, x + w * .62, base - hh * .20, x + w * .46, base);
+    c.quadraticCurveTo(x, base + hh * .09, x - w * .5, base); c.closePath(); c.fill();
+  }
+
+  function drawAnimatedFire(c, G, t) {
+    const F = hearthGeo(G), { aw, ah, ax, base } = F;
+    c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
+    hearthPath(c, F); c.clip();
+    const cx = ax + aw / 2, b = base - ah * .13;
+    const tongues = [[-.30, .22, .43, 1.2], [.29, .23, .47, 3.4], [-.15, .29, .64, 2.1], [.15, .28, .61, .4], [0, .34, .78, 4.6]];
+    for (const [dx, w, h, ph] of tongues) fireTongue(c, cx + dx * aw, b, w * aw, h * ah, t, ph, '#a95732');
+    for (const [dx, w, h, ph] of tongues) fireTongue(c, cx + dx * aw * .92, b + 1, w * aw * .72, h * ah * .74, t * 1.08, ph + .7, '#cf7d38');
+    for (let i = 2; i < 5; i++) { const [dx, w, h, ph] = tongues[i]; fireTongue(c, cx + dx * aw * .65, b + 2, w * aw * .55, h * ah * (i === 4 ? .56 : .38), t * 1.15, ph + 1.3, '#e6c77e'); }
+
+    // cached logs, woodgrain, grate and andirons sit in front of the main flames
+    const key = [G.W, G.H, G.port, ax, aw, F.ay, ah].join('|');
+    if (!hearthFront || hearthFrontKey !== key) {
+      const sc = 2;
+      hearthFront = document.createElement('canvas');
+      hearthFront.width = Math.ceil((aw + 4) * sc); hearthFront.height = Math.ceil((ah + 4) * sc);
+      const fc = hearthFront.getContext('2d');
+      fc.setTransform(sc, 0, 0, sc, -(ax - 2) * sc, -(F.ay - 2) * sc);
+      paintHearthFront(fc, F);
+      hearthFrontKey = key;
+    }
+    c.drawImage(hearthFront, ax - 2, F.ay - 2, aw + 4, ah + 4);
+
+    // small foreground tongues licking over the logs
+    for (let i = 0; i < 4; i++) {
+      const x = ax + aw * (.25 + i * .17);
+      fireTongue(c, x, base - ah * .07, aw * .075, ah * (.16 + (i % 2) * .07), t, i * 1.9 + .5, '#c97735');
+      fireTongue(c, x, base - ah * .07, aw * .038, ah * (.09 + (i % 2) * .04), t, i * 1.9 + .8, '#e8cc87');
+    }
+    const n = PERF.on() ? 9 : 16;
+    for (let i = 0; i < n; i++) {
+      const u = (t * (.30 + (i % 4) * .055) + i * .618033) % 1;
+      const x = cx + (Math.sin(i * 12.989) * .30) * aw + Math.sin(t * 1.8 + i * 1.7) * 5 + u * (i % 2 ? 9 : -9);
+      const y = base - ah * .20 - u * ah * .76;
+      const a = Math.sin(u * Math.PI) * .85;
+      c.globalAlpha = Math.max(0, a);
+      c.fillStyle = i % 3 === 0 ? '#e9c983' : i % 3 === 1 ? '#d99648' : '#bb6a39';
+      if (i % 4 === 0) { c.beginPath(); c.moveTo(x, y - 2); c.lineTo(x + 1.3, y); c.lineTo(x, y + 1.8); c.lineTo(x - 1.3, y); c.closePath(); c.fill(); }
+      else { circ(c, x, y, i % 2 ? 1.1 : .8); c.fill(); }
+    }
+    c.restore();
+  }
+
   function drawLodgeBg(c, W, H) {
     const G = geo(W, H), ink = '#4f3224';
     // muted alpine pine-timber plank wall
@@ -51644,42 +51931,7 @@ NG.lodge_cocoa = (() => {
       c.fillStyle = 'rgba(255,250,230,.75)'; circ(c, x - 1, y - 1, 1.2); c.fill();
     }
     // stone fireplace behind mug & mantel
-    const fx = G.port ? 28 : G.board.x + G.board.w + 14;
-    const fw = G.port ? W - 56 : (W - 140 - fx);
-    const fy = G.mantelY;
-    rr(c, fx, fy, fw, G.counterY - fy + 4, 10); c.fillStyle = '#7a726c'; c.fill(); c.strokeStyle = '#4f4844'; c.lineWidth = 2.5; c.stroke();
-    const rows = 5, rh = (G.counterY - fy - 12) / rows;
-    for (let r = 0; r < rows; r++) {
-      const sy = fy + 8 + r * rh;
-      for (let c0 = -1; c0 < 6; c0++) {
-        const bw = (fw - 16) / 4.2, sx = fx + 8 + c0 * bw + (r % 2) * bw * .5;
-        if (sx + bw - 3 < fx + 4 || sx > fx + fw - 6) continue;
-        const x0 = Math.max(sx, fx + 5), x1 = Math.min(sx + bw - 3, fx + fw - 5); if (x1 - x0 < 4) continue;
-        rr(c, x0, sy, x1 - x0, rh - 3, 3); c.fillStyle = (r * 3 + c0) % 3 === 0 ? '#8a817a' : (r + c0) % 2 ? '#847b74' : '#6f6761'; c.fill();
-        c.strokeStyle = 'rgba(60,52,48,.35)'; c.lineWidth = 1; c.stroke();
-        c.fillStyle = 'rgba(230,222,212,.18)'; c.fillRect(x0 + 2, sy + 1.5, Math.max(1, x1 - x0 - 4), 2);
-      }
-    }
-    if (G.port) {
-      const rx = fx + fw * .45, ry = fy + Math.min(58, (G.counterY - fy) * .22);
-      c.strokeStyle = '#4d6656'; c.lineWidth = 9; circ(c, rx, ry, 23); c.stroke();
-      c.strokeStyle = '#647c6b'; c.lineWidth = 3; circ(c, rx, ry, 23); c.stroke();
-      for (const [bx, by] of [[-17, -14], [17, -12], [0, 23], [-14, 17], [16, 15]]) { c.fillStyle = '#9c4f50'; circ(c, rx + bx, ry + by, 3.6); c.fill(); }
-      c.fillStyle = '#9a5658'; c.beginPath(); c.moveTo(rx, ry + 20); c.lineTo(rx - 12, ry + 32); c.lineTo(rx - 4, ry + 24); c.lineTo(rx + 4, ry + 24); c.lineTo(rx + 12, ry + 32); c.closePath(); c.fill();
-    }
-    // firebox with flat painted flames
-    const aw = Math.min(176, fw * .62), ah = Math.min(120, (G.counterY - fy) * .58);
-    const ax = fx + fw * .45 - aw / 2, ay = G.counterY - ah;
-    c.fillStyle = '#33221f'; c.beginPath(); c.moveTo(ax, G.counterY); c.lineTo(ax, ay + ah * .4); c.quadraticCurveTo(ax + aw / 2, ay - 10, ax + aw, ay + ah * .4); c.lineTo(ax + aw, G.counterY); c.closePath(); c.fill();
-    c.strokeStyle = '#5b4a44'; c.lineWidth = 4; c.stroke();
-    c.fillStyle = '#5a3a26'; rr(c, ax + 16, G.counterY - 9, aw - 32, 7, 3); c.fill();
-    c.fillStyle = '#c9703f'; c.beginPath(); c.moveTo(ax + 20, G.counterY - 6); c.quadraticCurveTo(ax + aw * .32, ay + ah * .5, ax + aw * .42, ay + ah * .3); c.quadraticCurveTo(ax + aw * .46, ay + ah * .5, ax + aw * .52, ay + ah * .26); c.quadraticCurveTo(ax + aw * .66, ay + ah * .46, ax + aw - 20, G.counterY - 6); c.closePath(); c.fill();
-    c.fillStyle = '#e2a857'; c.beginPath(); c.moveTo(ax + 32, G.counterY - 6); c.quadraticCurveTo(ax + aw * .44, ay + ah * .56, ax + aw * .5, ay + ah * .42); c.quadraticCurveTo(ax + aw * .58, ay + ah * .56, ax + aw - 32, G.counterY - 6); c.closePath(); c.fill();
-    c.fillStyle = '#f0d59a'; c.beginPath(); c.moveTo(ax + aw * .42, G.counterY - 6); c.quadraticCurveTo(ax + aw * .5, ay + ah * .66, ax + aw * .58, G.counterY - 6); c.closePath(); c.fill();
-    // thick oak mantel shelf with painted grain
-    rr(c, fx - 10, fy - 10, fw + 20, 16, 5); c.fillStyle = '#6b4630'; c.fill(); c.strokeStyle = '#3f2819'; c.lineWidth = 2.5; c.stroke();
-    c.fillStyle = '#87603f'; rr(c, fx - 8, fy - 8, fw + 16, 5, 2.5); c.fill();
-    c.strokeStyle = 'rgba(50,28,16,.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(fx + 10, fy + 1); c.quadraticCurveTo(fx + fw * .4, fy - 1, fx + fw * .7, fy + 1); c.stroke();
+    drawHearth(c, G);
     // rustic cocoa counter with painted woodgrain and front edge highlight
     nmGrad(c, 0, G.counterY, W, H - G.counterY, [[0, '#a87a52'], [.2, '#98693f'], [1, '#7a5234']]);
     c.fillStyle = '#4a2d1e'; c.fillRect(0, G.counterY, W, 3);
@@ -51987,9 +52239,10 @@ NG.lodge_cocoa = (() => {
   }
 
   const g = {
+    noLives: true, strikes: false,
     id: 'lodge_cocoa', cafe: 'lodge', short: 'Cocoa', icon: '☕', title: 'Cocoa Topping Tower', sub: 'Stack toppings high before steam melts or paws swat!', dur: 45, action: '', go: "Let's stack!", vars: VARS,
     ticket: 'Cocoa Topping Tower bonus ready! Tap the glowing button.', done: 'Tower topped!',
-    help: 'When the sliding mug is inside the wide green target on the counter, the drop spout shows READY. Tap a topping bowl then to stack it. In order variations, use the gold NEXT bowl. If you tap while it says WAIT, the topping misses the mug and costs a life. Tap steam puffs or the steam thermometer to cool the tower, and tap the cat on the mantel when it shows TAP CAT!',
+    help: 'When the sliding mug is inside the wide green target on the counter, the drop spout shows READY. Tap a topping bowl then to stack it. In order variations, use the gold NEXT bowl. If you tap while it says WAIT, the topping misses the mug. Tap steam puffs or the steam thermometer to cool the tower, and tap the cat on the mantel when it shows TAP CAT! No lives: mistakes lose toppings and lower your accuracy, but you can keep playing until the tower is done or the 45 seconds run out. Play cleanly for 5 stars!',
     init() {
       const v = NM.v || VARS[0];
       const ord = [];
@@ -52030,8 +52283,8 @@ NG.lodge_cocoa = (() => {
       if (s.heat >= 1) {
         s.heat = .28; s.melts++;
         if (s.stack.length > 0) s.stack.pop();
-        react('oops', .9); typeof wkStrike === 'function' && wkStrike(mugCurX(G), towerTopY(G));
-        Sfx.bad(); nmPop(mugCurX(G), towerTopY(G) - 10, 'Melted!', '#ffb0a0'); NM.msg = 'Steam melted the top! Tap steam to cool it.';
+        react('oops', .9);
+        Sfx.bad(); nmPop(mugCurX(G), towerTopY(G) - 10, 'Melted! −8%', '#ffb0a0'); NM.msg = 'Steam melted the top — accuracy −8%. Tap steam to cool it.';
       }
       // steam particles
       s.steamT -= dt;
@@ -52050,8 +52303,8 @@ NG.lodge_cocoa = (() => {
             const stolen = s.stack.pop(); s.swats++; Sfx.boing ? Sfx.boing() : Sfx.bad();
             /* fork steal animation: the topping is skewered where it was, lifted to the cat and munched (visual only, timing unchanged) */
             s.steal = { t: 0, id: stolen.id, dx: stolen.dx || 0, x: mugCurX(G), y: towerTopY(G) - 4 };
-            react('steal', 1.2); typeof wkStrike === 'function' && wkStrike(G.catX, G.catY - 40);
-            nmPop(mugCurX(G), towerTopY(G) - 10, 'Forked!', '#ffb0a0'); NM.msg = 'The mantel cat stole your top layer with its fork! Tap the cat next time.';
+            react('steal', 1.2);
+            nmPop(mugCurX(G), towerTopY(G) - 10, 'Forked! −8%', '#ffb0a0'); NM.msg = 'The mantel cat stole your top layer — accuracy −8%. Tap the cat next time.';
           }
           s.swatCD = clamp(3.4 - NM.lvl * .6 - swayProg() * .8, 1.9, 3.6) / v.swatSpd;
         }
@@ -52109,10 +52362,10 @@ NG.lodge_cocoa = (() => {
       // 3) tap topping bowl
       for (const b of bowl ? [bowl] : []) {
         {
-          if (s.dropCD > 0) { react('look', .35); return; }   // ignore double-taps without costing a life
+          if (s.dropCD > 0) { react('look', .35); return; }   // ignore double-taps without penalty
           const want = v.pattern ? s.order[s.stack.length] : null;
           if (want && b.id !== want) {
-            s.wrong++; s.oopsT = 1.1; react('oops', .8); s.dropCD = .22; Sfx.bad(); typeof wkStrike === 'function' && wkStrike(); nmPop(b.x, b.y - 26, 'Wrong topping!', '#ffb0a0'); NM.msg = 'Need ' + topKind(want).name + ' next!';
+            s.wrong++; s.oopsT = 1.1; react('oops', .8); s.dropCD = .22; Sfx.bad(); nmPop(b.x, b.y - 26, 'Wrong topping! −7%', '#ffb0a0'); NM.msg = 'Wrong topping — accuracy −7%. Need ' + topKind(want).name + ' next!';
             return;
           }
           // timing: every tap lands while the mug center is inside the marked zone
@@ -52122,12 +52375,7 @@ NG.lodge_cocoa = (() => {
             s.slips = (s.slips || 0) + 1; s.oopsT = 1.1; react('slip', .85);
             Sfx.bad();
             s.slipFx = { t: 1.0, id: b.id, x: G.mugX, y: dropSpoutY(G), mx: mx, dir: dxm > 0 ? -1 : 1 };
-            NM.msg = 'MISS! Wait until the mug is in the center and the spout shows READY.';
-            if (typeof wkStrike === 'function') {
-              const before = new Set(NM.pop);
-              wkStrike(mx, topY);
-              NM.pop = NM.pop.filter(p => before.has(p));   // HUD hearts show the remaining lives
-            }
+            NM.msg = 'MISS! Topping lost — accuracy −6%. Wait until the spout shows READY.';
             return;
           }
           s.dropFx = { t: 0, id: b.id, y: dropSpoutY(G) };
@@ -52148,11 +52396,12 @@ NG.lodge_cocoa = (() => {
       // 4) any other tap on the playfield: the cat still perks up and looks
       react('look', .5);
     },
-    acc() { const v = NM.v; return clamp((s.stack.length / v.goal) * .88 + (s.stack.length >= v.goal ? .12 : 0) - s.wrong * .07 - s.swats * .08 - s.melts * .08 - (s.slips || 0) * .05, 0, 1); },
+    acc() { const v = NM.v; return clamp((s.stack.length / v.goal) * .88 + (s.stack.length >= v.goal ? .12 : 0) - s.wrong * .07 - s.swats * .08 - s.melts * .08 - (s.slips || 0) * .06, 0, 1); },
     hud() { return { right: '☕ ' + s.stack.length + '/' + NM.v.goal }; },
     timeUp() { nmEnd(g.acc(), s.stack.length >= NM.v.goal ? 'Tower topped!' : 'Cocoa service!'); },
     draw(c, W, H) {
       const G = geo(W, H), v = NM.v, t = s.t, mx = mugCurX(G), ang = mugCurAng();
+      drawAnimatedFire(c, G, t);
       { // gentle drifting snow outside the frosted lodge window
         const Wn = winRect(G); c.save(); rr(c, Wn.x, Wn.y, Wn.w, Wn.h, 4); c.clip();
         const n = PERF.on() ? 10 : 20;
@@ -52400,7 +52649,7 @@ NG.lodge_cocoa = (() => {
         const bowl = G.bowls.find(b => b.id === want) || G.bowls[0];
         return { type: 'tap', x: bowl.x, y: bowl.y };
       }
-      if (s.t > 8 && !inSweet(G)) { const b = G.bowls[1]; return { type: 'tap', x: b.x, y: b.y }; }   /* mistimed drop loses a life */
+      if (s.t > 8 && !inSweet(G)) { const b = G.bowls[1]; return { type: 'tap', x: b.x, y: b.y }; }   /* mistimed drop lowers accuracy */
       if (v.pattern) {
         const want = s.order[s.stack.length];
         const wrong = G.bowls.find(b => b.id !== want) || G.bowls[0];
@@ -53259,6 +53508,7 @@ function wkDrawStrikes(c) {
     if (id === 'paris') g.noLives = true;   // Macaron Tower: no lives (60 s), hearts hidden, misses never end the round
     if (id === 'tokyo_origami' || id === 'tokyo_noren' || id === 'tokyo_ramen') g.noLives = true;   // Origami, Noren & Ramen: no lives (45 s), hearts hidden, misses never end the round
     if (id === 'beach_volley') g.noLives = true;   // Beach Volleyball: no lives (45 s), hearts hidden, misses never end the round
+    if (id === 'lodge_cocoa') g.noLives = true;   // Cocoa Tower: no lives (45 s), hearts hidden, mistakes only lower the score
     const DUR = LONG_60S_DUR[id] || 45;
     g.dur = DUR;
     if (Array.isArray(g.vars)) {
