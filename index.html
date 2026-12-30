@@ -39707,7 +39707,7 @@ wgAdd('paris_mime', (() => {
   return g;
 })());
 
-/* ---------- Paris · Tower Tray Waiter (v2: side-view waiter, 5 tables on a scrolling route, per-item stack physics, gentler lean) ---------- */
+/* ---------- Paris · Tower Tray Waiter (v2: side-view waiter, 5 tables on a scrolling route, per-item stack physics, sensitive lean) ---------- */
 wgAdd('paris_waiter', (() => {
   const POOL = ['pasta', 'juice', 'burger', 'fish', 'cake', 'soup', 'fries', 'salad', 'shake', 'croissant', 'tea', 'pie', 'macarons', 'coffee', 'plates'];
   const IH = { pasta: 16, juice: 26, burger: 30, fish: 14, cake: 20, soup: 14, fries: 24, salad: 13, shake: 32, croissant: 13, tea: 15, pie: 12, macarons: 21, coffee: 17, plates: 9 };
@@ -39721,7 +39721,7 @@ wgAdd('paris_waiter', (() => {
     { name: 'Tall Orders', d: 0, desc: 'The hungriest customers ever: sky-high towers of food for all five tables!', sizes: [8, 9, 11, 12, 14], dist: .32, walk: .2 }
   ];
   let s = null;
-  function newOrder() { s.lostNow = 0; s.idleT = 0; const v = NM.v, n = v.sizes[s.done]; s.items = Array.from({ length: n }, (_, i) => i === 0 ? 'plates' : POOL[Math.floor(Math.random() * (POOL.length - 1))]); s.x = 0; s.wx = 0; s.a = 0; s.w = 0; s.pc = s.items.map(mkP); s.relief = 0; s.wmax = 0; s.drag = null; s.stepN = -1; s.order0 = n; s.bias = (Math.random() < .5 ? -1 : 1) * nmRand(.28, .45);   /* each order leans a little one way, so doing nothing eventually topples */ s.tbl = s.tord[s.done]; s.ph = 'walk'; s.bmp = v.bumps ? { at: nmRand(.25, .6), done: 0, warn: 0 } : null; }
+  function newOrder() { s.lostNow = 0; s.idleT = 0; const v = NM.v, n = v.sizes[s.done]; s.items = Array.from({ length: n }, (_, i) => i === 0 ? 'plates' : POOL[Math.floor(Math.random() * (POOL.length - 1))]); s.x = 0; s.wx = 0; s.a = 0; s.w = 0; s.pc = s.items.map(mkP); s.sway = 0; s.swayV = 0; s.relief = 0; s.wmax = 0; s.drag = null; s.stepN = -1; s.order0 = n; s.bias = (Math.random() < .5 ? -1 : 1) * nmRand(.28, .45);   /* each order leans a little one way, so doing nothing eventually topples */ s.tbl = s.tord[s.done]; s.ph = 'walk'; s.bmp = v.bumps ? { at: nmRand(.25, .6), done: 0, warn: 0 } : null; }
   function geo(W, H) { const G = wkGeo(W, H), bar = wkBar(G, 2, 2), fy = bar.y0 - (G.port ? 14 : 6), k = G.port ? clamp((fy - G.top) / 420, .7, 1.6) : clamp((fy - G.top) / 230, .55, 1.05);
     const magR = G.port ? clamp(28 * Math.min(k, 1.15), 22, 34) : clamp(Math.min(H * .12, W * .07), 16, 24);
     const mag = { R: magR, x: clamp(G.port ? 52 * Math.min(k, 1.2) : magR + 8, magR + 4, W * .3), y: clamp(G.top + magR + (G.port ? 2 : 0), 32 + magR, fy - magR - 8) };
@@ -40009,7 +40009,7 @@ wgAdd('paris_waiter', (() => {
   /* v3 per-item gravity physics. Each stacked piece owns: horizontal slide offset o (ox) + velocity v (vx), lean/rock
      angle ln (ang) + angular velocity lw (vang), vertical micro-bounce oy / vy. Coordinates are RELATIVE to the piece
      below (tray for piece 0), so slides and leans accumulate up the tower like a real stacked waiter tray. */
-  const TIP = .55;                                   // tray tilt that spills (was .42)
+  const TIP = .42;                                   // sensitive tray: spills at a smaller tilt
   const SOFT = { cake: 1, pie: 1, soup: 1, shake: 1 };   /* soft / wobbly items jiggle extra */
   /* per-type material: mu = grip/friction, slide = how readily it slides downhill, rock = top-heaviness (tall glasses rock),
      kb = vertical bounciness (pastries bounce), hw = support half-width, liq = splashes when it hits the floor */
@@ -40030,10 +40030,10 @@ wgAdd('paris_waiter', (() => {
     macarons:  { mu: .66, slide: .90, rock: .70, kb: .45, hw: 18, liq: 0 },
     coffee:    { mu: .50, slide: 1.00, rock: 1.10, kb: .12, hw: 16, liq: 1 } };
   const mat = k => MAT[k] || MAT.plates;
-  const PHYS = { tallK: 3.2, traySpring: 1.2, trayDamp: 1.9, K: 23, C: 4.0, g: 34, KL: 42, CL: 5.4, gL: 16, inert: 7, inertL: .3, lev: .5, slip: 11, lmax: .5,
+  const PHYS = { tallK: 4.6, traySpring: .9, trayDamp: 1.4, K: 22, C: 3.1, g: 36, KL: 40, CL: 4.0, gL: 18, inert: 8, inertL: .30, lev: .5, slip: 9.5, lmax: .43,
     gravY: 140 /* vertical bounce gravity, item units */ };
-  const CTL = { tap: .27, kick: .022, hold: 1.9, drag: .0042, key: 1.9 };   // v3: snappier taps / holds (was tap .16 / hold 1.0), plus drag & arrow keys
-  const DEAD = .10;                                  // forgiving dead zone: small wobble under 10% of the limit is left alone
+  const CTL = { tap: .30, kick: .024, hold: 2.2, drag: .005, key: 2.2 };   // v3: snappier taps / holds (was tap .16 / hold 1.0), plus drag & arrow keys
+  const DEAD = .07;                                  // forgiving dead zone: small wobble under 10% of the limit is left alone
   /* how close each piece is to sliding / tipping off: 0 = safe, 1 = off the edge */
   function edgeOf(i) { const below = i > 0 ? s.items[i - 1] : 'plates'; return Math.max(10.5, mat(below).hw * .8 + 1.5); }
   function tipOf(i) { return PHYS.lmax / Math.sqrt(mat(s.items[i]).rock) * 1.05; }
@@ -40050,13 +40050,17 @@ wgAdd('paris_waiter', (() => {
   /* chain physics: each piece feels the absolute sideways acceleration of the piece below it, so a jolt at the tray
      ripples up the tower with a lag; higher pieces sway more (height factor) */
   function stepStack(dt, dw) { const P = PHYS, n = s.pc.length; if (!n) return; const sub = 4, h = Math.min(dt, .05) / sub;
+    const swayK = 24 / (1 + .9 * towerFrac()), swayD = 2.6 / (1 + .35 * towerFrac());
+    s.sway = s.sway || 0; s.swayV = (s.swayV || 0) - dw * .10;
     for (let q = 0; q < sub; q++) { const imp = q === 0 ? dw : 0;
+      s.swayV += (-s.sway * swayK - s.swayV * swayD + Math.sin(s.a) * 2.4) * h;
+      s.sway = clamp(s.sway + s.swayV * h, -.35, .35);
       let la = s.a;
       const L = []; for (let i = 0; i < n; i++) { la += s.pc[i].ln; L[i] = la; }
       let accB = imp / h * .05; // absolute sideways acceleration of the support (tray) this substep
       for (let i = 0; i < n; i++) { const p = s.pc[i], sup = i > 0 ? L[i - 1] : s.a, above = n - i, lev = 1 + P.lev * Math.min(1, (above - 1) / 6), hi = 1 + .14 * i, v0 = p.v, w0 = p.lw;
-        p.v += (P.g * Math.sin(sup) * lev * hi - (P.K / hi) * p.o - P.C * p.v - accB * P.inert * .55 * hi) * h - imp * P.inert * lev * .025; p.o += p.v * h;
-        p.lw += (P.gL * Math.sin(p.ln) * lev - (P.KL / Math.sqrt(hi)) * p.ln - P.CL * p.lw - accB * .02 * hi) * h - imp * P.inertL * (.6 + .08 * i); p.ln += p.lw * h;
+        p.v += (P.g * Math.sin(sup) * lev * hi - (P.K / hi) * p.o - P.C * p.v - accB * P.inert * .55 * hi + s.sway * 18 * hi) * h - imp * P.inert * lev * .025; p.o += p.v * h;
+        p.lw += (P.gL * Math.sin(p.ln) * lev - (P.KL / Math.sqrt(hi)) * p.ln - P.CL * p.lw - accB * .02 * hi + s.sway * 1.4 * hi) * h - imp * P.inertL * (.6 + .08 * i); p.ln += p.lw * h;
         accB += (p.v - v0) / h * .05 + (p.lw - w0) / h * .4; } } }
   /* floor crumbs / droplets where a fallen dish lands */
   function landBits(f, G) { const M = mat(f.k), n = M.liq ? 7 : 5; s.bits = s.bits || [];
@@ -40224,7 +40228,205 @@ wgAdd('paris_waiter', (() => {
     c.restore();
   }
 
-  /* One rounded, arm-less cat paw on the visible near side. Local -y supports the tray. */
+  /* Mime-style rubber-hose arms: same curved tube, 2.2 outline and painted shading as Mime Copycat. */
+  function bezP(sx, sy, cx, cy, hx, hy, t) { const u = 1 - t; return [u * u * sx + 2 * u * t * cx + t * t * hx, u * u * sy + 2 * u * t * cy + t * t * hy]; }
+  function bezT(sx, sy, cx, cy, hx, hy, t) { let dx = 2 * (1 - t) * (cx - sx) + 2 * t * (hx - cx), dy = 2 * (1 - t) * (cy - sy) + 2 * t * (hy - cy); const l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; }
+  // filled limb along the quadratic curve with half-width function hw(t); round caps
+  function limbPath(c, sx, sy, cx, cy, hx, hy, hw, t0 = 0, t1 = 1, N = 28) {
+    const L = [], R = [];
+    for (let i = 0; i <= N; i++) { const t = t0 + (t1 - t0) * i / N, p = bezP(sx, sy, cx, cy, hx, hy, t), d = bezT(sx, sy, cx, cy, hx, hy, t), w = hw(t);
+      L.push([p[0] - d[1] * w, p[1] + d[0] * w]); R.push([p[0] + d[1] * w, p[1] - d[0] * w]); }
+    c.beginPath(); c.moveTo(L[0][0], L[0][1]); for (const q of L) c.lineTo(q[0], q[1]);
+    const pe = bezP(sx, sy, cx, cy, hx, hy, t1), de = bezT(sx, sy, cx, cy, hx, hy, t1), we = hw(t1);
+    let a0 = Math.atan2(L[N][1] - pe[1], L[N][0] - pe[0]); c.arc(pe[0], pe[1], we, a0, a0 - Math.PI, true);
+    for (let i = N; i >= 0; i--) c.lineTo(R[i][0], R[i][1]);
+    const ps = bezP(sx, sy, cx, cy, hx, hy, t0), ws = hw(t0);
+    a0 = Math.atan2(R[0][1] - ps[1], R[0][0] - ps[0]); c.arc(ps[0], ps[1], ws, a0, a0 - Math.PI, true);
+    c.closePath();
+  }
+  // painted shading inside current path: darker band on the lower-right edge, soft highlight on the upper-left edge
+  function limbShade(c, sx, sy, cx, cy, hx, hy, hw, shade, hi, t0 = 0, t1 = 1) {
+    c.save(); c.clip();
+    c.lineCap = 'round';
+    const off = (k, col, lw, f0, f1) => { c.strokeStyle = col; c.lineWidth = lw; c.beginPath();
+      for (let i = 0; i <= 24; i++) { const t = t0 + (t1 - t0) * i / 24, p = bezP(sx, sy, cx, cy, hx, hy, t), d = bezT(sx, sy, cx, cy, hx, hy, t), w = hw(t) * k; const x = p[0] + d[1] * w * f0, y = p[1] - d[0] * w * f0; i ? c.lineTo(x, y) : c.moveTo(x, y); }
+      c.stroke(); };
+    // choose side: normal pointing roughly down-right gets the shade
+    const md = bezT(sx, sy, cx, cy, hx, hy, .5), side = (md[1] * .4 - md[0]) >= 0 ? 1 : -1;
+    off(0.78 * side, shade, 3.2, 1); off(-0.55 * side, hi, 1.8, 1);
+    c.restore();
+  }
+  function furArm(c, sx, sy, ex, ey, hx, hy, L, width = 1) {
+    c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
+    const dx = ex - sx, dy = ey - sy, l = Math.hypot(dx, dy) || 1;
+    const ax = sx - dx / l * 7, ay = sy - dy / l * 7;
+    const hw = q => (L.hairless ? 5.4 - .5 * q : 7.2 - .8 * q) * width;
+    limbPath(c, ax, ay, ex, ey, hx, hy, hw); c.fillStyle = L.body; c.fill();
+    limbShade(c, ax, ay, ex, ey, hx, hy, hw, 'rgba(50,32,30,.30)', 'rgba(255,255,255,.24)');
+    if (L.stripes) {
+      c.save(); limbPath(c, ax, ay, ex, ey, hx, hy, hw); c.clip();
+      c.strokeStyle = L.dark; c.lineWidth = 2.6;
+      for (const q of [.40, .68]) { const pt = bezP(ax, ay, ex, ey, hx, hy, q), d = bezT(ax, ay, ex, ey, hx, hy, q), w = hw(q);
+        c.beginPath(); c.moveTo(pt[0] - d[1] * w, pt[1] + d[0] * w); c.lineTo(pt[0] + d[0] * 2, pt[1] + d[1] * 2); c.lineTo(pt[0] + d[1] * w * .3, pt[1] - d[0] * w * .3); c.stroke(); }
+      c.restore();
+    }
+    // Open-ended outer contours: no circular cap across the shoulder, so the arm grows out of the torso.
+    c.strokeStyle = L.stroke; c.lineWidth = 2.2;
+    for (const sd of [-1, 1]) {
+      c.beginPath();
+      for (let i = 0; i <= 24; i++) {
+        const q = .12 + .88 * i / 24, pt = bezP(ax, ay, ex, ey, hx, hy, q), d = bezT(ax, ay, ex, ey, hx, hy, q), w = hw(q);
+        const xx = pt[0] - sd * d[1] * w, yy = pt[1] + sd * d[0] * w;
+        i ? c.lineTo(xx, yy) : c.moveTo(xx, yy);
+      }
+      c.stroke();
+    }
+    c.restore();
+  }
+
+  function waiterArm(c, G, cx, bob, px, py, pawAng, hs, L) {
+    const u = .3 * G.k * G.ws * L.big, t = s.t;
+    const hx = (px - cx) / u, hy = (py - (G.fy - bob)) / u;
+    const sx = L.bodyRX * .10, sy = -L.bodyRY * 1.36;
+    // The elbow hangs below the shoulder and curves up into the underside of the supporting paw.
+    let ex = 27 + Math.sin(t * 8) * 3.5, ey = -3 + Math.cos(t * 8) * 2.5;
+    if (s.ph === 'spill') {
+      const recover = clamp((.4 - (s.pt || 0)) / .4, 0, 1);
+      const flap = Math.sin(t * 16), catchK = Math.cos(t * 16);
+      ex = lerp(19 + flap * 5, 27, recover);
+      ey = lerp(-13 + catchK * 8, -3, recover);
+    } else {
+      const tilt = clamp(s.a / TIP, -1.2, 1.2), tap = clamp((s.pawT || 0) / .18, 0, 1);
+      ex += tilt * 10;
+      ey += Math.abs(tilt) * 4 - tilt * 7 - tap * 3;
+      if (s.ph === 'serve') {
+        const serving = Math.sin(clamp(1 - s.pt / .7, 0, 1) * Math.PI);
+        ex = lerp(ex, 40, serving); ey = lerp(ey, -10, serving);
+      }
+    }
+    // End the tube inside the paw, just above its lower wrist edge, following the paw's rotation.
+    const wx = 1.5 * hs / u, wy = 0;
+    const endX = hx + wx * Math.cos(pawAng) - wy * Math.sin(pawAng);
+    const endY = hy + wx * Math.sin(pawAng) + wy * Math.cos(pawAng);
+    c.save(); c.translate(cx, G.fy - bob); c.scale(u, u);
+    furArm(c, sx, sy, ex, ey, endX, endY, L);
+    c.restore();
+    waiterPaw(c, px, py, hs, pawAng, L);
+  }
+
+  /* Rounded fur paw for customers, aligned with the end of the forearm. */
+  function customerPaw(c, x, y, ang, sd, L, open) {
+    c.save(); c.translate(x, y); c.rotate(ang + Math.PI / 2); if (sd < 0) c.scale(-1, 1);
+    c.lineJoin = 'round'; c.lineCap = 'round';
+    const paw = () => { c.beginPath(); c.moveTo(-7.5, 2); c.bezierCurveTo(-10.5, -4, -9.5, -13, -3, -15);
+      c.bezierCurveTo(3, -16.8, 9.5, -13.5, 9.8, -7.5); c.bezierCurveTo(10, -2, 8.5, 1, 7.5, 2);
+      c.quadraticCurveTo(0, 6, -7.5, 2); c.closePath(); };
+    paw(); c.fillStyle = L.body; c.fill();
+    c.save(); paw(); c.clip();
+    c.fillStyle = 'rgba(50,32,30,.22)'; ell(c, 8.2, -5, 3, 10); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.28)'; c.beginPath(); c.ellipse(-4.5, -10, 2.8, 1.8, -.6, 0, 7); c.fill();
+    c.restore();
+    paw(); c.strokeStyle = L.stroke; c.lineWidth = 2; c.stroke();
+    if (open) {
+      c.fillStyle = mix('#cfa3a2', L.body, .12);
+      ell(c, .6, -5.4, 3.8, 3.1); c.fill();
+      for (const [px, py] of [[-3.6, -10.6], [-.2, -12], [3.2, -10.8]]) { ell(c, px, py, 1.5, 1.3); c.fill(); }
+    } else {
+      c.strokeStyle = mix(L.body, L.stroke, .65); c.lineWidth = 1.3;
+      for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(-4 + i * 3.6, -13.4 + Math.abs(i - 1) * .8); c.quadraticCurveTo(-3.4 + i * 3.6, -10, -4 + i * 3.6, -7.6); c.stroke(); }
+    }
+    c.restore();
+  }
+
+  function customerUtensil(c, kind, x, y, rot) {
+    c.save(); c.translate(x, y); c.rotate(rot); c.lineJoin = 'round'; c.lineCap = 'round';
+    if (kind === 'fork') {
+      c.strokeStyle = '#6f6b70'; c.fillStyle = '#c8c2b6'; c.lineWidth = 1.5;
+      c.beginPath(); c.moveTo(-1.5, 7); c.lineTo(-1.8, -10); c.lineTo(-4, -15); c.lineTo(-4, -24);
+      c.moveTo(-1.3, -16); c.lineTo(-1.3, -24.5); c.moveTo(1.4, -16); c.lineTo(1.4, -24.5); c.moveTo(4, -15); c.lineTo(4, -24);
+      c.lineWidth = 3.2; c.stroke(); c.strokeStyle = '#d5cfc3'; c.lineWidth = 1.7; c.stroke();
+      c.fillStyle = '#d5cfc3'; c.strokeStyle = '#6f6b70'; c.lineWidth = 1.2;
+      rr(c, -1.8, -14, 3.6, 21, 1.7); c.fill(); c.stroke();
+      ell(c, 0, -15, 4, 3); c.fill(); c.stroke();
+    } else {
+      c.strokeStyle = '#8e705f'; c.fillStyle = '#e9dfcb'; c.lineWidth = 1.6;
+      c.beginPath(); c.ellipse(7, -5, 4.5, 4.5, 0, 0, Math.PI * 2); c.lineWidth = 3; c.stroke(); c.strokeStyle = '#dccdb6'; c.lineWidth = 1.4; c.stroke();
+      rr(c, -7, -12, 13, 13, 3); c.fillStyle = '#e9dfcb'; c.fill(); c.strokeStyle = '#8e705f'; c.lineWidth = 1.6; c.stroke();
+      c.fillStyle = '#a5b3a6'; c.fillRect(-5.8, -7, 10.6, 2.5);
+      ell(c, -.5, -12, 6.5, 2); c.fillStyle = '#80624e'; c.fill(); c.stroke();
+      c.fillStyle = 'rgba(255,255,255,.45)'; rr(c, -5, -10, 2, 8, 1); c.fill();
+    }
+    c.restore();
+  }
+
+  function drawCustomer(c, G, x, fy, i, t, noShadow = false) {
+    const cat = s.cats[i + 1], L = catLook(cat), cs = custScale(G, i), cu = cs * (L.big || 1);
+    const mine = s.ph === 'serve' && s.tbl === i, served = !!(mine || s.served[i]);
+    drawCat(c, x, fy, cs, cat, { t, mood: served ? 'happy' : s.tbl === i ? 'normal' : 'sleepy', tailAmp: .4, pawUp: 0, noShadow });
+    smallTable(c, x + 78 * R0u(G), fy, G.k * Lbig(s), 1.45, i);
+    c.save(); c.translate(x, fy); c.scale(cu, cu);
+    const lift = L.stubby ? -13 : 0;
+    const R = L.headR, bx = L.bodyRX;
+    const sy = -L.bodyRY * 1.43 + lift;
+    const wave = Math.sin(t * 5.5);
+    const kind = i % 5;
+    // arms: [elbow x, elbow y, wrist x, wrist y, open palm]
+    let left = [-bx - 13, -20 + lift, -bx + 4 + Math.sin(t * 2) * 1.2, -16 + lift, 0];
+    let right = [bx + 18, -27 + lift, 51 + Math.sin(t * 2.2) * 1.2, -45, 0];
+    let prop = null;
+    if (served) {
+      if (i % 3 === 1) {
+        // clapping in front of the chest / just beside it
+        const clap = (1 + Math.cos(t * 13)) * .5;
+        left = [-bx - 12, -24 + lift, -12 - clap * 13, -35 + lift, 1];
+        right = [bx + 12, -24 + lift, 12 + clap * 13, -35 + lift, 1];
+      } else {
+        // both arms raised beside the head, clear of the face
+        const b1 = Math.sin(t * 9), b2 = Math.sin(t * 9 + 1.1);
+        left = [-R - 20, -40 + lift, -R - 19 + b1 * 3, -62 + lift + b1 * 3, 1];
+        right = [R + 20, -42 + lift, R + 20 + b2 * 3, -62 + lift + b2 * 3, 1];
+      }
+    } else if (kind === 1 || kind === 3) {
+      prop = kind === 1 ? 'cup' : 'fork';
+      const n = Math.sin(t * 2.4 + i);
+      right = [bx + 15, -22 + lift, 43 + n * 1.5, -37 + lift + n * 3, 0];
+      left = [-bx - 13, -20 + lift, -bx + 4, -16 + lift, 0];
+    } else if (kind === 2 || kind === 4 || s.tbl === i) {
+      // Wave toward the approaching waiter; some customers alternate with resting.
+      const cycle = (t % 6);
+      let amount = 1;
+      if (kind === 4 || (kind === 0 && s.tbl === i)) {
+        amount = cycle < 3 ? 1 : 0;
+        if (cycle > 2.6 && cycle < 3) amount = (3 - cycle) / .4;
+        else if (cycle > 5.6) amount = (cycle - 5.6) / .4;
+        amount = amount * amount * (3 - 2 * amount);
+      }
+      const waving = [-R - 21, -35 + lift, -R - 17 + wave * 5, -53 + lift + Math.cos(t * 5.5) * 1.5, 1];
+      left = left.map((v, j) => j === 4 ? (amount > .5 ? 1 : 0) : lerp(v, waving[j], amount));
+    }
+
+    // Holding cup: cup is drawn behind the paw so the fingers wrap around it.
+    const poses = [[-1, left], [1, right]];
+    for (const [sd, q] of poses) {
+      const sx = sd * bx * .70;
+      furArm(c, sx, sy, q[0], q[1], q[2], q[3], L);
+    }
+    for (const [sd, q] of poses) {
+      const sx = sd * bx * .70, d = bezT(sx, sy, q[0], q[1], q[2], q[3], 1);
+      const ang = Math.atan2(d[1], d[0]);
+      const px = q[2] + d[0] * 3, py = q[3] + d[1] * 3;
+      if (prop && sd === 1) {
+        c.save(); c.translate(px + 1, py - 4); c.scale(1.35, 1.35);
+        customerUtensil(c, prop, 0, 0, prop === 'cup' ? -.08 + Math.sin(t * 2.4) * .10 : .18 + Math.sin(t * 2.4 + i) * .12);
+        c.restore();
+      }
+      customerPaw(c, q[2], q[3], ang, sd, L, q[4]);
+    }
+    c.restore();
+  }
+  function R0u(G) { return route(G).u; }
+
+  /* One rounded cat paw on the visible near side, joined to the shoulder by a rubber-hose arm. Local -y supports the tray. */
   function waiterPaw(c,x,y,hs,ang,L){
     const fur=L.body, dark=mix(fur,'#49372f',.22), light=mix(fur,'#ffffff',.25);
     const bean=mix('#dca0a0',fur,.18);
@@ -40261,7 +40463,7 @@ wgAdd('paris_waiter', (() => {
     const edge = -3 + sd * bRX * (sd < 0 ? .88 : .94);
     return edge * u + sd * (3 * u + 10 * k * .40);
   }
-  /* A single floating paw supports the tray; the tray's original motion is preserved. */
+  /* A single attached arm supports the tray; the tray's original motion is preserved. */
   function handsAndTrayProfile(c, G, cx, bob, holding) {
     const k = G.k * G.ws, t = s.t, L = catLook(s.cats[0]), sc = isc(G), a = holding ? s.a : s.a * .4;
     const u = .3 * k * L.big;
@@ -40287,7 +40489,9 @@ wgAdd('paris_waiter', (() => {
       const serving = s.ph === 'serve' ? Math.sin(clamp(1 - s.pt / .7, 0, 1) * Math.PI) : 0;
       const ang = a + serving * .08;
       const reach = (14.2 - pt * .25) * hs;
-      waiterPaw(c, ax - Math.sin(a) * reach, ay + Math.cos(a) * reach, hs, ang, L);
+      // While serving, the supporting paw offers the tray forward without losing contact with it.
+      const offer = serving * 7 * u;
+      waiterArm(c, G, cx, bob, ax - Math.sin(a) * reach + Math.cos(a) * offer, ay + Math.cos(a) * reach + Math.sin(a) * offer, ang, hs, L);
     } else {
       // During a spill the same paw stays beside the near side; near the end it rises to receive the next tray.
       const recover = clamp((.4 - (s.pt || 0)) / .4, 0, 1);
@@ -40296,7 +40500,7 @@ wgAdd('paris_waiter', (() => {
       const hs = k * .49;
       const low = feet - (40 + 3 * flap) * u;
       const high = feet - TRAY_H * u + 17 * hs;
-      waiterPaw(c, cx + lerp(hx, 0 + TRAY_X * u + pivot, recover), lerp(low, high, recover), hs, (.35 + .12 * flap) * (1 - recover), L);
+      waiterArm(c, G, cx, bob, cx + lerp(hx, 0 + TRAY_X * u + pivot, recover), lerp(low, high, recover), (.35 + .12 * flap) * (1 - recover), hs, L);
     }
     return { tx, ty };
   }
@@ -40627,8 +40831,7 @@ wgAdd('paris_waiter', (() => {
       mc.clearRect(0, 0, bw, bh);
       mc.setTransform(M.a * scale, 0, 0, M.d * scale, -wx * M.a * scale, -wy * M.d * scale);
       mc.lineJoin = 'round'; mc.lineCap = 'round';
-      drawCat(mc, x, G.fy, cs, s.cats[i + 1], { t: s.t + i, mood: s.served[i] ? 'happy' : 'sleepy', tailAmp: .4, pawUp: 0, noShadow: true });
-      smallTable(mc, x + 78 * u, G.fy, G.k * Lbig(s), 1.45, i);
+      drawCustomer(mc, G, x, G.fy, i, s.t + i, true);
       c.save(); c.globalAlpha = .8;
       c.drawImage(customerMask, wx, wy, bw / (M.a * scale), bh / (M.d * scale));
       c.restore();
@@ -40682,22 +40885,26 @@ wgAdd('paris_waiter', (() => {
       if (s.pose) return;
       const tgtW = R.tables[s.tbl] - R.stand, prog = clamp(s.wx / Math.max(1, tgtW), 0, 1);
       s.wspd = v.walk * (G.port ? 2.0 : 1.2) * (G.W - G.x0) * (1 - s.items.length * .02) * (G.port ? 1 : .85); s.wx += dt * s.wspd;
-      if (v.wind) { s.windT -= dt; if (s.windT <= 0) { s.windT = nmRand(1.8, 3.0); s.wind = s.wind && Math.random() < .2 ? 0 : (Math.random() < .5 ? -1 : 1) * nmRand(1.5, 2.1); } }
-      let d = (Math.sin(s.t * 8) * v.dist + (v.wind ? s.wind : 0)) * .75 + Math.sin(s.t * 2.7) * .15 + s.bias * .85;
+      if (v.wind) { s.windT -= dt; if (s.windT <= 0) { s.windT = nmRand(1.8, 3.0); s.wind = s.wind && Math.random() < .2 ? 0 : (Math.random() < .5 ? -1 : 1) * nmRand(1.5, 2.1);
+        s.w += s.wind * .09; } }
+      let d = Math.sin(s.t * 8) * v.dist + (v.wind ? s.wind : 0) + Math.sin(s.t * 2.7) * .25 + s.bias * 1.1 + Math.sin(s.t * 1.13 + s.done * 1.7) * .22;
       if (!s.controlled) {
         // A completely unattended tray keeps tipping; every delivery needs the player's attention.
         s.idleT = (s.idleT || 0) + dt;
         d += Math.sign(s.bias) * clamp((s.idleT - 2.5) / 1.5, 0, 1) * 2.5;
       }
-      if (s.bmp && !s.bmp.done) { if (prog > s.bmp.at - .1) s.bmp.warn = 1; if (prog > s.bmp.at) { s.bmp.done = 1; s.w += (Math.random() < .5 ? -1 : 1) * .42; Sfx.tone(160, .1, 'square', .03); } }
+      if (s.bmp && !s.bmp.done) { if (prog > s.bmp.at - .1) s.bmp.warn = 1; if (prog > s.bmp.at) {
+          const dir = Math.random() < .5 ? -1 : 1; s.w += dir * .62; Sfx.tone(160, .1, 'square', .03);
+          if (s.bmp.second) s.bmp.done = 1; else { s.bmp.second = 1; s.bmp.at = Math.min(.88, s.bmp.at + .28); s.bmp.warn = 0; }
+        } }
       if (s.hold) d += s.hold * CTL.hold;
       if (s.key) d += s.key * CTL.key;
       if (s.hold || s.key || s.drag) s.idleT = 0;
       const w0 = s.w;
       s.w += ((-PHYS.traySpring + PHYS.tallK * towerFrac()) * Math.sin(s.a) + d * .7) * dt; s.w *= 1 - PHYS.trayDamp * dt; s.a += s.w * dt;
       const dw = s.w - w0;                                   // change of tray angular velocity = tray "acceleration" felt by the stack
-      s.stepPh = (s.stepPh || 0) + dt * 8; if (Math.floor(s.stepPh / Math.PI) !== s.stepN) { s.stepN = Math.floor(s.stepPh / Math.PI); if (s.pc) for (let i = 0; i < s.pc.length; i++) { const p = s.pc[i], j = nmRand(-1, 1) * (.24 + .065 * i) * (SOFT[s.items[i]] ? 1.5 : 1); p.v += j; p.lw += j * .05; p.vy -= Math.abs(j) * (1.2 + 3 * mat(s.items[i]).kb); } }   /* pastries hop a little on each step */   /* small random jostle from each step */
-      if (v.cobble && s.ph === 'walk' && s.pc) { const sn = Math.floor((s.stepPh || 0) / Math.PI); if (s.cobN !== sn) { if (s.cobN != null) { const dir = sn % 2 ? 1 : -1; s.w += dir * .42; s.a += dir * .008; for (let i = 0; i < s.pc.length; i++) { const p = s.pc[i]; p.v += dir * (1.5 + .30 * i); p.lw += dir * (.035 + .008 * i); p.vy -= 1.5; } s.cobFlash = .3; s.cobDir = dir; try { Sfx.tone(140, .06, 'square', .03, 80); } catch (_) {} } s.cobN = sn; } }
+      s.stepPh = (s.stepPh || 0) + dt * 8; if (Math.floor(s.stepPh / Math.PI) !== s.stepN) { s.stepN = Math.floor(s.stepPh / Math.PI); if (s.pc) for (let i = 0; i < s.pc.length; i++) { const p = s.pc[i], j = nmRand(-1, 1) * (.36 + .09 * i) * (SOFT[s.items[i]] ? 1.5 : 1); p.v += j; p.lw += j * .05; p.vy -= Math.abs(j) * (1.2 + 3 * mat(s.items[i]).kb); } }   /* pastries hop a little on each step */   /* small random jostle from each step */
+      if (v.cobble && s.ph === 'walk' && s.pc) { const sn = Math.floor((s.stepPh || 0) / Math.PI); if (s.cobN !== sn) { if (s.cobN != null) { const dir = sn % 2 ? 1 : -1; s.w += dir * .55; s.a += dir * .012; for (let i = 0; i < s.pc.length; i++) { const p = s.pc[i]; p.v += dir * (2.0 + .38 * i); p.lw += dir * (.045 + .010 * i); p.vy -= 1.5; } s.cobFlash = .3; s.cobDir = dir; try { Sfx.tone(140, .06, 'square', .03, 80); } catch (_) {} } s.cobN = sn; } }
       s.cobFlash = Math.max(0, (s.cobFlash || 0) - dt);
       stepStack(dt, dw);
       if (Math.abs(s.a) > TIP) { doSpill(G, 0); return; }
@@ -40762,9 +40969,8 @@ wgAdd('paris_waiter', (() => {
         if (target && !s.served[i]) floorRing(c, scrX(G, R, tw - R.stand), G.fy, k * (1 + (G.ws - 1) * .6), t);
         const mine = s.ph === 'serve' && s.tbl === i;
         customerChair(c, custX, G.fy, cu);
-        drawCat(c, custX, G.fy, cs, s.cats[i + 1], { t: t + i, mood: mine || s.served[i] ? 'happy' : s.tbl === i ? 'normal' : 'sleepy', tailAmp: .4, pawUp: mine ? 1 : 0 });
-        // table on the side of the customer facing away from the wide tray
-        smallTable(c, custX + 78 * u, G.fy, k * Lbig(s), 1.45, i);
+        // Arm poses are drawn after the table so paws can rest on its tabletop.
+        drawCustomer(c, G, custX, G.fy, i, t + i);
         const hasHat = CL.acc && CL.acc.some(a => THEME_ACC_PART[a] === 'head');
         const custTop = G.fy - (72 + CL.headR + CL.ear * (CL.fold ? 1.26 : .8) + (hasHat ? 40 : 5)) * cu;
         const labelSize = clamp((G.port ? 12 : 10) * Math.min(k, 1.2), 9, 16);
