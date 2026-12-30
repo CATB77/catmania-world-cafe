@@ -19912,11 +19912,6 @@ wgAdd('beach_shell', (() => {
       else if (i === 8) xs.push(rightX);
       else xs.push(leftX + (rightX - leftX) * (i / 8));
     }
-    // In short landscape views, leave a little more room between the shore piles and the end turtles.
-    const shortLandscape = !port && (bar.y0 - 12 - (riverY + 2 * k)) < 78 * Math.min(1, Math.max(.8, k));
-    if (shortLandscape) {
-      for (let i = 1; i <= 7; i++) xs[i] = W * (.235 + (i - 1) * (.53 / 6));
-    }
     const floorY = bar.y0 - 6;           // deepest visible point (just above the button bar)
     const bedY = riverY + (floorY - riverY) * (port ? .5 : .6); // top of the sandy riverbed
     return { port, W, H, k, bar, riverY, leftX, rightX, xs, stepW: (rightX - leftX) / 8, floorY, bedY, top: H * .44 };
@@ -20284,101 +20279,83 @@ wgAdd('beach_shell', (() => {
     { x: 66, y: -2, a: -.19, z: 3, w: 20 },  // fishing rod leaning against the right side
     { x: -1, y: -62, a: -.09, z: 7, w: 49 }  // rolled sleeping bag on top of the tent
   ];
-  // Short landscape: a lower, wider mound beside the cat, with the long gear leaning across it.
+  // Small, low horizontal piles lie along narrow sandy shores; long gear rests almost flat.
+  // Coordinates below describe the right-hand shore; the left shore mirrors their positions.
   const PILE_SHORT = [
-    { x: -15, y: -6, a: -.025, z: 0, w: 84, size: .70 }, // tent
-    { x: 36, y: 2, a: .10, z: 5, w: 25, size: .84 },    // lantern
-    { x: -43, y: 2, a: -.13, z: 5, w: 35, size: .86 },  // backpack
-    { x: 5, y: 5, a: .045, z: 6, w: 44, size: .90 },    // cooler
-    { x: -67, y: 0, a: .62, z: 1, w: 27, size: .80 },   // guitar
-    { x: 64, y: -1, a: -.72, z: 1, w: 20, size: .66 },  // fishing rod
-    { x: 43, y: -5, a: .08, z: 4, w: 49, size: .78 }    // sleeping bag
+    { x: -3, y: -10, a: -.025, z: 0, w: 38, size: .42 },  // tent at the back
+    { x: 46, y: 1, a: .10, z: 5, w: 15, size: .56 },      // lantern
+    { x: -45, y: 0, a: -.16, z: 4, w: 23, size: .57 },    // backpack
+    { x: 15, y: 3, a: .04, z: 7, w: 29, size: .59 },      // cooler
+    { x: -64, y: -8, a: 1.32, z: 2, w: 34, size: .54 },   // guitar lying across the back left
+    { x: 63, y: -15, a: -1.43, z: 1, w: 37, size: .45 },  // fishing rod lying across the back right
+    { x: -19, y: 4, a: -.04, z: 8, w: 28, size: .55 }     // sleeping bag in front
   ];
 
   function pileLayout(G, dir = 1) {
     const { W, riverY: ry, k } = G;
     const below = G.bar.y0 - 12 - (ry + 2 * k);
-    const hud = G.port ? 70 : 36;
-    const maxBottom = G.bar.y0 - 8;
-    // Short landscape screens use a low sandy mound in the foreground.
     const side = below < 78 * Math.min(1, Math.max(.8, k));
-    const rise = side ? 82 : 108;
-    let sc, edge, base;
+    const rise = 57;
+    // Keep each shore narrow: about a quarter of a portrait screen, and less in landscape.
+    let sc = G.port ? W * .255 / 160 : W * .205 / 160;
+    sc = Math.min(sc, G.port ? 1.05 : .95);
+    sc = Math.min(sc, (G.bar.y0 - 8 - (side ? ry - 8 * k : ry + 10 * k)) / (rise + 13));
+    // Never let an unusually short screen make the pile disappear.
+    sc = Math.max(sc, .25);
+    const edge = 80 * sc;
+    let base;
     if (!side) {
-      const fit = (maxBottom - (ry + 15 * k)) / (rise + 17);
-      sc = Math.min(
-        G.port ? W * .425 / 190 : W * .31 / 190,
-        (maxBottom - hud) / (rise + 17),
-        G.port ? .94 : 1.0,
-        Math.max(.62, fit)
-      );
-      edge = 88 * sc;
-      const preferred = ry + (G.port ? 22 : 19) * k + rise * sc;
-      base = Math.min(preferred, maxBottom - 17 * sc);
+      base = Math.min(ry + 15 * k + rise * sc, G.bar.y0 - 8 - 13 * sc);
     } else {
-      // Foreground pile near the outer shore keeps the nearest turtle clear.
-      sc = Math.min(.72, W * .215 / 150);
-      edge = 98 * sc;
-      base = maxBottom - 17 * sc;
+      base = G.bar.y0 - 8 - 13 * sc;
     }
     const cx = dir < 0 ? edge : W - edge;
-    return { sc, cx, base, edge, side, rise, items: side ? PILE_SHORT : PILE };
+    return { sc, cx, base, edge, side, rise, items: PILE_SHORT };
   }
 
-  // A single smooth shoreline connecting the cat's landing and the camping pile.
+  // Original small cat landing, joined to a short sandy strip for the camping gear.
   function islandPath(c, G, dir, grow = 0) {
-    const { sc, edge, base, rise } = pileLayout(G, dir);
+    const { sc, base, edge, rise } = pileLayout(G, dir);
     const ry = G.riverY, k = G.k, cat = G.leftX;
-    const actualTop = base - rise * sc - grow;
-    const bot = base + 17 * sc + grow;
-    const inner = edge + 104 * sc + grow;
+    const top = base - rise * sc, bot = base + 13 * sc;
+    const inner = edge + 80 * sc;
     c.beginPath();
-
-    // Build a smooth contour through control points, keeping the outer shore off-screen.
-    let pts;
-    if (actualTop < ry - 20 * k) {
-      pts = [
-        [-35, ry - 4*k - grow],
-        [-8, ry - 15*k - grow],
-        [cat*.55, Math.min(ry-18*k-grow, actualTop+18*sc)],
-        [cat+5*k, actualTop+5*sc],
-        [(cat+inner)/2, actualTop-1*sc],
-        [inner-38*sc, actualTop+3*sc],
-        [inner-10*sc, actualTop+17*sc],
-        [inner, actualTop+42*sc],
-        [inner+1*sc, bot-30*sc],
-        [inner-12*sc, bot-8*sc],
-        [inner-40*sc, bot],
-        [inner*.48, bot+1*sc],
-        [-35, bot-3*sc]
-      ];
-    } else {
-      pts = [
-        [-35, ry-4*k-grow],
-        [-3, ry-14*k-grow],
-        [cat, ry-15*k-grow],
-        [cat+28*k, ry-5*k-grow],
-        [Math.max(cat+48*k, inner-85*sc), actualTop-1*sc],
-        [inner-38*sc, actualTop+1*sc],
-        [inner-10*sc, actualTop+16*sc],
-        [inner, actualTop+43*sc],
-        [inner+1*sc, bot-29*sc],
-        [inner-12*sc, bot-8*sc],
-        [inner-40*sc, bot],
-        [inner*.48, bot+1*sc],
-        [-35, bot-3*sc]
-      ];
-    }
-    // Catmull-Rom spline converted to cubic Bezier curves.
-    c.moveTo(pts[0][0], pts[0][1]);
-    for (let i=0;i<pts.length-1;i++) {
-      const p0=pts[Math.max(0,i-1)], p1=pts[i], p2=pts[i+1], p3=pts[Math.min(pts.length-1,i+2)];
-      c.bezierCurveTo(
-        p1[0]+(p2[0]-p0[0])/6, p1[1]+(p2[1]-p0[1])/6,
-        p2[0]-(p3[0]-p1[0])/6, p2[1]-(p3[1]-p1[1])/6,
-        p2[0],p2[1]);
-    }
-    c.closePath();
+    const add = pts => {
+      let area = 0;
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i], b = pts[(i + 1) % pts.length];
+        area += a[0] * b[1] - b[0] * a[1];
+      }
+      if (area < 0) pts.reverse();
+      pts.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]));
+      c.closePath();
+    };
+    const oval = (cx, cy, rx, rv, power) => {
+      const pts = [];
+      for (let i = 0; i < 72; i++) {
+        const a = i / 72 * Math.PI * 2, co = Math.cos(a), si = Math.sin(a);
+        pts.push([
+          cx + (rx + grow) * Math.sign(co) * Math.pow(Math.abs(co), power),
+          cy + (rv + grow) * Math.sign(si) * Math.pow(Math.abs(si), power)
+        ]);
+      }
+      add(pts);
+    };
+    oval(cat - 18 * k, ry + 10 * k, 56 * k, 26 * k, 1);
+    // Extend the outer side past the screen edge so the strip reads as one continuous shore.
+    const outer = -18;
+    oval((outer + inner) / 2, (top + bot) / 2, (inner - outer) / 2, (bot - top) / 2, .52);
+    // Narrow connection along the outer bank.
+    const joinInner = Math.min(inner - 15 * sc, Math.max(cat + 12 * k, inner * .72));
+    const y0 = Math.min(ry, top + 10 * sc);
+    const y1 = Math.max(ry + 18 * k, (top + bot) / 2);
+    add([
+      [-25, y0 - grow],
+      [joinInner * .65, y0 - grow],
+      [joinInner + grow, y0 + 8 * k],
+      [joinInner + grow, y1 + grow],
+      [-25, y1 + grow]
+    ]);
   }
 
   function drawSandIsland(c, G, dir) {
@@ -20387,49 +20364,33 @@ wgAdd('beach_shell', (() => {
     c.save();
     if (dir > 0) { c.translate(G.W, 0); c.scale(-1, 1); }
     c.save();
-    c.translate(0, 2.5 * sc);
-    islandPath(c, G, dir, 2.5 * Math.max(.65, sc));
+    c.translate(0, 2);
+    islandPath(c, G, dir, 1.8);
     c.fillStyle = 'rgba(224,226,199,.42)'; c.fill();
     c.restore();
-    islandPath(c, G, dir, 1.25);
+    islandPath(c, G, dir, 1);
     c.fillStyle = '#bda172'; c.fill();
-    const sand = c.createLinearGradient(0, Math.min(ry, base - 105 * sc), 0, base + 17 * sc);
+    islandPath(c, G, dir);
+    const sand = c.createLinearGradient(0, Math.min(ry, base - L.rise * sc), 0, base + 13 * sc);
     sand.addColorStop(0, '#efdcb0'); sand.addColorStop(.45, '#e8d0a1'); sand.addColorStop(1, '#d2b688');
     c.fillStyle = sand; c.fill();
 
-    // Painted sand ripples and granules, all within the island.
     c.save(); islandPath(c, G, dir); c.clip();
-    for (let i = 0; i < 38; i++) {
-      const u = 6 + seededSand(i + (dir < 0 ? 40 : 90)) * (edge + 90 * sc);
-      const v = base - 108 * sc + seededSand(i * 3 + 7) * 124 * sc;
-      ell(c, u, v, ( .8 + seededSand(i + 21) * 1.5) * sc, .7 * sc);
+    for (let i = 0; i < 22; i++) {
+      const u = 5 + seededSand(i + (dir < 0 ? 40 : 90)) * (edge + 68 * sc);
+      const v = base - 52 * sc + seededSand(i * 3 + 7) * 62 * sc;
+      ell(c, u, v, (1 + seededSand(i + 21) * 1.4) * sc, .8 * sc);
       c.fillStyle = i % 3 ? 'rgba(137,111,76,.25)' : 'rgba(255,243,211,.65)'; c.fill();
     }
-    c.strokeStyle = 'rgba(161,130,88,.23)'; c.lineWidth = 1.2 * sc;
-    for (const [u, v, w] of [[-60,-99,30],[-5,-104,38],[43,-98,25],[-70,13,34],[18,14,44]]) {
-      const x = edge + u * sc, y = base + v * sc;
-      c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + w * .5 * sc, y + 2.5 * sc, x + w * sc, y - .5 * sc); c.stroke();
-    }
-    c.restore();
-
-    // Grass only around the upper landing; move it outward when the pile is close behind it.
-    c.save(); c.beginPath();
-    islandPath(c, G, dir); c.clip();
-    ell(c, G.leftX - 5 * k, ry + 1 * k, 43 * k, 13 * k);
+    // Grass beneath the cat only.
+    ell(c, catGrassX(G), ry + 0 * k, 40 * k, 11 * k);
     c.fillStyle = '#7eaa68'; c.fill();
-    ell(c, G.leftX - 9 * k, ry - 1 * k, 33 * k, 7.5 * k);
+    ell(c, catGrassX(G) - 4 * k, ry - 1.5 * k, 30 * k, 6.5 * k);
     c.fillStyle = '#86b06e'; c.fill();
-
-    // Small scallop near the outer bottom corner of the beach.
-    const su = 13 * sc + 3, sv = base + 12 * sc;
-    c.fillStyle = '#f0e2c3'; c.strokeStyle = 'rgba(128,102,73,.6)'; c.lineWidth = .8;
-    c.beginPath(); c.moveTo(su - 3 * sc, sv + 1.5 * sc);
-    c.quadraticCurveTo(su - 5 * sc, sv - 3 * sc, su, sv - 4 * sc);
-    c.quadraticCurveTo(su + 5 * sc, sv - 3 * sc, su + 3 * sc, sv + 1.5 * sc);
-    c.closePath(); c.fill(); c.stroke();
     c.restore();
     c.restore();
   }
+  function catGrassX(G) { return G.leftX - 8 * G.k; }
   function seededSand(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
 
   function drawPileItem(c, idx) {
@@ -20586,14 +20547,22 @@ wgAdd('beach_shell', (() => {
     }
   }
 
+  function pileContactShadow(c, x, y, rx, ry, fill) {
+    const l = Math.max(-64, x - rx), r = Math.min(64, x + rx);
+    if (r <= l) return;
+    ell(c, (l + r) / 2, Math.min(y, 3), (r - l) / 2, ry);
+    c.fillStyle = fill; c.fill();
+  }
+
   function drawCampPile(c, G, t, groundOnly = false) {
     const L = pileLayout(G), { sc, cx, base } = L;
     const items = s.delivered, n = items.length;
     c.save();
     if (groundOnly) { c.restore(); drawSandIsland(c, G, 1); return; }
     c.translate(cx, base); c.scale(sc, sc);
+    c.translate(0, -21); c.scale(.91, .91); c.translate(0, 21);
     // Pebbles and a tiny shell painted along the sand.
-    for (const [x, y, a, b] of [[-65, 3, 2.5, 1.4], [-60, 8, 1.6, 1], [60, 5, 2.8, 1.5], [39, 10, 1.5, .9], [-20, 11, 2, 1]]) {
+    for (const [x, y, a, b] of [[-58, 3, 2.5, 1.4], [-48, 8, 1.6, 1], [57, 5, 2.8, 1.5], [39, 8, 1.5, .9], [-20, 9, 2, 1]]) {
       ell(c, x, y, a, b); c.fillStyle = 'rgba(126,103,73,.42)'; c.fill();
     }
 
@@ -20605,8 +20574,7 @@ wgAdd('beach_shell', (() => {
       }
       const mx = (minX + maxX) / 2, hw = (maxX - minX) / 2;
       for (const [grow, alpha] of [[7, .08], [3, .12], [0, .20]]) {
-        ell(c, mx + 2, 2, hw + grow, 7 + grow * .35);
-        c.fillStyle = 'rgba(91,70,45,' + alpha + ')'; c.fill();
+        pileContactShadow(c, mx + 2, 2, hw + grow * .5, 5 + grow * .25, 'rgba(91,70,45,' + alpha + ')');
       }
 
       const latest = n - 1;
@@ -20621,8 +20589,8 @@ wgAdd('beach_shell', (() => {
         if (age < travel) {
           const u = age / travel;
           // Toss from a short distance above, leaning in from the cat's side.
-          const startY = Math.max(p.y - 8, -98);
-          x = p.x - 5 * (1 - u);
+          const startY = p.y - 4;
+          x = p.x - 2 * (1 - u);
           y = startY + (p.y - startY) * u * u;
           a = p.a - .24 * (1 - u);
           air = 1 - u;
@@ -20630,7 +20598,7 @@ wgAdd('beach_shell', (() => {
           const u = (age - travel) / (end - travel);
           const hopB = Math.sin(Math.min(1, u / .64) * Math.PI) * (u < .64 ? 1 : 0);
           const hopC = u > .64 ? Math.sin((u - .64) / .36 * Math.PI) : 0;
-          y -= 7 * hopB + 2 * hopC;
+          y -= 3.5 * hopB + 1 * hopC;
           const squash = Math.cos(u * Math.PI * 3) * Math.pow(1 - u, 1.5);
           sx = 1 + .09 * squash; sy = 1 - .11 * squash;
           a += Math.sin(u * Math.PI * 2) * .07 * (1 - u);
@@ -20641,8 +20609,7 @@ wgAdd('beach_shell', (() => {
           y += Math.sin(u * Math.PI * 2) * .8 * (1 - u);
         }
 
-        ell(c, p.x + 1, p.y + .5, p.w * (.49 - .12 * air), 3.1);
-        c.fillStyle = 'rgba(82,63,43,' + (.27 - .13 * air) + ')'; c.fill();
+        pileContactShadow(c, p.x + 1, p.y + .5, p.w * (.49 - .12 * air), 3.1, 'rgba(82,63,43,' + (.27 - .13 * air) + ')');
         const iz = p.size || 1;
         c.save(); c.translate(x, y); c.rotate(a); c.scale(sx * iz, sy * iz);
         drawPileItem(c, ITEMS.indexOf(items[i]));
@@ -20744,36 +20711,6 @@ wgAdd('beach_shell', (() => {
     c.restore();
   }
 
-  // Remaining gear forms a compact mound; positions adjust as each item is taken.
-  // [x, y, rotation, depth, size], keyed by the item's original index.
-  const SUPPLY_PILES = {
-    0: {
-      0: [-1,-10,-.025,0,1], 1: [43,1,.10,5,1], 2: [-27,3,-.13,5,1],
-      3: [11,6,.045,6,1], 4: [-55,-1,.32,2,1], 5: [60,-3,-.19,3,1],
-      6: [-1,-62,-.09,7,1]
-    },
-    1: {
-      1: [29,3,.10,6,1.08], 2: [-24,1,-.12,3,1.12], 3: [3,6,.04,5,1.05],
-      4: [-45,-1,.38,1,1], 5: [45,-3,-.25,1,1], 6: [-1,-25,-.06,4,1.02]
-    },
-    2: {
-      2: [-24,-2,-.12,2,1.15], 3: [19,4,.05,4,1.08], 4: [-43,1,.38,1,1],
-      5: [39,-2,-.28,0,1], 6: [-3,-23,-.04,3,1]
-    },
-    3: {
-      3: [4,5,.04,4,1.1], 4: [-30,0,.38,1,1.05],
-      5: [35,-1,-.30,0,1], 6: [-1,-27,-.05,3,1]
-    },
-    4: {
-      4: [-15,2,.35,1,1.08], 5: [23,0,-.34,0,1], 6: [7,5,-.04,2,1.15]
-    },
-    5: {
-      5: [12,0,-.90,0,.95], 6: [0,5,-.03,2,1.15]
-    },
-    6: { 6: [0,5,-.04,2,1.15] },
-    7: {}
-  };
-
   function supplyItems() {
     const first = s.initialWaiting ? 0 :
       s.delivered.length + ((s.carrying || (s.snatch && s.snatch.grabbed)) ? 1 : 0);
@@ -20781,29 +20718,15 @@ wgAdd('beach_shell', (() => {
   }
 
   function supplyPose(G, idx, first) {
-    const L = pileLayout(G, -1);
-    const d = (SUPPLY_PILES[first] || SUPPLY_PILES[0])[idx];
-    let [x,y,a,z,size] = d;
-    if (L.side) {
-      const d0 = first === 0 ? [PILE_SHORT[idx].x, PILE_SHORT[idx].y, PILE_SHORT[idx].a, PILE_SHORT[idx].z, PILE_SHORT[idx].size] : null;
-      if (d0) {
-        x = -d0[0]; y = d0[1]; a = -d0[2]; z = d0[3]; size = d0[4];
-      } else {
-        // Remaining mid-round gear leans together more gently on short screens.
-        x = -x * .95;
-        a = -a;
-        size *= .86;
-        y = y * .65;
-        if (idx === 4) { a = -.62; x += 12; y = 1; }
-        if (idx === 5) { a = .65; x -= 15; y = 0; }
-        if (idx === 6) {
-          const support = first === 1 ? 2 : first === 2 ? 2 : first === 3 ? 3 : -1;
-          if (support >= 0) { y = first === 3 ? -20 : -24; x = first === 3 ? -4 : 20; }
-          else y = 5;
-        }
-      }
+    const d = PILE_SHORT[idx];
+    let x = d.x;
+    // As gear is taken, the remaining pieces close ranks into a smaller mound.
+    if (first > 0) {
+      const rest = PILE_SHORT.slice(first);
+      const mid = (Math.min(...rest.map(p => p.x)) + Math.max(...rest.map(p => p.x))) / 2;
+      x = (d.x - mid) * Math.max(.78, 1 - first * .035);
     }
-    return { x, y, a, z, size, w: PILE[idx].w * size };
+    return { x: -x, y: d.y, a: -d.a, z: d.z, size: d.size, w: d.w };
   }
 
   function drawSupplyPile(c, G, t) {
@@ -20811,7 +20734,8 @@ wgAdd('beach_shell', (() => {
     const L = pileLayout(G, -1), { sc, cx, base } = L;
     c.save();
     c.translate(cx, base); c.scale(sc, sc);
-    for (const [x,y,a,b] of [[-65,5,2.5,1.4],[-43,11,1.6,1],[60,6,2.8,1.5],[39,11,1.5,.9]]) {
+    c.translate(0, -21); c.scale(.91, .91); c.translate(0, 21);
+    for (const [x,y,a,b] of [[-58,5,2.5,1.4],[-43,9,1.6,1],[57,6,2.8,1.5],[39,9,1.5,.9]]) {
       ell(c,x,y,a,b); c.fillStyle='rgba(126,103,73,.42)'; c.fill();
     }
     if (items.length) {
@@ -20823,8 +20747,7 @@ wgAdd('beach_shell', (() => {
       for (const {p} of entries) { minX=Math.min(minX,p.x-p.w/2); maxX=Math.max(maxX,p.x+p.w/2); }
       const mx=(minX+maxX)/2, hw=(maxX-minX)/2;
       for (const [grow,alpha] of [[6,.08],[3,.12],[0,.20]]) {
-        ell(c,mx+1,3,hw+grow,7+grow*.35);
-        c.fillStyle='rgba(91,70,45,'+alpha+')'; c.fill();
+        pileContactShadow(c,mx+1,3,hw+grow*.5,5+grow*.25,'rgba(91,70,45,'+alpha+')');
       }
       // Brief settling on the sand after a pickup or a seagull return.
       const age = s.supplyAt == null ? 10 : Math.max(0,t-s.supplyAt);
@@ -20832,16 +20755,15 @@ wgAdd('beach_shell', (() => {
       const ease = blend*blend*(3-2*blend);
       for (const {idx,p} of entries) {
         let x=p.x,y=p.y,a=p.a,size=p.size;
-        if (blend<1 && s.supplyFrom != null && first>=s.supplyFrom && (SUPPLY_PILES[s.supplyFrom]||{})[idx]) {
+        if (blend<1 && s.supplyFrom != null && idx >= s.supplyFrom) {
           const old=supplyPose(G,idx,s.supplyFrom);
           x=old.x+(p.x-old.x)*ease; y=old.y+(p.y-old.y)*ease;
           a=old.a+(p.a-old.a)*ease; size=old.size+(p.size-old.size)*ease;
         }
         if (s.supplyReturned && age<.4) {
-          y -= Math.sin(Math.min(1,age/.4)*Math.PI)*5;
+          y -= Math.sin(Math.min(1,age/.4)*Math.PI)*3;
         }
-        ell(c,p.x+1,p.y+.5,p.w*.46,2.8);
-        c.fillStyle='rgba(82,63,43,.22)'; c.fill();
+        pileContactShadow(c,p.x+1,p.y+.5,p.w*.46,2.8,'rgba(82,63,43,.22)');
         c.save(); c.translate(x,y); c.rotate(a); c.scale(size,size);
         drawPileItem(c,idx); c.restore();
       }
