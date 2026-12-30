@@ -19957,10 +19957,11 @@ wgAdd('beach_shell', (() => {
     if (s.pos === 8 && s.carrying) {
       // Delivered item to camp island!
       s.delivered.push(s.carrying);
+      (s.pileAt || (s.pileAt = [])).push(s.t);
       s.carrying = null;
       Sfx.tone(740, .1, 'triangle', .05, 1040);
       nmBurst(G.xs[8], G.riverY - 40 * G.k, ['#ffe27a', '#6af2be', '#ffffff'], 10);
-      nmPop(G.xs[8] - 24 * G.k, G.riverY - 70 * G.k, 'Delivered ' + ITEMS[s.delivered.length - 1].name + '!', '#ffe27a');
+      nmPop(G.W * .53, G.riverY - (G.port ? 100 : 72) * G.k, 'Delivered ' + ITEMS[s.delivered.length - 1].name + '!', '#ffe27a');
       if (s.delivered.length >= NM.v.trips) {
         s.fin = .6; s.finishElapsed = Math.max(0, 90 - NM.clock);
       } else {
@@ -20256,12 +20257,314 @@ wgAdd('beach_shell', (() => {
       c.save(); c.translate(24, -64); c.rotate(a + Math.sin(t * 2 + a) * .05);
       c.beginPath(); c.ellipse(14, 0, 16, 5, 0, 0, Math.PI * 2); c.fill(); c.restore();
     }
-    // striped camp tent (appears once 1+ item delivered, or translucent outline before)
-    c.globalAlpha = delivered.length > 0 ? 1 : .35;
-    c.fillStyle = '#d85c48'; c.beginPath(); c.moveTo(-18, 0); c.lineTo(2, -32); c.lineTo(22, 0); c.closePath(); c.fill();
-    c.fillStyle = '#f6ecd8'; c.beginPath(); c.moveTo(-6, 0); c.lineTo(2, -32); c.lineTo(10, 0); c.closePath(); c.fill();
-    c.fillStyle = '#4a2b22'; c.beginPath(); c.moveTo(-3, 0); c.lineTo(2, -16); c.lineTo(7, 0); c.closePath(); c.fill();
-    c.globalAlpha = 1;
+    c.restore();
+  }
+
+  // ---------------- delivered camping pile (visual only) ----------------
+  // Each item is painted upward from its base; depth runs from the back of the pile to the front.
+  const PILE = [
+    { x: -2, y: -9, a: -.025, z: 0, w: 84 },  // tent base
+    { x: 46, y: -1, a: .10, z: 4, w: 25 },   // lantern
+    { x: -25, y: 3, a: -.13, z: 5, w: 35 },  // backpack
+    { x: 13, y: 5, a: .045, z: 6, w: 44 },   // cooler in front
+    { x: -61, y: 0, a: .30, z: 2, w: 27 },   // guitar leaning against the tent
+    { x: 66, y: -2, a: -.19, z: 3, w: 20 },  // fishing rod leaning against the right side
+    { x: -1, y: -62, a: -.09, z: 7, w: 49 }  // rolled sleeping bag on top of the tent
+  ];
+  // Short landscape: tall gear sits left of the cat; lower gear fills the beach beneath it.
+  const PILE_SHORT = [
+    { x: -25, y: -8, a: -.025, z: 0, w: 70, size: .84 },
+    { x: 57, y: 1, a: .10, z: 4, w: 23, size: .85 },
+    { x: -36, y: 3, a: -.13, z: 5, w: 32, size: .88 },
+    { x: 23, y: 4, a: .045, z: 6, w: 40, size: .90 },
+    { x: -70, y: 0, a: .30, z: 2, w: 25, size: .85 },
+    { x: -5, y: 2, a: -.16, z: 8, w: 18, size: .78 },
+    { x: -27, y: -53, a: -.09, z: 7, w: 43, size: .86 }
+  ];
+
+  function pileLayout(G) {
+    const { W, riverY: ry, k } = G;
+    const below = G.bar.y0 - 12 - (ry + 2 * k);
+    // Foreground beach below the cat whenever there is room.
+    const side = below < 78 * Math.min(1, Math.max(.8, k));
+    let sc, cx, base;
+    if (!side) {
+      sc = Math.min(G.port ? .43 * W / 184 : .30 * W / 184, (G.bar.y0 - 5 - (ry + 3 * k)) / 119, G.port ? 1.13 : 1.08);
+      cx = W - 12 * Math.max(.75, k) - 82 * sc;
+      base = ry + 3 * k + 103 * sc;
+    } else {
+      sc = Math.min(.86, W / 640 * .86, (G.bar.y0 - 60) / 122);
+      base = G.bar.y0 - 5 - 16 * sc;
+      cx = W - 10 - 85 * sc;
+    }
+    return { sc, cx, base, side, items: side ? PILE_SHORT : PILE };
+  }
+
+  function drawPileItem(c, idx) {
+    const ink = '#51483d';
+    const gr = (x0, y0, x1, y1, cols) => {
+      const g = c.createLinearGradient(x0, y0, x1, y1);
+      cols.forEach((col, i) => g.addColorStop(i / (cols.length - 1), col));
+      return g;
+    };
+    const paint = (fill, lw = 1.5) => {
+      c.fillStyle = fill; c.fill(); c.strokeStyle = ink; c.lineWidth = lw; c.stroke();
+    };
+    const poly = (raw, fill, lw = 1.5) => {
+      const pts = raw.flat();
+      c.beginPath(); c.moveTo(pts[0], pts[1]);
+      for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]);
+      c.closePath(); paint(fill, lw);
+    };
+    const ln = (pts, col, lw = 1.2) => {
+      c.beginPath(); c.moveTo(pts[0], pts[1]);
+      for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]);
+      c.strokeStyle = col; c.lineWidth = lw; c.stroke();
+    };
+    const box = (x, y, w, h, r, fill, lw = 1.5) => { rr(c, x, y, w, h, r); paint(fill, lw); };
+    const ov = (x, y, rx, ry, fill, lw = 1.5) => {
+      ell(c, x, y, rx, ry);
+      if (lw) paint(fill, lw); else { c.fillStyle = fill; c.fill(); }
+    };
+    c.lineJoin = 'round'; c.lineCap = 'round';
+
+    if (idx === 0) {
+      // A-frame tent with a shaded side wall, cream stripe and stitched seams.
+      ln([-28, -1, -44, -1], '#796550', 1.3);
+      poly([[-3, -77], [35, -65], [46, -9], [28, 0]], gr(0, -77, 46, 0, ['#a96f5c', '#8f5b4d', '#795044']));
+      ln([28, 0, 18, -35], '#795044', 1);
+      poly([[-42, 0], [-4, -78], [30, 0], [-5, 3]], gr(-40, -65, 30, 0, ['#cb9278', '#b97860', '#965d4e']));
+      poly([[-12, 2], [-4, -78], [5, -78], [12, 1]], gr(-10, -70, 12, 0, ['#eee2c5', '#deceb0', '#c2ae8d']), 1);
+      poly([[-23, 1], [-4, -54], [18, 1]], '#55473d');
+      poly([[-23, 1], [-4, -54], [-29, -3], [-32, 1]], gr(-30, -50, -5, 0, ['#d6a184', '#b57c60']));
+      poly([[18, 1], [-4, -54], [23, -8], [27, 0]], gr(-4, -50, 27, 0, ['#c58e70', '#9e654f']));
+      ln([-8, -83, -3, -76, 2, -82], ink, 2.2);
+      ln([35, -61, 42, -17], '#b9856c', 1.1);
+      ln([-34, -12, -9, -62], 'rgba(243,220,190,.55)', 1.3);
+      box(25, -30, 11, 10, 1.5, '#c9a782', 1);
+      ln([26, -25, 35, -25], '#79634e', .8);
+      ln([-41, -3, -42, 3], ink, 2.2);
+      ln([44, -12, 45, -6], ink, 2.2);
+    } else if (idx === 1) {
+      // Camp lantern: loop handle, muted brass frame and painted warm glass.
+      c.beginPath(); c.ellipse(0, -32, 6, 6, 0, Math.PI, Math.PI * 2); c.lineTo(6, -27);
+      c.strokeStyle = ink; c.lineWidth = 3.5; c.stroke();
+      c.strokeStyle = '#a28c69'; c.lineWidth = 1.6; c.stroke();
+      box(-10, -25, 20, 21, 3, gr(-10, 0, 10, 0, ['#b89b65', '#eddaa8', '#e1c58d', '#b99b68']));
+      c.beginPath(); c.moveTo(0, -22);
+      c.quadraticCurveTo(7, -13, 3, -9); c.quadraticCurveTo(0, -6, -4, -10);
+      c.quadraticCurveTo(-5, -14, 0, -22); c.closePath();
+      c.fillStyle = '#c18b51'; c.fill();
+      ell(c, 0, -11.5, 1.8, 3); c.fillStyle = '#f1e3ba'; c.fill();
+      ln([-9, -25, -9, -4], ink, 2);
+      ln([9, -25, 9, -4], ink, 2);
+      ln([-5, -23, -5, -17], '#f3e8c9', 1.3);
+      poly([[-12, -24], [-6, -31], [6, -31], [12, -24]], gr(0, -31, 0, -24, ['#85928a', '#63756e']));
+      box(-12, -5, 24, 5, 2, gr(0, -5, 0, 0, ['#879388', '#5d6e67']));
+    } else if (idx === 2) {
+      // Backpack with carry loop, flap, buckles and front pocket.
+      c.beginPath(); c.moveTo(-6, -36); c.quadraticCurveTo(-6, -43, 0, -43);
+      c.quadraticCurveTo(6, -43, 6, -36); c.strokeStyle = ink; c.lineWidth = 3; c.stroke();
+      box(-19, -22, 7, 18, 3, '#596f76');
+      box(12, -22, 7, 18, 3, '#596f76');
+      box(-16, -38, 32, 38, 10, gr(-16, -38, 16, 0, ['#91a5a5', '#738e94', '#566f79']));
+      c.beginPath(); c.moveTo(-15, -28); c.quadraticCurveTo(-15, -38, -5, -38);
+      c.lineTo(6, -38); c.quadraticCurveTo(15, -38, 15, -28);
+      c.lineTo(13, -21); c.quadraticCurveTo(0, -16, -13, -21); c.closePath();
+      paint(gr(0, -38, 0, -17, ['#a4b3ad', '#829d9e']), 1.3);
+      box(-11, -17, 22, 15, 4, gr(0, -17, 0, -2, ['#819b9d', '#607f86']), 1.2);
+      ln([-9, -13, 9, -13], '#465d62', 1);
+      ln([5, -13, 5, -9], '#e0d1aa', 1.4);
+      for (const x of [-8, 8]) {
+        ln([x, -35, x, -20], '#8c6e50', 3);
+        box(x - 2.3, -25, 4.6, 4.5, 1, '#d7c59e', .8);
+      }
+      ln([-12, -4, 12, -4], 'rgba(220,224,202,.55)', .9);
+    } else if (idx === 3) {
+      // Cooler with cream lid, side panel, clasps and handles.
+      poly([[15, -26], [23, -30], [21, -5], [15, 0]], '#6f6668');
+      poly([[-21, -27], [16, -27], [14, 0], [-18, 0]], gr(-20, 0, 18, 0, ['#a58483', '#947477', '#796267']));
+      poly([[-23, -29], [-15, -35], [23, -34], [23, -27], [16, -23], [-23, -24]], gr(0, -35, 0, -23, ['#eee2c8', '#d4c5a7']));
+      ln([-19, -7, 14, -7], '#756064', 1);
+      for (const x of [-13, 8]) box(x, -25, 5, 9, 1.2, '#d9ccb0', 1);
+      ln([-22, -18, -25, -18, -24, -12, -20, -12], ink, 2);
+      c.beginPath(); c.moveTo(-6, -18); c.lineTo(2, -18); c.lineTo(1, -12); c.lineTo(-5, -12); c.closePath();
+      c.fillStyle = '#d8c8ac'; c.fill();
+      ln([-17, -3, 12, -3], 'rgba(232,215,190,.4)', 1);
+    } else if (idx === 4) {
+      // Acoustic guitar.
+      box(-3.5, -68, 7, 13, 2, gr(-4, 0, 4, 0, ['#8b6a4e', '#66503e']), 1.2);
+      for (const y of [-65, -60]) {
+        ln([-6, y, 6, y], ink, 1.6);
+      }
+      box(-2.6, -57, 5.2, 32, 1, '#96714e', 1.2);
+      c.beginPath(); c.moveTo(-3, -39);
+      c.bezierCurveTo(-14, -41, -15, -30, -9, -25);
+      c.bezierCurveTo(-5, -21, -18, -19, -15, -8);
+      c.bezierCurveTo(-12, 3, 12, 3, 15, -8);
+      c.bezierCurveTo(18, -19, 5, -21, 9, -25);
+      c.bezierCurveTo(15, -30, 13, -41, 3, -39);
+      c.closePath();
+      paint(gr(-15, -30, 15, 0, ['#c9a16e', '#af8556', '#87613f']));
+      ov(0, -22, 5.4, 5.4, '#805f40', .8);
+      ov(0, -22, 3.8, 3.8, '#514539', 0);
+      c.beginPath(); c.moveTo(6, -17); c.quadraticCurveTo(12, -12, 8, -5);
+      c.strokeStyle = '#806044'; c.lineWidth = 3; c.stroke();
+      box(-6, -9, 12, 3, 1, '#70533d', .7);
+      ln([-1.2, -61, -1.5, -8], '#eee0bf', .65);
+      ln([1.2, -61, 1.5, -8], '#eee0bf', .65);
+      for (const y of [-52, -47, -42]) ln([-2, y, 2, y], '#d2b78e', .65);
+    } else if (idx === 5) {
+      // Long curved fishing rod; tip leans toward the pile.
+      c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(3, -51, -8, -88);
+      c.strokeStyle = ink; c.lineWidth = 4.5; c.stroke();
+      c.strokeStyle = '#a9855b'; c.lineWidth = 2.5; c.stroke();
+      ln([0, 0, .5, -16], ink, 6);
+      ln([0, 0, .5, -16], '#c9ae83', 3.5);
+      for (const y of [-5, -10, -15]) ln([-1.7, y, 2, y], '#806548', 1);
+      c.beginPath(); c.moveTo(-8, -88); c.quadraticCurveTo(-17, -70, -15, -52);
+      c.strokeStyle = '#554e43'; c.lineWidth = 1.05; c.stroke();
+      ov(-15, -49, 3.3, 4.2, '#e6dcc2', 1);
+      c.beginPath(); c.ellipse(-15, -49, 3.3, 4.2, 0, Math.PI, Math.PI * 2); c.closePath();
+      c.fillStyle = '#ac6e5b'; c.fill();
+      ov(5, -19, 5, 5, gr(0, -24, 10, -14, ['#b0b1a0', '#788681']), 1.2);
+      ov(5, -19, 1.7, 1.7, '#ded3b6', 0);
+      ln([5, -19, 10, -15], ink, 1.4);
+      for (const [x, y] of [[1, -35], [0, -53], [-4, -70]]) ov(x, y, 1.2, 1.8, '#d7c9a8', .7);
+    } else if (idx === 6) {
+      // Rolled sleeping bag, spiral end and two leather straps.
+      c.beginPath(); c.moveTo(-18, -22);
+      c.quadraticCurveTo(4, -25, 21, -21);
+      c.quadraticCurveTo(26, -11, 21, -1);
+      c.quadraticCurveTo(0, 2, -18, 0); c.closePath();
+      paint(gr(0, -24, 0, 1, ['#a3ad91', '#819580', '#5f796d']));
+      ln([-7, -19, -6, -3], 'rgba(70,95,82,.5)', 1);
+      ln([10, -19, 11, -3], 'rgba(70,95,82,.5)', 1);
+      for (const x of [-5, 13]) {
+        box(x - 2.5, -23, 5, 23, 1, '#a58560', 1);
+        box(x - 3.3, -14, 6.6, 5, 1, '#dacba7', .8);
+      }
+      ov(-18, -11, 8, 11.5, '#c6c6a8', 1.5);
+      c.beginPath(); c.moveTo(-18, -11);
+      c.bezierCurveTo(-15, -15, -13, -8, -18, -7);
+      c.bezierCurveTo(-24, -6, -24, -18, -17, -18);
+      c.bezierCurveTo(-11, -18, -11, -4, -19, -3);
+      c.strokeStyle = '#718777'; c.lineWidth = 1.4; c.stroke();
+      ln([-8, -21, 17, -20], 'rgba(231,224,195,.65)', 1.2);
+    }
+  }
+
+  function drawCampPile(c, G, t, groundOnly = false) {
+    const L = pileLayout(G), { sc, cx, base } = L;
+    const items = s.delivered, n = items.length;
+    const ry = G.riverY, k = G.k, W = G.W;
+    const left = cx - 94 * sc, right = W + 30;
+    const bottom = base + 9 * sc;
+    c.save();
+    if (groundOnly) {
+      // Rounded sandy beach connected to the cat's upper landing.
+      const shore = (dy = 0, spread = 0) => {
+        const lx = left - spread, by = bottom + dy;
+        const back = L.side ? Math.min(ry + 8 * k, base - 22 * sc) : base - 49 * sc;
+        c.beginPath();
+        c.moveTo(G.rightX - 22 * k, ry - 7 * k);
+        c.bezierCurveTo(G.rightX - 45 * k, L.side ? ry + 1 * k : back - 2 * sc,
+          cx + 15 * sc, back - 12 * sc,
+          lx + 65 * sc, back - 3 * sc);
+        c.bezierCurveTo(lx + 8 * sc, back + 4 * sc,
+          lx - 14 * sc, by - 25 * sc,
+          lx + 2 * sc, by - 12 * sc);
+        c.bezierCurveTo(lx + 10 * sc, by + sc,
+          lx + 25 * sc, by,
+          lx + 40 * sc, by);
+        c.bezierCurveTo(cx, by + 3 * sc, W - 20, by + 2 * sc, right, by - 10 * sc);
+        c.lineTo(right, ry - 8 * k);
+        c.quadraticCurveTo(G.rightX + 5 * k, ry - 20 * k, G.rightX - 22 * k, ry - 7 * k);
+        c.closePath();
+      };
+      shore(3 * sc, 5 * sc); c.fillStyle = 'rgba(224,226,199,.38)'; c.fill();
+      shore(1.8 * sc, 0); c.fillStyle = '#bea276'; c.fill();
+      shore(0, 0);
+      const sand = c.createLinearGradient(0, ry, 0, bottom + 4);
+      sand.addColorStop(0, '#ebd4a2'); sand.addColorStop(.72, '#e8d0a2'); sand.addColorStop(1, '#d2b889');
+      c.fillStyle = sand; c.fill();
+      c.strokeStyle = 'rgba(137,111,77,.45)'; c.lineWidth = 1.1; c.stroke();
+
+      c.save(); c.translate(G.rightX, ry); c.scale(k, k);
+      ell(c, 22, 2, 46, 13); c.fillStyle = '#7eaa68'; c.fill();
+      ell(c, 17, 0, 36, 8); c.fillStyle = '#86b06e'; c.fill();
+      c.restore(); c.restore();
+      return;
+    }
+    c.translate(cx, base); c.scale(sc, sc);
+    // Pebbles    c.translate(cx, base); c.scale(sc, sc);
+    // Pebbles and a tiny shell painted along the sand.
+    for (const [x, y, a, b] of [[-80, 3, 2.5, 1.4], [-63, 8, 1.6, 1], [69, 5, 2.8, 1.5], [39, 10, 1.5, .9], [-20, 11, 2, 1]]) {
+      ell(c, x, y, a, b); c.fillStyle = 'rgba(126,103,73,.42)'; c.fill();
+    }
+
+    if (n) {
+      let minX = Infinity, maxX = -Infinity;
+      for (let i = 0; i < n; i++) {
+        const p = L.items[i];
+        minX = Math.min(minX, p.x - p.w / 2); maxX = Math.max(maxX, p.x + p.w / 2);
+      }
+      const mx = (minX + maxX) / 2, hw = (maxX - minX) / 2;
+      for (const [grow, alpha] of [[7, .08], [3, .12], [0, .20]]) {
+        ell(c, mx + 2, 2, hw + grow, 7 + grow * .35);
+        c.fillStyle = 'rgba(91,70,45,' + alpha + ')'; c.fill();
+      }
+
+      const latest = n - 1;
+      const latestAge = s.pileAt && s.pileAt[latest] != null ? Math.max(0, t - s.pileAt[latest]) : 10;
+      const order = items.map((it, i) => i).sort((a, b) => L.items[a].z - L.items[b].z);
+
+      for (const i of order) {
+        const p = L.items[i];
+        const age = s.pileAt && s.pileAt[i] != null ? Math.max(0, t - s.pileAt[i]) : 10;
+        let x = p.x, y = p.y, a = p.a, sx = 1, sy = 1, air = 0;
+        const travel = .18, end = .56;
+        if (age < travel) {
+          const u = age / travel;
+          // Toss from a short distance above, leaning in from the cat's side.
+          const startY = Math.max(p.y - 17, -111);
+          x = p.x + 9 * (1 - u);
+          y = startY + (p.y - startY) * u * u;
+          a = p.a - .24 * (1 - u);
+          air = 1 - u;
+        } else if (age < end) {
+          const u = (age - travel) / (end - travel);
+          const hopB = Math.sin(Math.min(1, u / .64) * Math.PI) * (u < .64 ? 1 : 0);
+          const hopC = u > .64 ? Math.sin((u - .64) / .36 * Math.PI) : 0;
+          y -= 7 * hopB + 2 * hopC;
+          const squash = Math.cos(u * Math.PI * 3) * Math.pow(1 - u, 1.5);
+          sx = 1 + .14 * squash; sy = 1 - .16 * squash;
+          a += Math.sin(u * Math.PI * 2) * .07 * (1 - u);
+          air = clamp((p.y - y) / 17, 0, 1);
+        } else if (i !== latest && latestAge >= travel && latestAge < end) {
+          // Earlier gear gives a tiny cushioned wobble when another item lands.
+          const u = (latestAge - travel) / (end - travel);
+          y += Math.sin(u * Math.PI * 2) * .8 * (1 - u);
+        }
+
+        ell(c, p.x + 1, p.y + .5, p.w * (.49 - .12 * air), 3.1);
+        c.fillStyle = 'rgba(82,63,43,' + (.27 - .13 * air) + ')'; c.fill();
+        const iz = p.size || 1;
+        c.save(); c.translate(x, y); c.rotate(a); c.scale(sx * iz, sy * iz);
+        drawPileItem(c, ITEMS.indexOf(items[i]));
+        c.restore();
+
+        // A few painted grains of sand on landing.
+        if (age >= travel && age < .5) {
+          const u = (age - travel) / (.5 - travel);
+          c.fillStyle = 'rgba(151,123,85,' + (.55 * (1 - u)) + ')';
+          for (const d of [-1, 1]) {
+            ell(c, p.x + d * (p.w * .38 + u * 9), p.y - Math.sin(u * Math.PI) * 4, 1.8 * (1 - u) + .4, 1.2);
+            c.fill();
+          }
+        }
+      }
+    }
     c.restore();
   }
 
@@ -20879,13 +21182,14 @@ wgAdd('beach_shell', (() => {
 
       // Right camp island
       drawCampIsland(c, G.rightX, ry, k, s.delivered, t);
+      drawCampPile(c, G, t, true);
 
       // 7 marine turtles
       for (let i = 0; i < 7; i++) if (s.turtles[i].state !== 'down') drawTurtle(c, G.xs[i + 1], ry, k * (G.port ? .8 : .95), s.turtles[i], t);
 
       const beachFirst = s.delivered.length + ((s.carrying || (s.snatch && s.snatch.grabbed)) ? 1 : 0);
       drawGearShelf(c, G, -1, ITEMS.slice(beachFirst, NM.v.trips));
-      if (s.delivered.length) drawGearShelf(c, G, 1, s.delivered);
+      drawCampPile(c, G, t);
 
       // Cat hopping or standing
       if (s.splashT <= 0 || Math.floor(t * 14) % 2) {
