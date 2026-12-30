@@ -25374,11 +25374,11 @@ wgAdd('forest_acorn', (() => {
   const CN = ['red', 'blue', 'yellow', 'green', 'purple', 'orange'];
   const SH = ['circle', 'triangle', 'square', 'star', 'heart', 'diamond'];
   const VARS = [
-    { name: 'Color Match', d: 0, desc: 'Drag acorns into matching colour tree holes for 45 seconds! Shoo BOTH squirrels — the basket bandit and the grey stash raider!', rule: 'col', holes: [3, 4, 5], per: 6, sq: 1, sq2: 1, target: 16 },
-    { name: 'Shape Match', d: 0, desc: 'Match each acorn to the tree hole with the SAME SHAPE sign! Keep as many nuts in your stash as you can in 45 seconds.', rule: 'shape', holes: [3, 4, 5], per: 6, sq: 1, sq2: 1, target: 15 },
-    { name: 'Sneaky Squirrel', d: 0, desc: 'Fast squirrels dart in from both sides — one raids the basket, the other climbs the trunk for your stash!', rule: 'col', holes: [3, 4, 5], per: 7, sq: 1.35, sq2: 1.3, both: 1, target: 15 },
-    { name: 'Busy Branches', d: 0, desc: 'Up to six tree holes while two squirrels try to empty your pantry! End 45 seconds with the biggest stash.', rule: 'col', holes: [4, 5, 6], per: 7, sq: 1.15, sq2: 1.15, target: 15 },
-    { name: 'Mixed Up', d: 0, desc: 'Match both colour AND shape while defending your stash from both squirrels for 45 seconds!', rule: 'both', holes: [3, 4, 5], per: 6, sq: 1.12, sq2: 1.1, target: 14 }
+    { name: 'Color Match', d: 0, desc: 'Drag acorns into matching colour tree holes for 45 seconds! Shoo BOTH squirrels — the basket bandit and the grey stash raider!', rule: 'col', holes: [3, 4, 5], sq: 1, sq2: 1, target: 25 },
+    { name: 'Shape Match', d: 0, desc: 'Match each acorn to the tree hole with the SAME SHAPE sign! Keep as many nuts in your stash as you can in 45 seconds.', rule: 'shape', holes: [3, 4, 5], sq: 1, sq2: 1, target: 24 },
+    { name: 'Sneaky Squirrel', d: 0, desc: 'Fast squirrels dart in from both sides — one raids the basket, the other climbs the trunk for your stash!', rule: 'col', holes: [3, 4, 5], sq: 1.35, sq2: 1.3, both: 1, target: 24 },
+    { name: 'Busy Branches', d: 0, desc: 'Up to six tree holes while two squirrels try to empty your pantry! End 45 seconds with the biggest stash.', rule: 'col', holes: [4, 5, 6], sq: 1.15, sq2: 1.15, target: 23 },
+    { name: 'Mixed Up', d: 0, desc: 'Match both colour AND shape while defending your stash from both squirrels for 45 seconds!', rule: 'both', holes: [3, 4, 5], sq: 1.12, sq2: 1.1, target: 21 }
   ];
   let s = null;
 
@@ -25386,14 +25386,15 @@ wgAdd('forest_acorn', (() => {
     const G = wkGeo(W, H);
     let tr, bk, cat;
     if (G.port) {
-      bk = { x: 14, w: W - 28, h: 94 * Math.min(G.k, 1.28) };
+      const h = clamp((H - G.top) * .32, 180, Math.max(180, W * .78));
+      bk = { x: 12, w: W - 24, h: Math.min(h, (H - G.top) * .42) };
       bk.y = H - 10 - bk.h;
       tr = { x: W * .13, y: G.top + 12, w: W * .74, h: bk.y - G.top - 30 };
       cat = { x: 40 * Math.min(G.k, 1.1), y: bk.y - 2, s: .54 * Math.min(G.k, 1.1) };
     } else {
-      bk = { x: 12, y: G.top + (H - G.top) * .42, w: W * .35, h: (H - G.top) * .54 };
-      tr = { x: W * .44, y: G.top + 4, w: W * .51, h: H - G.top - 10 };
-      cat = { x: bk.x + bk.w * .5, y: bk.y - 4, s: clamp((bk.y - G.top) / 135, .42, .68) };
+      bk = { x: 10, y: G.top + 4, w: W * .45, h: H - G.top - 11 };
+      tr = { x: W * .535, y: G.top + 4, w: W * .42, h: H - G.top - 10 };
+      cat = { x: W * .495, y: H - 9, s: clamp((H - G.top) / 300, .38, .60) };
     }
     return Object.assign(G, { tr, bk, cat });
   }
@@ -25403,10 +25404,23 @@ wgAdd('forest_acorn', (() => {
     const r = Math.floor(i / cols), q = i % cols, cn = Math.min(cols, n - r * cols), cw = G.tr.w / cols, ch = G.tr.h / rows;
     return { x: G.tr.x + G.tr.w / 2 + (q - (cn - 1) / 2) * cw, y: G.tr.y + ch * (r + .55), r: clamp(Math.min(cw, ch) * .25, 16, 44) };
   }
+  function basketGrid(G) {
+    const b = G.bk, n = s && s.slots && s.slots.length ? s.slots.length : 15;
+    const rows = n <= 10 ? 2 : 3, cols = Math.ceil(n / rows);
+    const x = b.x + 8, y = b.y + 17, w = b.w - 16, h = b.h - 24;
+    const cw = w / cols, ch = h / rows;
+    return { n, rows, cols, x, y, w, h, cw, ch, r: Math.min(33, cw * .44, ch * .40) };
+  }
   function slotPos(G, i) {
-    const b = G.bk, n = 4;
-    if (G.port) return { x: b.x + b.w * (i + .5) / n, y: b.y + b.h * .52 };
-    return { x: b.x + b.w * ((i % 2) + .5) / 2, y: b.y + b.h * (Math.floor(i / 2) + .5) / 2 };
+    const z = basketGrid(G), base = Math.floor(z.n / z.rows), extra = z.n % z.rows;
+    let row = 0, col = i;
+    while (row < z.rows - 1) {
+      const cn = base + (row < extra ? 1 : 0);
+      if (col < cn) break;
+      col -= cn; row++;
+    }
+    const cn = base + (row < extra ? 1 : 0);
+    return { x: z.x + z.w / 2 + (col - (cn - 1) / 2) * z.cw, y: z.y + z.ch * (row + .5) };
   }
 
   function newRound() {
@@ -25419,15 +25433,21 @@ wgAdd('forest_acorn', (() => {
       H = nmShuffle(Array.from({ length: n }, (_, i) => ({ c: cs2[i % 2], s: shs[i] })));
     }
     s.holes = H.map(h => Object.assign(h, { fill: 0, pop: 0 }));
-    s.queue = Array.from({ length: v.per }, () => Object.assign({}, H[Math.floor(Math.random() * n)], { fill: undefined, pop: undefined }));
-    s.slots = [null, null, null, null];
+    const count = 10 + Math.floor(Math.random() * 6);
+    s.batch = count;
+    s.queue = Array.from({ length: count }, () => {
+      const h = H[Math.floor(Math.random() * n)];
+      return { c: h.c, s: h.s };
+    });
+    s.slots = Array(count).fill(null);
     refill();
-    s.left = v.per;
+    s.left = count;
     if (!s.sq) s.sq = { st: 'hide', t: nmRand(2.4, 3.6), x: 0, side: -1, carry: null, tgt: 0 };
     if (!s.sq2) s.sq2 = { st: 'hide', t: nmRand(3.8, 5.2), x: 0, y: 0, side: 1, carry: null, tgt: -1 };
     else if (s.sq2.st === 'run' || s.sq2.st === 'warn') { s.sq2.st = 'hide'; s.sq2.t = nmRand(2.4, 3.6); s.sq2.carry = null; s.sq2.tgt = -1; }
   }
-  function refill() { for (let i = 0; i < 4; i++) if (!s.slots[i] && s.queue.length) s.slots[i] = Object.assign(s.queue.shift(), { id: s.uid++ }); }
+  function refill() { for (let i = 0; i < s.slots.length; i++) if (!s.slots[i] && s.queue.length) s.slots[i] = Object.assign(s.queue.shift(), { id: s.uid++ }); }
+  function banditY(G) { return G.bk.y + (s.sq && s.sq.fy != null ? s.sq.fy : .5) * G.bk.h; }
   const match = (a, h) => (h.c < 0 || a.c === h.c) && (h.s < 0 || a.s === h.s);
 
   function shapePath(c, k, x, y, r) {
@@ -25548,16 +25568,16 @@ wgAdd('forest_acorn', (() => {
     cafe: 'forest', short: 'Squirrel', icon: '🐿️', title: 'Squirrel Stash', wname: 'Squirrel Stash',
     sub: 'Stash acorns in the right holes & shoo both squirrels', dur: 45, action: '', go: 'Stash!', vars: VARS,
     ticket: 'Squirrel Stash!', done: 'Winter pantry full!',
-    help: 'Drag each acorn from the basket into the matching tree hole for 45 seconds! End with the highest number of nuts kept in your stash.',
+    help: 'Each batch brings 10–15 acorns. Drag them from the basket into the matching tree holes for 45 seconds! End with the highest number of nuts kept in your stash.',
     help2: 'Watch out for TWO squirrels: the brown bandit dashes for your basket, and the grey raider climbs the tree to steal nuts right out of your stash! Tap either squirrel to shoo it away.',
     init() {
       s = {
         t: 0, rd: 0, stashed: 0, kept: 0, stolen: 0, raided: 0, wrong: 0, shoo: 0,
-        drag: null, next: 0, uid: 0, cheer: 0, oops: 0, cat: wgCats('forest', 1)[0],
+        drag: null, next: 0, uid: 0, batch: 0, cheer: 0, oops: 0, cat: wgCats('forest', 1)[0],
         leaves: Array.from({ length: 8 }, (_, i) => ({ x: (i * 113) % 700, y: (i * 67) % 400, ph: i * 1.1, sp: 14 + (i % 4) * 5, col: ['#a87a4a', '#b68a46', '#7f9a58'][i % 3] }))
       };
       newRound();
-      NM.msg = 'Drag acorns into matching holes — shoo both squirrels!';
+      NM.msg = s.batch + ' acorns to stash in matching holes!';
     },
     bg(c, W, H) {
       const G = geo(W, H), tr = G.tr;
@@ -25650,19 +25670,19 @@ wgAdd('forest_acorn', (() => {
         if (s.next <= 0) {
           s.rd++;
           newRound();
-          NM.msg = 'Round ' + (s.rd + 1) + ': ' + s.holes.length + ' holes! Keep building your stash!';
+          NM.msg = 'Round ' + (s.rd + 1) + ': ' + s.batch + ' fresh acorns, ' + s.holes.length + ' holes!';
         }
         return;
       }
 
       // Squirrel #1: Basket Bandit
-      const q = s.sq, sp = (112 + Math.min(s.rd, 4) * 24) * v.sq * G.k;
+      const q = s.sq, level = Math.min(4, Math.floor(s.t / 10)), sp = (112 + level * 24) * v.sq * G.k;
       if (q.st === 'hide') {
         q.t -= dt;
         if (q.t <= 0) {
           q.st = 'warn'; q.t = .95;
           q.side = v.both && Math.random() < .5 ? 1 : -1;
-          q.x = q.side < 0 ? 18 : G.W - 18;
+          q.x = q.side < 0 ? 18 : G.W - 18; q.fy = .78;
           Sfx.tone(700, .05, 'square', .02);
         }
       } else if (q.st === 'warn') {
@@ -25670,18 +25690,27 @@ wgAdd('forest_acorn', (() => {
         if (q.t <= 0) {
           q.st = 'run';
           const fs = s.slots.map((a, i) => a ? i : -1).filter(i => i >= 0);
-          q.tgt = fs.length ? (q.side < 0 ? fs[0] : fs[fs.length - 1]) : 0;
+          if (fs.length) {
+            fs.sort((a, b) => q.side < 0 ? slotPos(G, a).x - slotPos(G, b).x : slotPos(G, b).x - slotPos(G, a).x);
+            q.tgt = fs[Math.floor(Math.random() * Math.min(3, fs.length))];
+          } else q.tgt = 0;
+          q.fy = .5;
         }
       } else if (q.st === 'run') {
-        const tp = slotPos(G, q.tgt);
-        q.x += Math.sign(tp.x - q.x) * sp * dt;
-        if (Math.abs(tp.x - q.x) < 12) {
+        const tp = slotPos(G, q.tgt), b = G.bk;
+        const qy = b.y + (q.fy == null ? .5 : q.fy) * b.h;
+        const dx = tp.x - q.x, dy = tp.y - qy, dist = Math.hypot(dx, dy), step = sp * dt;
+        if (dist <= Math.max(8, step)) {
+          q.x = tp.x; q.fy = (tp.y - b.y) / b.h;
           const a = s.slots[q.tgt];
           if (a && (!s.drag || s.drag.i !== q.tgt)) {
             q.carry = a; s.slots[q.tgt] = null; s.stolen++; s.left--; s.oops = .9;
             Sfx.bad(); nmPop(tp.x, tp.y - 38, 'Stolen!', '#ffb0a0'); refill();
           }
           q.st = 'flee';
+        } else {
+          q.x += dx / dist * step;
+          q.fy = (qy + dy / dist * step - b.y) / b.h;
         }
       } else if (q.st === 'flee') {
         q.x += q.side * sp * 1.35 * dt;
@@ -25689,7 +25718,7 @@ wgAdd('forest_acorn', (() => {
       }
 
       // Squirrel #2: Silver-grey Stash Raider (climbs the tree trunk to steal a nut from your stash!)
-      const q2 = s.sq2, sp2 = (92 + Math.min(s.rd, 4) * 18) * (v.sq2 || 1) * G.k;
+      const q2 = s.sq2, sp2 = (92 + Math.min(4, Math.floor(s.t / 10)) * 18) * (v.sq2 || 1) * G.k;
       if (q2.st === 'hide') {
         if (s.kept > 0 && s.holes.some(h => h.fill > 0)) {
           q2.t -= dt;
@@ -25741,23 +25770,29 @@ wgAdd('forest_acorn', (() => {
     },
     down(x, y) {
       if (s.next > 0) return;
-      const G = geo(NM.w, NM.h), q = s.sq, q2 = s.sq2, by = G.bk.y + G.bk.h * .5;
+      const G = geo(NM.w, NM.h), q = s.sq, q2 = s.sq2;
+      const z = basketGrid(G);
+      let best = -1, bestD = 1e9, nutD = 1e9;
+      for (let i = 0; i < s.slots.length; i++) {
+        const a = s.slots[i]; if (!a) continue;
+        const p = slotPos(G, i), dx = x - p.x, dy = y - p.y;
+        const d = Math.hypot(dx / (z.cw * .5), dy / (z.ch * .5));
+        if (Math.abs(dx) <= z.cw * .5 && Math.abs(dy) <= z.ch * .5 && d < bestD) { best = i; bestD = d; nutD = Math.hypot(dx, dy); }
+      }
       // Shoo Squirrel #2 (Stash Raider)
-      if ((q2.st === 'run' || q2.st === 'warn') && Math.hypot(x - q2.x, y - (q2.y - 16 * G.k)) < 58 * G.k) {
+      const d2 = Math.hypot(x - q2.x, y - (q2.y - 16 * G.k));
+      if ((q2.st === 'run' || q2.st === 'warn') && d2 < 58 * G.k && (best < 0 || d2 <= nutD)) {
         q2.st = 'flee'; q2.side = q2.x < G.tr.x + G.tr.w * .5 ? -1 : 1; s.shoo++; s.cheer = .7;
         Sfx.tone(940, .08, 'triangle', .04, 460); nmPop(q2.x, q2.y - 46 * G.k, 'Shoo!', '#ffe9a0');
         NM.msg = 'Nice! You chased the stash raider away!'; return;
       }
       // Shoo Squirrel #1 (Basket Bandit)
-      if ((q.st === 'run' || q.st === 'warn') && Math.hypot(x - q.x, y - (q.st === 'warn' ? G.bk.y + G.bk.h * .78 : by)) < 58 * G.k) {
+      const qy = banditY(G), d1 = Math.hypot(x - q.x, y - (q.st === 'warn' ? G.bk.y + G.bk.h * .78 : qy));
+      if ((q.st === 'run' || q.st === 'warn') && d1 < Math.max(30, 40 * G.k) && (best < 0 || d1 <= nutD || d1 < 18 * G.k)) {
         q.st = 'flee'; q.side = q.x < G.W / 2 ? -1 : 1; s.shoo++; s.cheer = .7;
-        Sfx.tone(900, .08, 'triangle', .04, 400); nmPop(q.x, by - 48, 'Shoo!', '#ffffff'); return;
+        Sfx.tone(900, .08, 'triangle', .04, 400); nmPop(q.x, qy - 48, 'Shoo!', '#ffffff'); return;
       }
-      for (let i = 0; i < 4; i++) {
-        const a = s.slots[i]; if (!a) continue;
-        const p = slotPos(G, i);
-        if (Math.hypot(x - p.x, y - p.y) < 42 * G.k) { s.drag = { i, x, y }; Sfx.tone(420, .04, 'triangle', .03); return; }
-      }
+      if (best >= 0) { s.drag = { i: best, x, y }; Sfx.tone(420, .04, 'triangle', .03); }
     },
     move(x, y) { if (s.drag) { s.drag.x = x; s.drag.y = y; } },
     up(x, y) {
@@ -25779,8 +25814,20 @@ wgAdd('forest_acorn', (() => {
     },
     acc() {
       if (s.kept <= 0) return 0;
-      const target = (NM.v && NM.v.target) || 15;
-      return clamp(s.kept / target - s.wrong * .04, 0.05, 1);
+      // Effective number of nuts kept: each wrong drop costs two nuts' worth.
+      const five = (NM.v && NM.v.target) || 24;
+      const n = s.kept - s.wrong * 2;
+      const bands = [
+        [1, .08, .30],
+        [Math.ceil(five * .35), .35, .56],
+        [Math.ceil(five * .60), .60, .76],
+        [Math.ceil(five * .80), .80, .92],
+        [five, 1, 1]
+      ];
+      let k = 0;
+      while (k < 3 && n >= bands[k + 1][0]) k++;
+      const b = bands[k], nx = bands[k + 1];
+      return b[1] + (b[2] - b[1]) * (n - b[0]) / Math.max(1, nx[0] - b[0] - 1);
     },
     hud() { return { right: '🌰 ' + s.kept + ' kept' }; },
     timeUp() {
@@ -25836,26 +25883,25 @@ wgAdd('forest_acorn', (() => {
       c.fillStyle = '#c48f54'; rr(c, b.x + 6, b.y + 12, b.w - 12, b.h - 18, 12); c.fill();
       c.strokeStyle = 'rgba(110,68,28,.45)'; c.lineWidth = 1.8;
       for (let q = 1; q < 7; q++) { const vx = b.x + q * b.w / 7; c.beginPath(); c.moveTo(vx, b.y + 13); c.lineTo(vx, b.y + b.h - 8); c.stroke(); }
-      for (let q = 1; q < 3; q++) { const hy = b.y + 12 + q * (b.h - 20) / 3; c.beginPath(); c.moveTo(b.x + 8, hy); c.lineTo(b.x + b.w - 8, hy); c.stroke(); }
+      for (let q = 1; q < 6; q++) { const hy = b.y + 12 + q * (b.h - 20) / 6; c.beginPath(); c.moveTo(b.x + 8, hy); c.lineTo(b.x + b.w - 8, hy); c.stroke(); }
       // braided rim
       c.fillStyle = '#a8723a'; c.strokeStyle = '#5a3818'; c.lineWidth = 2;
       rr(c, b.x - 2, b.y + 4, b.w + 4, 11, 5); c.fill(); c.stroke();
 
-      const ar = clamp(Math.min(b.w / (G.port ? 4 : 2), b.h / (G.port ? 1 : 2)) * .3, 14, 33);
+      const ar = basketGrid(G).r;
       s.slots.forEach((a, i) => { if (!a || (s.drag && s.drag.i === i)) return; const p = slotPos(G, i); acorn(c, p.x, p.y, ar, a, 0); });
-      if (s.drag && s.slots[s.drag.i]) acorn(c, s.drag.x, s.drag.y, ar * 1.15, s.slots[s.drag.i], 1);
 
       // Squirrel #1 (Basket Bandit)
-      const q = s.sq, by = b.y + b.h * .5;
+      const q = s.sq, by = banditY(G);
       if (q.st === 'warn') {
         const bx = q.side < 0 ? 26 : W - 26;
-        nmPill(c, bx - 12, b.y + b.h * .32 + Math.sin(t * 28) * 3, 24, 20, '#d95a5a', '#ffffff');
-        nmText(c, '!', bx, b.y + b.h * .32 + 10 + Math.sin(t * 28) * 3, 13, '#ffffff', 'center');
+        nmPill(c, bx - 12, b.y + b.h * .80 - 64 * G.k + Math.sin(t * 28) * 3, 24, 20, '#d95a5a', '#ffffff');
+        nmText(c, '!', bx, b.y + b.h * .80 - 64 * G.k + 10 + Math.sin(t * 28) * 3, 13, '#ffffff', 'center');
         c.save(); c.translate(Math.sin(t * 36) * 2, 0);
-        squirrel(c, bx, b.y + b.h * .95, .64 * G.k, -q.side, t, null, 0, 0);
+        squirrel(c, bx, b.y + b.h * .80 + 12 * G.k, .64 * G.k, -q.side, t, null, 0, 0);
         c.restore();
       } else if (q.st === 'run' || q.st === 'flee') {
-        squirrel(c, q.x, by + 30 * G.k, .9 * G.k, q.st === 'run' ? -q.side : q.side, t, q.carry, 1, 0);
+        squirrel(c, q.x, by + 22 * G.k, .76 * G.k, q.st === 'run' ? -q.side : q.side, t, q.carry, 1, 0);
       }
 
       // Squirrel #2 (Silver-grey Stash Raider on the tree trunk)
@@ -25869,12 +25915,13 @@ wgAdd('forest_acorn', (() => {
       } else if (q2.st === 'run' || q2.st === 'flee') {
         squirrel(c, q2.x, q2.y, .86 * G.k, q2.st === 'run' ? -q2.side : q2.side, t, q2.carry, 1, 1);
       }
+      if (s.drag && s.slots[s.drag.i]) acorn(c, s.drag.x, s.drag.y, ar * 1.15, s.slots[s.drag.i], 1);
     },
     plan(win) {
       if (!s || s.next > 0 || s.drag) return wkF(.1);
       const G = geo(NM.w, NM.h), q = s.sq, q2 = s.sq2;
       if (win && (q2.st === 'run' || q2.st === 'warn')) return wkTap(q2.x, q2.y - 16 * G.k, 30);
-      if (win && q.st === 'run') return wkTap(q.x, G.bk.y + G.bk.h * .5, 30);
+      if (win && q.st === 'run') return wkTap(q.x, banditY(G), 30);
       if (!win && (NM.strikes || 0) >= 3) return wkF(60);
       const i = s.slots.findIndex(a => a); if (i < 0) return wkF(.1);
       const a = s.slots[i];
@@ -25884,7 +25931,15 @@ wgAdd('forest_acorn', (() => {
       const p = slotPos(G, i), hp = holePos(G, hi);
       return { type: 'drag', pts: wkLine(p, hp, 8), stepMs: 14 };
     },
-    state() { return { rd: s.rd, stashed: s.stashed, kept: s.kept, stolen: s.stolen, raided: s.raided, wrong: s.wrong, shoo: s.shoo, sq2: s.sq2 ? s.sq2.st : 'hide' }; }
+    debugLayout(W, H) {
+      const G = geo(W == null ? NM.w : W, H == null ? NM.h : H);
+      const z = basketGrid(G);
+      return { bk: G.bk, tr: G.tr, cat: G.cat, top: G.top, r: z.r, cw: z.cw, ch: z.ch,
+        slots: s.slots.map((a, i) => Object.assign(slotPos(G, i), { a: a ? { c: a.c, s: a.s, id: a.id } : null })),
+        holes: s.holes.map((h, i) => Object.assign(holePos(G, i), { c: h.c, s: h.s, fill: h.fill })),
+        sq: Object.assign({}, s.sq, { y: banditY(G) }), sq2: Object.assign({}, s.sq2), k: G.k };
+    },
+    state() { return { batch: s.batch, left: s.left, visible: s.slots.filter(Boolean).length, rd: s.rd, stashed: s.stashed, kept: s.kept, stolen: s.stolen, raided: s.raided, wrong: s.wrong, shoo: s.shoo, sq2: s.sq2 ? s.sq2.st : 'hide' }; }
   };
   return g;
 })());
