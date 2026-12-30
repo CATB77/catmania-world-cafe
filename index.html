@@ -51471,11 +51471,11 @@ NG.lodge_cocoa = (() => {
     { id: 'sprinkle', name: 'Sprinkles', col: '#f28ca0', shade: '#c45e78', rim: '#8f4458' }
   ];
   const VARS = [
-    { name: 'Classic Stack', d: 0, desc: 'The mug slides on its coaster — tap a topping bowl only while the mug is inside the marked sweet spot! Tap rising steam to cool and boop the mantel cat before it swats.', goal: 11, wobble: false, surge: false, pattern: false, swatSpd: 1.15, swaySpd: 2.2, swayAmp: .9, sweet: .50 },
-    { name: 'Steam Surge & Wobble', d: 0, desc: 'The mug wobbles fast and steam surges! Fan away steam bursts and time your topping taps inside the shrinking sweet spot.', goal: 12, wobble: true, surge: true, pattern: false, swatSpd: 1.2, swaySpd: 2.6, swayAmp: 1.1, sweet: .46 },
-    { name: 'Order Pattern & Fast Paws', d: 0, desc: 'Follow the guest’s exact topping sequence on the chalkboard, time each drop into the sweet spot — and watch out for the sneaky mantel cat’s quick paws!', goal: 12, wobble: false, surge: false, pattern: true, swatSpd: 1.5, swaySpd: 2.5, swayAmp: 1, sweet: .46 },
-    { name: 'Wobbly Order', d: 0, desc: 'Follow the chalkboard order on a fast-wobbling mug. Steady, well-timed taps!', goal: 13, wobble: true, surge: false, pattern: true, swatSpd: 1.25, swaySpd: 2.8, swayAmp: 1.15, sweet: .44 },
-    { name: 'Steamy Rush', d: 0, desc: 'Steam surges, quick paws and a sliding mug: stack 14 toppings in the sweet spot before the tower melts!', goal: 14, wobble: false, surge: true, pattern: false, swatSpd: 1.4, swaySpd: 2.7, swayAmp: 1.05, sweet: .44 }
+    { name: 'Classic Stack', d: 0, desc: 'Tap a topping when the mug shows green READY! Cool the steam and boop the mantel cat before it swats.', goal: 11, wobble: false, surge: false, pattern: false, swatSpd: 1.1, win: 1.20, winEnd: .92, sweet: .62 },
+    { name: 'Steam Surge & Wobble', d: 0, desc: 'The mug wobbles faster and steam surges! Drop toppings when READY, tap steam puffs, and boop the cat.', goal: 12, wobble: true, surge: true, pattern: false, swatSpd: 1.18, win: .90, winEnd: .70, sweet: .58 },
+    { name: 'Order Pattern & Fast Paws', d: 0, desc: 'Pick the gold NEXT topping, drop it when the mug shows READY, and boop the quick mantel cat!', goal: 12, wobble: false, surge: false, pattern: true, swatSpd: 1.3, win: .90, winEnd: .72, sweet: .58 },
+    { name: 'Wobbly Order', d: 0, desc: 'Pick the gold NEXT topping and drop it when the wobbling mug shows READY!', goal: 13, wobble: true, surge: false, pattern: true, swatSpd: 1.22, win: .85, winEnd: .67, sweet: .56 },
+    { name: 'Steamy Rush', d: 0, desc: 'Steam surges and quick paws: stack 14 toppings while the mug shows READY before the tower melts!', goal: 14, wobble: false, surge: true, pattern: false, swatSpd: 1.3, win: .84, winEnd: .66, sweet: .56 }
   ];
   let s = null;
   function topKind(id) { return TOPS.find(t => t.id === id) || TOPS[0]; }
@@ -51508,23 +51508,45 @@ NG.lodge_cocoa = (() => {
     const bowls = TOPS.map((t, i) => ({ ...t, x: colX + colW / 2, y: y0 + i * (bh + gap) + bh / 2, w: colW, h: bh }));
     const counterY = H - 24;
     const playL = board.x + board.w + 14, playR = colX - 14;
-    const mugX = playL + (playR - playL) * .42, mugY = counterY - 2;
+    const mugX = playL + (playR - playL) * .48, mugY = counterY - 2;
     const mantelY = Math.round(38 + (counterY - 38) * .36);
     const catX = playL + (playR - playL) * .80, catY = mantelY - 4;
     const maxTop = 52;
     return { port, short, W, H, board, counterY, mugX, mugY, mw: short ? 78 : 88, mh: short ? 50 : 58, mantelY, catX, catY, bowls, maxTop, thermX: playL + 16, thermY: mugY - 56 };
   }
-  /* SMA-120: the mug slides on its coaster in every variation; speed & width grow with the tower */
+  /* The mug slides in every variation; speed and travel increase with the tower. */
   function swayProg() { const v = NM.v || VARS[0]; return s ? clamp(s.stack.length / Math.max(1, v.goal), 0, 1) : 0; }
-  function swayAmp(G) { const v = NM.v || VARS[0]; return (G.port ? 36 : 30) * (v.swayAmp || 1) * (1 + swayProg() * .35); }
-  function swaySpd() { const v = NM.v || VARS[0]; return (v.swaySpd || 2.5) * (1 + swayProg() * .55) * (s && s.surgeOn > 0 ? 1.15 : 1); }
+  function swayAmp(G) {
+    const p = swayProg();
+    if (G.port) return 88 + 12 * p;
+    const playL = G.board.x + G.board.w + 14, playR = G.bowls[0].x - G.bowls[0].w / 2 - 14;
+    const room = Math.min(G.mugX - playL, playR - G.mugX);
+    return Math.max(60, Math.min(room - G.mw * .30, 78 + 10 * p));
+  }
+  function thermPos(G) {
+    if (G.port) return { x: G.thermX, y: Math.min(G.thermY, G.mugY - G.mh - 100) };
+    return { x: G.board.x + G.board.w - 36, y: Math.min(G.board.y + G.board.h + 26, G.counterY - 60) };
+  }
+  function sweetFrac() { const v = NM.v || VARS[0]; return (v.sweet || .58) * (1 - swayProg() * .08); }
+  function swaySpd() {
+    const v = NM.v || VARS[0], p = swayProg();
+    const win = (v.win || 1.2) + ((v.winEnd || .92) - (v.win || 1.2)) * p;
+    return 2 * Math.asin(sweetFrac()) / win;
+  }
   function swayPhase() { return s ? Math.sin(s.swPh || 0) : 0; }
   function mugCurX(G) { return G.mugX + swayPhase() * swayAmp(G); }
   function mugCurAng() { return swayPhase() * .08; }
-  /* half-width of the sweet spot: shrinks as the tower grows */
-  function sweetHalf(G) { const v = NM.v || VARS[0]; return swayAmp(G) * (v.sweet || .44) * (1 - swayProg() * .25); }
+  function sweetHalf(G) { return swayAmp(G) * sweetFrac(); }
   function inSweet(G) { return Math.abs(mugCurX(G) - G.mugX) <= sweetHalf(G); }
-  function catScale(G) { return G.port ? .8 : (G.short ? .46 : .72); }
+  function dropSpoutY(G) {
+    const top = towerTopY(G), lim = G.port ? G.board.y + G.board.h + 30 : 56;
+    const gap = G.short ? 42 : G.port ? 100 : 72;
+    return Math.max(lim, top - gap);
+  }
+  function catScale(G) {
+    if (!G.port) return G.short ? .46 : .72;
+    return Math.min(.8, Math.max(.48, (G.catY - G.board.y - G.board.h - 2) / 190));
+  }
   /* tap reaction: every tap sets a kind + timer that drives bounce, squash, paws, ears and face */
   function react(kind, dur) { if (!s) return; s.rx = kind; s.rxT = dur; s.rxMax = dur; s.rxN = (s.rxN || 0) + 1; }
   function rxAmt() { if (!s || !(s.rxT > 0)) return 0; const a = 1 - s.rxT / s.rxMax; return Math.sin(Math.min(1, a * 1.15) * Math.PI) * (s.rxT / s.rxMax > .0 ? 1 : 0); }
@@ -51922,10 +51944,52 @@ NG.lodge_cocoa = (() => {
     return G2;
   }
 
+  function drawDropGuide(c, G, mx) {
+    const ok = inSweet(G), hw = sweetHalf(G), sy = dropSpoutY(G);
+    c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
+    // front counter target and mug-center pointer, visible beneath the saucer
+    const cy = G.counterY + 3;
+    rr(c, G.mugX - hw, cy, hw * 2, 16, 4);
+    c.fillStyle = ok ? '#83a96a' : '#c9ae72'; c.fill();
+    c.strokeStyle = ok ? '#365c32' : '#73552f'; c.lineWidth = 2; c.stroke();
+    c.strokeStyle = '#fff0ca'; c.lineWidth = 3;
+    for (const sd of [-1, 1]) {
+      const bx = G.mugX + sd * hw;
+      c.beginPath(); c.moveTo(bx - sd * 9, cy - 15); c.lineTo(bx, cy - 15); c.lineTo(bx, cy + 17); c.lineTo(bx - sd * 9, cy + 17); c.stroke();
+    }
+    nmText(c, 'DROP ZONE', G.mugX, cy + 6.5, 9, ok ? '#fff9e8' : '#4a3020');
+    c.fillStyle = ok ? '#527f42' : '#9b5c4b'; c.strokeStyle = '#fff4dc'; c.lineWidth = 1.8;
+    c.beginPath(); c.moveTo(mx, cy - 1); c.lineTo(mx - 8, cy - 12); c.lineTo(mx + 8, cy - 12); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#fff4dc'; c.beginPath(); c.moveTo(mx, cy + 13); c.lineTo(mx - 5, cy + 20); c.lineTo(mx + 5, cy + 20); c.closePath(); c.fill();
+
+    // fixed center dispensing spout
+    c.strokeStyle = INK; c.lineWidth = 1.8;
+    c.fillStyle = '#a9aaa0'; rr(c, G.mugX - 9, sy - 25, 18, 14, 3); c.fill(); c.stroke();
+    c.fillStyle = ok ? '#83a96a' : '#b7a48c';
+    c.beginPath(); c.moveTo(G.mugX - 20, sy - 13); c.lineTo(G.mugX + 20, sy - 13); c.lineTo(G.mugX + 11, sy); c.lineTo(G.mugX - 11, sy); c.closePath(); c.fill(); c.stroke();
+    c.setLineDash([3, 5]); c.strokeStyle = ok ? 'rgba(232,241,194,.85)' : 'rgba(255,242,215,.65)'; c.lineWidth = 2;
+    const end = ok ? Math.max(sy + 5, towerTopY(G) - 18) : G.counterY - 4;
+    if (!ok) {
+      c.beginPath(); c.moveTo(G.mugX, sy + 4); c.lineTo(G.mugX, end); c.stroke();
+    } else {
+      c.beginPath(); c.moveTo(G.mugX, sy + 4); c.lineTo(mx, end); c.stroke();
+    }
+    c.setLineDash([]);
+    const bw = ok ? 92 : 68, by = sy - 16;
+    let bx = G.mugX - 27 - bw;
+    const thp = thermPos(G);
+    if (G.port && bx < thp.x + 20 && by + 11 > thp.y - 20 && by - 11 < thp.y + 54) bx = G.mugX + 27;
+    rr(c, bx, by - 11, bw, 22, 6);
+    c.fillStyle = ok ? '#6f9b58' : '#6d5748'; c.fill();
+    c.strokeStyle = ok ? '#f0da91' : '#d8c5a8'; c.lineWidth = 2; c.stroke();
+    nmText(c, ok ? 'READY! TAP' : 'WAIT…', bx + bw / 2, by + .5, 11, '#fff8e8');
+    c.restore();
+  }
+
   const g = {
     id: 'lodge_cocoa', cafe: 'lodge', short: 'Cocoa', icon: '☕', title: 'Cocoa Topping Tower', sub: 'Stack toppings high before steam melts or paws swat!', dur: 45, action: '', go: "Let's stack!", vars: VARS,
     ticket: 'Cocoa Topping Tower bonus ready! Tap the glowing button.', done: 'Tower topped!',
-    help: 'Tap the topping bowls to pile marshmallows, whipped cream, and sprinkles onto the mug — but only while the sliding mug is over the marked sweet spot, or the topping slips off and costs a life! Tap rising steam puffs to cool the tower, and tap the cat on the mantel when it raises a paw to swat!',
+    help: 'When the sliding mug is inside the wide green target on the counter, the drop spout shows READY. Tap a topping bowl then to stack it. In order variations, use the gold NEXT bowl. If you tap while it says WAIT, the topping misses the mug and costs a life. Tap steam puffs or the steam thermometer to cool the tower, and tap the cat on the mantel when it shows TAP CAT!',
     init() {
       const v = NM.v || VARS[0];
       const ord = [];
@@ -51935,14 +51999,14 @@ NG.lodge_cocoa = (() => {
         const seed = nmShuffle(TOPS.map(t => t.id));
         for (let i = 0; i < v.goal; i++) ord[i] = seed[(i + Math.floor(i / 3)) % 3];
       }
-      s = { t: 0, stack: [], order: ord, wrong: 0, swats: 0, melts: 0, heat: .12, steam: [], steamT: .2, surgeT: 5.5, surgeOn: 0, swatCD: 2.6, swatWarn: 0, swatMax: 1.05 / v.swatSpd, swPh: Math.random() * 6.28, armed: true, slips: 0, rx: '', rxT: 0, rxMax: 1, rxN: 0, boopT: 0, steal: null, forkBack: 0, landT: 0, spark: [], oopsT: 0, prevLoss: 0, fin: 0, cat: winterCat(1), guest: winterCat(0) };
-      NM.msg = v.pattern ? 'Match the topping order! Watch steam & mantel paws.' : 'Tap the bowls to stack ' + v.goal + ' cocoa toppings!';
+      s = { t: 0, stack: [], order: ord, wrong: 0, swats: 0, melts: 0, heat: .12, steam: [], steamT: .2, surgeT: 5.5, surgeOn: 0, swatCD: 2.4, swatWarn: 0, swatMax: Math.max(.9, 1.2 / v.swatSpd), swPh: -Math.asin(v.sweet || .58) - .12, dropCD: 0, slips: 0, rx: '', rxT: 0, rxMax: 1, rxN: 0, boopT: 0, steal: null, forkBack: 0, landT: 0, spark: [], oopsT: 0, prevLoss: 0, fin: 0, cat: winterCat(1), guest: winterCat(0) };
+      NM.msg = v.pattern ? 'Tap the gold NEXT topping when the spout shows READY!' : 'Tap a topping when the spout shows READY!';
     },
     layout() {},
     bg(c, W, H) { drawLodgeBg(c, W, H); },
     tick(dt) {
       if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), s.stack.length >= NM.v.goal ? 'Tower topped!' : 'Cocoa service!'); return; }
-      const v = NM.v, G = geo(NM.w, NM.h); s.t += dt; s.swPh = (s.swPh || 0) + swaySpd() * dt; if (s.armed === false && !inSweet(geo(NM.w, NM.h))) s.armed = true; s.rxT = Math.max(0, (s.rxT || 0) - dt); s.boopT = Math.max(0, s.boopT - dt);
+      const v = NM.v, G = geo(NM.w, NM.h); s.t += dt; s.swPh = (s.swPh || 0) + swaySpd() * dt; s.dropCD = Math.max(0, (s.dropCD || 0) - dt); s.rxT = Math.max(0, (s.rxT || 0) - dt); s.boopT = Math.max(0, s.boopT - dt);
       s.landT = Math.max(0, s.landT - dt * 2.6); s.oopsT = Math.max(0, s.oopsT - dt);
       for (const p of s.spark) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 30 * dt; }
       s.spark = s.spark.filter(p => p.life > 0);
@@ -51950,13 +52014,18 @@ NG.lodge_cocoa = (() => {
       if (s.steal) { s.steal.t += dt; if (s.steal.t > 1.25) s.steal = null; }
       s.forkBack = Math.max(0, s.forkBack - dt);
       if (s.slipFx) { s.slipFx.t -= dt; if (s.slipFx.t <= 0) s.slipFx = null; }
-      if (v.surge) {
+      if (s.dropFx) { s.dropFx.t += dt; if (s.dropFx.t >= .18) s.dropFx = null; }
+      {
         s.surgeT -= dt;
         if (s.surgeOn > 0) s.surgeOn = Math.max(0, s.surgeOn - dt);
-        if (s.surgeT <= 0) { s.surgeOn = 3.2; s.surgeT = 7.5 + Math.random() * 2; Sfx.hiss && Sfx.hiss(); NM.msg = 'Steam surge! Tap the steam puffs!'; }
+        if (s.surgeT <= 0) {
+          s.surgeOn = v.surge ? 3.2 : 2.2;
+          s.surgeT = (v.surge ? 6.2 : 9.0) + Math.random() * 1.5 - swayProg();
+          Sfx.hiss && Sfx.hiss(); NM.msg = 'Steam surge! Tap the steam puffs!';
+        }
       }
       // heat rises gently; faster with surge
-      const heatRate = (.15 + NM.lvl * .03 + swayProg() * .06) * (s.surgeOn > 0 ? 2.3 : 1) * (s.stack.length > 0 ? 1 : .4);
+      const heatRate = (.12 + NM.lvl * .02 + swayProg() * .05) * (s.surgeOn > 0 ? 1.9 : 1) * (s.stack.length > 0 ? 1 : .4);
       s.heat = Math.min(1, s.heat + heatRate * dt);
       if (s.heat >= 1) {
         s.heat = .28; s.melts++;
@@ -51988,7 +52057,7 @@ NG.lodge_cocoa = (() => {
         }
       } else if (s.stack.length >= 1) {
         s.swatCD -= dt;
-        if (s.swatCD <= 0) { s.swatWarn = s.swatMax; NM.msg = 'Watch out — tap the mantel cat before it swats!'; }
+        if (s.swatCD <= 0) { s.swatMax = Math.max(.85, 1.2 / v.swatSpd - swayProg() * .15); s.swatWarn = s.swatMax; NM.msg = 'Watch out — tap the mantel cat before it swats!'; }
       }
       if (s.stack.length >= v.goal && s.fin <= 0) { s.fin = 1.05; Sfx.coin(); NM.msg = 'Cocoa tower complete!'; }
     },
@@ -51996,10 +52065,13 @@ NG.lodge_cocoa = (() => {
       if (s.fin > 0 || NM.phase !== 'play') return;
       const v = NM.v, G = geo(NM.w, NM.h), cs = catScale(G);
       const mx = mugCurX(G), topY = towerTopY(G);
+      const bowl = G.bowls.find(b => Math.abs(x - b.x) <= b.w * .52 && Math.abs(y - b.y) <= b.h * .56);
+      const onCat = !bowl && Math.abs(x - G.catX) < 50 * cs + 12 && y > G.catY - 166 * cs - 8 && y < G.catY + 14;
+      const thp0 = thermPos(G);
+      const thermTap = !bowl && Math.abs(x - thp0.x) <= 18 && y >= thp0.y - 12 && y <= thp0.y + 62;
       // 1) mantel cat: a tap on the cat ALWAYS gets a lively reaction; during a swat warning it also stops the fork
-      const onCat = Math.abs(x - G.catX) < 50 * cs + 12 && y > G.catY - 166 * cs - 8 && y < G.catY + 14;
       const onFork = s.swatWarn > 0 && nmDist(x, y, (G.catX + mx) / 2, (G.catY + topY) / 2) < 50;
-      if (onCat || onFork || (s.swatWarn > 0 && nmDist(x, y, G.catX, G.catY - 22) < 58)) {
+      if (!bowl && !thermTap && (onCat || onFork || (s.swatWarn > 0 && nmDist(x, y, G.catX, G.catY - 22) < 58))) {
         s.boopT = .8;
         if (s.swatWarn > 0) {
           s.swatWarn = 0; s.forkBack = .45; s.swatCD = clamp(4.2 - NM.lvl * .6, 2.6, 4.6) / v.swatSpd;
@@ -52017,34 +52089,48 @@ NG.lodge_cocoa = (() => {
       }
       // 2) tap steam puff (tighter) or the narrow steam column above the mug
       const hitSteam = s.steam.findIndex(p => nmDist(x, y, p.x, p.y) < p.r + 10);
-      if (hitSteam >= 0 || (s.heat > .25 && Math.abs(x - mx) < 34 && y < towerTopY(G) + 6 && y > towerTopY(G) - 70)) {
+      if (!bowl && !thermTap && (hitSteam >= 0 || (s.heat > .25 && Math.abs(x - mx) < 34 && y < towerTopY(G) + 6 && y > towerTopY(G) - 70))) {
         if (hitSteam >= 0) s.steam.splice(hitSteam, 1);
-        s.heat = Math.max(0, s.heat - .24); s.surgeOn = Math.max(0, s.surgeOn - .9);
+        s.heat = Math.max(0, s.heat - .30); s.surgeOn = Math.max(0, s.surgeOn - .9);
         react('cool', .6);
         Sfx.click(); nmBurst(x, y, ['#e6f4fc', '#ffffff', '#b8def5'], 5, false);
         nmPop(x, y - 14, 'Cool!', '#e6f7ff'); NM.msg = 'Cooled the cocoa steam!';
         return;
       }
+      // the steam thermometer is always available as a cooling control
+      if (thermTap) {
+        s.heat = Math.max(0, s.heat - .30); s.surgeOn = Math.max(0, s.surgeOn - .9);
+        react('cool', .6); Sfx.click();
+        const thp = thermPos(G);
+        nmBurst(thp.x, thp.y + 24, ['#e6f4fc', '#ffffff', '#b8def5'], 5, false);
+        nmPop(thp.x + 22, thp.y + 10, 'Cool!', '#e6f7ff'); NM.msg = 'Cooled the cocoa steam!';
+        return;
+      }
       // 3) tap topping bowl
-      for (const b of G.bowls) {
-        if (Math.abs(x - b.x) <= b.w * .52 && Math.abs(y - b.y) <= b.h * .56) {
+      for (const b of bowl ? [bowl] : []) {
+        {
+          if (s.dropCD > 0) { react('look', .35); return; }   // ignore double-taps without costing a life
           const want = v.pattern ? s.order[s.stack.length] : null;
           if (want && b.id !== want) {
-            s.wrong++; s.oopsT = 1.1; react('oops', .8); typeof wkStrike === 'function' && wkStrike(); Sfx.bad(); nmPop(b.x, b.y - 26, 'Wrong topping!', '#ffb0a0'); NM.msg = 'Need ' + topKind(want).name + ' next!';
+            s.wrong++; s.oopsT = 1.1; react('oops', .8); s.dropCD = .22; Sfx.bad(); typeof wkStrike === 'function' && wkStrike(); nmPop(b.x, b.y - 26, 'Wrong topping!', '#ffb0a0'); NM.msg = 'Need ' + topKind(want).name + ' next!';
             return;
           }
-          // timing: the topping only lands while the sliding mug is inside the sweet spot
+          // timing: every tap lands while the mug center is inside the marked zone
           const dxm = mugCurX(G) - G.mugX;
-          if (Math.abs(dxm) > sweetHalf(G) || s.armed === false) {
-            const again = Math.abs(dxm) <= sweetHalf(G);
+          s.dropCD = .22;
+          if (!inSweet(G)) {
             s.slips = (s.slips || 0) + 1; s.oopsT = 1.1; react('slip', .85);
-            typeof wkStrike === 'function' && wkStrike(mx, topY);
             Sfx.bad();
-            s.slipFx = { t: .7, id: b.id, x: mx, y: topY - 6, dir: dxm > 0 ? 1 : -1 };
-            nmPop(mx, topY - 22, again ? 'One per pass!' : 'Slipped!', '#ffb0a0'); NM.msg = again ? 'Only one topping per pass — wait for the mug to slide out and back!' : 'The mug was off-center — tap when it slides into the sweet spot!';
+            s.slipFx = { t: 1.0, id: b.id, x: G.mugX, y: dropSpoutY(G), mx: mx, dir: dxm > 0 ? -1 : 1 };
+            NM.msg = 'MISS! Wait until the mug is in the center and the spout shows READY.';
+            if (typeof wkStrike === 'function') {
+              const before = new Set(NM.pop);
+              wkStrike(mx, topY);
+              NM.pop = NM.pop.filter(p => before.has(p));   // HUD hearts show the remaining lives
+            }
             return;
           }
-          s.armed = false;
+          s.dropFx = { t: 0, id: b.id, y: dropSpoutY(G) };
           const off = clamp(dxm * .14, -6, 6);
           s.stack.push({ id: b.id, dx: off });
           s.landT = 1;
@@ -52052,7 +52138,7 @@ NG.lodge_cocoa = (() => {
           react(clean ? 'cheer' : 'stack', .6);
           { const ty0 = towerTopY(G), n = clean ? 9 : 4;
             for (let k = 0; k < n; k++) { const a0 = -Math.PI + Math.random() * Math.PI, sp = 30 + Math.random() * 50; s.spark.push({ x: mx + off, y: ty0 - 4, vx: Math.cos(a0) * sp, vy: Math.sin(a0) * sp, life: .55 + Math.random() * .3, max: .85, snow: clean && k % 2 === 0, r: 1.6 + Math.random() * 1.8 }); } }
-          s.heat = Math.max(0, s.heat - .05);
+          s.heat = Math.max(0, s.heat - .03);
           Sfx.good(); nmBurst(mx, towerTopY(G), ['#fffaf2', '#ffd95a', b.shade], 6, true);
           nmPop(mx + (s.stack.length % 3 - 1) * 20, towerTopY(G) - 18, clean ? 'Perfect!' : b.name + '!', '#fff');
           NM.msg = 'Stacked ' + s.stack.length + '/' + v.goal + '!';
@@ -52076,7 +52162,9 @@ NG.lodge_cocoa = (() => {
       }
       // order / stack chalkboard
       const B = G.board; rr(c, B.x, B.y, B.w, B.h, 11); c.fillStyle = '#384c45'; c.fill(); c.strokeStyle = '#7a5238'; c.lineWidth = 4; c.stroke();
-      nmText(c, v.pattern ? 'Order Pattern' : 'Cocoa Tower (' + s.stack.length + '/' + v.goal + ')', B.x + B.w * .5, B.y + 14, 11, '#fff2d8');
+      const nextId = v.pattern && s.stack.length < v.goal ? s.order[s.stack.length] : null;
+      const boardTitle = v.pattern ? (nextId ? 'NEXT: ' + topKind(nextId).name.toUpperCase() : 'Order complete!') : 'Cocoa Tower (' + s.stack.length + '/' + v.goal + ')';
+      nmText(c, boardTitle, B.x + B.w * .5, B.y + 14, 12, nextId ? '#ffe49a' : '#fff2d8');
       if (v.pattern) {
         const idx = s.stack.length, n = Math.min(4, v.goal - idx);
         for (let i = 0; i < Math.max(1, n); i++) {
@@ -52091,15 +52179,52 @@ NG.lodge_cocoa = (() => {
           drawBowlIcon(c, xx, yy, tp.id, G.short ? .72 : .84);
         });
       }
-      // heat/steam thermometer beside mug
-      const tx = G.thermX, ty = G.thermY, th = 54;
+      // heat/steam thermometer beside mug, above the wider sliding path
+      const tx = thermPos(G).x, ty = thermPos(G).y, th = 54;
       rr(c, tx - 7, ty, 14, th, 7); c.fillStyle = '#fff5ea'; c.fill(); c.strokeStyle = '#6c493c'; c.lineWidth = 2; c.stroke();
       const fh = Math.max(4, (th - 8) * s.heat);
       rr(c, tx - 4, ty + th - 4 - fh, 8, fh, 4); c.fillStyle = s.heat > .7 ? '#e25656' : s.heat > .45 ? '#efa052' : '#7ac2e0'; c.fill();
-      nmText(c, s.heat > .65 ? 'HOT!' : 'STEAM', tx, ty - 9, 9.5, s.heat > .65 ? '#ffd4c8' : '#fff2d8');
+      nmText(c, s.heat > .45 ? 'TAP TO COOL' : 'STEAM', tx + (s.heat > .45 ? 8 : 0), ty - 9, 9, s.heat > .65 ? '#ffd4c8' : '#fff2d8');
       // mantel cat
       const catSc = catScale(G);
       const catG = drawCocoaCat(c, G, t);
+      // painted drop zone: the marker beneath the mug must be between these brackets
+      {
+        const hw = sweetHalf(G), ok = inSweet(G), amp = swayAmp(G);
+        const y0 = Math.min(dropSpoutY(G), G.mugY - G.mh), bot = G.counterY;
+        c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
+        c.fillStyle = ok ? 'rgba(139,177,113,.30)' : 'rgba(240,224,190,.13)';
+        c.fillRect(G.mugX - hw, y0, hw * 2, bot - y0);
+        c.strokeStyle = ok ? '#c9df9e' : 'rgba(246,230,196,.65)'; c.lineWidth = 2.5;
+        c.setLineDash([7, 5]);
+        for (const sd of [-1, 1]) { c.beginPath(); c.moveTo(G.mugX + sd * hw, y0); c.lineTo(G.mugX + sd * hw, bot); c.stroke(); }
+        c.setLineDash([]);
+        // full sliding track
+        rr(c, G.mugX - amp - 5, G.counterY + 3, amp * 2 + 10, 16, 5);
+        c.fillStyle = '#704b38'; c.fill(); c.strokeStyle = '#4a2d22'; c.lineWidth = 1.5; c.stroke();
+        c.restore();
+      }
+      // center drop spout, drawn behind the tower only at its pipe
+      // mug & cocoa
+      c.save(); c.translate(mx, G.mugY); if (ang) c.rotate(ang);
+      drawMug(c, G, t);
+      if (inSweet(G)) {
+        const mw = G.mw * 1.06, mh = G.mh * 1.04;
+        c.strokeStyle = '#638d50'; c.lineWidth = 5;
+        c.beginPath(); c.ellipse(0, -mh, mw / 2, 9.5, 0, 0, Math.PI); c.stroke();
+        c.strokeStyle = '#e4cf86'; c.lineWidth = 2;
+        c.beginPath(); c.ellipse(0, -mh, mw / 2, 9.5, 0, 0, Math.PI); c.stroke();
+      }
+      c.restore();
+      // stacked layers
+      const stepH = clamp((G.mugY - G.mh - G.maxTop) / Math.max(6, v.goal), 11, G.port ? 30 : 20);
+      const squish = Math.max(0, (s.heat - .45) * .9);
+      s.stack.forEach((L, i) => {
+        const w = clamp(G.mw * (.9 - i * .03), 44, G.mw * 1.02);
+        const land = i === s.stack.length - 1 ? s.landT : 0;
+        drawToppingLayer(c, mx + L.dx + ang * i * 16, G.mugY - G.mh - (i + .4) * stepH + (land > 0 ? Math.sin(land * Math.PI) * 2 : 0), w, L.id, ang, squish, i, land);
+      });
+      drawDropGuide(c, G, mx);
       /* mantel cat with a fork: wind-up, reach in, stab (little bounce), lift the skewered topping away and munch it */
       {
         const topY = towerTopY(G), ease = u => u < 0 ? 0 : u > 1 ? 1 : u * u * (3 - 2 * u);
@@ -52121,20 +52246,65 @@ NG.lodge_cocoa = (() => {
           else { const u = ease((q - .62) / .3); fx = hx - 30 + (hx - 6 - (hx - 30)) * u; fy = hy - 34 + (hy - 30 - (hy - 34)) * u; ang = -1.1 + .5 * u; skew = q < .9 ? steal : null; chew = q < 1.2 ? Math.abs(Math.sin(q * 28)) : 0; }  /* munch */
         } else if (s.forkBack > 0) { fx = hx - 22; fy = hy - 34; ang = -1.3; }
         else { fx = hx - 14; fy = hy - 30; ang = -1.25; }                                         /* idle: fork held up */
-                /* arm from the cat's shoulder to the paw that grips the handle */
-        const gx0 = fx - Math.cos(ang) * 48, gy0 = fy - Math.sin(ang) * 48;
-        c.lineCap = 'round'; c.strokeStyle = '#5a3d4a'; c.lineWidth = 9; c.beginPath(); c.moveTo(G.catX - 8 * catSc, catG.catY - 16 * catSc); c.lineTo(gx0, gy0); c.stroke();
-        c.strokeStyle = '#f4e6d4'; c.lineWidth = 6; c.beginPath(); c.moveTo(G.catX - 8 * catSc, catG.catY - 16 * catSc); c.lineTo(gx0, gy0); c.stroke();
-        /* fork: handle, neck and three tines; the tip is at (fx, fy), pointing along ang */
-        c.save(); c.translate(fx, fy); c.rotate(ang - Math.PI / 2); c.scale(1.45, 1.45);   /* tines point along ang, handle back toward the paw */
-        c.strokeStyle = '#7d8590'; c.lineWidth = 1.6; c.fillStyle = '#d9dee5';
-        rr(c, -3.4, -52, 6.8, 30, 3.4); c.fill(); c.stroke();                                            /* handle */
-        c.fillStyle = '#c4cbd4'; rr(c, -7.5, -22, 15, 6, 2.5); c.fill(); c.stroke();               /* neck */
-        for (const px of [-6.5, 0, 6.5]) { rr(c, px - 1.7, -17, 3.4, 17, 1.6); c.fill(); c.stroke(); }  /* tines */
-        c.restore();
-        /* paw over the handle */
-        { const gx = fx - Math.cos(ang) * 48, gy = fy - Math.sin(ang) * 48;
-          c.fillStyle = '#f4e6d4'; c.strokeStyle = '#5a3d4a'; c.lineWidth = 2; circ(c, gx, gy, 8); c.fill(); c.stroke(); }
+        /* A short, natural cat arm holds the base; only the telescoping fork extends to the mug. */
+        {
+          const shX = G.catX - 22 * catSc, shY = catG.catY - 48 * catSc;
+          const active = warn || !!steal;
+          let len;
+          if (active) {
+            const dx = fx - shX, dy = fy - shY;
+            ang = Math.atan2(dy, dx);
+            if (warn && (1 - s.swatWarn / s.swatMax) < .3) {
+              const u = ease((1 - s.swatWarn / s.swatMax) / .3);
+              ang = aim - .25 - .4 * u;
+            }
+            len = Math.max(30 * catSc, Math.hypot(dx, dy) - 30 * catSc);
+          } else {
+            ang = -2.45;
+            len = 60 * Math.max(.65, catSc);
+          }
+          const armLen = 30 * catSc;
+          const gx = shX + Math.cos(ang) * armLen, gy = shY + Math.sin(ang) * armLen;
+          if (active) { fx = gx + Math.cos(ang) * len; fy = gy + Math.sin(ang) * len; }
+          const ex = (shX + gx) / 2 - 2 * catSc, ey = (shY + gy) / 2 + 7 * catSc;
+          c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+          const arm = () => { c.beginPath(); c.moveTo(shX, shY); c.quadraticCurveTo(ex, ey, gx, gy); };
+          c.strokeStyle = '#a98179'; c.lineWidth = 13 * catSc; arm(); c.stroke();
+          c.strokeStyle = '#f4e6d4'; c.lineWidth = 8.5 * catSc; arm(); c.stroke();
+
+          c.translate(gx, gy); c.rotate(ang);
+          const fk = .9 + .2 * catSc;
+          const head = 23 * fk, neck = Math.max(10, len - head);
+          const rod = (x0, x1, w, col) => {
+            c.fillStyle = col; c.strokeStyle = '#626873'; c.lineWidth = 1.2;
+            rr(c, x0, -w / 2, Math.max(1, x1 - x0), w, Math.min(2, w / 2)); c.fill(); c.stroke();
+            c.strokeStyle = 'rgba(255,255,250,.85)'; c.lineWidth = 1;
+            c.beginPath(); c.moveTo(x0 + 2, -w * .18); c.lineTo(x1 - 2, -w * .18); c.stroke();
+          };
+          const widths = [9, 7, 5.3, 4];
+          for (let i = 3; i >= 0; i--) {
+            const x0 = neck * i / 4, x1 = neck * (i + 1) / 4;
+            rod(x0, Math.min(neck, x1 + 1), widths[i], i % 2 ? '#e0e2e3' : '#b9c0c8');
+            if (i < 3) {
+              c.fillStyle = '#8c94a0'; c.strokeStyle = '#626873'; c.lineWidth = 1;
+              rr(c, x1 - 2.5, -widths[i] / 2 - .8, 4, widths[i] + 1.6, 1); c.fill(); c.stroke();
+            }
+          }
+          // fixed-size fork head and three prongs
+          c.save(); c.translate(len, 0); c.rotate(-Math.PI / 2); c.scale(fk, fk);
+          c.strokeStyle = '#626873'; c.lineWidth = 1.4; c.fillStyle = '#d9dee5';
+          for (const px of [-6, 0, 6]) { rr(c, px - 1.7, -22, 3.4, 18, 1.6); c.fill(); c.stroke(); }
+          c.fillStyle = '#c4cbd4'; rr(c, -7.7, -25, 15.4, 7, 2.5); c.fill(); c.stroke();
+          c.restore();
+          // wooden grip at the base
+          c.fillStyle = '#8e5b43'; c.strokeStyle = '#4a2d22'; c.lineWidth = 1.4;
+          rr(c, -9, -5, 20, 10, 3); c.fill(); c.stroke();
+          c.fillStyle = '#f4e6d4'; c.strokeStyle = '#a98179'; c.lineWidth = 2;
+          circ(c, 0, 0, Math.max(5.5, 9 * catSc)); c.fill(); c.stroke();
+          c.strokeStyle = '#a98179'; c.lineWidth = 1;
+          c.beginPath(); c.moveTo(1, -3 * catSc); c.lineTo(4 * catSc, -1); c.moveTo(0, 2); c.lineTo(4 * catSc, 2); c.stroke();
+          c.restore();
+        }
         /* skewered topping on the tines */
         if (skew) { const kx = fx + Math.cos(ang) * 4, ky = fy + Math.sin(ang) * 4; drawToppingLayer(c, kx, ky + 6, 40, skew.id, 0, .3); }
         if (cheeky && chew > 0) {   /* munching: chomp marks by the mouth */
@@ -52149,34 +52319,43 @@ NG.lodge_cocoa = (() => {
           nmText(c, 'TAP CAT!', pcx, pcy + 1, 11, '#c83b4a');
         }
       }
-      // sweet-spot marker on the counter: toppings only land while the mug sits over it
-      {
-        const hw = sweetHalf(G), ok = Math.abs(mx - G.mugX) <= hw, cy = G.counterY + 10;
+      // successful topping drops from the center spout onto the tower
+      if (s.dropFx) {
+        const f = s.dropFx, u = clamp(f.t / .18, 0, 1), dest = towerTopY(G);
         c.save();
-        c.fillStyle = ok ? 'rgba(122,150,112,.55)' : 'rgba(90,70,58,.28)';
-        rr(c, G.mugX - hw - 8, cy - 5, hw * 2 + 16, 10, 5); c.fill();
-        c.strokeStyle = ok ? '#5f7d58' : '#6b5142'; c.lineWidth = 2;
-        for (const sd of [-1, 1]) { c.beginPath(); c.moveTo(G.mugX + sd * (hw + 8), cy - 9); c.lineTo(G.mugX + sd * (hw + 8), cy + 9); c.stroke(); }
-        c.fillStyle = ok ? '#f3e3b0' : '#d8c8b4'; circ(c, G.mugX, cy, 3); c.fill();
+        drawToppingLayer(c, G.mugX + (mx - G.mugX) * u, f.y + (dest - f.y) * u * u, G.short ? 24 : 32, f.id, 0, 0);
         c.restore();
       }
-      // mug & cocoa
-      c.save(); c.translate(mx, G.mugY); if (ang) c.rotate(ang);
-      drawMug(c, G, t);
-      c.restore();
-      // stacked layers
-      const stepH = clamp((G.mugY - G.mh - G.maxTop) / Math.max(6, v.goal), 11, G.port ? 30 : 20);
-      const squish = Math.max(0, (s.heat - .45) * .9);
-      s.stack.forEach((L, i) => {
-        const w = clamp(G.mw * (.9 - i * .03), 44, G.mw * 1.02);
-        const land = i === s.stack.length - 1 ? s.landT : 0;
-        drawToppingLayer(c, mx + L.dx + ang * i * 16, G.mugY - G.mh - (i + .4) * stepH + (land > 0 ? Math.sin(land * Math.PI) * 2 : 0), w, L.id, ang, squish, i, land);
-      });
-      // slipped topping tumbling off the mug
+      // missed topping falls from the center spout, clears the mug and lands on the counter
       if (s.slipFx) {
-        const f = s.slipFx, u = 1 - f.t / .7;
-        c.save(); c.globalAlpha = Math.max(0, 1 - u * .9);
-        drawToppingLayer(c, f.x + f.dir * u * 70, f.y - Math.sin(u * Math.PI) * 26 + u * u * 90, 44, f.id, f.dir * u * 2.2, .2);
+        const f = s.slipFx, el = 1 - f.t;
+        const outside = f.mx + f.dir * (G.mw * .57 + 17);
+        // Keep the center trajectory when the mug is fully clear; deflect off the edge on a near miss.
+        const clear = Math.abs(f.mx - f.x) >= G.mw * .53 + 12;
+        const destX = clear ? f.x : outside;
+        const destY = G.counterY - 2;
+        let x = f.x, y, rot = 0;
+        if (el < .32) {
+          const u = el / .32;
+          y = f.y + (Math.min(destY, G.mugY - G.mh) - f.y) * u * u;
+        } else if (el < .55) {
+          const u = (el - .32) / .23;
+          const midY = Math.min(destY, G.mugY - G.mh);
+          x = f.x + (destX - f.x) * u;
+          y = midY + (destY - midY) * u;
+          rot = f.dir * u * 1.4;
+        } else {
+          x = destX; y = destY - Math.abs(Math.sin((el - .55) * 12)) * Math.max(0, .75 - el) * 18;
+          rot = f.dir * 1.4;
+        }
+        c.save(); c.globalAlpha = el > .78 ? Math.max(0, (1 - el) / .22) : 1;
+        if (el >= .55) { c.fillStyle = 'rgba(112,65,39,.55)'; ell(c, x, G.counterY + 2, 23, 3.5); c.fill(); }
+        drawToppingLayer(c, x, y, G.short ? 24 : 32, f.id, rot, 0);
+        c.fillStyle = '#9c5147'; c.strokeStyle = '#fff0d6'; c.lineWidth = 2;
+        const lw = 154, ly = clamp(dropSpoutY(G) + 18, G.port ? 122 : 70, G.counterY - 40);
+        const lx = clamp(G.mugX, lw / 2 + 8, G.W - lw / 2 - 8);
+        rr(c, lx - lw / 2, ly - 12, lw, 24, 6); c.fill(); c.stroke();
+        nmText(c, 'MISS! WAIT FOR CENTER!', lx, ly + .5, 10.5, '#fff5df');
         c.restore();
       }
       // steam puffs (tappable) — soft wispy cartoon clouds with ink-light rim
@@ -52199,11 +52378,11 @@ NG.lodge_cocoa = (() => {
         const need = v.pattern && s.stack.length < v.goal && s.order[s.stack.length] === b.id;
         rr(c, b.x - b.w / 2 + 2, b.y - b.h / 2 + 3, b.w, b.h, 12); c.fillStyle = 'rgba(50,28,16,.22)'; c.fill();
         rr(c, b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, 12);
-        c.fillStyle = '#f3e7d6'; c.fill();
-        c.strokeStyle = need ? '#c08a45' : '#6b4630'; c.lineWidth = need ? 3.5 : 2.5; c.stroke();
+        c.fillStyle = need ? '#f2d98f' : (v.pattern ? '#d8ccbc' : '#f3e7d6'); c.fill();
+        c.strokeStyle = need ? '#3f6b38' : '#6b4630'; c.lineWidth = need ? 5 : 2.5; c.stroke();
         c.strokeStyle = 'rgba(255,252,244,.7)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(b.x - b.w / 2 + 10, b.y - b.h / 2 + 4); c.lineTo(b.x + b.w / 2 - 10, b.y - b.h / 2 + 4); c.stroke();
         drawBowlIcon(c, b.x, b.y - 9, b.id, G.short ? .9 : 1.06);
-        nmText(c, b.name, b.x, b.y + b.h * .32, G.short ? 11 : 12, '#5e3c2c');
+        nmText(c, need ? 'NEXT: ' + b.name + '!' : b.name, b.x, b.y + b.h * .32, G.short ? 11 : 12, need ? '#294c26' : '#5e3c2c');
       }
     },
     plan(win) {
@@ -52216,7 +52395,7 @@ NG.lodge_cocoa = (() => {
           const st = s.steam[0];
           return st ? { type: 'tap', x: st.x, y: st.y } : { type: 'tap', x: mugCurX(G), y: towerTopY(G) - 24 };
         }
-        if (!inSweet(G) || s.armed === false) return { type: 'wait', ms: 16 };
+        if (!inSweet(G) || s.dropCD > 0) return { type: 'wait', ms: 16 };
         const want = v.pattern ? s.order[s.stack.length] : TOPS[s.stack.length % 3].id;
         const bowl = G.bowls.find(b => b.id === want) || G.bowls[0];
         return { type: 'tap', x: bowl.x, y: bowl.y };
