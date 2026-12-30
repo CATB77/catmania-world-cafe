@@ -25374,11 +25374,11 @@ wgAdd('forest_acorn', (() => {
   const CN = ['red', 'blue', 'yellow', 'green', 'purple', 'orange'];
   const SH = ['circle', 'triangle', 'square', 'star', 'heart', 'diamond'];
   const VARS = [
-    { name: 'Color Match', d: 0, desc: 'Drag acorns into matching colour tree holes for 45 seconds! Shoo BOTH squirrels — the basket bandit and the grey stash raider!', rule: 'col', holes: [3, 4, 5], sq: 1, sq2: 1, target: 25 },
-    { name: 'Shape Match', d: 0, desc: 'Match each acorn to the tree hole with the SAME SHAPE sign! Keep as many nuts in your stash as you can in 45 seconds.', rule: 'shape', holes: [3, 4, 5], sq: 1, sq2: 1, target: 24 },
-    { name: 'Sneaky Squirrel', d: 0, desc: 'Fast squirrels dart in from both sides — one raids the basket, the other climbs the trunk for your stash!', rule: 'col', holes: [3, 4, 5], sq: 1.35, sq2: 1.3, both: 1, target: 24 },
-    { name: 'Busy Branches', d: 0, desc: 'Up to six tree holes while two squirrels try to empty your pantry! End 45 seconds with the biggest stash.', rule: 'col', holes: [4, 5, 6], sq: 1.15, sq2: 1.15, target: 23 },
-    { name: 'Mixed Up', d: 0, desc: 'Match both colour AND shape while defending your stash from both squirrels for 45 seconds!', rule: 'both', holes: [3, 4, 5], sq: 1.12, sq2: 1.1, target: 21 }
+    { name: 'Color Match', d: 0, desc: 'Drag acorns into matching colour tree holes for 45 seconds! Shoo BOTH squirrels — the basket bandit and the grey raider, which dashes in from either side!', rule: 'col', holes: [3, 4, 5], sq: 1, sq2: 1, target: 23 },
+    { name: 'Shape Match', d: 0, desc: 'Match each acorn to the tree hole with the SAME SHAPE sign! Keep as many nuts in your stash as you can in 45 seconds.', rule: 'shape', holes: [3, 4, 5], sq: 1, sq2: 1, target: 22 },
+    { name: 'Sneaky Squirrel', d: 0, desc: 'Fast squirrels dart in from both sides — the brown one raids the basket, and the grey one can grab several nuts from your stash!', rule: 'col', holes: [3, 4, 5], sq: 1.35, sq2: 1.3, both: 1, target: 22 },
+    { name: 'Busy Branches', d: 0, desc: 'Up to six tree holes while two squirrels try to empty your pantry! End 45 seconds with the biggest stash.', rule: 'col', holes: [4, 5, 6], sq: 1.15, sq2: 1.15, target: 21 },
+    { name: 'Mixed Up', d: 0, desc: 'Match both colour AND shape while defending your stash from both squirrels for 45 seconds!', rule: 'both', holes: [3, 4, 5], sq: 1.12, sq2: 1.1, target: 19 }
   ];
   let s = null;
 
@@ -25443,8 +25443,13 @@ wgAdd('forest_acorn', (() => {
     refill();
     s.left = count;
     if (!s.sq) s.sq = { st: 'hide', t: nmRand(2.4, 3.6), x: 0, side: -1, carry: null, tgt: 0 };
-    if (!s.sq2) s.sq2 = { st: 'hide', t: nmRand(3.8, 5.2), x: 0, y: 0, side: 1, carry: null, tgt: -1 };
-    else if (s.sq2.st === 'run' || s.sq2.st === 'warn') { s.sq2.st = 'hide'; s.sq2.t = nmRand(2.4, 3.6); s.sq2.carry = null; s.sq2.tgt = -1; }
+    if (!s.sq2) s.sq2 = { st: 'hide', t: nmRand(2.2, 3.0), x: 0, y: 0, side: 1, carry: null, tgt: -1 };
+    else if (raiderActive()) {
+      const q = s.sq2;
+      q.path = []; q.tgt = -1;
+      if (q.carry) { q.st = 'flee'; q.dir = q.side; }
+      else { q.st = 'hide'; q.t = nmRand(.8, 1.3); q.shooed = false; }
+    }
   }
   function refill() { for (let i = 0; i < s.slots.length; i++) if (!s.slots[i] && s.queue.length) s.slots[i] = Object.assign(s.queue.shift(), { id: s.uid++ }); }
   function banditY(G) { return G.bk.y + (s.sq && s.sq.fy != null ? s.sq.fy : .5) * G.bk.h; }
@@ -25558,6 +25563,8 @@ wgAdd('forest_acorn', (() => {
     c.restore();
   }
 
+  function raiderActive() { return !!s.sq2 && (s.sq2.st === 'run' || s.sq2.st === 'grab'); }
+
   function pickFilledHole() {
     const filled = s.holes.map((h, i) => h.fill > 0 ? i : -1).filter(i => i >= 0);
     if (!filled.length) return -1;
@@ -25569,7 +25576,7 @@ wgAdd('forest_acorn', (() => {
     sub: 'Stash acorns in the right holes & shoo both squirrels', dur: 45, action: '', go: 'Stash!', vars: VARS,
     ticket: 'Squirrel Stash!', done: 'Winter pantry full!',
     help: 'Each batch brings 10–15 acorns. Drag them from the basket into the matching tree holes for 45 seconds! End with the highest number of nuts kept in your stash.',
-    help2: 'Watch out for TWO squirrels: the brown bandit dashes for your basket, and the grey raider climbs the tree to steal nuts right out of your stash! Tap either squirrel to shoo it away.',
+    help2: 'Watch out for TWO squirrels: the brown bandit dashes for your basket. The grey raider dashes in from the left or right side of the tree and can steal up to 3 nuts in one raid. Tap either squirrel quickly to shoo it away!',
     init() {
       s = {
         t: 0, rd: 0, stashed: 0, kept: 0, stolen: 0, raided: 0, wrong: 0, shoo: 0,
@@ -25717,59 +25724,134 @@ wgAdd('forest_acorn', (() => {
         if (q.x < -64 || q.x > G.W + 64) { q.st = 'hide'; q.carry = null; q.t = nmRand(2.4, 3.8) / v.sq; }
       }
 
-      // Squirrel #2: Silver-grey Stash Raider (climbs the tree trunk to steal a nut from your stash!)
-      const q2 = s.sq2, sp2 = (92 + Math.min(4, Math.floor(s.t / 10)) * 18) * (v.sq2 || 1) * G.k;
+      // Squirrel #2: Silver-grey Stash Raider. Dashes in from either side with no warning.
+      const q2 = s.sq2, sp2 = (92 + Math.min(4, Math.floor(s.t / 10)) * 18) * 1.6 * (v.sq2 || 1) * G.k;
+      const raidRate = Math.sqrt(v.sq2 || 1);
       if (q2.st === 'hide') {
         if (s.kept > 0 && s.holes.some(h => h.fill > 0)) {
           q2.t -= dt;
           if (q2.t <= 0) {
-            const hi = pickFilledHole();
-            if (hi >= 0) {
-              const hp = holePos(G, hi);
-              q2.tgt = hi;
-              q2.side = hp.x < G.tr.x + G.tr.w * .5 ? -1 : 1;
-              q2.x = q2.side < 0 ? Math.max(24, G.tr.x - 6) : Math.min(G.W - 24, G.tr.x + G.tr.w + 6);
-              q2.y = hp.y + 18 * G.k;
-              q2.st = 'warn'; q2.t = 1.15; q2.carry = null;
-              Sfx.tone(860, .06, 'triangle', .03, 620);
-              NM.msg = 'Watch out! The grey squirrel is climbing for your stash — tap to shoo!';
-            } else { q2.t = 1.2; }
+            // Usually switch sides, but sometimes return from the same side.
+            const side = q2.lastSide ? (Math.random() < .7 ? -q2.lastSide : q2.lastSide) : (Math.random() < .5 ? -1 : 1);
+            const sx = side < 0 ? (G.port ? 20 : Math.max(G.bk.x + G.bk.w + 12, G.tr.x - 24)) : G.W - 20;
+            const filled = s.holes.map((h, i) => h.fill > 0 ? i : -1).filter(i => i >= 0);
+            const near = filled.filter(i => Math.abs(holePos(G, i).x - sx) <= sp2 * 1.45 + 14);
+            const pool = near.length ? near : filled.slice().sort((i, j) => Math.abs(holePos(G, i).x - sx) - Math.abs(holePos(G, j).x - sx)).slice(0, 1);
+            const hi = pool[Math.floor(Math.random() * pool.length)];
+            if (hi != null) {
+              const hp = holePos(G, hi), ty = hp.y + 18 * G.k;
+              Object.assign(q2, { tgt: hi, side, lastSide: side, x: sx, y: ty, path: [], st: 'run', t: 0,
+                carry: null, loot: [], shooed: false, cap: s.t >= 20 ? 3 : 2, dir: -side });
+
+              // Nearby nuts are approached along a longer climbing route on the same side.
+              // This gives the player a fair chance to tap, without any warning pause.
+              const direct = Math.abs(hp.x - sx), want = sp2 * 1.0 + 14;
+              if (direct < want) {
+                const top = Math.min(ty, G.top + 48 * G.k);
+                const bottom = Math.max(ty, Math.min(G.H - 4, G.tr.y + G.tr.h));
+                const end = { x: hp.x, y: ty };
+                const routes = [];
+                const add = (y, pts) => {
+                  let x0 = sx, y0 = y, len = 0;
+                  for (const w of pts.concat([end])) { len += Math.hypot(w.x - x0, w.y - y0); x0 = w.x; y0 = w.y; }
+                  routes.push({ y, pts, len });
+                };
+                for (let i = 1; i <= 8; i++) {
+                  for (const edge of [top, bottom]) {
+                    const y = ty + (edge - ty) * i / 8;
+                    add(y, []);
+                    add(y, [{ x: sx, y: ty }]);
+                  }
+                }
+                // Short landscape screens need an extra scurry along the top or bottom of the tree.
+                if (!routes.some(r => r.len >= want)) {
+                  const farX = side < 0 ? G.tr.x + G.tr.w : G.tr.x;
+                  for (const edge of [top, bottom]) {
+                    for (const start of [top, bottom, (top + bottom) / 2]) {
+                      for (let i = 0; i <= 8; i++) {
+                        const x = hp.x + (farX - hp.x) * i / 8;
+                        add(start, [{ x: sx, y: edge }, { x, y: edge }]);
+                      }
+                    }
+                  }
+                }
+                const enough = routes.filter(r => r.len >= want);
+                enough.sort((m, n) => (m.len + m.pts.length * 12) - (n.len + n.pts.length * 12));
+                const route = enough.length ? enough[0] : routes.sort((m, n) => n.len - m.len)[0];
+                if (route) { q2.y = route.y; q2.path = route.pts; }
+              }
+            } else q2.t = .6;
           }
         }
-      } else if (q2.st === 'warn') {
+      } else if (q2.st === 'grab') {
         q2.t -= dt;
-        if (q2.tgt < 0 || !s.holes[q2.tgt] || s.holes[q2.tgt].fill <= 0) { q2.st = 'hide'; q2.t = 1.6; }
-        else if (q2.t <= 0) { q2.st = 'run'; }
-      } else if (q2.st === 'run') {
-        if (q2.tgt < 0 || !s.holes[q2.tgt] || s.holes[q2.tgt].fill <= 0) { q2.st = 'flee'; }
-        else {
+        if (q2.t <= 0) { q2.t = 0; q2.st = 'run'; }
+      }
+
+      if (q2.st === 'run') {
+        if (q2.tgt < 0 || !s.holes[q2.tgt] || s.holes[q2.tgt].fill <= 0) {
+          const next = pickFilledHole();
+          q2.path = [];
+          if (next >= 0 && s.kept > 0) q2.tgt = next;
+          else { q2.st = 'flee'; q2.dir = q2.side; }
+        }
+      }
+      if (q2.st === 'run') {
+        let step = sp2 * dt;
+        while (step > 0 && q2.path.length) {
+          const w = q2.path[0], dx = w.x - q2.x, dy = w.y - q2.y, d = Math.hypot(dx, dy);
+          if (d <= step) { q2.x = w.x; q2.y = w.y; step -= d; q2.path.shift(); }
+          else { q2.x += dx / d * step; q2.y += dy / d * step; step = 0; }
+        }
+        if (!q2.path.length) {
           const hp = holePos(G, q2.tgt), tx = hp.x, ty = hp.y + 18 * G.k;
           const dx = tx - q2.x, dy = ty - q2.y, dist = Math.hypot(dx, dy);
-          if (dist < 14) {
+          if (Math.abs(dx) > 2) q2.dir = dx < 0 ? -1 : 1;
+          if (dist < 14 || (step > 0 && dist <= step)) {
+            q2.x = tx; q2.y = ty;
             const h = s.holes[q2.tgt];
-            if (h.fill > 0) {
-              h.fill = Math.max(0, h.fill - 1);
-              s.kept = Math.max(0, s.kept - 1);
-              s.raided++; s.oops = 1.0;
-              q2.carry = { c: h.c, s: h.s };
-              Sfx.bad(); nmPop(hp.x, hp.y - hp.r - 12, 'Raided! -1', '#ffb0a0');
-              NM.msg = 'The grey squirrel took a nut from your stash! Tap it before it reaches a hole!';
+            h.fill = Math.max(0, h.fill - 1);
+            s.kept = Math.max(0, s.kept - 1);
+            s.raided++; s.oops = 1.0;
+            q2.carry = { c: h.c, s: h.s };
+            q2.loot.push(q2.carry);
+            Sfx.bad();
+            nmPop(hp.x, hp.y - hp.r - 12, 'Raided! -' + q2.loot.length, '#ffb0a0');
+            NM.msg = 'The grey squirrel took a nut from your stash! Tap it to stop it stealing more!';
+
+            const filled = s.holes.map((hh, i) => hh.fill > 0 ? i : -1).filter(i => i >= 0);
+            if (q2.loot.length >= q2.cap || !filled.length || s.kept <= 0) {
+              q2.st = 'flee'; q2.dir = q2.side;
+            } else {
+              const others = filled.filter(i => i !== q2.tgt);
+              if (h.fill <= 0 || (others.length && Math.random() < .35)) {
+                others.sort((i, j) => {
+                  const a = holePos(G, i), b = holePos(G, j);
+                  return Math.hypot(a.x - q2.x, a.y - q2.y) - Math.hypot(b.x - q2.x, b.y - q2.y);
+                });
+                q2.tgt = others[0];
+              }
+              // A brief moment to stop the next theft.
+              q2.st = 'grab'; q2.t = .45 / Math.sqrt(v.sq2 || 1);
             }
-            q2.st = 'flee';
-          } else {
-            q2.x += (dx / dist) * sp2 * dt;
-            q2.y += (dy / dist) * sp2 * dt;
+          } else if (step > 0) {
+            q2.x += dx / dist * step;
+            q2.y += dy / dist * step;
           }
         }
       } else if (q2.st === 'flee') {
+        q2.dir = q2.side;
         q2.x += q2.side * sp2 * 1.45 * dt;
-        if (q2.x < -64 || q2.x > G.W + 64) { q2.st = 'hide'; q2.carry = null; q2.tgt = -1; q2.t = nmRand(3.2, 4.8) / (v.sq2 || 1); }
+        if (q2.x < -64 || q2.x > G.W + 64) {
+          q2.st = 'hide'; q2.carry = null; q2.loot = []; q2.tgt = -1; q2.path = [];
+          q2.t = (q2.shooed ? nmRand(1.4, 1.9) : nmRand(2.1, 2.9)) / raidRate;
+        }
       }
 
       if (s.left <= 0 && !s.drag) { s.next = .65; Sfx.good(); NM.msg = 'Batch stashed! Fresh acorns coming…'; }
     },
     down(x, y) {
-      if (s.next > 0) return;
+      if (s.next > 0 && !raiderActive()) return;
       const G = geo(NM.w, NM.h), q = s.sq, q2 = s.sq2;
       const z = basketGrid(G);
       let best = -1, bestD = 1e9, nutD = 1e9;
@@ -25781,11 +25863,13 @@ wgAdd('forest_acorn', (() => {
       }
       // Shoo Squirrel #2 (Stash Raider)
       const d2 = Math.hypot(x - q2.x, y - (q2.y - 16 * G.k));
-      if ((q2.st === 'run' || q2.st === 'warn') && d2 < 58 * G.k && (best < 0 || d2 <= nutD)) {
-        q2.st = 'flee'; q2.side = q2.x < G.tr.x + G.tr.w * .5 ? -1 : 1; s.shoo++; s.cheer = .7;
+      const raidHit = Math.max(64 * G.k, 34 / (NM.sc || 1));
+      if (raiderActive() && d2 < raidHit && (best < 0 || d2 <= nutD)) {
+        q2.st = 'flee'; q2.side = q2.x < G.tr.x + G.tr.w * .5 ? -1 : 1; q2.dir = q2.side; q2.shooed = true; q2.path = []; s.shoo++; s.cheer = .7;
         Sfx.tone(940, .08, 'triangle', .04, 460); nmPop(q2.x, q2.y - 46 * G.k, 'Shoo!', '#ffe9a0');
         NM.msg = 'Nice! You chased the stash raider away!'; return;
       }
+      if (s.next > 0) return;
       // Shoo Squirrel #1 (Basket Bandit)
       const qy = banditY(G), d1 = Math.hypot(x - q.x, y - (q.st === 'warn' ? G.bk.y + G.bk.h * .78 : qy));
       if ((q.st === 'run' || q.st === 'warn') && d1 < Math.max(30, 40 * G.k) && (best < 0 || d1 <= nutD || d1 < 18 * G.k)) {
@@ -25866,7 +25950,7 @@ wgAdd('forest_acorn', (() => {
       // Guardian cat watching over the basket & stash
       {
         const ct = G.cat;
-        const focusX = s.sq2.st === 'run' ? s.sq2.x : s.sq.st === 'run' ? s.sq.x : s.drag ? s.drag.x : G.tr.x + G.tr.w * .5;
+        const focusX = raiderActive() ? s.sq2.x : s.sq.st === 'run' ? s.sq.x : s.drag ? s.drag.x : G.tr.x + G.tr.w * .5;
         const lookX = clamp((focusX - ct.x) / 140, -1, 1);
         const mood = s.oops > 0 ? 'nervous' : s.cheer > 0 ? 'happy' : 'normal';
         drawCat(c, ct.x, ct.y, ct.s, s.cat, {
@@ -25906,21 +25990,21 @@ wgAdd('forest_acorn', (() => {
 
       // Squirrel #2 (Silver-grey Stash Raider on the tree trunk)
       const q2 = s.sq2;
-      if (q2.st === 'warn') {
-        nmPill(c, q2.x - 13, q2.y - 60 * G.k + Math.sin(t * 28) * 3, 26, 20, '#d95a5a', '#ffffff');
-        nmText(c, '!', q2.x, q2.y - 50 * G.k + Math.sin(t * 28) * 3, 13, '#ffffff', 'center');
-        c.save(); c.translate(Math.sin(t * 34) * 2, 0);
-        squirrel(c, q2.x, q2.y, .76 * G.k, -q2.side, t, null, 0, 1);
-        c.restore();
-      } else if (q2.st === 'run' || q2.st === 'flee') {
-        squirrel(c, q2.x, q2.y, .86 * G.k, q2.st === 'run' ? -q2.side : q2.side, t, q2.carry, 1, 1);
+      if (q2.st === 'run' || q2.st === 'grab' || q2.st === 'flee') {
+        const dir = q2.dir || (q2.st === 'flee' ? q2.side : -q2.side);
+        squirrel(c, q2.x, q2.y, .86 * G.k, dir, q2.st === 'grab' ? t * 1.4 : t, q2.carry, q2.st !== 'grab', 1);
+        if (q2.loot && q2.loot.length > 1) {
+          for (let i = 1; i < q2.loot.length; i++) {
+            acorn(c, q2.x + dir * (25 - i * 9) * .86 * G.k, q2.y - (16 + i * 6) * .86 * G.k, 7 * .86 * G.k, q2.loot[i], 0);
+          }
+        }
       }
       if (s.drag && s.slots[s.drag.i]) acorn(c, s.drag.x, s.drag.y, ar * 1.15, s.slots[s.drag.i], 1);
     },
     plan(win) {
       if (!s || s.next > 0 || s.drag) return wkF(.1);
       const G = geo(NM.w, NM.h), q = s.sq, q2 = s.sq2;
-      if (win && (q2.st === 'run' || q2.st === 'warn')) return wkTap(q2.x, q2.y - 16 * G.k, 30);
+      if (win && raiderActive()) return wkTap(q2.x, q2.y - 16 * G.k, 30);
       if (win && q.st === 'run') return wkTap(q.x, banditY(G), 30);
       if (!win && (NM.strikes || 0) >= 3) return wkF(60);
       const i = s.slots.findIndex(a => a); if (i < 0) return wkF(.1);
