@@ -40786,113 +40786,178 @@ wgAdd('paris_waiter', (() => {
     c.restore();
   }
 
-  /* Mime-style rubber-hose arms: same curved tube, 2.2 outline and painted shading as Mime Copycat. */
-  function bezP(sx, sy, cx, cy, hx, hy, t) { const u = 1 - t; return [u * u * sx + 2 * u * t * cx + t * t * hx, u * u * sy + 2 * u * t * cy + t * t * hy]; }
+  /* #1 Classic Rubber-Hose Arc: an even, smooth fur-coloured tube with an open shoulder and painted shading. */
   function bezT(sx, sy, cx, cy, hx, hy, t) { let dx = 2 * (1 - t) * (cx - sx) + 2 * t * (hx - cx), dy = 2 * (1 - t) * (cy - sy) + 2 * t * (hy - cy); const l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; }
-  // filled limb along the quadratic curve with half-width function hw(t); round caps
-  function limbPath(c, sx, sy, cx, cy, hx, hy, hw, t0 = 0, t1 = 1, N = 28) {
-    const L = [], R = [];
-    for (let i = 0; i <= N; i++) { const t = t0 + (t1 - t0) * i / N, p = bezP(sx, sy, cx, cy, hx, hy, t), d = bezT(sx, sy, cx, cy, hx, hy, t), w = hw(t);
-      L.push([p[0] - d[1] * w, p[1] + d[0] * w]); R.push([p[0] + d[1] * w, p[1] - d[0] * w]); }
-    c.beginPath(); c.moveTo(L[0][0], L[0][1]); for (const q of L) c.lineTo(q[0], q[1]);
-    const pe = bezP(sx, sy, cx, cy, hx, hy, t1), de = bezT(sx, sy, cx, cy, hx, hy, t1), we = hw(t1);
-    let a0 = Math.atan2(L[N][1] - pe[1], L[N][0] - pe[0]); c.arc(pe[0], pe[1], we, a0, a0 - Math.PI, true);
-    for (let i = N; i >= 0; i--) c.lineTo(R[i][0], R[i][1]);
-    const ps = bezP(sx, sy, cx, cy, hx, hy, t0), ws = hw(t0);
-    a0 = Math.atan2(R[0][1] - ps[1], R[0][0] - ps[0]); c.arc(ps[0], ps[1], ws, a0, a0 - Math.PI, true);
-    c.closePath();
-  }
-  // painted shading inside current path: darker band on the lower-right edge, soft highlight on the upper-left edge
-  function limbShade(c, sx, sy, cx, cy, hx, hy, hw, shade, hi, t0 = 0, t1 = 1) {
-    c.save(); c.clip();
-    c.lineCap = 'round';
-    const off = (k, col, lw, f0, f1) => { c.strokeStyle = col; c.lineWidth = lw; c.beginPath();
-      for (let i = 0; i <= 24; i++) { const t = t0 + (t1 - t0) * i / 24, p = bezP(sx, sy, cx, cy, hx, hy, t), d = bezT(sx, sy, cx, cy, hx, hy, t), w = hw(t) * k; const x = p[0] + d[1] * w * f0, y = p[1] - d[0] * w * f0; i ? c.lineTo(x, y) : c.moveTo(x, y); }
-      c.stroke(); };
-    // choose side: normal pointing roughly down-right gets the shade
-    const md = bezT(sx, sy, cx, cy, hx, hy, .5), side = (md[1] * .4 - md[0]) >= 0 ? 1 : -1;
-    off(0.78 * side, shade, 3.2, 1); off(-0.55 * side, hi, 1.8, 1);
-    c.restore();
-  }
-  function furArm(c, sx, sy, ex, ey, hx, hy, L, width = 1) {
-    c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
-    const dx = ex - sx, dy = ey - sy, l = Math.hypot(dx, dy) || 1;
-    const ax = sx - dx / l * 7, ay = sy - dy / l * 7;
-    const hw = q => (L.hairless ? 5.4 - .5 * q : 7.2 - .8 * q) * width;
-    limbPath(c, ax, ay, ex, ey, hx, hy, hw); c.fillStyle = L.body; c.fill();
-    limbShade(c, ax, ay, ex, ey, hx, hy, hw, 'rgba(50,32,30,.30)', 'rgba(255,255,255,.24)');
-    if (L.stripes) {
-      c.save(); limbPath(c, ax, ay, ex, ey, hx, hy, hw); c.clip();
-      c.strokeStyle = L.dark; c.lineWidth = 2.6;
-      for (const q of [.40, .68]) { const pt = bezP(ax, ay, ex, ey, hx, hy, q), d = bezT(ax, ay, ex, ey, hx, hy, q), w = hw(q);
-        c.beginPath(); c.moveTo(pt[0] - d[1] * w, pt[1] + d[0] * w); c.lineTo(pt[0] + d[0] * 2, pt[1] + d[1] * 2); c.lineTo(pt[0] + d[1] * w * .3, pt[1] - d[0] * w * .3); c.stroke(); }
-      c.restore();
+
+  function paintFurArm(c, pts, L, width = 1, sampled = false) {
+    const dense = sampled ? pts : [];
+    if (!sampled) for (let i = 0; i <= 32; i++) {
+      const t = i / 32, u = 1 - t;
+      dense.push([0, 1].map(k => u*u*u*pts[0][k] + 3*u*u*t*pts[1][k] + 3*u*t*t*pts[2][k] + t*t*t*pts[3][k]));
     }
-    // Open-ended outer contours: no circular cap across the shoulder, so the arm grows out of the torso.
-    c.strokeStyle = L.stroke; c.lineWidth = 2.2;
-    for (const sd of [-1, 1]) {
+    const dist = [0];
+    for (let i = 1; i < dense.length; i++) dist.push(dist[i-1] + Math.hypot(dense[i][0]-dense[i-1][0], dense[i][1]-dense[i-1][1]));
+    const total = dist[dist.length-1] || 1, line = [];
+    let j = 1;
+    for (let i = 0; i <= 32; i++) {
+      const target = total * i / 32;
+      while (j < dense.length-1 && dist[j] < target) j++;
+      const a = dense[j-1], b = dense[j], f = (target-dist[j-1]) / ((dist[j]-dist[j-1]) || 1);
+      line.push({ x:a[0]+(b[0]-a[0])*f, y:a[1]+(b[1]-a[1])*f, t:i/32, dx:1, dy:0 });
+    }
+    for (let i = 0; i < line.length; i++) {
+      const a=line[Math.max(0,i-1)], b=line[Math.min(line.length-1,i+1)], l=Math.hypot(b.x-a.x,b.y-a.y)||1;
+      line[i].dx=(b.x-a.x)/l; line[i].dy=(b.y-a.y)/l;
+    }
+    const fur=L.body, hw=(L.hairless ? 5.4 : 6.4)*width;
+    const side=(p,sd,f=1)=>[p.x-p.dy*hw*sd*f,p.y+p.dx*hw*sd*f];
+    const path=()=>{
       c.beginPath();
-      for (let i = 0; i <= 24; i++) {
-        const q = .12 + .88 * i / 24, pt = bezP(ax, ay, ex, ey, hx, hy, q), d = bezT(ax, ay, ex, ey, hx, hy, q), w = hw(q);
-        const xx = pt[0] - sd * d[1] * w, yy = pt[1] + sd * d[0] * w;
-        i ? c.lineTo(xx, yy) : c.moveTo(xx, yy);
-      }
+      line.forEach((p,i)=>{const q=side(p,1);i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]);});
+      const e=line[line.length-1], ang=Math.atan2(e.dx,-e.dy);
+      c.arc(e.x,e.y,hw,ang,ang-Math.PI,true);
+      for(let i=line.length-1;i>=0;i--){const q=side(line[i],-1);c.lineTo(q[0],q[1]);}
+      const a=line[0], back=Math.atan2(-a.dx,a.dy);
+      c.arc(a.x,a.y,hw,back,back-Math.PI,true);
+      c.closePath();
+    };
+    c.save(); c.lineJoin='round'; c.lineCap='round';
+    path(); c.fillStyle=mix(fur,L.stroke,.30); c.fill();
+    c.save(); path(); c.clip();
+    c.translate(-1,-2.5); path(); c.fillStyle=fur; c.fill();
+    c.restore();
+
+    c.save(); path(); c.clip();
+    if(L.stripes){
+      c.strokeStyle=L.dark; c.lineWidth=2.5;
+      for(const i of [10,17,23]){const p=line[i],a=side(p,1),z=side(p,-.3);
+        c.beginPath();c.moveTo(a[0],a[1]);c.quadraticCurveTo(p.x+p.dx*2,p.y+p.dy*2,z[0],z[1]);c.stroke();}
+    }
+    // A continuous highlight on the upper-left side of the curved arm.
+    let light=0;
+    for(const p of line) light += (-p.dy)*(-.4) + p.dx*(-1);
+    const f=light>=0?1:-1;
+    c.strokeStyle=mix(fur,'#ffffff',.32); c.lineWidth=Math.max(1.3,hw*.22);
+    c.beginPath();
+    for(let i=6;i<=26;i++){const q=side(line[i],f,.43);i===6?c.moveTo(q[0],q[1]):c.lineTo(q[0],q[1]);}
+    c.stroke();
+    c.restore();
+    // Outlines begin a little way out from the shoulder, so the arm blends into the body.
+    c.strokeStyle=L.stroke; c.lineWidth=1.9;
+    for(const sd of [-1,1]){
+      c.beginPath();
+      for(let i=4;i<line.length;i++){const q=side(line[i],sd);i===4?c.moveTo(q[0],q[1]):c.lineTo(q[0],q[1]);}
       c.stroke();
     }
     c.restore();
   }
 
-  function waiterArm(c, G, cx, bob, px, py, pawAng, hs, L) {
-    const u = .3 * G.k * G.ws * L.big, t = s.t;
-    const hx = (px - cx) / u, hy = (py - (G.fy - bob)) / u;
-    const sx = L.bodyRX * .10, sy = -L.bodyRY * 1.36;
-    // The elbow hangs below the shoulder and curves up into the underside of the supporting paw.
-    let ex = 27 + Math.sin(t * 8) * 3.5, ey = -3 + Math.cos(t * 8) * 2.5;
-    if (s.ph === 'spill') {
-      const recover = clamp((.4 - (s.pt || 0)) / .4, 0, 1);
-      const flap = Math.sin(t * 16), catchK = Math.cos(t * 16);
-      ex = lerp(19 + flap * 5, 27, recover);
-      ey = lerp(-13 + catchK * 8, -3, recover);
-    } else {
-      const tilt = clamp(s.a / TIP, -1.2, 1.2), tap = clamp((s.pawT || 0) / .18, 0, 1);
-      ex += tilt * 10;
-      ey += Math.abs(tilt) * 4 - tilt * 7 - tap * 3;
-      if (s.ph === 'serve') {
-        const serving = Math.sin(clamp(1 - s.pt / .7, 0, 1) * Math.PI);
-        ex = lerp(ex, 40, serving); ey = lerp(ey, -10, serving);
-      }
-    }
-    // End the tube inside the paw, just above its lower wrist edge, following the paw's rotation.
-    const wx = 1.5 * hs / u, wy = 0;
-    const endX = hx + wx * Math.cos(pawAng) - wy * Math.sin(pawAng);
-    const endY = hy + wx * Math.sin(pawAng) + wy * Math.cos(pawAng);
-    c.save(); c.translate(cx, G.fy - bob); c.scale(u, u);
-    furArm(c, sx, sy, ex, ey, endX, endY, L);
-    c.restore();
-    waiterPaw(c, px, py, hs, pawAng, L);
+  function customerArmPoints(sx, sy, ex, ey, hx, hy) {
+    const dx=ex-sx, dy=ey-sy, l=Math.hypot(dx,dy)||1;
+    const ax=sx-dx/l*5, ay=sy-dy/l*5;
+    // Gentle even arc, entering the mitten along its wrist direction.
+    const d=bezT(sx,sy,ex,ey,hx,hy,1);
+    const reach=Math.hypot(hx-ax,hy-ay);
+    return [[ax,ay],
+      [lerp(ax,ex,.72),lerp(ay,ey,.72)],
+      [hx-d[0]*Math.max(7,reach*.43),hy-d[1]*Math.max(7,reach*.43)],
+      [hx+d[0]*3,hy+d[1]*3]];
+  }
+  function furArm(c, sx, sy, ex, ey, hx, hy, L, width = 1) {
+    paintFurArm(c, customerArmPoints(sx,sy,ex,ey,hx,hy), L, width);
   }
 
-  /* Rounded fur paw for customers, aligned with the end of the forearm. */
-  function customerPaw(c, x, y, ang, sd, L, open) {
-    c.save(); c.translate(x, y); c.rotate(ang + Math.PI / 2); if (sd < 0) c.scale(-1, 1);
-    c.lineJoin = 'round'; c.lineCap = 'round';
-    const paw = () => { c.beginPath(); c.moveTo(-7.5, 2); c.bezierCurveTo(-10.5, -4, -9.5, -13, -3, -15);
-      c.bezierCurveTo(3, -16.8, 9.5, -13.5, 9.8, -7.5); c.bezierCurveTo(10, -2, 8.5, 1, 7.5, 2);
-      c.quadraticCurveTo(0, 6, -7.5, 2); c.closePath(); };
-    paw(); c.fillStyle = L.body; c.fill();
-    c.save(); paw(); c.clip();
-    c.fillStyle = 'rgba(50,32,30,.22)'; ell(c, 8.2, -5, 3, 10); c.fill();
-    c.fillStyle = 'rgba(255,255,255,.28)'; c.beginPath(); c.ellipse(-4.5, -10, 2.8, 1.8, -.6, 0, 7); c.fill();
-    c.restore();
-    paw(); c.strokeStyle = L.stroke; c.lineWidth = 2; c.stroke();
-    if (open) {
-      c.fillStyle = mix('#cfa3a2', L.body, .12);
-      ell(c, .6, -5.4, 3.8, 3.1); c.fill();
-      for (const [px, py] of [[-3.6, -10.6], [-.2, -12], [3.2, -10.8]]) { ell(c, px, py, 1.5, 1.3); c.fill(); }
-    } else {
-      c.strokeStyle = mix(L.body, L.stroke, .65); c.lineWidth = 1.3;
-      for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(-4 + i * 3.6, -13.4 + Math.abs(i - 1) * .8); c.quadraticCurveTo(-3.4 + i * 3.6, -10, -4 + i * 3.6, -7.6); c.stroke(); }
+  /* Mime Copycat mitten: rounded white cartoon glove, painted shading and French cuff; no protruding fingers.
+     Local -y points along the fingers. */
+  function mimeMitten(c, open) {
+    const GLOVE='#fbfaf6', GLOVE_SH='#dcd8d0', ARM_OUT='#2c2a38';
+    const shape=(fill,lw)=>{c.fillStyle=fill;c.fill();c.strokeStyle=ARM_OUT;c.lineWidth=lw||2;c.stroke();};
+    c.lineJoin='round';c.lineCap='round';
+    c.beginPath();c.moveTo(-7.5,2);c.bezierCurveTo(-10.5,-4,-9.5,-13,-3,-15);
+    c.bezierCurveTo(3,-16.8,9.5,-13.5,9.8,-7.5);c.bezierCurveTo(10,-2,8.5,1,7.5,2);c.closePath();shape(GLOVE);
+    c.save();c.clip();c.fillStyle=GLOVE_SH;c.beginPath();c.ellipse(8.2,-5,3,10,.1,0,7);c.fill();
+    c.fillStyle='rgba(255,255,255,.9)';c.beginPath();c.ellipse(-4.5,-10,2.8,1.8,-.6,0,7);c.fill();c.restore();
+    if(open){
+      c.fillStyle='#cfa3a2';c.beginPath();c.ellipse(.6,-6.2,3.8,3.1,0,0,7);c.fill();
+      for(const [px,py] of [[-3.6,-10.6],[-.2,-12],[3.2,-10.8]]){c.beginPath();c.ellipse(px,py,1.5,1.3,0,0,7);c.fill();}
+      c.strokeStyle='#bdb8b0';c.lineWidth=1;c.beginPath();c.moveTo(-2.2,-3.2);c.quadraticCurveTo(.6,-1.8,3.4,-3.4);c.stroke();
+    }else{
+      c.strokeStyle='#aaa59d';c.lineWidth=1.3;
+      for(let i=0;i<3;i++){c.beginPath();c.moveTo(-4+i*3.6,-13.4+Math.abs(i-1)*.8);c.quadraticCurveTo(-3.4+i*3.6,-10,-4+i*3.6,-7.6);c.stroke();}
     }
+    c.beginPath();c.moveTo(-7.2,6.5);c.lineTo(-8.8,.2);c.quadraticCurveTo(0,-2.2,8.8,.2);c.lineTo(7.2,6.5);
+    c.quadraticCurveTo(0,8.4,-7.2,6.5);c.closePath();shape('#f6f4ef',1.9);
+    c.save();c.clip();c.fillStyle=GLOVE_SH;c.fillRect(4.6,-3,5,12);c.fillStyle='rgba(255,255,255,.9)';c.fillRect(-6.2,-1,2,8);c.restore();
+    c.strokeStyle='#bdb8b0';c.lineWidth=1;c.beginPath();c.moveTo(-7.6,1.2);c.quadraticCurveTo(0,-.8,7.6,1.2);c.stroke();
+  }
+
+  // Horizontal Mime-style mitten supporting the tray, entered from the left like sample #1.
+  const WAITER_GLOVE_DIR = -.12;
+  function waiterMittenFrame() {
+    const phi=WAITER_GLOVE_DIR, rot=phi+Math.PI/2, sc=.80;
+    const serving=s.ph==='serve'?Math.sin(clamp(1-s.pt/.7,0,1)*Math.PI):0;
+    return {phi,rot,sc,x:5-Math.cos(phi)*6.8*sc,y:-7.3-1.2*serving-Math.sin(phi)*6.8*sc};
+  }
+
+  function waiterArm(c, G, cx, bob, px, py, pawAng, hs, L) {
+    const u=.3*G.k*G.ws*L.big, t=s.t;
+    const hx=(px-cx)/u, hy=(py-(G.fy-bob))/u;
+    const M=waiterMittenFrame(), ratio=hs/u;
+    const tr=(x,y)=>[
+      hx+(x*Math.cos(pawAng)-y*Math.sin(pawAng))*ratio,
+      hy+(x*Math.sin(pawAng)+y*Math.cos(pawAng))*ratio];
+    const phi=M.phi+pawAng, d=[Math.cos(phi),Math.sin(phi)];
+    const wrist=tr(M.x,M.y);
+    const end=[wrist[0]+d[0]*M.sc*ratio*3.5,wrist[1]+d[1]*M.sc*ratio*3.5];
+    const sx=-2,sy=-L.bodyRY*1.25;
+    let swing=Math.sin(t*8)*1.8, droop=Math.cos(t*8)*1.3;
+    if(s.ph==='spill'){
+      const recover=clamp((.4-(s.pt||0))/.4,0,1);
+      swing=lerp(Math.sin(t*16)*3.5,0,recover);
+      droop=lerp(Math.cos(t*16)*3,0,recover);
+    }else{
+      const tilt=clamp(s.a/TIP,-1.2,1.2),tap=clamp((s.pawT||0)/.18,0,1);
+      swing+=tilt*4;
+      droop+=Math.abs(tilt)*3-tilt*3-tap*2;
+      if(s.ph==='serve'){
+        const serving=Math.sin(clamp(1-s.pt/.7,0,1)*Math.PI);
+        swing=lerp(swing,3,serving);droop=lerp(droop,-3,serving);
+      }
+    }
+    const dx=Math.max(20,end[0]-sx);
+    const p=(f,down)=>[
+      lerp(sx,end[0],f)+swing*Math.sin(f*Math.PI),
+      lerp(sy,end[1],f)+down+(down>0?droop*Math.sin(f*Math.PI):0)
+    ];
+    const depth=clamp(dx/60,.72,1.12);
+    const before=[end[0]-d[0]*Math.min(11,dx*.22),end[1]-d[1]*Math.min(11,dx*.22)];
+    // #1's smooth arc: leave the shoulder downward, sweep along the bottom and rise into the wrist.
+    const controls=[
+      [sx-2,sy-1],
+      p(.21,10*depth),
+      p(.46,13*depth),
+      p(.71,8.5*depth),
+      before,
+      end
+    ];
+    const dense=[];
+    for(let j=0;j<controls.length-1;j++){
+      const a0=controls[Math.max(0,j-1)],a1=controls[j],a2=controls[j+1],a3=controls[Math.min(controls.length-1,j+2)];
+      for(let z=0;z<8;z++){const q=z/8,q2=q*q,q3=q2*q;
+        dense.push([0,1].map(k=>.5*((2*a1[k])+(-a0[k]+a2[k])*q+(2*a0[k]-5*a1[k]+4*a2[k]-a3[k])*q2+(-a0[k]+3*a1[k]-3*a2[k]+a3[k])*q3)));
+      }
+    }
+    dense.push(end);
+    c.save();c.translate(cx,G.fy-bob);c.scale(u,u);
+    paintFurArm(c,dense,L,1,true);
+    c.restore();
+    waiterPaw(c,px,py,hs,pawAng,L);
+  }
+
+  function customerPaw(c, x, y, ang, sd, L, open) {
+    c.save();c.translate(x,y);c.rotate(ang+Math.PI/2);if(sd<0)c.scale(-1,1);
+    const k=open?1.08:1;c.scale(k,k);
+    mimeMitten(c,open);
     c.restore();
   }
 
@@ -40984,36 +41049,12 @@ wgAdd('paris_waiter', (() => {
   }
   function R0u(G) { return route(G).u; }
 
-  /* One rounded cat paw on the visible near side, joined to the shoulder by a rubber-hose arm. Local -y supports the tray. */
+  /* A single Mime-style mitten supports the tray from the visible near side. */
   function waiterPaw(c,x,y,hs,ang,L){
-    const fur=L.body, dark=mix(fur,'#49372f',.22), light=mix(fur,'#ffffff',.25);
-    const bean=mix('#dca0a0',fur,.18);
+    const M=waiterMittenFrame();
     c.save();c.translate(x,y);c.rotate(ang);c.scale(hs,hs);
-    c.lineJoin='round';c.lineCap='round';
-    const shape=()=>{
-      c.beginPath();c.moveTo(-8,5);
-      c.bezierCurveTo(-13,2,-13,-5,-11,-8);
-      c.bezierCurveTo(-12,-12,-8,-15,-5,-13.5);
-      c.bezierCurveTo(-3,-16.5,3,-16.5,5,-13.5);
-      c.bezierCurveTo(9,-15,12,-11.5,11,-8);
-      c.bezierCurveTo(13,-4,12,2,8,5);
-      c.quadraticCurveTo(0,10,-8,5);c.closePath();
-    };
-    shape();c.fillStyle=fur;c.fill();
-    c.save();shape();c.clip();
-    const g=c.createLinearGradient(-8,-14,9,7);
-    g.addColorStop(0,light);g.addColorStop(.35,fur);g.addColorStop(.75,fur);g.addColorStop(1,dark);
-    c.fillStyle=g;c.fillRect(-15,-18,30,28);
-    if(L.stripes){c.strokeStyle=L.dark;c.lineWidth=1.6;c.beginPath();c.moveTo(-12,1);c.lineTo(-8,0);c.moveTo(9,2);c.lineTo(12,1);c.moveTo(10,-1);c.lineTo(12,-2);c.stroke();}
-    c.restore();
-    shape();c.strokeStyle=L.stroke;c.lineWidth=1.65;c.stroke();
-    c.fillStyle=bean;
-    c.beginPath();c.moveTo(0,-6.5);c.bezierCurveTo(-2,-6.5,-5.5,-2.5,-4.5,-.3);c.bezierCurveTo(-3.5,1.8,-1.5,.6,0,.8);c.bezierCurveTo(2,.6,4,1.6,4.7,-.4);c.bezierCurveTo(5.3,-2.5,2,-6.5,0,-6.5);c.fill();
-    for(const [px,py,r] of [[-7,-8.5,-.4],[-2.5,-11.5,-.1],[2.5,-11.5,.1],[7,-8.5,.4]]){
-      c.beginPath();c.ellipse(px,py,1.65,2.1,r,0,Math.PI*2);c.fill();
-    }
-    c.strokeStyle=mix(fur,L.stroke,.4);c.lineWidth=.8;
-    c.beginPath();c.moveTo(-3,4.5);c.lineTo(-2,3.2);c.lineTo(-1,4.7);c.moveTo(1,4.8);c.lineTo(2,3.5);c.lineTo(3,4.6);c.stroke();
+    c.translate(M.x,M.y);c.rotate(M.rot);c.scale(M.sc,M.sc);
+    mimeMitten(c,s.ph==='spill');
     c.restore();
   }
   function handSide(L, sd, k, u) {
