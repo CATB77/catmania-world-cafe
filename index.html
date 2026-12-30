@@ -40270,7 +40270,6 @@ wgAdd('paris_waiter', (() => {
   const POOL = ['pasta', 'juice', 'burger', 'fish', 'cake', 'soup', 'fries', 'salad', 'shake', 'croissant', 'tea', 'pie', 'macarons', 'coffee', 'plates'];
   const IH = { pasta: 16, juice: 26, burger: 30, fish: 14, cake: 20, soup: 14, fries: 24, salad: 13, shake: 32, croissant: 13, tea: 15, pie: 12, macarons: 21, coffee: 17, plates: 9 };
   const NAME = { pasta: 'Pasta', juice: 'Juice', burger: 'Burger', fish: 'Fish', cake: 'Cake', soup: 'Soup', fries: 'Fries', salad: 'Salad', shake: 'Milkshake', croissant: 'Croissant', tea: 'Tea', pie: 'Pie', macarons: 'Macarons', coffee: 'Coffee', plates: 'Plates' };
-  const EMO = { pasta: '🍝', juice: '🧃', burger: '🍔', fish: '🐟', cake: '🍰', soup: '🍲', fries: '🍟', salad: '🥗', shake: '🥤', croissant: '🥐', tea: '🍵', pie: '🥧', macarons: '🍡', coffee: '☕', plates: '🍽️' };
   const VARS = [
     { name: 'Quiet Lunch', d: 0, desc: 'Carry each tall order to the right table. Tap LEFT or RIGHT to lean the tray and keep the tower level!', sizes: [5, 6, 7, 9, 11], dist: .3, walk: .2 },
     { name: 'Busy Bistro', d: 0, desc: 'Customers scoot their chairs out and bump you! Watch for the "!" and steady the tower.', sizes: [6, 7, 8, 10, 12], dist: .3, walk: .2, bumps: 1 },
@@ -40639,7 +40638,8 @@ wgAdd('paris_waiter', (() => {
     s.items.forEach((kk, i) => { const p = s.pc[i] || mkP(); ox += p.o * sc; la += p.ln; yy -= IH[kk] * sc * .84;
       if (i >= from) { const dir = Math.sign(la) || 1; s.fall.push({ k: kk, x: cx + ox + (G.fy - yy) * Math.sin(la) * .25, y: yy + p.oy * sc, sc, vx: dir * nmRand(40, 170) + p.v * sc, vy: -nmRand(10, 110), r: la, vr: dir * nmRand(2, 6) + p.lw * .6, t: 0, landed: 0 }); } });
     s.items = s.items.slice(0, from); s.pc = s.pc.slice(0, from);
-    NM.msg = 'Back to the kitchen for a fresh order!'; wkStrike(cx, G.fy - 130 * G.k * G.ws); }
+    NM.msg = 'Back to the kitchen for a fresh order!'; wkStrike(cx, G.fy - 130 * G.k * G.ws);
+    for (const pop of NM.pop) if (typeof pop.txt === 'string') pop.txt = pop.txt.replace(/\uD83D\uDC94\s*/g, ''); }
   function drawPath(c, G, R, x0, x1) { // dotted route on the floor, gently winding between tables (scrolls with the world)
     const k = G.k, yb = G.fy + (G.port ? 9 : 5) * k, amp = (G.port ? 4 : 2.5) * k, ph = s.wx;
     c.save(); c.strokeStyle = 'rgba(122,74,58,.55)'; c.lineWidth = 2.4 * Math.min(k, 1.2); c.setLineDash([5 * k, 5 * k]); c.lineCap = 'round'; c.lineDashOffset = ph;
@@ -40652,6 +40652,65 @@ wgAdd('paris_waiter', (() => {
     c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1.2 * Math.min(k, 1.3); ell(c, 0, -0.8 * k, rx - 3 * k, ry - 1.6 * k); c.stroke();
     c.restore(); }
   function trayX(G, R) { const L = catLook(s.cats[0]); return R.wsx + TRAY_X * .3 * G.k * G.ws * L.big; }
+  /* Eyewear for the right-facing waiter: one angled profile lens, temple back to the ear
+     and a short bridge across the upper muzzle. */
+  const PROFILE_EYEWEAR = {
+    glasses: { col: '#8a5230' }, glassesPink: { col: '#d9759d' }, glassesBlack: { col: '#2b2733' },
+    sunnies: { col: '#2b2733', dark: true }, shades: { col: '#2b2730', dark: true, square: true }
+  };
+  function profileGlasses(c, key, hx, hy, R, ex, ey, er) {
+    const g = PROFILE_EYEWEAR[key];
+    c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
+    const rx = Math.max(g.square ? 8.2 : 7.7, er * .9 + 1.6);
+    const ry = Math.max(g.square ? 7.3 : 9.3, er + (g.square ? .2 : 2.1));
+    const tilt = .10;
+    // Temple: from the rear hinge backwards, tapering toward the base of the ear.
+    c.beginPath(); c.moveTo(ex - rx + .7, ey - ry * .30);
+    c.lineTo(hx - R * .30, ey - ry * .30 - 2.4);
+    c.quadraticCurveTo(hx - R * .48, ey - ry * .30 - 2.5, hx - R * .49, ey + 1.7);
+    c.strokeStyle = 'rgba(70,40,55,.55)'; c.lineWidth = 3.3; c.stroke();
+    c.strokeStyle = g.col; c.lineWidth = 2.1; c.stroke();
+
+    // Short nose bridge curves forward over the upper muzzle.
+    c.beginPath(); c.moveTo(ex + rx - .3, ey - 1.5);
+    c.quadraticCurveTo(ex + rx + (hx + R * 1.19 - ex - rx) * .55, ey - 4.0, hx + R * 1.19, ey - .3);
+    c.strokeStyle = 'rgba(70,40,55,.55)'; c.lineWidth = 3; c.stroke();
+    c.strokeStyle = g.col; c.lineWidth = 1.8; c.stroke();
+
+    function lens(x, y, a, b, far) {
+      c.save(); c.translate(x, y); c.rotate(far ? -.06 : tilt);
+      const path = () => {
+        c.beginPath();
+        if (g.square) {
+          c.moveTo(-a, -b * .72);
+          c.quadraticCurveTo(0, -b * 1.12, a, -b * .62);
+          c.lineTo(a * .87, b * .35);
+          c.quadraticCurveTo(a * .45, b * 1.08, -a * .22, b);
+          c.quadraticCurveTo(-a * .95, b * .85, -a, -b * .72);
+          c.closePath();
+        } else {
+          c.moveTo(-a * .05, -b);
+          c.bezierCurveTo(a * .72, -b, a * 1.03, -b * .57, a, b * .08);
+          c.bezierCurveTo(a * .96, b * .72, a * .43, b, -a * .08, b);
+          c.bezierCurveTo(-a * .7, b, -a, b * .48, -a, -b * .06);
+          c.bezierCurveTo(-a, -b * .62, -a * .65, -b, -a * .05, -b);
+          c.closePath();
+        }
+      };
+      path(); c.fillStyle = g.dark ? (far ? '#34323f' : '#3b3c4b') : 'rgba(199,222,230,.20)'; c.fill();
+      c.save(); path(); c.clip();
+      c.strokeStyle = g.dark ? 'rgba(190,204,214,.48)' : 'rgba(255,255,255,.65)'; c.lineWidth = far ? .8 : 1.2;
+      c.beginPath(); c.moveTo(-a * .67, -b * .13); c.lineTo(-a * .16, -b * .72);
+      if (!far) { c.moveTo(-a * .48, b * .22); c.lineTo(a * .17, -b * .62); }
+      c.stroke(); c.restore();
+      path(); c.strokeStyle = 'rgba(70,40,55,.65)'; c.lineWidth = far ? 2.8 : 3.2; c.stroke();
+      path(); c.strokeStyle = g.col; c.lineWidth = far ? 1.6 : 2; c.stroke();
+      c.restore();
+    }
+    lens(ex, ey, rx, ry, false);
+    c.restore();
+  }
+
   /* v2 side-view of the original waiter cat (from approved mockup menu-concepts/tray/side-cat-v2.html) */
     function drawCatProfile(c, x, y, s, cat, o = {}) {
     const L = catLook(cat), t = o.t || 0, st = L.stroke, lw = 1.8, R = L.headR, mood = o.mood || 'normal';
@@ -40677,7 +40736,7 @@ wgAdd('paris_waiter', (() => {
     c.save(); body(); c.clip();
     if (L.stripes) { c.strokeStyle = L.dark; c.lineWidth = 4; for (let i = 0; i < 3; i++) { const yy = -46 + i * 12; c.beginPath(); c.moveTo(bx - bRX - 2, yy); c.quadraticCurveTo(bx - bRX + 8, yy + 5, bx - bRX + 16, yy - 1); c.stroke(); } }
     if (L.points) { c.fillStyle = mix(L.body, L.points, .3); ell(c, bx, -3, bRX * 1.2, 10); c.fill(); }
-    if (L.marks) for (const m of L.marks) { c.fillStyle = m.col; c.strokeStyle = m.col; if (m.k === 'saddle') { ell(c, bx - 16, -44, 16, 15); c.fill(); } if (m.k === 'swirl') { c.lineWidth = 3.2; c.beginPath(); c.arc(bx - 14, -32, 9, 0, Math.PI * 1.7); c.stroke(); c.beginPath(); circ(c, bx - 14, -32, 3); c.fill(); } }
+    if (L.marks) for (const m of L.marks) { c.fillStyle = m.col; c.strokeStyle = m.col; if (m.k === 'saddle') { ell(c, bx - 16, -44, 16, 15); c.fill(); }  }
     c.fillStyle = L.chest; ell(c, bx + bRX * .55, -24, 11, 17); c.fill();
     if (POLISH) catShade(c, L, bx, -bRY, bRX, bRY);
     c.restore();
@@ -40728,8 +40787,11 @@ wgAdd('paris_waiter', (() => {
     if (o.sweat) { c.fillStyle = '#8ec8ea'; c.strokeStyle = '#5a96c0'; c.lineWidth = 1; const sx = hx - R * .55, sy = hy - R * .35 + Math.sin(t * 5) * 1.5; c.beginPath(); c.moveTo(sx, sy - 6); c.quadraticCurveTo(sx + 4.5, sy + 1, sx, sy + 4); c.quadraticCurveTo(sx - 4.5, sy + 1, sx, sy - 6); c.fill(); c.stroke(); }
     c.fillStyle = 'rgba(255,130,165,.6)'; ell(c, ex - 2, hy + 9, 5, 3); c.fill();
     c.strokeStyle = 'rgba(80,60,60,.5)'; c.lineWidth = 1; c.beginPath(); for (let i = 0; i < 3; i++) { c.moveTo(hx + R * 1.0, hy + 8 + i * 2.5); c.lineTo(hx + R * 1.0 + 22, hy + 3 + i * 5.5); } c.stroke();
-    // head accessory (beret / cap ...) — same drawing as the front view
-    if (L.acc) { c.save(); c.translate(hx - 2, hy); c.scale(R / 20, R / 20); for (const a of L.acc) if (THEME_ACC_PART[a] === 'head') drawThemeAcc(c, a, t); c.restore(); }
+    // head accessory (beret / cap ...); eyewear follows the side-view face
+    if (L.acc) for (const a of L.acc) if (THEME_ACC_PART[a] === 'head') {
+      if (PROFILE_EYEWEAR[a]) profileGlasses(c, a, hx, hy, R, ex, ey, er);
+      else { c.save(); c.translate(hx - 2, hy); c.scale(R / 20, R / 20); drawThemeAcc(c, a, t); c.restore(); }
+    }
     // bowtie at the neck, seen from the side (front wing full, back wing shorter)
     const nk = -72 + R * .88;
     c.save(); c.translate(hx + 9, nk + 2); c.scale(R / 20, R / 20);
@@ -40982,10 +41044,161 @@ wgAdd('paris_waiter', (() => {
     c.restore();
   }
 
+  /* Waiting customers: eager eyes toward the waiter on the left, a wide smile and a licking tongue.
+     Draw the replacement face before the shared cat adds whiskers and accessories. */
+  function hungryFace(c, cat, L, t, i) {
+    const R = L.headR, hy = -72, f = clamp(R / 27, .86, 1.08);
+    const ey = hy - 1 + (L.flat ? 1 : 0), ny = hy + (L.flat ? 4 : 6);
+    const darkFur = DARK_COATS.has(cat.color) && !L.points && !L.hairless;
+    const line = darkFur ? '#f0cf78' : '#3a2a30';
+    c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
+    c.strokeStyle = darkFur ? 'rgba(255,255,255,.7)' : 'rgba(80,60,60,.55)'; c.lineWidth = 1;
+    c.beginPath();
+    for (const sd of [-1, 1]) for (let w = 0; w < (L.hairless ? 2 : 3); w++) {
+      c.moveTo(sd * (R * .43), ny + 3.5 + w * 1.8);
+      c.lineTo(sd * (R + 9), ny - .5 + w * 4.3);
+    }
+    c.stroke();
+    const muzzle = L.points ? mix(L.points, '#ffffff', .12) : L.chest;
+    c.fillStyle = muzzle;
+    ell(c, -6.3 * f, ny + 4, 7.2 * f, 5.5); c.fill();
+    ell(c, 4.6 * f, ny + 4, 7.2 * f, 5.5); c.fill();
+
+    // Rosy cheeks.
+    c.fillStyle = 'rgba(222,119,137,.52)';
+    ell(c, -R * .66, hy + 8, 5.6 * f, 3.4 * f); c.fill();
+    ell(c, R * .62, hy + 8, 5.6 * f, 3.4 * f); c.fill();
+
+    for (const sd of [-1, 1]) {
+      const x = sd * R * .4 - .65, y = ey - .7;
+      const rx = Math.min(R * .275, 7.4 * f), ry = Math.min(8.9, R * .32);
+      const base = sd > 0 && L.eye2 ? L.eye2 : L.eye;
+      ell(c, x, y, rx, ry);
+      const ig = c.createLinearGradient(x, y - ry, x, y + ry);
+      ig.addColorStop(0, mix(base, '#241923', .55));
+      ig.addColorStop(.52, base);
+      ig.addColorStop(1, mix(base, '#fff5df', .48));
+      c.fillStyle = ig; c.fill(); c.strokeStyle = mix(L.stroke, '#241923', .35); c.lineWidth = 1.25; c.stroke();
+      c.save(); ell(c, x, y, rx - .5, ry - .5); c.clip();
+      const px = x - rx * .27 + Math.sin(t * 1.7 + i) * .25, py = y - .75;
+      c.fillStyle = '#251b24'; ell(c, px, py, rx * .64, ry * .77); c.fill();
+      // Painted four-point sparkle inside each eye.
+      const sx = px - .6, sy = py - 2.2, sr = 3.25 * f;
+      c.fillStyle = '#fffdf5'; c.beginPath();
+      c.moveTo(sx, sy - sr);
+      c.quadraticCurveTo(sx + sr * .22, sy - sr * .22, sx + sr * .78, sy);
+      c.quadraticCurveTo(sx + sr * .22, sy + sr * .22, sx, sy + sr);
+      c.quadraticCurveTo(sx - sr * .22, sy + sr * .22, sx - sr * .78, sy);
+      c.quadraticCurveTo(sx - sr * .22, sy - sr * .22, sx, sy - sr);
+      c.fill();
+      circ(c, px + 2.1 * f, py + 3.3 * f, 1.35 * f); c.fill();
+      c.restore();
+      // Raised, eager eyebrows.
+      c.strokeStyle = line; c.lineWidth = 1.65;
+      c.beginPath(); c.moveTo(x - sd * 3.8 * f, y - ry - 2.8);
+      c.quadraticCurveTo(x, y - ry - 4.3, x + sd * 3.8 * f, y - ry - 2.7); c.stroke();
+    }
+
+    c.save(); c.translate(-1.1, ny);
+    c.scale(f, L.flat ? .88 : 1);
+    // A wide, open, upturned smile.
+    const mouth = () => {
+      c.beginPath(); c.moveTo(-10.2, 2.7);
+      c.quadraticCurveTo(-5.4, 5.1, 0, 3.5);
+      c.quadraticCurveTo(5.1, 4.8, 9.8, 2.5);
+      c.bezierCurveTo(9.2, 13.5, -8.6, 14.5, -10.2, 2.7);
+      c.closePath();
+    };
+    mouth(); c.fillStyle = '#743544'; c.fill();
+    c.strokeStyle = '#49303a'; c.lineWidth = 1.25; c.stroke();
+    // Two tiny upper teeth.
+    c.save(); mouth(); c.clip(); c.fillStyle = '#fff7e8';
+    c.beginPath(); c.moveTo(3.2, 3.6); c.lineTo(6.2, 3.1); c.lineTo(4.8, 6.2); c.closePath(); c.fill();
+    c.moveTo(-7.2, 3.3); c.beginPath(); c.moveTo(-7.3, 3.2); c.lineTo(-4.5, 3.7); c.lineTo(-6.1, 6.2); c.closePath(); c.fill();
+    c.restore();
+
+    // The tongue spills over the lower lip toward the food, gently licking.
+    const lick = Math.sin(t * 4.2 + i * 1.3) * .65;
+    c.beginPath();
+    c.moveTo(-6.4, 7.0);
+    c.quadraticCurveTo(-2, 5.8, 2.3, 7.5);
+    c.bezierCurveTo(1.8, 11.0, .4, 13.4, -1.5 + lick, 14.8);
+    c.bezierCurveTo(-4.1 + lick, 17.0, -8.4 + lick, 15.5, -8.0 + lick, 12.5);
+    c.bezierCurveTo(-7.7 + lick, 10.5, -6.8, 9.2, -6.4, 7.0);
+    c.closePath();
+    const tg = c.createLinearGradient(-4, 6, -4, 16);
+    tg.addColorStop(0, '#bd657d'); tg.addColorStop(.38, '#e58fa2'); tg.addColorStop(1, '#ed9eab');
+    c.fillStyle = tg; c.fill(); c.strokeStyle = '#593442'; c.lineWidth = 1.15; c.stroke();
+    c.beginPath(); c.moveTo(-2.4, 8.3); c.quadraticCurveTo(-2.8, 11, -4.0 + lick * .5, 12.4);
+    c.strokeStyle = '#b86579'; c.lineWidth = .9; c.stroke();
+    c.fillStyle = 'rgba(255,240,232,.8)'; ell(c, -5.5 + lick * .7, 13.3, 1.05, 1.8); c.fill();
+    // Lifted smile corners.
+    c.strokeStyle = line; c.lineWidth = 1.35; c.beginPath();
+    c.moveTo(-11.2, 1.5); c.quadraticCurveTo(-10.7, 3.2, -9.6, 3.6);
+    c.moveTo(10.8, 1.3); c.quadraticCurveTo(10.3, 3.0, 9.2, 3.4); c.stroke();
+    // Nose above the smile.
+    c.beginPath(); c.moveTo(-3.6, -2); c.quadraticCurveTo(0, -2.8, 3.6, -2);
+    c.quadraticCurveTo(2.8, .4, 0, 1.9); c.quadraticCurveTo(-2.8, .4, -3.6, -2); c.closePath();
+    c.fillStyle = '#df8d9e'; c.fill(); c.strokeStyle = 'rgba(90,50,60,.55)'; c.lineWidth = .8; c.stroke();
+    c.fillStyle = 'rgba(255,245,238,.8)'; ell(c, -1, -1.6, 1.2, .5); c.fill();
+    c.restore();
+    c.restore();
+  }
+
+  function drawCustomerCat(c, x, fy, cs, cat, L, t, i, served, noShadow) {
+    let stage = 0;
+    const hy = -72, my = hy + (L.flat ? 7 : 10);
+    const cached = new Map();
+    const view = new Proxy(c, {
+      get(target, prop) {
+        if (cached.has(prop)) return cached.get(prop);
+        const v = Reflect.get(target, prop, target);
+        if (typeof v !== 'function') return v;
+        let fn = v.bind(target);
+        if (prop === 'ellipse') fn = function (...args) {
+          if (!served && stage === 0 && args[0] === -5.5 && args[1] === my && args[2] === (L.flat ? 6 : 7)) stage = 1;
+          return target.ellipse(...args);
+        };
+        if (prop === 'fill' || prop === 'stroke' || prop === 'clip') fn = function (...args) {
+          if (stage === 1 || stage === 3 || stage === 5) return;
+          return target[prop](...args);
+        };
+        cached.set(prop, fn);
+        return fn;
+      },
+      set(target, prop, value) {
+        if (!served && stage === 1 && prop === 'strokeStyle' &&
+            (value === 'rgba(255,255,255,.7)' || value === 'rgba(80,60,60,.5)')) {
+          stage = 5;
+          hungryFace(target, cat, L, t, i);
+        } else if (!served && stage === 5 && prop === 'fillStyle' && value === 'rgba(255,130,165,0.62)') {
+          stage = 3;
+        } else if (stage === 3 && prop === 'save') {
+          stage = 4;
+        }
+        return Reflect.set(target, prop, value, target);
+      }
+    });
+    // Restore normal drawing when the shared cat starts adding accessories.
+    cached.set('save', () => { if (stage === 3) stage = 4; c.save(); });
+
+    const prevMarks = drawCatMarks;
+    const hasSwirl = L.marks && L.marks.some(m => m.k === 'swirl');
+    try {
+      if (hasSwirl) drawCatMarks = function (cc, LL, part, RR, hh) {
+        if (cc === view && part === 'body' && LL.marks) LL = Object.assign({}, LL, { marks: LL.marks.filter(m => m.k !== 'swirl') });
+        return prevMarks(cc, LL, part, RR, hh);
+      };
+      drawCat(view, x, fy, cs, cat, { t, mood: 'happy', blink: 0, lookX: -1, tailAmp: .4, pawUp: 0, noShadow });
+    } finally {
+      if (hasSwirl) drawCatMarks = prevMarks;
+    }
+  }
+
   function drawCustomer(c, G, x, fy, i, t, noShadow = false) {
     const cat = s.cats[i + 1], L = catLook(cat), cs = custScale(G, i), cu = cs * (L.big || 1);
     const mine = s.ph === 'serve' && s.tbl === i, served = !!(mine || s.served[i]);
-    drawCat(c, x, fy, cs, cat, { t, mood: served ? 'happy' : s.tbl === i ? 'normal' : 'sleepy', tailAmp: .4, pawUp: 0, noShadow });
+    drawCustomerCat(c, x, fy, cs, cat, L, t, i, served, noShadow);
     smallTable(c, x + 78 * R0u(G), fy, G.k * Lbig(s), 1.45, i);
     c.save(); c.translate(x, fy); c.scale(cu, cu);
     const lift = L.stubby ? -13 : 0;
@@ -41574,10 +41787,13 @@ wgAdd('paris_waiter', (() => {
         const custTop = G.fy - (72 + CL.headR + CL.ear * (CL.fold ? 1.26 : .8) + (hasHat ? 40 : 5)) * cu;
         const labelSize = clamp((G.port ? 12 : 10) * Math.min(k, 1.2), 9, 16);
         const lx = clamp(custX, 30, Math.max(30, W - 30));
-        if (s.served[i]) nmText(c, '😋', lx, Math.max(G.chrome + 8, custTop - 10), labelSize + 3, '#000', 'center');
         if (s.ph === 'walk' && s.tbl === i) {
           const ay = Math.max(G.top + 12, custTop - 8) + Math.sin(t * 5) * 2;
-          nmText(c, '⬇', lx, ay, labelSize + 4, '#b85c58', 'center', '#ffffff');
+          c.save(); c.translate(lx, ay); const arrowK = (labelSize + 4) / 14; c.scale(arrowK, arrowK);
+          c.beginPath(); c.moveTo(-1.8, -5.5); c.lineTo(1.8, -5.5); c.lineTo(1.8, .3); c.lineTo(4.8, .3);
+          c.lineTo(0, 5.5); c.lineTo(-4.8, .3); c.lineTo(-1.8, .3); c.closePath();
+          c.lineJoin = 'round'; c.strokeStyle = '#ffffff'; c.lineWidth = 3 / arrowK; c.stroke();
+          c.fillStyle = '#b85c58'; c.fill(); c.restore();
           nmText(c, 'Table ' + (i + 1), lx, ay - labelSize - 4, labelSize, '#8a3a3a', 'center', '#ffffff');
         } else if (!s.served[i]) nmText(c, 'Table ' + (i + 1), lx, Math.max(G.top + 8, custTop - 8), labelSize, '#8a3a3a', 'center', '#ffffff'); });
       if (s.bmp && s.bmp.warn && !s.bmp.done) nmText(c, '!', R.wsx, G.fy - 140 * R.u, 24 * k, '#e0484e', 'center', '#ffffff');
