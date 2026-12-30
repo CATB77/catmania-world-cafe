@@ -19912,6 +19912,11 @@ wgAdd('beach_shell', (() => {
       else if (i === 8) xs.push(rightX);
       else xs.push(leftX + (rightX - leftX) * (i / 8));
     }
+    // In short landscape views, leave a little more room between the shore piles and the end turtles.
+    const shortLandscape = !port && (bar.y0 - 12 - (riverY + 2 * k)) < 78 * Math.min(1, Math.max(.8, k));
+    if (shortLandscape) {
+      for (let i = 1; i <= 7; i++) xs[i] = W * (.235 + (i - 1) * (.53 / 6));
+    }
     const floorY = bar.y0 - 6;           // deepest visible point (just above the button bar)
     const bedY = riverY + (floorY - riverY) * (port ? .5 : .6); // top of the sandy riverbed
     return { port, W, H, k, bar, riverY, leftX, rightX, xs, stepW: (rightX - leftX) / 8, floorY, bedY, top: H * .44 };
@@ -19936,6 +19941,10 @@ wgAdd('beach_shell', (() => {
     s.gullOn = 0; s.gullT = 0; s.gullWarned = 0; // hopping resets the seagull timer
     const next = clamp(s.pos + dir, 0, 8);
     if (next === s.pos) return;
+    if (s.initialWaiting) {
+      s.initialWaiting = false;
+      s.supplyFrom = 0; s.supplyAt = s.t; s.supplyReturned = false;
+    }
     s.fromPos = s.pos;
     s.toPos = next;
     s.hopT = .22;
@@ -19976,6 +19985,8 @@ wgAdd('beach_shell', (() => {
     if (s.carrying || s.delivered.length >= NM.v.trips) return;
     const G = geo(NM.w, NM.h);
     {
+      s.supplyFrom = s.delivered.length;
+      s.supplyAt = s.t; s.supplyReturned = false;
       s.carrying = ITEMS[s.delivered.length % ITEMS.length];
       s.itemBack = null;
       Sfx.tone(620, .08, 'triangle', .04, 820);
@@ -20245,11 +20256,13 @@ wgAdd('beach_shell', (() => {
     for (let j = 0; j < 3; j++) { const bq = (t * 1.3 + j * .33 + tur.bob) % 1; circ(c, x - 8 * k + j * 8 * k, y - 2 * k - bq * 5 * k, (1.6 + j * .4) * k * (1 - bq * .5)); c.fill(); }
   }
 
-  function drawCampIsland(c, x, y, k, delivered, t) {
+  function drawCampIsland(c, x, y, k, delivered, t, palmOnly = false) {
     c.save(); c.translate(x, y); c.scale(k, k);
+    if (!palmOnly) {
     // sandy shore mound
     c.fillStyle = '#ebd4a2'; c.beginPath(); c.ellipse(18, 10, 56, 26, 0, 0, Math.PI * 2); c.fill();
     c.fillStyle = '#7bb86a'; c.beginPath(); c.ellipse(22, 2, 46, 16, 0, 0, Math.PI * 2); c.fill();
+    }
     // palm tree
     c.strokeStyle = '#8c5e3a'; c.lineWidth = 6; c.beginPath(); c.moveTo(28, -4); c.quadraticCurveTo(36, -34, 24, -64); c.stroke();
     c.fillStyle = '#4e9650';
@@ -20271,34 +20284,153 @@ wgAdd('beach_shell', (() => {
     { x: 66, y: -2, a: -.19, z: 3, w: 20 },  // fishing rod leaning against the right side
     { x: -1, y: -62, a: -.09, z: 7, w: 49 }  // rolled sleeping bag on top of the tent
   ];
-  // Short landscape: tall gear sits left of the cat; lower gear fills the beach beneath it.
+  // Short landscape: a lower, wider mound beside the cat, with the long gear leaning across it.
   const PILE_SHORT = [
-    { x: -25, y: -8, a: -.025, z: 0, w: 70, size: .84 },
-    { x: 57, y: 1, a: .10, z: 4, w: 23, size: .85 },
-    { x: -36, y: 3, a: -.13, z: 5, w: 32, size: .88 },
-    { x: 23, y: 4, a: .045, z: 6, w: 40, size: .90 },
-    { x: -70, y: 0, a: .30, z: 2, w: 25, size: .85 },
-    { x: -5, y: 2, a: -.16, z: 8, w: 18, size: .78 },
-    { x: -27, y: -53, a: -.09, z: 7, w: 43, size: .86 }
+    { x: -15, y: -6, a: -.025, z: 0, w: 84, size: .70 }, // tent
+    { x: 36, y: 2, a: .10, z: 5, w: 25, size: .84 },    // lantern
+    { x: -43, y: 2, a: -.13, z: 5, w: 35, size: .86 },  // backpack
+    { x: 5, y: 5, a: .045, z: 6, w: 44, size: .90 },    // cooler
+    { x: -67, y: 0, a: .62, z: 1, w: 27, size: .80 },   // guitar
+    { x: 64, y: -1, a: -.72, z: 1, w: 20, size: .66 },  // fishing rod
+    { x: 43, y: -5, a: .08, z: 4, w: 49, size: .78 }    // sleeping bag
   ];
 
-  function pileLayout(G) {
+  function pileLayout(G, dir = 1) {
     const { W, riverY: ry, k } = G;
     const below = G.bar.y0 - 12 - (ry + 2 * k);
-    // Foreground beach below the cat whenever there is room.
+    const hud = G.port ? 70 : 36;
+    const maxBottom = G.bar.y0 - 8;
+    // Short landscape screens use a low sandy mound in the foreground.
     const side = below < 78 * Math.min(1, Math.max(.8, k));
-    let sc, cx, base;
+    const rise = side ? 82 : 108;
+    let sc, edge, base;
     if (!side) {
-      sc = Math.min(G.port ? .43 * W / 184 : .30 * W / 184, (G.bar.y0 - 5 - (ry + 3 * k)) / 119, G.port ? 1.13 : 1.08);
-      cx = W - 12 * Math.max(.75, k) - 82 * sc;
-      base = ry + 3 * k + 103 * sc;
+      const fit = (maxBottom - (ry + 15 * k)) / (rise + 17);
+      sc = Math.min(
+        G.port ? W * .425 / 190 : W * .31 / 190,
+        (maxBottom - hud) / (rise + 17),
+        G.port ? .94 : 1.0,
+        Math.max(.62, fit)
+      );
+      edge = 88 * sc;
+      const preferred = ry + (G.port ? 22 : 19) * k + rise * sc;
+      base = Math.min(preferred, maxBottom - 17 * sc);
     } else {
-      sc = Math.min(.86, W / 640 * .86, (G.bar.y0 - 60) / 122);
-      base = G.bar.y0 - 5 - 16 * sc;
-      cx = W - 10 - 85 * sc;
+      // Foreground pile near the outer shore keeps the nearest turtle clear.
+      sc = Math.min(.72, W * .215 / 150);
+      edge = 98 * sc;
+      base = maxBottom - 17 * sc;
     }
-    return { sc, cx, base, side, items: side ? PILE_SHORT : PILE };
+    const cx = dir < 0 ? edge : W - edge;
+    return { sc, cx, base, edge, side, rise, items: side ? PILE_SHORT : PILE };
   }
+
+  // A single smooth shoreline connecting the cat's landing and the camping pile.
+  function islandPath(c, G, dir, grow = 0) {
+    const { sc, edge, base, rise } = pileLayout(G, dir);
+    const ry = G.riverY, k = G.k, cat = G.leftX;
+    const actualTop = base - rise * sc - grow;
+    const bot = base + 17 * sc + grow;
+    const inner = edge + 104 * sc + grow;
+    c.beginPath();
+
+    // Build a smooth contour through control points, keeping the outer shore off-screen.
+    let pts;
+    if (actualTop < ry - 20 * k) {
+      pts = [
+        [-35, ry - 4*k - grow],
+        [-8, ry - 15*k - grow],
+        [cat*.55, Math.min(ry-18*k-grow, actualTop+18*sc)],
+        [cat+5*k, actualTop+5*sc],
+        [(cat+inner)/2, actualTop-1*sc],
+        [inner-38*sc, actualTop+3*sc],
+        [inner-10*sc, actualTop+17*sc],
+        [inner, actualTop+42*sc],
+        [inner+1*sc, bot-30*sc],
+        [inner-12*sc, bot-8*sc],
+        [inner-40*sc, bot],
+        [inner*.48, bot+1*sc],
+        [-35, bot-3*sc]
+      ];
+    } else {
+      pts = [
+        [-35, ry-4*k-grow],
+        [-3, ry-14*k-grow],
+        [cat, ry-15*k-grow],
+        [cat+28*k, ry-5*k-grow],
+        [Math.max(cat+48*k, inner-85*sc), actualTop-1*sc],
+        [inner-38*sc, actualTop+1*sc],
+        [inner-10*sc, actualTop+16*sc],
+        [inner, actualTop+43*sc],
+        [inner+1*sc, bot-29*sc],
+        [inner-12*sc, bot-8*sc],
+        [inner-40*sc, bot],
+        [inner*.48, bot+1*sc],
+        [-35, bot-3*sc]
+      ];
+    }
+    // Catmull-Rom spline converted to cubic Bezier curves.
+    c.moveTo(pts[0][0], pts[0][1]);
+    for (let i=0;i<pts.length-1;i++) {
+      const p0=pts[Math.max(0,i-1)], p1=pts[i], p2=pts[i+1], p3=pts[Math.min(pts.length-1,i+2)];
+      c.bezierCurveTo(
+        p1[0]+(p2[0]-p0[0])/6, p1[1]+(p2[1]-p0[1])/6,
+        p2[0]-(p3[0]-p1[0])/6, p2[1]-(p3[1]-p1[1])/6,
+        p2[0],p2[1]);
+    }
+    c.closePath();
+  }
+
+  function drawSandIsland(c, G, dir) {
+    const L = pileLayout(G, dir), { sc, edge, base } = L;
+    const k = G.k, ry = G.riverY;
+    c.save();
+    if (dir > 0) { c.translate(G.W, 0); c.scale(-1, 1); }
+    c.save();
+    c.translate(0, 2.5 * sc);
+    islandPath(c, G, dir, 2.5 * Math.max(.65, sc));
+    c.fillStyle = 'rgba(224,226,199,.42)'; c.fill();
+    c.restore();
+    islandPath(c, G, dir, 1.25);
+    c.fillStyle = '#bda172'; c.fill();
+    const sand = c.createLinearGradient(0, Math.min(ry, base - 105 * sc), 0, base + 17 * sc);
+    sand.addColorStop(0, '#efdcb0'); sand.addColorStop(.45, '#e8d0a1'); sand.addColorStop(1, '#d2b688');
+    c.fillStyle = sand; c.fill();
+
+    // Painted sand ripples and granules, all within the island.
+    c.save(); islandPath(c, G, dir); c.clip();
+    for (let i = 0; i < 38; i++) {
+      const u = 6 + seededSand(i + (dir < 0 ? 40 : 90)) * (edge + 90 * sc);
+      const v = base - 108 * sc + seededSand(i * 3 + 7) * 124 * sc;
+      ell(c, u, v, ( .8 + seededSand(i + 21) * 1.5) * sc, .7 * sc);
+      c.fillStyle = i % 3 ? 'rgba(137,111,76,.25)' : 'rgba(255,243,211,.65)'; c.fill();
+    }
+    c.strokeStyle = 'rgba(161,130,88,.23)'; c.lineWidth = 1.2 * sc;
+    for (const [u, v, w] of [[-60,-99,30],[-5,-104,38],[43,-98,25],[-70,13,34],[18,14,44]]) {
+      const x = edge + u * sc, y = base + v * sc;
+      c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + w * .5 * sc, y + 2.5 * sc, x + w * sc, y - .5 * sc); c.stroke();
+    }
+    c.restore();
+
+    // Grass only around the upper landing; move it outward when the pile is close behind it.
+    c.save(); c.beginPath();
+    islandPath(c, G, dir); c.clip();
+    ell(c, G.leftX - 5 * k, ry + 1 * k, 43 * k, 13 * k);
+    c.fillStyle = '#7eaa68'; c.fill();
+    ell(c, G.leftX - 9 * k, ry - 1 * k, 33 * k, 7.5 * k);
+    c.fillStyle = '#86b06e'; c.fill();
+
+    // Small scallop near the outer bottom corner of the beach.
+    const su = 13 * sc + 3, sv = base + 12 * sc;
+    c.fillStyle = '#f0e2c3'; c.strokeStyle = 'rgba(128,102,73,.6)'; c.lineWidth = .8;
+    c.beginPath(); c.moveTo(su - 3 * sc, sv + 1.5 * sc);
+    c.quadraticCurveTo(su - 5 * sc, sv - 3 * sc, su, sv - 4 * sc);
+    c.quadraticCurveTo(su + 5 * sc, sv - 3 * sc, su + 3 * sc, sv + 1.5 * sc);
+    c.closePath(); c.fill(); c.stroke();
+    c.restore();
+    c.restore();
+  }
+  function seededSand(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
 
   function drawPileItem(c, idx) {
     const ink = '#51483d';
@@ -20457,49 +20589,11 @@ wgAdd('beach_shell', (() => {
   function drawCampPile(c, G, t, groundOnly = false) {
     const L = pileLayout(G), { sc, cx, base } = L;
     const items = s.delivered, n = items.length;
-    const ry = G.riverY, k = G.k, W = G.W;
-    const left = cx - 94 * sc, right = W + 30;
-    const bottom = base + 9 * sc;
     c.save();
-    if (groundOnly) {
-      // Rounded sandy beach connected to the cat's upper landing.
-      const shore = (dy = 0, spread = 0) => {
-        const lx = left - spread, by = bottom + dy;
-        const back = L.side ? Math.min(ry + 8 * k, base - 22 * sc) : base - 49 * sc;
-        c.beginPath();
-        c.moveTo(G.rightX - 22 * k, ry - 7 * k);
-        c.bezierCurveTo(G.rightX - 45 * k, L.side ? ry + 1 * k : back - 2 * sc,
-          cx + 15 * sc, back - 12 * sc,
-          lx + 65 * sc, back - 3 * sc);
-        c.bezierCurveTo(lx + 8 * sc, back + 4 * sc,
-          lx - 14 * sc, by - 25 * sc,
-          lx + 2 * sc, by - 12 * sc);
-        c.bezierCurveTo(lx + 10 * sc, by + sc,
-          lx + 25 * sc, by,
-          lx + 40 * sc, by);
-        c.bezierCurveTo(cx, by + 3 * sc, W - 20, by + 2 * sc, right, by - 10 * sc);
-        c.lineTo(right, ry - 8 * k);
-        c.quadraticCurveTo(G.rightX + 5 * k, ry - 20 * k, G.rightX - 22 * k, ry - 7 * k);
-        c.closePath();
-      };
-      shore(3 * sc, 5 * sc); c.fillStyle = 'rgba(224,226,199,.38)'; c.fill();
-      shore(1.8 * sc, 0); c.fillStyle = '#bea276'; c.fill();
-      shore(0, 0);
-      const sand = c.createLinearGradient(0, ry, 0, bottom + 4);
-      sand.addColorStop(0, '#ebd4a2'); sand.addColorStop(.72, '#e8d0a2'); sand.addColorStop(1, '#d2b889');
-      c.fillStyle = sand; c.fill();
-      c.strokeStyle = 'rgba(137,111,77,.45)'; c.lineWidth = 1.1; c.stroke();
-
-      c.save(); c.translate(G.rightX, ry); c.scale(k, k);
-      ell(c, 22, 2, 46, 13); c.fillStyle = '#7eaa68'; c.fill();
-      ell(c, 17, 0, 36, 8); c.fillStyle = '#86b06e'; c.fill();
-      c.restore(); c.restore();
-      return;
-    }
+    if (groundOnly) { c.restore(); drawSandIsland(c, G, 1); return; }
     c.translate(cx, base); c.scale(sc, sc);
-    // Pebbles    c.translate(cx, base); c.scale(sc, sc);
     // Pebbles and a tiny shell painted along the sand.
-    for (const [x, y, a, b] of [[-80, 3, 2.5, 1.4], [-63, 8, 1.6, 1], [69, 5, 2.8, 1.5], [39, 10, 1.5, .9], [-20, 11, 2, 1]]) {
+    for (const [x, y, a, b] of [[-65, 3, 2.5, 1.4], [-60, 8, 1.6, 1], [60, 5, 2.8, 1.5], [39, 10, 1.5, .9], [-20, 11, 2, 1]]) {
       ell(c, x, y, a, b); c.fillStyle = 'rgba(126,103,73,.42)'; c.fill();
     }
 
@@ -20527,8 +20621,8 @@ wgAdd('beach_shell', (() => {
         if (age < travel) {
           const u = age / travel;
           // Toss from a short distance above, leaning in from the cat's side.
-          const startY = Math.max(p.y - 17, -111);
-          x = p.x + 9 * (1 - u);
+          const startY = Math.max(p.y - 8, -98);
+          x = p.x - 5 * (1 - u);
           y = startY + (p.y - startY) * u * u;
           a = p.a - .24 * (1 - u);
           air = 1 - u;
@@ -20538,7 +20632,7 @@ wgAdd('beach_shell', (() => {
           const hopC = u > .64 ? Math.sin((u - .64) / .36 * Math.PI) : 0;
           y -= 7 * hopB + 2 * hopC;
           const squash = Math.cos(u * Math.PI * 3) * Math.pow(1 - u, 1.5);
-          sx = 1 + .14 * squash; sy = 1 - .16 * squash;
+          sx = 1 + .09 * squash; sy = 1 - .11 * squash;
           a += Math.sin(u * Math.PI * 2) * .07 * (1 - u);
           air = clamp((p.y - y) / 17, 0, 1);
         } else if (i !== latest && latestAge >= travel && latestAge < end) {
@@ -20650,58 +20744,108 @@ wgAdd('beach_shell', (() => {
     c.restore();
   }
 
-  // Foreground sandy shores keep every item visible beside the screen edges.
-  function drawGearShelf(c, G, side, items) {
-    if (!items.length) return;
-    const k = G.k, wide = !G.port;
-    const size = wide ? 18.5 * Math.max(k / .75, 1) : 23 * Math.max(.9, k / 1.1);
-    const step = size + 2;
-    const cols = wide ? 7 : 4;
-    const rows = Math.ceil(7 / cols);
-    const width = cols * step + (wide ? 12 : 22);
-    const left = side < 0 ? 3 : G.W - 3 - width;
-    const right = left + width;
-    const cx = (left + right) / 2;
-    const top = G.riverY + (wide ? 13 : 13) * k;
-    const rowH = size + 2;
-    const y0 = top - 4, y1 = top + rows * rowH + 3;
-    const cy = (y0 + y1) / 2;
-    const anchor = side < 0 ? G.leftX : G.rightX;
+  // Remaining gear forms a compact mound; positions adjust as each item is taken.
+  // [x, y, rotation, depth, size], keyed by the item's original index.
+  const SUPPLY_PILES = {
+    0: {
+      0: [-1,-10,-.025,0,1], 1: [43,1,.10,5,1], 2: [-27,3,-.13,5,1],
+      3: [11,6,.045,6,1], 4: [-55,-1,.32,2,1], 5: [60,-3,-.19,3,1],
+      6: [-1,-62,-.09,7,1]
+    },
+    1: {
+      1: [29,3,.10,6,1.08], 2: [-24,1,-.12,3,1.12], 3: [3,6,.04,5,1.05],
+      4: [-45,-1,.38,1,1], 5: [45,-3,-.25,1,1], 6: [-1,-25,-.06,4,1.02]
+    },
+    2: {
+      2: [-24,-2,-.12,2,1.15], 3: [19,4,.05,4,1.08], 4: [-43,1,.38,1,1],
+      5: [39,-2,-.28,0,1], 6: [-3,-23,-.04,3,1]
+    },
+    3: {
+      3: [4,5,.04,4,1.1], 4: [-30,0,.38,1,1.05],
+      5: [35,-1,-.30,0,1], 6: [-1,-27,-.05,3,1]
+    },
+    4: {
+      4: [-15,2,.35,1,1.08], 5: [23,0,-.34,0,1], 6: [7,5,-.04,2,1.15]
+    },
+    5: {
+      5: [12,0,-.90,0,.95], 6: [0,5,-.03,2,1.15]
+    },
+    6: { 6: [0,5,-.04,2,1.15] },
+    7: {}
+  };
 
-    c.save();
-    // rounded sandy bank extending from the original shore
-    c.beginPath();
-    const outer = side < 0 ? left + 8 : right - 8;
-    c.moveTo(anchor - 28 * k, G.riverY + 3 * k);
-    c.lineTo(anchor + 25 * k, G.riverY + 3 * k);
-    c.bezierCurveTo(right - width * .12, y0 - 8, right, y0 - 2, right, cy - 3);
-    c.bezierCurveTo(right + 1, y1 - 2, right - 14, y1 + 1, right - 28, y1);
-    c.bezierCurveTo(cx, y1 + 4, left + 22, y1 + 1, left + 12, y1 - 3);
-    c.bezierCurveTo(left - 2, y1 - 7, left - 1, y0 + 4, left + 10, y0 + 1);
-    c.quadraticCurveTo(outer, y0 - 3, anchor - 28 * k, G.riverY + 3 * k);
-    c.closePath();
+  function supplyItems() {
+    const first = s.initialWaiting ? 0 :
+      s.delivered.length + ((s.carrying || (s.snatch && s.snatch.grabbed)) ? 1 : 0);
+    return { first, items: ITEMS.slice(first, NM.v.trips) };
+  }
 
-    const gr = c.createLinearGradient(0, G.riverY, 0, y1);
-    gr.addColorStop(0, '#ebd4a2'); gr.addColorStop(.55, '#ebd4a2'); gr.addColorStop(1, '#cfb486');
-    c.fillStyle = gr; c.fill();
-    c.strokeStyle = 'rgba(143,116,78,.55)'; c.lineWidth = 1; c.stroke();
-
-    // small painted pebbles along the lower edge
-    c.fillStyle = 'rgba(137,111,76,.35)';
-    for (const u of [.18, .52, .81]) {
-      ell(c, left + width * u, y1 - 2, 1.7, .9); c.fill();
+  function supplyPose(G, idx, first) {
+    const L = pileLayout(G, -1);
+    const d = (SUPPLY_PILES[first] || SUPPLY_PILES[0])[idx];
+    let [x,y,a,z,size] = d;
+    if (L.side) {
+      const d0 = first === 0 ? [PILE_SHORT[idx].x, PILE_SHORT[idx].y, PILE_SHORT[idx].a, PILE_SHORT[idx].z, PILE_SHORT[idx].size] : null;
+      if (d0) {
+        x = -d0[0]; y = d0[1]; a = -d0[2]; z = d0[3]; size = d0[4];
+      } else {
+        // Remaining mid-round gear leans together more gently on short screens.
+        x = -x * .95;
+        a = -a;
+        size *= .86;
+        y = y * .65;
+        if (idx === 4) { a = -.62; x += 12; y = 1; }
+        if (idx === 5) { a = .65; x -= 15; y = 0; }
+        if (idx === 6) {
+          const support = first === 1 ? 2 : first === 2 ? 2 : first === 3 ? 3 : -1;
+          if (support >= 0) { y = first === 3 ? -20 : -24; x = first === 3 ? -4 : 20; }
+          else y = 5;
+        }
+      }
     }
+    return { x, y, a, z, size, w: PILE[idx].w * size };
+  }
 
-    items.forEach((it, idx) => {
-      const row = Math.floor(idx / cols), col = idx % cols;
-      const count = Math.min(cols, 7 - row * cols);
-      const rowLeft = cx - (count - 1) * step / 2;
-      const x = rowLeft + col * step;
-      const y = top + rowH / 2 + row * rowH;
-      c.fillStyle = 'rgba(91,72,46,.18)';
-      ell(c, x, y + size * .40, size * .34, size * .10); c.fill();
-      drawGear(c, it, x, y, size);
-    });
+  function drawSupplyPile(c, G, t) {
+    const { first, items } = supplyItems();
+    const L = pileLayout(G, -1), { sc, cx, base } = L;
+    c.save();
+    c.translate(cx, base); c.scale(sc, sc);
+    for (const [x,y,a,b] of [[-65,5,2.5,1.4],[-43,11,1.6,1],[60,6,2.8,1.5],[39,11,1.5,.9]]) {
+      ell(c,x,y,a,b); c.fillStyle='rgba(126,103,73,.42)'; c.fill();
+    }
+    if (items.length) {
+      const entries = items.map((it,j) => {
+        const idx = ITEMS.indexOf(it);
+        return { idx, p: supplyPose(G, idx, first), j };
+      }).sort((a,b) => a.p.z-b.p.z);
+      let minX=Infinity,maxX=-Infinity;
+      for (const {p} of entries) { minX=Math.min(minX,p.x-p.w/2); maxX=Math.max(maxX,p.x+p.w/2); }
+      const mx=(minX+maxX)/2, hw=(maxX-minX)/2;
+      for (const [grow,alpha] of [[6,.08],[3,.12],[0,.20]]) {
+        ell(c,mx+1,3,hw+grow,7+grow*.35);
+        c.fillStyle='rgba(91,70,45,'+alpha+')'; c.fill();
+      }
+      // Brief settling on the sand after a pickup or a seagull return.
+      const age = s.supplyAt == null ? 10 : Math.max(0,t-s.supplyAt);
+      const blend = Math.min(1,age/.22);
+      const ease = blend*blend*(3-2*blend);
+      for (const {idx,p} of entries) {
+        let x=p.x,y=p.y,a=p.a,size=p.size;
+        if (blend<1 && s.supplyFrom != null && first>=s.supplyFrom && (SUPPLY_PILES[s.supplyFrom]||{})[idx]) {
+          const old=supplyPose(G,idx,s.supplyFrom);
+          x=old.x+(p.x-old.x)*ease; y=old.y+(p.y-old.y)*ease;
+          a=old.a+(p.a-old.a)*ease; size=old.size+(p.size-old.size)*ease;
+        }
+        if (s.supplyReturned && age<.4) {
+          y -= Math.sin(Math.min(1,age/.4)*Math.PI)*5;
+        }
+        ell(c,p.x+1,p.y+.5,p.w*.46,2.8);
+        c.fillStyle='rgba(82,63,43,.22)'; c.fill();
+        c.save(); c.translate(x,y); c.rotate(a); c.scale(size,size);
+        drawPileItem(c,idx); c.restore();
+      }
+    }
     c.restore();
   }
 
@@ -21001,7 +21145,8 @@ wgAdd('beach_shell', (() => {
           // start from where it was released
           const Pr = gullPath(G, sn, rel);
           const sx0 = Pr.x + sn.dir * 22 * gs, sy0 = Pr.y + 2 * gs;
-          const ex = G.xs[0], ey = G.riverY - 30 * k;
+          const SL = pileLayout(G, -1);
+          const ex = SL.cx, ey = SL.base - 24 * SL.sc;
           ix = sx0 + (ex - sx0) * u;
           iy = sy0 + (ey - sy0) * u - Math.sin(u * Math.PI) * 60 * k;
         }
@@ -21036,6 +21181,7 @@ wgAdd('beach_shell', (() => {
     init() {
       s = {
         t: 0, pos: 0, fromPos: 0, toPos: 0, hopT: 0, splashT: 0, fin: 0,
+        initialWaiting: true, supplyAt: null, supplyFrom: null, supplyReturned: false,
         carrying: ITEMS[0], delivered: [], turtles: makeTurtles(), fishT: .6,
         rf: [], scenery: makeScenery(),
         gullT: 0, gullOn: 0, gullWarned: 0, snatch: null, snatched: 0, itemBack: null,
@@ -21068,6 +21214,8 @@ wgAdd('beach_shell', (() => {
           s.snatch = null;
           s.carrying = null;
           s.itemBack = sn.item || ITEMS[s.delivered.length % ITEMS.length];
+          s.supplyFrom = s.delivered.length + 1;
+          s.supplyAt = s.t; s.supplyReturned = true;
           s.gullOn = 0; s.gullT = 0; s.gullWarned = 0;
           const G0 = geo(NM.w, NM.h);
           nmPop(G0.xs[0] + 24 * G0.k, G0.riverY - 70 * G0.k, 'Item back at the start!', '#ffffff');
@@ -21174,24 +21322,17 @@ wgAdd('beach_shell', (() => {
       for (const tu of s.turtles) if (tu.state === 'down') drawSubmergedMark(c, G, tu, t);
       c.restore();
 
-      // Left supply island
-      c.save(); c.translate(G.leftX, ry); c.scale(k, k);
-      c.fillStyle = '#ebd4a2'; c.beginPath(); c.ellipse(-18, 10, 56, 26, 0, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#7bb86a'; c.beginPath(); c.ellipse(-22, 2, 46, 16, 0, 0, Math.PI * 2); c.fill();
-      c.restore();
-
-      // Right camp island
-      drawCampIsland(c, G.rightX, ry, k, s.delivered, t);
+      // Left supply island and right camp island
+      drawSandIsland(c, G, -1);
       drawCampPile(c, G, t, true);
+      drawCampIsland(c, G.rightX, ry, k, s.delivered, t, true);
 
-      // 7 marine turtles
+      // Keep all 7 marine turtles visible for safe crossing.
       for (let i = 0; i < 7; i++) if (s.turtles[i].state !== 'down') drawTurtle(c, G.xs[i + 1], ry, k * (G.port ? .8 : .95), s.turtles[i], t);
 
-      const beachFirst = s.delivered.length + ((s.carrying || (s.snatch && s.snatch.grabbed)) ? 1 : 0);
-      drawGearShelf(c, G, -1, ITEMS.slice(beachFirst, NM.v.trips));
-      drawCampPile(c, G, t);
-
       // Cat hopping or standing
+      const catBehindPile = pileLayout(G).side && s.hopT <= 0 && (s.pos === 0 || s.pos === 8);
+      const paintCat = () => {
       if (s.splashT <= 0 || Math.floor(t * 14) % 2) {
         let cx = G.xs[s.pos], cy = ry - 8 * k;
         if (s.hopT > 0) {
@@ -21200,14 +21341,21 @@ wgAdd('beach_shell', (() => {
           cy = ry - 8 * k - Math.sin(u * Math.PI) * 44 * k;
         }
         drawCat(c, cx, cy, (G.port ? .42 : .48) * k, s.cat, { t, mood: s.snatch ? 'sad' : 'happy', pawUp: s.hopT > 0 ? 1 : 0, tailAmp: .8, noShadow: true });
-        if (s.carrying) drawGear(c, s.carrying, cx, cy - (s.carrying.art ? 51 : 42) * k, (s.carrying.art ? 23 : 18) * k);
+        if (s.carrying && !s.initialWaiting) drawGear(c, s.carrying, cx, cy - (s.carrying.art ? 51 : 42) * k, (s.carrying.art ? 23 : 18) * k);
       }
+
+      };
+      if (catBehindPile) paintCat();
+      drawSupplyPile(c, G, t);
+      drawCampPile(c, G, t);
+
+      if (!catBehindPile) paintCat();
 
       // Seagulls: warning silhouette, swoop and stolen item
       drawGullLayer(c, G, t);
 
       // Direction guide banner
-      const goalTxt = s.carrying ? 'Carry ' + s.carrying.icon + ' ' + s.carrying.name + ' to Camp ▶' : '◀ Return for next gear!';
+      const goalTxt = s.initialWaiting ? 'Hop right to start ▶' : s.carrying ? 'Carry ' + s.carrying.icon + ' ' + s.carrying.name + ' to Camp ▶' : '◀ Return for next gear!';
       nmPill(c, W / 2 - 110 * k, G.port ? 38 : 8, 220 * k, 22, 'rgba(30,66,82,.78)', '#ffffff');
       const goalY = (G.port ? 38 : 8) + 11.5;
       if (s.carrying && s.carrying.art) {
