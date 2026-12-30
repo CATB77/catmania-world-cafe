@@ -21123,30 +21123,37 @@ wgAdd('beach_sand', (() => {
 /* ---------- Beach · Beach Ball Volley (round 3: bigger cats, extra moves, opponent spikes, 45s scoring) ---------- */
 wgAdd('beach_volley', (() => {
   const VARS = [
-    { name: 'Gentle Breeze', d: 0, desc: 'Tap as the ball reaches your cat to BUMP it, then tap again at the top to jump and SPIKE! Watch for opposing spikes — score as many points as you can in 45s!', target: 9, sp: 1, spikeP: .32, types: ['n'], gull: 0, wind: 0 },
-    { name: 'Seagull Squadron', d: 0, desc: 'Seagulls swoop through the court and knock the ball off course, and opponents wind up for spikes. Score as many points as you can in 45s!', target: 8.5, sp: 1.04, spikeP: .38, types: ['n', 'f'], gull: 1, wind: 0 },
-    { name: 'Heavy Hitters', d: 0, desc: 'Heavy coconut balls drop fast and the other team spikes hard! Keep rallying for 45 seconds.', target: 8.5, sp: 1.12, spikeP: .48, types: ['n', 'h', 'h'], gull: 0, wind: 0 },
-    { name: 'Windy Day', d: 0, desc: 'Floaty balloon balls drift with the wind while opponents telegraph high spikes. Check the flag!', target: 8.5, sp: 1.04, spikeP: .40, types: ['f', 'n', 'f'], gull: 0, wind: 1 },
-    { name: 'Split Spike', d: 0, desc: 'Splitting balls break in two over the net: bump BOTH halves! Plus opponent spikes, heavies and a gull.', target: 8.5, sp: 1.12, spikeP: .50, types: ['s', 'n', 'h', 's'], gull: 1, wind: 0 }
+    { name: 'Gentle Breeze', d: 0, desc: 'Tap as the ball reaches your cat to BUMP it, then tap again at the top to jump and SPIKE! Watch for opposing spikes — score as many points as you can in 45s!', target: 9, starsFor: [2, 4, 7, 10], sp: 1, spikeP: 0.42, openSpike: 0, types: ['n'], gull: 0, wind: 0 },
+    { name: 'Seagull Squadron', d: 0, desc: 'Seagulls swoop through the court and knock the ball off course, and opponents wind up for spikes. Score as many points as you can in 45s!', target: 8.5, starsFor: [2, 4, 7, 10], sp: 1.04, spikeP: 0.46, openSpike: 0, types: ['n', 'f'], gull: 1, wind: 0 },
+    { name: 'Heavy Hitters', d: 0, desc: 'Heavy coconut balls drop fast and the other team spikes hard! Keep rallying for 45 seconds.', target: 8.5, starsFor: [2, 4, 8, 12], sp: 1.12, spikeP: 0.55, openSpike: 1, types: ['n', 'h', 'h'], gull: 0, wind: 0 },
+    { name: 'Windy Day', d: 0, desc: 'Floaty balloon balls drift with the wind while opponents telegraph high spikes. Check the flag!', target: 8.5, starsFor: [2, 4, 7, 10], sp: 1.04, spikeP: 0.5, openSpike: 1, types: ['f', 'n', 'f'], gull: 0, wind: 1 },
+    { name: 'Split Spike', d: 0, desc: 'Splitting balls break in two over the net: bump BOTH halves! Plus opponent spikes, heavies and a gull.', target: 8.5, starsFor: [2, 4, 7, 10], sp: 1.12, spikeP: 0.6, openSpike: 1, types: ['s', 'n', 'h', 's'], gull: 1, wind: 0 }
   ];
   const GR = { n: 560, h: 860, f: 300, s: 560 }, WIN = { n: .16, h: .12, f: .20, s: .15 }, FT = { n: 1.42, h: 1.02, f: 1.95, s: 1.42 };
   const WW = 600, GY = 362, NX = 300, NT = 216, HY = 286, AX = 228, AY = 104;
   let s = null;
   function geo(W, H) {
-    const G = wkGeo(W, H), ay = G.top, ah = H - ay - 4, sc = Math.min(W / WW, ah / 305) * (G.port ? 1 : .98), ox = (W - WW * sc) / 2, oy = G.port ? ay + ah * .81 - GY * sc : ay + ah - 394 * sc;
+    const G = wkGeo(W, H), ay = G.top, ah = H - ay - 4;
+    let sc = Math.min(W / WW, ah / 305) * (G.port ? 1 : .98);
+    // Landscape leaves headroom below the HUD for the whole jump and raised paw.
+    if (!G.port) sc = Math.min(sc, Math.min(W / WW, ah / 326));
+    const ox = (W - WW * sc) / 2, oy = G.port ? ay + ah * .81 - GY * sc : ay + ah - 386 * sc;
     return Object.assign(G, { sc, ox, oy });
   }
+  const DIG_WIN = .25;
+  const grav = b => b.smash ? 100 : GR[b.ty];
+  const smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
   const ball = (x, y, vx, vy, ty, oppSpike = 0) => ({ x, y, vx, vy, ty, rot: 0, st: 'in', hit: 0, sq: 0, oppSpike, trail: [] });
   function sim(b, ty) {
     let x = b.x, y = b.y, vx = b.vx, vy = b.vy;
-    const gg = GR[b.ty], ax = !b.nowind && (b.ty === 'f' || NM.v.wind) ? s.wind * (b.ty === 'f' ? 1 : .4) : 0;
+    const gg = grav(b), ax = !b.nowind && (b.ty === 'f' || NM.v.wind) ? s.wind * (b.ty === 'f' ? 1 : .4) : 0;
     if (vy > 0 && y >= ty) return -(y - ty) / Math.max(60, vy);
     for (let t = 0; t < 4; t += .01) { vx += ax * .01; vy += gg * .01; x += vx * .01; y += vy * .01; if (vy > 0 && y >= ty) return t; }
     return 9;
   }
   function predX(b) {
     let x = b.x, y = b.y, vx = b.vx, vy = b.vy;
-    const gg = GR[b.ty], ax = !b.nowind && (b.ty === 'f' || NM.v.wind) ? s.wind * (b.ty === 'f' ? 1 : .4) : 0;
+    const gg = grav(b), ax = !b.nowind && (b.ty === 'f' || NM.v.wind) ? s.wind * (b.ty === 'f' ? 1 : .4) : 0;
     for (let t = 0; t < 4; t += .01) { vx += ax * .01; vy += gg * .01; x += vx * .01; y += vy * .01; if (vy > 0 && y >= HY) return x; }
     return x;
   }
@@ -21156,29 +21163,71 @@ wgAdd('beach_volley', (() => {
     b.sq = oppSpike ? .42 : .24;
     return b;
   }
-  function startOppSpike(ty) {
-    const setter = s.opp[1], spiker = s.opp[0];
-    const windDur = .78 / Math.sqrt(NM.v.sp);
-    setter.setA = .35; spiker.wind = windDur; spiker.windMax = windDur; spiker.spikeA = 0;
-    const sx = spiker.x - 16, sy = 148;
-    const b = ball(setter.x, 240, (sx - setter.x) / windDur, (sy - 240 - .5 * 420 * windDur * windDur) / windDur, ty, 1);
-    b.st = 'opp_set'; b.nowind = 1;
-    s.balls = [b]; s.phase = 'opp_windup'; s.oppWind = windDur; s.oppTy = ty; s.split = 0;
-    Sfx.tone(340, .1, 'triangle', .04, 520);
-    const G = geo(NM.w, NM.h);
-    nmPop(G.ox + spiker.x * G.sc, G.oy + 112 * G.sc, '⚡ INCOMING SPIKE!', '#ffd088');
-    NM.msg = 'Watch out — opponent winding up a SPIKE! Get ready to dig!';
+  function spikePose(G = geo(NM.w, NM.h)) {
+    const k = G.port ? .84 : .77;
+    const top = (G.top + 6 - G.oy) / G.sc;
+    // Highest painted part: ears/hat or the raised paw, relative to the feet.
+    const extent = 133 * k;
+    const jump = Math.max(90, Math.min(G.port ? 180 : 156, GY - top - extent));
+    const x = 414, feet = GY - jump;
+    return { k, jump, x, feet, bx: x - 55, by: feet - 112 * k };
+  }
+  function chooseOppSpike() {
+    const v = NM.v, p = v.spikeP;
+    s.oppShots++;
+    const n = s.oppShots;
+    let yes;
+    if (n === 1) yes = !!v.openSpike;
+    else if (n === 2 && !s.oppSpikes) yes = true;
+    else {
+      // Keep a steady, slightly varied proportion instead of long streaks without spikes.
+      yes = p * n - s.oppSpikes >= .5 + nmRand(-.14, .14);
+      if (s.noSpike >= 2) yes = true;
+    }
+    if (yes) { s.oppSpikes++; s.noSpike = 0; }
+    else s.noSpike++;
+    return yes;
+  }
+  function oppShot(ty, fromX = null, fromY = null) {
+    const v = NM.v;
+    if (chooseOppSpike()) {
+      if (ty === 's') { s.pendingSplit = true; ty = 'n'; }
+      startOppSpike(ty, fromX, fromY);
+      return;
+    }
+    if (s.pendingSplit) { ty = 's'; s.pendingSplit = false; }
+    const from = s.opp[s.rally % 2];
+    const returning = fromX != null;
+    s.balls = [launch(returning ? fromX : from.x, returning ? fromY : 242, nmRand(74, 248), ty, FT[ty] / v.sp * (returning ? .9 : 1), 0)];
+    s.phase = 'in'; s.split = ty === 's' ? 1 : 0;
+    if (!returning) { from.hop = .45; Sfx.tone(300, .08, 'triangle', .04, 200); }
+  }
+  function startOppSpike(ty, fromX = null, fromY = null) {
+    const idx = (s.oppSpikes + (s.oppSpikes ? 0 : 1) - 1) % 2;
+    const spiker = s.opp[idx], setter = s.opp[1 - idx];
+    for (const o of s.opp) { o.wind = 0; o.spiking = false; o.spikeA = 0; }
+    const windDur = .94 / Math.pow(NM.v.sp, .5);
+    setter.setA = .45;
+    spiker.wind = windDur; spiker.windMax = windDur; spiker.spikeA = 0;
+    spiker.spiking = true; spiker.startX = spiker.x; spiker.dive = 0; spiker.hop = 0;
+    s.spiker = idx;
+    s.shotTarget = nmRand(88, 216);
+    const P = spikePose();
+    const x0 = fromX != null ? clamp(fromX, 340, 550) : setter.x - 8;
+    const y0 = fromY != null ? Math.min(fromY, 270) : 252;
+    const b = ball(x0, y0, 0, 0, ty, 1);
+    b.st = 'opp_set'; b.nowind = 1; b.x0 = x0; b.y0 = y0;
+    s.balls = [b]; s.phase = 'opp_windup'; s.oppWind = windDur; s.oppWindMax = windDur; s.oppTy = ty; s.split = 0;
+    if (s.firstSpike == null) s.firstSpike = { t: +s.t.toFixed(2), rally: s.rally + 1 };
+    Sfx.tone(340, .12, 'triangle', .04, 520);
+    NM.msg = 'Opponent SPIKE! Get ready to dig where the ring marks your court!';
   }
   function serve() {
-    const v = NM.v, ty = v.types[s.rally % v.types.length], T = FT[ty] / v.sp;
+    const v = NM.v, ty = v.types[s.rally % v.types.length];
     if (v.wind) s.wind = nmRand(-1, 1) * 70;
-    const doSpike = s.rally > 0 && ty !== 's' && Math.random() < (v.spikeP || .35);
-    if (doSpike) { startOppSpike(ty); return; }
-    const from = s.opp[s.rally % 2];
-    s.balls = [launch(from.x, 242, nmRand(74, 248), ty, T, 0)];
-    s.phase = 'in'; from.hop = .45; Sfx.tone(300, .08, 'triangle', .04, 200); s.split = ty === 's' ? 1 : 0;
     if (v.gull && Math.random() < .65) s.gull = { x: Math.random() < .5 ? -40 : WW + 40, y: nmRand(136, 204), d: 0, hit: 0 };
     if (s.gull) s.gull.d = s.gull.x < 0 ? 1 : -1;
+    oppShot(ty);
   }
   function part(x, y, n, col, sp = 120) {
     for (let i = 0; i < n; i++) s.parts.push({ x, y, vx: nmRand(-sp, sp), vy: nmRand(-sp * 1.4, -sp * .3), life: nmRand(.35, .75), col, r: nmRand(2, 4.6) });
@@ -21208,7 +21257,10 @@ wgAdd('beach_volley', (() => {
     // dynamic squash & stretch on impact or fast spike travel
     const spd = Math.hypot(b.vx, b.vy);
     let sx = 1, sy = 1, ang = 0;
-    if (b.sq > 0) {
+    if (b.smash && b.oppSpike && (b.st === 'in' || b.st === 'drop')) {
+      const st = .27 + .10 * clamp(1 - (b.age || 0) / .18, 0, 1);
+      sx = 1 + st; sy = 1 - st * .65; ang = Math.atan2(b.vy, b.vx);
+    } else if (b.sq > 0) {
       const k = Math.sin((b.sq / .42) * Math.PI) * .28;
       sx = 1 + k; sy = 1 - k * .85;
     } else if ((b.st === 'spike' || b.oppSpike) && spd > 340) {
@@ -21256,14 +21308,327 @@ wgAdd('beach_volley', (() => {
     wkBlob(c, 0, 0, 16, 10, '#edf0f2', { stroke: '#6c7c8a' }); c.fillStyle = '#edf0f2'; circ(c, 14, -6, 8); c.fill(); c.stroke(); c.fillStyle = '#df9642'; c.beginPath(); c.moveTo(20, -6); c.lineTo(31, -3); c.lineTo(20, -1); c.fill();
     c.fillStyle = '#fff'; circ(c, 15, -8, 4); c.fill(); c.fillStyle = '#2a2a3a'; circ(c, 16, -8, 2.4); c.fill(); c.fillStyle = '#fff'; circ(c, 15.3, -9, .9); c.fill(); c.restore();
   }
+  function oppSpikeMotion(o) {
+    const P = spikePose();
+    let lift = 0, x = o.x, tilt = 0, sx = 1, sy = 1, swing = 0;
+    if (o.spiking && s.phase === 'opp_windup') {
+      const p = clamp(1 - s.oppWind / s.oppWindMax, 0, 1);
+      if (p < .17) {
+        const q = Math.sin(p / .17 * Math.PI / 2);
+        sy = 1 - .20 * q; sx = 1 + .14 * q;
+        x = o.startX;
+      } else {
+        const q = clamp((p - .17) / .45, 0, 1);
+        lift = P.jump * (1 - Math.pow(1 - q, 2));
+        x = wkL(o.startX, P.x, smooth(q));
+        tilt = .34 * smooth(q);
+        sy = 1 + .09 * (1 - q); sx = 1 - .05 * (1 - q);
+        if (p > .62) {
+          const h = (p - .62) / .38;
+          lift = P.jump + Math.sin(h * Math.PI) * 2;
+          tilt = .34 + Math.sin(h * Math.PI) * .035;
+        }
+      }
+    } else if (o.spiking && o.spikeA > 0) {
+      const e = .64 - o.spikeA;
+      x = P.x;
+      // The arm snaps through the ball, then the cat briefly remains at the apex.
+      swing = smooth(e / .13);
+      tilt = wkL(.34, -.30, swing);
+      if (e < .30) lift = P.jump;
+      else {
+        const q = clamp((e - .30) / .34, 0, 1);
+        lift = P.jump * (1 - q * q);
+        tilt = -.30 * (1 - smooth(q));
+        if (q > .88) { sy = 1 - .14 * Math.sin((q - .88) / .12 * Math.PI); sx = 1 + (1 - sy) * .7; }
+      }
+    }
+    return { x, y: GY - lift, lift, tilt, sx, sy, swing, P };
+  }
+
+  function paintArm(c, x0, y0, cx, cy, x1, y1, L, beans = false) {
+    c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+    const curve = () => { c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(cx, cy, x1, y1); };
+    curve(); c.strokeStyle = L.stroke; c.lineWidth = 19; c.stroke();
+    curve(); c.strokeStyle = L.dark || L.body; c.lineWidth = 15; c.stroke();
+    c.save(); c.translate(-1.3, -1.3); curve(); c.strokeStyle = L.body; c.lineWidth = 11; c.stroke(); c.restore();
+    // muted team wristband
+    const dx = x1 - cx, dy = y1 - cy, len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len, uy = dy / len, wx = x1 - ux * 12, wy = y1 - uy * 12;
+    c.strokeStyle = '#9b6259'; c.lineWidth = 6;
+    c.beginPath(); c.moveTo(wx - uy * 7, wy + ux * 7); c.lineTo(wx + uy * 7, wy - ux * 7); c.stroke();
+    c.fillStyle = L.body; c.strokeStyle = L.stroke; c.lineWidth = 2;
+    circ(c, x1, y1, 11.5); c.fill(); c.stroke();
+    c.fillStyle = 'rgba(65,45,55,.16)'; ell(c, x1 + 2, y1 + 4, 8, 5); c.fill();
+    if (beans) {
+      c.fillStyle = '#ce9290'; ell(c, x1, y1 + 2, 4.5, 3.5); c.fill();
+      for (let j = -1; j <= 1; j++) { circ(c, x1 + j * 4.5, y1 - 4 + Math.abs(j) * 1.5, 1.8); c.fill(); }
+    } else {
+      c.fillStyle = 'rgba(255,255,255,.4)'; ell(c, x1 - 3, y1 - 4, 4, 2.3); c.fill();
+    }
+    c.restore();
+  }
+
+  function drawSpikingCat(c, o, i) {
+    const m = oppSpikeMotion(o), P = m.P, k = P.k, cat = s.cats[1 + i], L = catLook(cat);
+    const wind = s.phase === 'opp_windup' && o.wind > 0;
+    const p = wind ? clamp(1 - s.oppWind / s.oppWindMax, 0, 1) : 1;
+    const rise = wind ? smooth((p - .08) / .38) : 1;
+    const fade = wind ? 1 : clamp(o.spikeA / .14, 0, 1);
+    c.save();
+    // Vertical takeoff streaks remain below the airborne cat.
+    if (m.lift > 25) {
+      c.strokeStyle = 'rgba(255,250,232,' + (.78 * clamp(m.lift / P.jump, 0, 1)) + ')';
+      c.lineWidth = 4; c.lineCap = 'round';
+      for (const [dx, len] of [[-23, 31], [0, 44], [23, 28]]) {
+        c.beginPath(); c.moveTo(m.x + dx, m.y + 12); c.lineTo(m.x + dx + 2, m.y + 12 + len); c.stroke();
+      }
+      wgShadow(c, m.x, GY + 2, 27 * (1 - .4 * m.lift / P.jump), 5, .2);
+    } else wgShadow(c, m.x, GY + 2, 27, 6);
+
+    // The body arches backwards during the wind-up and folds forward into the hit.
+    const pivot = 43 * k;
+    const tr = (x, y) => {
+      const yy = y + pivot;
+      return [m.x + x * Math.cos(m.tilt) - yy * Math.sin(m.tilt),
+              m.y - pivot + x * Math.sin(m.tilt) + yy * Math.cos(m.tilt)];
+    };
+    const back = tr(17 * k, -43 * k);
+    const backPaw = tr(wkL(35, 65, rise) * k, wkL(-25, -62, rise) * k);
+    const shoulder = tr(-12 * k, -45 * k);
+
+    // Paw path: cocked high behind the head -> contact above/front -> follow-through down toward the net.
+    const cocked = [48, -119];
+    let ax, ay;
+    if (wind) {
+      ax = wkL(30, cocked[0], rise);
+      ay = wkL(-25, cocked[1], rise);
+    } else {
+      // Interpolate in polar angles around the shoulder for a broad overhead swing.
+      const sx0 = -12, sy0 = -45;
+      const a0 = Math.atan2(cocked[1] - sy0, cocked[0] - sx0);
+      let a1 = Math.atan2(-112 - sy0, -43 - sx0);
+      let a2 = -Math.PI - .25;
+      // Use decreasing angles: from upper-right, across the top, to the left and down.
+      while (a1 > a0) a1 -= Math.PI * 2;
+      while (a2 > a1) a2 -= Math.PI * 2;
+      const e = .64 - o.spikeA;
+      const q = smooth(e / .075);
+      const q2 = smooth((e - .075) / .16);
+      const r0 = Math.hypot(cocked[0] - sx0, cocked[1] - sy0);
+      const r1 = Math.hypot(-43 - sx0, -112 - sy0);
+      const ang = q < 1 ? wkL(a0, a1, q) : wkL(a1, a2, q2);
+      const rad = q < 1 ? wkL(r0, r1, q) : wkL(r1, 65, q2);
+      ax = sx0 + Math.cos(ang) * rad;
+      ay = sy0 + Math.sin(ang) * rad;
+      if (e > .40) {
+        const q3 = smooth((e - .40) / .24);
+        ax = wkL(ax, -30, q3); ay = wkL(ay, -30, q3);
+      }
+    }
+
+    // At the apex, place the cocked paw high beside the head.
+    let paw = wind ? tr(ax, ay * k) : [m.x + ax, m.y + ay * k];
+    if (wind) {
+      const q = smooth((p - .17) / .45);
+      // Keep the raised paw beside the upper head without hiding the big eyes.
+      paw = [wkL(paw[0], m.x + 51, q), wkL(paw[1], m.y - 111 * k, q)];
+    } else {
+      const e = .64 - o.spikeA;
+      if (e < .075) {
+        const q = e / .075;
+        const start = [m.x + 51, m.y - 111 * k];
+        const contact = [P.bx + 13, P.by - 7];
+        paw = [wkL(start[0], contact[0], smooth(q)), wkL(start[1], contact[1], smooth(q)) - Math.sin(q * Math.PI) * 8];
+      } else {
+        const q = smooth((e - .075) / .16);
+        const contact = [P.bx + 13, P.by - 7];
+        const follow = [m.x - 76, m.y - 43 * k];
+        // Curved downward follow-through.
+        const cx = m.x - 100, cy = m.y - 94 * k;
+        paw = [(1-q)*(1-q)*contact[0] + 2*(1-q)*q*cx + q*q*follow[0],
+               (1-q)*(1-q)*contact[1] + 2*(1-q)*q*cy + q*q*follow[1]];
+        if (e > .42) {
+          const r = smooth((e - .42) / .22);
+          paw = [wkL(paw[0], m.x - 25, r), wkL(paw[1], m.y - 25 * k, r)];
+        }
+      }
+    }
+    // Back arm sits behind the cat.
+    c.save(); c.globalAlpha *= fade;
+    paintArm(c, m.x - 12*k, m.y - 43*k, m.x - 35*k, m.y - 30*k, m.x - 49*k, m.y - 45*k, L, false);
+    c.restore();
+
+    if (wind) {
+    c.save(); c.globalAlpha *= fade;
+    const armStart = wind ? [wkL(m.x + 12*k, m.x + 23, rise), m.y - 43*k] : [m.x - 20*k, m.y - 29*k];
+    const bendX = wind ? Math.max(armStart[0], paw[0]) + 20 : (armStart[0] + paw[0]) / 2 - 24;
+    const bendY = (armStart[1] + paw[1]) / 2 + (wind ? 3 : -8);
+    paintArm(c, armStart[0], armStart[1], bendX, bendY, paw[0], paw[1], L, wind);
+    c.restore();
+    }
+    c.save();
+    c.translate(m.x, m.y - pivot); c.rotate(m.tilt); c.translate(0, pivot);
+    c.scale(-m.sx, m.sy);
+    drawCat(c, 0, 0, k, cat, { t: s.t, mood: 'determined', pawUp: 0, tailAmp: 1.25, noShadow: true, headRot: wind ? .10 * rise : -.08 });
+    c.restore();
+
+    if (!wind) {
+    c.save(); c.globalAlpha *= fade;
+    const armStart = wind ? [wkL(m.x + 12*k, m.x + 23, rise), m.y - 43*k] : [m.x - 20*k, m.y - 29*k];
+    const bendX = wind ? Math.max(armStart[0], paw[0]) + 20 : (armStart[0] + paw[0]) / 2 - 24;
+    const bendY = (armStart[1] + paw[1]) / 2 + (wind ? 3 : -8);
+    paintArm(c, armStart[0], armStart[1], bendX, bendY, paw[0], paw[1], L, wind);
+    c.restore();
+    }
+    c.restore();
+  }
+
+  function drawSpikeEffects(c, G) {
+    const fx = s.spikeFx;
+    // Target is visible during the wind-up and remains until the player digs or misses.
+    const incoming = s.balls.find(b => b.oppSpike && (b.st === 'opp_set' || ((b.st === 'in' || b.st === 'drop') && b.smash)));
+    if (incoming) {
+      const x = s.shotTarget;
+      let progress = 0;
+      if (s.phase === 'opp_windup') progress = .25 * clamp(1 - s.oppWind / s.oppWindMax, 0, 1);
+      else progress = .25 + .75 * clamp(1 - Math.max(0, sim(incoming, HY)) / (incoming.flight || .75), 0, 1);
+      const ready = s.phase === 'in' && Math.abs(sim(incoming, HY)) <= DIG_WIN;
+      c.save();
+      c.fillStyle = ready ? 'rgba(111,148,105,.30)' : 'rgba(184,112,85,.25)';
+      ell(c, x, GY + 1, 39, 11); c.fill();
+      c.strokeStyle = ready ? '#4f8054' : '#a85f49'; c.lineWidth = 3.5;
+      ell(c, x, GY + 1, 39, 11); c.stroke();
+      c.strokeStyle = '#f5e9cb'; c.lineWidth = 2;
+      ell(c, x, GY + 1, 12 + (1 - progress) * 22, 4 + (1 - progress) * 6); c.stroke();
+      // Aim marker at the actual digging height.
+      c.strokeStyle = ready ? '#4d8252' : '#a9634b'; c.lineWidth = ready ? 5 : 3;
+      c.fillStyle = ready ? 'rgba(151,184,126,.25)' : 'rgba(247,232,199,.20)';
+      circ(c, x, HY - 6, 27); c.fill(); c.stroke();
+      c.setLineDash([6, 5]); c.strokeStyle = ready ? '#527f50' : '#b77c59'; c.lineWidth = 2;
+      circ(c, x, HY - 6, 29 + (1 - progress) * 34); c.stroke(); c.setLineDash([]);
+      c.strokeStyle = ready ? '#4d8252' : '#a9634b'; c.lineWidth = 3;
+      for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+        c.beginPath(); c.moveTo(x + dx * 23, HY - 6 + dy * 23); c.lineTo(x + dx * 33, HY - 6 + dy * 33); c.stroke();
+      }
+      c.restore();
+    }
+
+    if (fx && fx.life > 0) {
+      const e = fx.age;
+      c.save();
+      // Broad tapered painted swoosh following the paw over the head and down.
+      if (e < .42) {
+        const a = clamp(1 - Math.max(0, e - .20) / .22, 0, 1);
+        c.globalAlpha = a;
+        const cx = fx.x - 5, cy = fx.y - 62 * fx.k;
+        const start = -1.05, end = -1.05 - 2.35 * clamp(.45 + e / .08, 0, 1);
+        const end2 = Math.max(end, -3.65);
+        const outer = [], inner = [], N = 24;
+        for (let j = 0; j <= N; j++) {
+          const q = j / N, ang = wkL(start, end2, q);
+          const width = 17 * Math.sin(Math.PI * Math.pow(q, .8));
+          const R = 78;
+          outer.push([cx + Math.cos(ang) * (R + width * .35), cy + Math.sin(ang) * (R + width * .35) * .76]);
+          inner.push([cx + Math.cos(ang) * (R - width), cy + Math.sin(ang) * (R - width) * .76]);
+        }
+        c.beginPath(); c.moveTo(outer[0][0], outer[0][1]);
+        for (const pt of outer.slice(1)) c.lineTo(pt[0], pt[1]);
+        for (const pt of inner.reverse()) c.lineTo(pt[0], pt[1]);
+        c.closePath();
+        c.fillStyle = '#f7e8bb'; c.fill();
+        c.strokeStyle = '#a96e50'; c.lineWidth = 2; c.stroke();
+        c.strokeStyle = '#fffaf0'; c.lineWidth = 2.5;
+        c.beginPath(); c.ellipse(cx, cy, 84, 67, 0, -.65, -2.3, true); 
+        // Canvas ellipse is available in the supported browsers.
+        c.stroke();
+      }
+      // Impact starburst.
+      if (e < .26) {
+        const q = e / .26, R = 23 + 17 * Math.sin(q * Math.PI);
+        c.globalAlpha = 1 - q * q;
+        c.beginPath();
+        for (let j = 0; j < 16; j++) {
+          const ang = j * Math.PI / 8, rr0 = j % 2 ? R * .43 : R;
+          const xx = fx.bx + Math.cos(ang) * rr0, yy = fx.by + Math.sin(ang) * rr0;
+          if (!j) c.moveTo(xx, yy); else c.lineTo(xx, yy);
+        }
+        c.closePath(); c.fillStyle = '#f3dda3'; c.fill(); c.strokeStyle = '#9f6048'; c.lineWidth = 2.5; c.stroke();
+      }
+      c.restore();
+
+      // Long, tapered speed ribbon behind the spiked ball.
+      const b = fx.ball;
+      if (b && b.smash && b.oppSpike && (b.st === 'in' || b.st === 'drop')) {
+        const dx = b.x - fx.bx, dy = b.y - fx.by, dist = Math.hypot(dx, dy);
+        if (dist > 2) {
+          const ux = dx / dist, uy = dy / dist, nx = -uy, ny = ux;
+          const len = Math.min(dist, 155);
+          const tx = b.x - ux * len, ty = b.y - uy * len;
+          c.save();
+          c.beginPath(); c.moveTo(tx, ty);
+          c.lineTo(b.x + nx * 16, b.y + ny * 16);
+          c.quadraticCurveTo(b.x + ux * 12, b.y + uy * 12, b.x - nx * 16, b.y - ny * 16);
+          c.closePath();
+          c.fillStyle = 'rgba(181,119,89,.76)'; c.fill();
+          c.beginPath(); c.moveTo(wkL(tx,b.x,.18), wkL(ty,b.y,.18));
+          c.lineTo(b.x + nx * 9, b.y + ny * 9); c.lineTo(b.x - nx * 9, b.y - ny * 9); c.closePath();
+          c.fillStyle = '#f5e5ba'; c.fill();
+          c.strokeStyle = 'rgba(128,91,71,.65)'; c.lineWidth = 2.5; c.lineCap = 'round';
+          for (const sd of [-1, 1]) {
+            const l0 = Math.min(dist, 30), l1 = Math.min(dist + 15, sd < 0 ? 125 : 100);
+            c.beginPath();
+            c.moveTo(b.x - ux*l0 + nx*sd*23, b.y - uy*l0 + ny*sd*23);
+            c.lineTo(b.x - ux*l1 + nx*sd*23, b.y - uy*l1 + ny*sd*23);
+            c.stroke();
+          }
+          c.restore();
+        }
+      }
+    }
+  }
+
+  function drawSpikeBadge(c, G) {
+    let alpha = 0;
+    if (s.phase === 'opp_windup') {
+      const p = 1 - s.oppWind / s.oppWindMax;
+      alpha = clamp((p - .12) / .12, 0, 1);
+    } else if (s.spikeFx && s.spikeFx.age < .32) {
+      alpha = clamp(1 - Math.max(0, s.spikeFx.age - .18) / .14, 0, 1);
+    }
+    if (alpha <= 0) return;
+    const top = (G.top + 5 - G.oy) / G.sc;
+    const fs = Math.max(23, 14 / G.sc);
+    c.save();
+    c.font = 'bold ' + fs + 'px ' + FONT;
+    const tw = c.measureText('SPIKE!').width;
+    const w = tw + fs * 1.25 + 15, h = fs + 15;
+    const x = clamp(526, 466 + w / 2, 596 - w / 2);
+    const y = Math.max(top + h / 2, 211);
+    c.globalAlpha = alpha;
+    c.translate(x, y); c.rotate(-.06);
+    c.fillStyle = 'rgba(75,52,45,.18)'; rr(c, -w/2 + 2, -h/2 + 3, w, h, 10); c.fill();
+    c.fillStyle = '#a96650'; c.strokeStyle = '#f7ebd0'; c.lineWidth = 2.5;
+    rr(c, -w/2, -h/2, w, h, 10); c.fill(); c.stroke();
+    const bx = -w/2 + 9 + fs*.36;
+    c.fillStyle = '#f3dda3'; c.beginPath();
+    c.moveTo(bx + fs*.08, -fs*.43); c.lineTo(bx-fs*.30, fs*.08); c.lineTo(bx-fs*.02, fs*.08);
+    c.lineTo(bx-fs*.12, fs*.44); c.lineTo(bx+fs*.32, -fs*.10); c.lineTo(bx+fs*.04, -fs*.10); c.closePath(); c.fill();
+    nmText(c, 'SPIKE!', bx + fs*.52 + tw/2, 1, fs, '#fff8e8', 'center');
+    c.restore();
+  }
+
+  const volleyScore = () => s.won + Math.floor(s.digs / 2);
+
   const g = {
     cafe: 'beach', short: 'Volley', icon: '🏐', title: 'Beach Ball Volley', wname: 'Beach Volley', sub: 'Bump, set, SPIKE & dig opponent spikes for 45s', dur: 45, action: '', go: 'Serve!', vars: VARS,
+    noLives: true, strikes: false,
     ticket: 'Beach Volley!', done: 'What a rally!',
     help: 'Tap as the ball drops onto your cat to BUMP it up, then tap again at the top of the set to leap and SPIKE! Score as many points as you can in 45 seconds.',
-    help2: 'Watch for opponents winding up for a ⚡ SPIKE — dig their fast shot for a bonus! Heavy balls drop fast, floaty ones drift in the wind, split balls break in two, and seagulls knock balls off course.',
+    help2: 'Opponents leap high to SPIKE! Tap when DIG IT! appears to dig their fast shot back. Every 2 great digs earn a bonus point. Heavy balls drop fast, floaty ones drift in the wind, split balls break in two, and seagulls knock normal balls off course. Play for the full 45 seconds!',
     init() {
       s = {
-        t: 0, rally: 0, won: 0, lost: 0, digs: 0, combo: 0, best: 0, whiffs: 0, ret: 0, phase: 'pre', wait: .8, wind: 0,
+        t: 0, rally: 0, won: 0, lost: 0, digs: 0, oppShots: 0, oppSpikes: 0, noSpike: 0, pendingSplit: false, spikeFx: null, digAnim: 0, firstSpike: null, spiker: 0, shotTarget: 150, combo: 0, best: 0, whiffs: 0, ret: 0, phase: 'pre', wait: .8, wind: 0,
         balls: [], parts: [], gull: null, cx: 150, vx: 0, kick: 0, netSway: 0, oppWind: 0, oppTy: 'n',
         bump: 0, setAnim: 0, jump: 0, land: 0, dive: 0, ddir: 1, reach: 0, whiff: 0, wcd: 0, cheer: 0, sad: 0, cpop: 0, hang: 0, setb: null, setT: 0,
         cats: wgCats('beach', 3),
@@ -21307,26 +21672,58 @@ wgAdd('beach_volley', (() => {
         s.wait -= dt;
         if (s.wait <= 0) { s.ret = 0; s.balls = []; serve(); }
       }
+      if (s.spikeFx) {
+        s.spikeFx.age += dt; s.spikeFx.life -= dt;
+        if (s.spikeFx.life <= 0) s.spikeFx = null;
+      }
+      s.digAnim = Math.max(0, s.digAnim - dt);
+      // Commit the landing position so the cat doesn't snap back after the animation.
+      for (const o of s.opp) if (o.spiking) {
+        const m = oppSpikeMotion(o);
+        if (s.phase !== 'opp_windup' && o.spikeA <= 0) {
+          o.x = m.x; o.spiking = false;
+          part(o.x, GY - 2, 8, '#e2be82', 100);
+        } else o.x = m.x;
+      }
       // opponent spike wind-up phase
       if (s.phase === 'opp_windup') {
-        const spiker = s.opp[0];
+        const spiker = s.opp[s.spiker];
+        const before = s.oppWind;
         s.oppWind -= dt; spiker.wind = Math.max(0, s.oppWind);
-        const b = s.balls[0];
-        if (b) { b.vy += 420 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.rot += b.vx * dt * .02; }
+        const p = clamp(1 - s.oppWind / s.oppWindMax, 0, 1);
+        if (before > s.oppWindMax * .83 && p >= .17) {
+          part(spiker.startX, GY - 2, 12, '#e2be82', 150);
+          Sfx.tone(420, .12, 'sine', .035, 650);
+        }
+        const P = spikePose(), b = s.balls[0];
+        if (b) {
+          const q = clamp(p / .62, 0, 1), e = 1 - (1 - q) * (1 - q);
+          b.x = wkL(b.x0, P.bx, e);
+          b.y = wkL(b.y0, P.by, e) - Math.sin(q * Math.PI) * 38;
+          if (q >= 1) { b.x = P.bx; b.y = P.by; }
+          const top = (geo(NM.w, NM.h).top + 3 - geo(NM.w, NM.h).oy) / geo(NM.w, NM.h).sc;
+          b.y = Math.max(top + 16, b.y);
+          b.rot += dt * 5;
+        }
         if (s.oppWind <= 0) {
-          const ty = s.oppTy || 'n', T = (FT[ty] / v.sp) * .76;
-          spiker.spikeA = .45; s.netSway = .35;
-          const b2 = launch(spiker.x - 18, 154, nmRand(68, 246), ty, T, 1);
-          b2.sq = .42; s.balls = [b2]; s.phase = 'in';
-          part(spiker.x - 18, 154, 10, '#fff2c2', 150);
+          const ty = s.oppTy || 'n';
+          const T = ({ n: .74, h: .66, f: .78, s: .74 }[ty] || .74) / Math.sqrt(v.sp);
+          spiker.spikeA = .64; spiker.wind = 0; s.netSway = .4;
+          const gg = 100, lx = s.shotTarget;
+          const b2 = ball(P.bx, P.by, (lx - P.bx) / T, (HY - P.by - .5 * gg * T * T) / T, ty, 1);
+          b2.smash = 1; b2.nowind = 1; b2.age = 0; b2.flight = T; b2.sq = 0;
+          s.balls = [b2]; s.phase = 'in';
+          s.spikeFx = { age: 0, life: 2, x: P.x, y: P.feet, k: P.k, bx: P.bx, by: P.by, ball: b2 };
+          s.oppSlams = (s.oppSlams || 0) + 1;
+          part(P.bx, P.by, 12, '#f3dda3', 170);
           Sfx.tone(210, .14, 'square', .05, 110);
-          NM.msg = 'SPIKE incoming! Tap to DIG it!';
+          NM.msg = 'SPIKE incoming! Tap when DIG IT! appears!';
         }
       }
       if (s.gull) {
         const q = s.gull; q.x += q.d * 240 * dt; q.y += Math.sin(s.t * 5) * 30 * dt;
         if (q.x < -60 || q.x > WW + 60) s.gull = null;
-        else if (!q.hit) for (const b of s.balls) if ((b.st === 'in' || b.st === 'set') && Math.hypot(b.x - q.x, b.y - q.y) < 36) {
+        else if (!q.hit) for (const b of s.balls) if (!b.smash && (b.st === 'in' || b.st === 'set') && Math.hypot(b.x - q.x, b.y - q.y) < 36) {
           q.hit = 1; b.vx += nmRand(40, 90) * (Math.random() < .5 ? -1 : 1); b.vy = Math.min(b.vy, -160); b.sq = .3;
           if (b.st === 'set') { b.st = 'in'; s.phase = 'in'; s.setb = null; }
           Sfx.tone(900, .12, 'square', .03, 600); part(q.x, q.y, 6, '#ffffff', 90);
@@ -21339,13 +21736,14 @@ wgAdd('beach_volley', (() => {
         if (b.st === 'gone' || b.st === 'opp_set' || (s.hang > 0 && b === s.setb)) continue;
         const px = b.x;
         const ax = !b.nowind && (b.ty === 'f' || v.wind) ? s.wind * (b.ty === 'f' ? 1 : .4) : 0;
-        b.vx += ax * dt; b.vy += GR[b.ty] * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.rot += b.vx * dt * .03;
+        b.vx += ax * dt; b.vy += grav(b) * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.rot += b.vx * dt * .03;
+        if (b.smash) b.age = (b.age || 0) + dt;
         if ((px - NX) * (b.x - NX) <= 0 && Math.abs(b.y - NT) < 55) s.netSway = Math.max(s.netSway, .25);
         if (s.split && b.st === 'in' && !b.sp && b.x < NX - 10) {
           s.split = 0; b.sp = 1; const b2 = Object.assign({}, b, { vx: b.vx * .55, vy: b.vy - 70, sp: 1, sq: .28 }); b.vx *= 1.1; b.sq = .28;
           s.balls.push(b2); part(b.x, b.y, 8, '#6aa866', 120); Sfx.tone(700, .1, 'triangle', .04, 300); NM.msg = 'It split! Bump both!'; break;
         }
-        if (b.st === 'in' && sim(b, HY) < -WIN[b.ty] * 1.25) b.st = 'drop';
+        if (b.st === 'in' && sim(b, HY) < -(b.oppSpike ? DIG_WIN : WIN[b.ty] * 1.25)) b.st = 'drop';
         if (b.st === 'set') { s.setT -= dt; if (s.setT < -WIN[b.ty] * 1.4) { b.st = 'drop'; s.setb = null; } }
         if (b.y >= GY - 15) {
           b.y = GY - 15; b.sq = .35; part(b.x, GY - 4, 9, '#e2be82');
@@ -21358,9 +21756,9 @@ wgAdd('beach_volley', (() => {
             if (b.q === 'perfect' || s.ret >= 2) point(true, b.q === 'perfect' ? (s.combo > 1 ? 'SPIKE! Combo x' + s.combo : 'Perfect SPIKE!') : 'Spike scores!');
             else {
               s.ret++; const ty = v.types[(s.rally + s.ret) % v.types.length];
-              if (ty !== 's' && Math.random() < (v.spikeP || .35) * .9) { startOppSpike(ty); break; }
-              s.balls = [launch(b.x, 286, nmRand(74, 248), ty, FT[ty] / v.sp * .9, 0)];
-              s.split = ty === 's' ? 1 : 0; s.phase = 'in'; NM.msg = 'They dug it out! Again!'; Sfx.tone(260, .1, 'triangle', .04, 380); break;
+              oppShot(ty, b.x, 286);
+              if (s.phase !== 'opp_windup') { NM.msg = 'They dug it out! Again!'; Sfx.tone(260, .1, 'triangle', .04, 380); }
+              break;
             }
           } else if (b.st !== 'gone') b.st = 'gone';
         }
@@ -21369,6 +21767,7 @@ wgAdd('beach_volley', (() => {
       const wasJump = s.jump > 0;
       let tx = 150, tl = 9;
       if (s.phase === 'in') { const n = tNext(); if (n) { tx = predX(n.b) + 6; tl = n.t; } }
+      else if (s.phase === 'opp_windup') { tx = s.shotTarget + 6; tl = s.oppWind + .7; }
       else if (s.phase === 'set' && s.setb) { tx = AX - 14; tl = s.setT; }
       tx = clamp(tx, 44, NX - 34); const dx = tx - s.cx; let sp = 490 * v.sp;
       if (Math.abs(dx) > 68 && tl < .42 && tl > 0 && s.dive <= 0 && s.jump <= 0) {
@@ -21380,21 +21779,27 @@ wgAdd('beach_volley', (() => {
       const mv = clamp(dx, -sp * dt, sp * dt); s.cx += mv; s.vx = mv / Math.max(dt, .001);
       if (Math.abs(s.vx) > 150 && s.kick <= 0 && s.jump <= 0) { s.kick = .06; part(s.cx - Math.sign(s.vx) * 14, GY - 4, 2, '#e2be82', 75); }
       if (wasJump && s.jump <= 0) { s.land = .22; part(s.cx, GY - 2, 7, '#e2be82', 100); }
-      s.opp.forEach((o, i) => { const hx = 405 + i * 110; o.x += clamp(hx - o.x, -120 * dt, 120 * dt); });
+      s.opp.forEach((o, i) => { if (o.spiking) return; const hx = 405 + i * 110; o.x += clamp(hx - o.x, -175 * dt, 175 * dt); });
     },
     down() {
       const n = tNext();
-      if (s.phase === 'in' && n && Math.abs(n.t) <= WIN[n.b.ty] * (n.b.oppSpike ? 1.05 : 1)) {
+      if (s.phase === 'in' && n && Math.abs(n.t) <= (n.b.oppSpike ? DIG_WIN : WIN[n.b.ty])) {
         const b = n.b, q = Math.abs(n.t) < WIN[b.ty] * .48 ? 'perfect' : 'good';
         s.bump = .32; s.setAnim = .38; b.sq = .38;
         part(s.cx, GY - 4, 8, '#e2be82'); Sfx.tone(q === 'perfect' ? 640 : 480, .07, 'triangle', .05, 780);
-        if (b.oppSpike) { s.digs++; const G = geo(NM.w, NM.h); nmPop(G.ox + b.x * G.sc, G.oy + (b.y - 38) * G.sc, 'GREAT DIG!', '#98e6a0'); }
+        const wasDig = !!b.oppSpike;
+        if (b.oppSpike) {
+          s.digs++; s.digAnim = .42; s.cx = clamp(b.x + 6, 44, NX - 34);
+          const G = geo(NM.w, NM.h);
+          nmPop(G.ox + clamp(b.x, 80, 250) * G.sc, G.oy + Math.min(b.y - 58, 220) * G.sc, s.digs % 2 === 0 ? 'GREAT DIG! +1' : 'GREAT DIG!', '#d9ebc5');
+        }
+        b.smash = 0;
         if (q === 'perfect') { s.combo++; s.best = Math.max(s.best, s.combo); s.cpop = .5; } else s.combo = 0;
         if (pend().length > 1) {
           b.st = 'free'; b.vx = 300; b.vy = -460; b.nowind = 1; b.oppSpike = 0;
           const G = geo(NM.w, NM.h); nmPop(G.ox + b.x * G.sc, G.oy + (b.y - 40) * G.sc, 'One half back!', '#ffffff'); return;
         }
-        const gg = GR[b.ty], vy0 = -Math.sqrt(2 * gg * (HY - AY)), tUp = -vy0 / gg;
+        const gg = GR[b.ty], vy0 = -Math.sqrt(2 * gg * (wasDig ? Math.max(35, b.y - AY) : (HY - AY))), tUp = -vy0 / gg;
         b.vx = (AX - b.x) / tUp; b.vy = vy0; b.nowind = 1; b.oppSpike = 0; b.st = 'set';
         s.setb = b; s.setT = tUp; s.phase = 'set';
         NM.msg = q === 'perfect' ? 'Perfect bump! Now SPIKE at the top!' : 'Bump! Now SPIKE at the top!'; return;
@@ -21414,12 +21819,20 @@ wgAdd('beach_volley', (() => {
       if (s.wcd <= 0 && (s.phase === 'in' || s.phase === 'set')) { s.whiff = .3; s.wcd = .35; s.whiffs++; s.combo = 0; NM.msg = 'Too early! Wait for the ball.'; Sfx.tone(220, .06, 'sine', .03, 160); }
     },
     acc() {
-      const tgt = NM.v.target || 7;
-      const bonus = Math.min(.08, s.digs * .025 + Math.max(0, s.best - 2) * .01);
-      return clamp((s.won / tgt) * .94 + bonus - (NM.strikes || 0) * .06, 0, 1);
+      const pts = volleyScore();
+      if (pts <= 0) return 0;
+      const [two, three, four, five] = NM.v.starsFor;
+      if (pts >= five) return 1;
+      if (pts >= four) return .80 + .14 * (pts - four) / Math.max(1, five - four);
+      if (pts >= three) return .60 + .19 * (pts - three) / Math.max(1, four - three);
+      if (pts >= two) return .35 + .24 * (pts - two) / Math.max(1, three - two);
+      return .10 + .20 * (pts - 1) / Math.max(1, two - 1);
     },
-    hud() { return { right: '🏐 ' + s.won + (s.combo >= 2 ? ' · 🔥x' + s.combo : '') }; },
-    timeUp() { nmEnd(g.acc(), s.won >= 5 ? 'Beach Volley champ! ' + s.won + ' pts' : 'Sunset! ' + s.won + ' pts'); },
+    hud() { return { right: 'You ' + volleyScore() + ' · Opp ' + s.lost + (s.combo >= 2 ? ' · x' + s.combo : '') }; },
+    timeUp() {
+      const a = g.acc(), stars = nmCalcStars(a, 0), pts = volleyScore();
+      nmEnd(a, stars >= 5 ? 'Beach Volley champ! ' + pts + ' pts' : 'You ' + pts + ' – Opponents ' + s.lost);
+    },
     draw(c, W, H) {
       const v = NM.v, G = geo(W, H), t = s.t; c.save(); c.translate(G.ox, G.oy); c.scale(G.sc, G.sc);
       // richer painted net with wood grain, rope lashing, cross-hatch mesh & sway
@@ -21442,11 +21855,11 @@ wgAdd('beach_volley', (() => {
       const fd = v.wind ? Math.sign(s.wind || 1) : 1, fl = v.wind ? clamp(Math.abs(s.wind) / 70, .4, 1) : .4;
       c.fillStyle = '#d45a5c'; c.strokeStyle = '#7e2c2e'; c.lineWidth = 1.4;
       c.beginPath(); c.moveTo(NX, NT - 16); c.quadraticCurveTo(NX + fd * 18 * fl, NT - 20 + Math.sin(t * 9) * 3, NX + fd * 34 * fl, NT - 13); c.lineTo(NX, NT - 5); c.closePath(); c.fill(); c.stroke();
-      if (v.wind && Math.abs(s.wind) > 8) nmText(c, (s.wind < 0 ? '◀◀ ' : '') + 'WIND' + (s.wind > 0 ? ' ▶▶' : ''), NX, 38, 18, '#ffffff', 'center', '#3a6e8e');
+      if (v.wind && Math.abs(s.wind) > 8) nmText(c, (s.wind < 0 ? '◀◀ ' : '') + 'WIND' + (s.wind > 0 ? ' ▶▶' : ''), NX, Math.max(38, (G.top + 17 - G.oy) / G.sc), 18, '#ffffff', 'center', '#3a6e8e');
       // ball shadows + timing ring
       for (const b of s.balls) if (b.st !== 'gone') wgShadow(c, b.x, GY - 2, 17 * clamp(1 - (GY - b.y) / 500, .3, 1), 5);
       const n = tNext();
-      if (n && (s.phase === 'in' || s.phase === 'set')) {
+      if (n && (s.phase === 'in' || s.phase === 'set') && !n.b.oppSpike) {
         const w = WIN[n.b.ty], ok = Math.abs(n.t) <= w * (s.phase === 'set' ? 1.35 : (n.b.oppSpike ? 1.05 : 1)), rx = s.phase === 'set' ? AX : s.cx, ry = s.phase === 'set' ? AY : HY - 6;
         c.strokeStyle = ok ? '#62b862' : n.b.oppSpike ? '#f0a058' : '#ffffff'; c.lineWidth = ok ? 5 : 3; c.setLineDash(ok ? [] : [7, 6]);
         circ(c, rx, ry, 20 + Math.max(0, n.t) * 90); c.stroke(); c.setLineDash([]);
@@ -21456,6 +21869,7 @@ wgAdd('beach_volley', (() => {
       // enlarged opponent cats with set, spike wind-up, jump-spike, and dive animations
       const oppSc = G.port ? .86 : .76;
       s.opp.forEach((o, i) => {
+        if (o.spiking) return;
         let hop = o.hop > 0 ? Math.sin(o.hop / .45 * Math.PI) * 32 : Math.abs(Math.sin(t * 3 + i)) * 3;
         let sx = 1, sy = 1, rot = 0;
         if (o.wind > 0) {
@@ -21484,6 +21898,8 @@ wgAdd('beach_volley', (() => {
           c.strokeStyle = 'rgba(255,232,160,.9)'; c.lineWidth = 4.5; c.beginPath(); c.arc(ox - 14, GY - hop - 62, 36, Math.PI - .3, Math.PI + 1.5); c.stroke();
         }
       });
+      s.opp.forEach((o, i) => { if (o.spiking) drawSpikingCat(c, o, i); });
+      drawSpikeEffects(c, G);
       // enlarged player cat with jumps, dives, bumps, sets, reaching, landing squash
       {
         let sx = 1, sy = 1, ry = 0, rot = 0; const run = Math.abs(s.vx) > 60;
@@ -21491,6 +21907,9 @@ wgAdd('beach_volley', (() => {
           const p = 1 - s.jump / .52;
           ry = 154 * (p < .24 ? Math.sin(p / .24 * Math.PI / 2) : Math.cos((p - .24) / .76 * Math.PI / 2));
           sy = p < .24 ? 1.18 : p > .84 ? .82 : 1.06; sx = 2 - sy; rot = p < .42 ? -.28 : (p - .42) * .12;
+        } else if (s.digAnim > 0) {
+          const p = Math.sin((1 - s.digAnim / .42) * Math.PI);
+          rot = .48 * p; ry = 13 * p; sx = 1 + .10 * p; sy = 1 - .12 * p;
         } else if (s.dive > 0) {
           const p = s.dive / .46; rot = s.ddir * 1.15 * Math.sin(p * Math.PI); ry = Math.sin(p * Math.PI) * 20; sx = 1.22; sy = .84;
         } else if (s.setAnim > 0) {
@@ -21515,7 +21934,7 @@ wgAdd('beach_volley', (() => {
       }
       // balls, painted spike streaks, particles, gull
       for (const b of s.balls) if (b.st !== 'gone') {
-        if (b.st === 'spike' || b.oppSpike) {
+        if (b.st === 'spike' || (b.oppSpike && !b.smash && b.st !== 'opp_set')) {
           c.strokeStyle = b.oppSpike ? 'rgba(248,180,104,.82)' : 'rgba(255,255,255,.78)'; c.lineWidth = 3.2;
           for (let q = 1; q <= 3; q++) { c.beginPath(); c.moveTo(b.x - b.vx * .018 * q, b.y - b.vy * .018 * q); c.lineTo(b.x - b.vx * .018 * (q + .75), b.y - b.vy * .018 * (q + .75)); c.stroke(); }
         }
@@ -21523,6 +21942,11 @@ wgAdd('beach_volley', (() => {
       }
       for (const p of s.parts) { c.globalAlpha = clamp(p.life * 2, 0, 1); c.fillStyle = p.col; circ(c, p.x, p.y, p.r); c.fill(); } c.globalAlpha = 1;
       if (s.gull) drawGull(c, s.gull.x, s.gull.y, .92, t, s.gull.d);
+      drawSpikeBadge(c, G);
+      if (n && s.phase === 'in' && n.b.oppSpike && Math.abs(n.t) <= DIG_WIN) {
+        const dx = clamp(s.shotTarget, 65, 235);
+        nmText(c, 'DIG IT!', dx, HY - 51, Math.max(25, 16 / G.sc), '#fff9e8', 'center', '#456f48');
+      }
       if (s.combo >= 2) { const pk = 1 + s.cpop * .6; c.save(); c.translate(130, 68); c.scale(pk, pk); wkCard(c, -58, -16, 116, 32, '#f8ecc2', '#d09638'); nmText(c, 'COMBO x' + s.combo, 0, 1, 17, '#b45828', 'center'); c.restore(); }
       c.restore();
     },
@@ -21532,7 +21956,7 @@ wgAdd('beach_volley', (() => {
       if (n.t > .03) return { type: 'wait', ms: Math.min(70, (n.t - .02) * 1000) };
       if (n.t > -WIN[n.b.ty] * .3) return wkTap(NM.w / 2, NM.h * .6, 20); return { type: 'wait', ms: 15 };
     },
-    state() { return { rally: s.rally, won: s.won, lost: s.lost, digs: s.digs, whiffs: s.whiffs, best: s.best, phase: s.phase, clock: +NM.clock.toFixed(1) }; }
+    state() { return { rally: s.rally, won: s.won, lost: s.lost, score: volleyScore(), digs: s.digs, oppSpikes: s.oppSpikes, oppSlams: s.oppSlams || 0, oppShots: s.oppShots, firstSpike: s.firstSpike, whiffs: s.whiffs, best: s.best, phase: s.phase, clock: +NM.clock.toFixed(1) }; }
   };
   return g;
 })());
@@ -46624,6 +47048,7 @@ function wkDrawStrikes(c) {
     }
     if (id === 'paris') g.noLives = true;   // Macaron Tower: no lives (60 s), hearts hidden, misses never end the round
     if (id === 'tokyo_origami' || id === 'tokyo_noren' || id === 'tokyo_ramen') g.noLives = true;   // Origami, Noren & Ramen: no lives (45 s), hearts hidden, misses never end the round
+    if (id === 'beach_volley') g.noLives = true;   // Beach Volleyball: no lives (45 s), hearts hidden, misses never end the round
     const DUR = LONG_60S_DUR[id] || 45;
     g.dur = DUR;
     if (Array.isArray(g.vars)) {
