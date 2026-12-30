@@ -19684,8 +19684,8 @@ wgAdd('beach_shell', (() => {
     if (it.art === 'rod') {
       // curved wooden rod, cork grip, reel and hanging bobber
       c.beginPath(); c.moveTo(-9, 10); c.quadraticCurveTo(-5, -7, 5, -10);
-      c.strokeStyle = '#4b4035'; c.lineWidth = 3.5; c.stroke();
-      c.strokeStyle = '#a8794e'; c.lineWidth = 2; c.stroke();
+      c.strokeStyle = '#4b4035'; c.lineWidth = 4.2; c.stroke();
+      c.strokeStyle = '#ad7d50'; c.lineWidth = 2.5; c.stroke();
       c.beginPath(); c.moveTo(-8.5, 7); c.quadraticCurveTo(-5.4, -5, 3.5, -9.7);
       c.strokeStyle = '#d1aa78'; c.lineWidth = .7; c.stroke();
 
@@ -19747,42 +19747,47 @@ wgAdd('beach_shell', (() => {
     c.restore();
   }
 
-  // Foreground sandy shelves keep every item visible beside the screen edges.
+  // Foreground sandy shores keep every item visible beside the screen edges.
   function drawGearShelf(c, G, side, items) {
-    const k = G.k;
-    const wide = !G.port;
+    if (!items.length) return;
+    const k = G.k, wide = !G.port;
     const size = wide ? 18.5 * Math.max(k / .75, 1) : 23 * Math.max(.9, k / 1.1);
     const step = size + 2;
     const cols = wide ? 7 : 4;
     const rows = Math.ceil(7 / cols);
-    const width = cols * step + 10;
+    const width = cols * step + 12;
     const left = side < 0 ? 3 : G.W - 3 - width;
-    const cx = left + width / 2;
-    const top = G.riverY + (wide ? 8 : 13) * k;
+    const right = left + width;
+    const cx = (left + right) / 2;
+    const top = G.riverY + (wide ? 13 : 13) * k;
     const rowH = size + 2;
-    const cy = top + (rows * rowH) / 2;
-    const ry = rows * rowH / 2 + 5;
+    const y0 = top - 4, y1 = top + rows * rowH + 3;
+    const cy = (y0 + y1) / 2;
+    const anchor = side < 0 ? G.leftX : G.rightX;
 
     c.save();
-    // tapered connection back to the main shore
-    const anchor = side < 0 ? G.leftX : G.rightX;
-    c.fillStyle = '#ebd4a2';
+    // rounded sandy bank extending from the original shore
     c.beginPath();
-    c.moveTo(anchor + (side < 0 ? -30 : -30) * k, G.riverY + 5 * k);
-    c.lineTo(anchor + 30 * k, G.riverY + 5 * k);
-    c.lineTo(left + width - 8, cy);
-    c.lineTo(left + 8, cy);
-    c.closePath(); c.fill();
+    const outer = side < 0 ? left + 8 : right - 8;
+    c.moveTo(anchor - 28 * k, G.riverY + 3 * k);
+    c.lineTo(anchor + 25 * k, G.riverY + 3 * k);
+    c.bezierCurveTo(right - width * .12, y0 - 8, right, y0 - 2, right, cy - 3);
+    c.bezierCurveTo(right + 1, y1 - 2, right - 14, y1 + 1, right - 28, y1);
+    c.bezierCurveTo(cx, y1 + 4, left + 22, y1 + 1, left + 12, y1 - 3);
+    c.bezierCurveTo(left - 2, y1 - 7, left - 1, y0 + 4, left + 10, y0 + 1);
+    c.quadraticCurveTo(outer, y0 - 3, anchor - 28 * k, G.riverY + 3 * k);
+    c.closePath();
 
-    const gr = c.createLinearGradient(0, cy - ry, 0, cy + ry);
-    gr.addColorStop(0, '#efdcae'); gr.addColorStop(.65, '#e8d09f'); gr.addColorStop(1, '#c9ae7e');
-    c.fillStyle = gr;
-    c.beginPath();
-    c.roundRect(left, cy - ry, width, ry * 2, Math.min(14, ry * .65));
-    c.fill();
-    c.strokeStyle = '#b99e72'; c.lineWidth = 1; c.stroke();
-    c.fillStyle = '#f3e4bd';
-    c.beginPath(); c.roundRect(left + 4, cy - ry + 2, width - 8, 4, 2); c.fill();
+    const gr = c.createLinearGradient(0, G.riverY, 0, y1);
+    gr.addColorStop(0, '#ebd4a2'); gr.addColorStop(.55, '#ebd4a2'); gr.addColorStop(1, '#cfb486');
+    c.fillStyle = gr; c.fill();
+    c.strokeStyle = 'rgba(143,116,78,.55)'; c.lineWidth = 1; c.stroke();
+
+    // small painted pebbles along the lower edge
+    c.fillStyle = 'rgba(137,111,76,.35)';
+    for (const u of [.18, .52, .81]) {
+      ell(c, left + width * u, y1 - 2, 1.7, .9); c.fill();
+    }
 
     items.forEach((it, idx) => {
       const row = Math.floor(idx / cols), col = idx % cols;
