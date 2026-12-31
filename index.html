@@ -27716,12 +27716,78 @@ wgAdd('tokyo_noren', (() => {
     c.restore();
   }
 
-  function drawHostCat(c, cx, cy, r, t, mood, ringT) {
+  function drawHostCat(c, cx, cy, r, t, mood, ringT, area) {
+    /* Fit the complete standing cat, including its feet, inside the host area. */
+    if (area) {
+      const top = -1.30, bottom = 1.82;
+      r = Math.min(r, (area.bottom - area.top) / (bottom - top));
+      if (cy + bottom * r > area.bottom) cy = area.bottom - bottom * r;
+      if (cy + top * r < area.top) cy = area.top - top * r;
+    }
     const bob = Math.sin(t * 3) * r * 0.035;
     const hy = cy - r * 0.2 + bob;
     const lw = Math.max(1.8, r * 0.075);
     c.save();
     c.lineJoin = 'round'; c.lineCap = 'round';
+
+    /* Tuxedo legs and white paws, behind the body and apron in every pose. */
+    c.save();
+    c.translate(cx, hy); c.scale(r, r);
+    const legLine = Math.max(1.15, r * .065) / r;
+    for (const side of [-1, 1]) {
+      c.save(); c.scale(side, 1);
+      let spread = 0, lift = 0;
+      if (mood === 'cheer') {
+        spread = .09;
+        lift = .045 + .045 * (1 + Math.sin(t * 10 + (side > 0 ? Math.PI : 0))) / 2;
+      } else if (mood === 'wince') {
+        spread = -.035;
+      } else if (mood === 'tense') {
+        spread = -.055;
+      }
+      c.translate(spread, -lift);
+      c.beginPath();
+      c.moveTo(.16, 1.00);
+      c.lineTo(.57, 1.00);
+      c.bezierCurveTo(.59, 1.25, .54, 1.43, .56, 1.56);
+      c.bezierCurveTo(.73, 1.59, .82, 1.70, .80, 1.82);
+      c.bezierCurveTo(.78, 1.94, .65, 1.96, .49, 1.96);
+      c.lineTo(.25, 1.96);
+      c.bezierCurveTo(.12, 1.95, .10, 1.85, .12, 1.73);
+      c.bezierCurveTo(.15, 1.50, .12, 1.25, .16, 1.00);
+      c.closePath();
+      c.fillStyle = '#2d2b34'; c.fill();
+      c.save(); c.clip();
+      /* Painted fur highlight and white tuxedo sock. */
+      c.fillStyle = '#494550';
+      ell(c, .27, 1.43, .075, .19); c.fill();
+      c.fillStyle = '#faf6f0';
+      c.beginPath(); c.moveTo(0, 1.58);
+      c.quadraticCurveTo(.22, 1.66, .34, 1.59);
+      c.quadraticCurveTo(.47, 1.66, .62, 1.55);
+      c.lineTo(1, 1.55); c.lineTo(1, 2.1); c.lineTo(0, 2.1); c.closePath(); c.fill();
+      c.fillStyle = '#dfd2c5';
+      ell(c, .48, 1.98, .42, .09); c.fill();
+      c.restore();
+      /* Retrace the outer contour after the shading paths. */
+      c.beginPath();
+      c.moveTo(.16, 1.00);
+      c.lineTo(.57, 1.00);
+      c.bezierCurveTo(.59, 1.25, .54, 1.43, .56, 1.56);
+      c.bezierCurveTo(.73, 1.59, .82, 1.70, .80, 1.82);
+      c.bezierCurveTo(.78, 1.94, .65, 1.96, .49, 1.96);
+      c.lineTo(.25, 1.96);
+      c.bezierCurveTo(.12, 1.95, .10, 1.85, .12, 1.73);
+      c.bezierCurveTo(.15, 1.50, .12, 1.25, .16, 1.00);
+      c.closePath();
+      c.strokeStyle = INK; c.lineWidth = legLine; c.stroke();
+      if (r >= 16) {
+        ndL(c, [.47, 1.81, .47, 1.93], 'rgba(58,38,34,.7)', 1.1 / r);
+        ndL(c, [.62, 1.79, .63, 1.91], 'rgba(58,38,34,.7)', 1.1 / r);
+      }
+      c.restore();
+    }
+    c.restore();
 
     /* Body + dark cafe apron with paw print */
     c.fillStyle = '#2d2b34'; c.strokeStyle = INK; c.lineWidth = lw;
@@ -27770,15 +27836,42 @@ wgAdd('tokyo_noren', (() => {
       wgDrop(c, cx + r * 0.66, hy - r * 0.12, r * 0.11, '#a9daf2', '#5293b5');
     }
 
-    /* Animated paws (raised on cheer, reaching on bell ring) */
-    c.fillStyle = '#faf6f0'; c.strokeStyle = INK; c.lineWidth = lw * 0.85;
-    if (mood === 'cheer') {
-      ell(c, cx - r * 0.68, hy + r * 0.46, r * 0.2, r * 0.24); c.fill(); c.stroke();
-      ell(c, cx + r * 0.68, hy + r * 0.46, r * 0.2, r * 0.24); c.fill(); c.stroke();
-    } else if (ringT > 0) {
-      ell(c, cx + r * 0.56, hy + r * 0.86, r * 0.22, r * 0.18); c.fill(); c.stroke();
-    }
+    /* Connected front arms and paws: cheering, ringing the bell, or resting. */
+    c.save();
+    c.translate(cx, hy); c.scale(r, r);
+    const armLine = Math.max(1.15, r * .06) / r;
+    for (const side of [-1, 1]) {
+      let px = side * .49, py = 1.07;
+      let qx = side * .76, qy = .98;
+      let beans = false;
+      if (mood === 'cheer') {
+        px = side * .78; py = .43 + Math.sin(t * 10 + side) * .035;
+        qx = side * .96; qy = .87;
+        beans = true;
+      } else if (ringT > 0 && side > 0) {
+        px = .76; py = .88;
+        qx = .66; qy = .98;
+      } else if (mood === 'wince' || mood === 'tense') {
+        px = side * .30; py = .88;
+        qx = side * .65; qy = .98;
+      }
+      c.beginPath(); c.moveTo(side * .49, .73);
+      c.quadraticCurveTo(qx, qy, px, py);
+      c.strokeStyle = INK; c.lineWidth = .27 + armLine * 2; c.stroke();
+      c.strokeStyle = '#38343e'; c.lineWidth = .27; c.stroke();
 
+      const pawLift = mood === 'cheer';
+      ndE(c, px, py, .205, pawLift ? .23 : .17, '#faf6f0', INK, armLine);
+      if (beans && r >= 16) {
+        ndE(c, px, py + .035, .075, .06, '#dca5aa', null);
+        for (const dx of [-.09, 0, .09])
+          ndE(c, px + dx, py - .085 - (dx === 0 ? .025 : 0), .032, .037, '#dca5aa', null);
+      } else if (r >= 16) {
+        ndL(c, [px - .065, py + .055, px - .065, py + .135], 'rgba(58,38,34,.65)', 1 / r);
+        ndL(c, [px + .065, py + .055, px + .065, py + .135], 'rgba(58,38,34,.65)', 1 / r);
+      }
+    }
+    c.restore();
     c.restore();
   }
 
@@ -27796,7 +27889,7 @@ wgAdd('tokyo_noren', (() => {
       ndShoji(c, H.x, H.y, 44, H.h, true);
       ndLantern(c, H.x + 58, H.y + H.h * .49, H.h / 48, '#c79b68', 0);
       ndShoji(c, H.x + 73, H.y, 85, H.h, true);
-      drawHostCat(c, H.x + 96, H.y + H.h * .53, Math.min(12, H.h * .29), t, mood, s.bellRingT);
+      drawHostCat(c, H.x + 96, H.y + H.h * .53, Math.min(12, H.h * .29), t, mood, s.bellRingT, { top: H.y + 1, bottom: H.y + H.h - 1 });
       drawServiceBell(c, H.x + 134, H.y + H.h * .80, .67, s.bellRingT);
 
       const ix = H.x + 164;
@@ -27846,7 +27939,7 @@ wgAdd('tokyo_noren', (() => {
       const catR = clamp(H.h * 0.27, 22, 31);
       const catX = H.x + catR * 1.45;
       const catY = H.y + H.h * 0.56;
-      drawHostCat(c, catX, catY, catR, t, mood, s.bellRingT);
+      drawHostCat(c, catX, catY, catR, t, mood, s.bellRingT, { top: H.y + 3, bottom: G.H - 6 });
 
       const bellX = catX + catR * 1.75;
       const bellY = H.y + H.h * 0.78;
@@ -27922,8 +28015,8 @@ wgAdd('tokyo_noren', (() => {
       /* Expressive Tuxedo Host Cat + Brass Service Bell */
       const catR = clamp(Math.min(H.w * 0.26, H.h * 0.145), 26, 44);
       const catY = H.y + H.h - catR * 1.68;
-      drawHostCat(c, cx - catR * 0.12, catY, catR, t, mood, s.bellRingT);
-      drawServiceBell(c, cx + catR * 0.96, H.y + H.h - 14, clamp(catR / 36, 0.8, 1.1), s.bellRingT);
+      drawHostCat(c, cx - catR * 0.42, catY, catR, t, mood, s.bellRingT, { top: H.y + topH + 38, bottom: H.y + H.h - 5 });
+      drawServiceBell(c, cx + catR * 1.16, H.y + H.h - 14, clamp(catR / 36, 0.8, 1.1), s.bellRingT);
     }
   }
 
