@@ -17351,21 +17351,6 @@ wgAdd('home_yarn', (() => {
     c.fillStyle = wkShade(col, -.2); ell(c, 0, 0, 3.6 * k, 6.5 * k); c.fill(); c.strokeStyle = dk; c.lineWidth = 1.4 * k; c.stroke();
     c.strokeStyle = wkShade(col, .45); c.lineWidth = 1.4 * k; c.beginPath(); c.moveTo(-11 * k, -3 * k); c.quadraticCurveTo(-7 * k, -5 * k, -3 * k, -3 * k); c.stroke();
     c.restore(); }
-  /* ---- detail mockup: crossings of the strand with itself (segments far apart along the path) ---- */
-  function yarnCross(G, P) {
-    const key = s.key + ':' + P.length;
-    if (s.xkey === key) return s.xs;
-    const xs = [], n = P.length, sep = 14;
-    for (let i = 0; i < n - 1; i++) for (let j = i + sep; j < n - 1; j++) {
-      const a = P[i], b = P[i + 1], c2 = P[j], d = P[j + 1];
-      const r1x = b.x - a.x, r1y = b.y - a.y, r2x = d.x - c2.x, r2y = d.y - c2.y, den = r1x * r2y - r1y * r2x;
-      if (Math.abs(den) < 1e-6) continue;
-      const u = ((c2.x - a.x) * r2y - (c2.y - a.y) * r2x) / den, v = ((c2.x - a.x) * r1y - (c2.y - a.y) * r1x) / den;
-      if (u < 0 || u > 1 || v < 0 || v > 1) continue;
-      xs.push({ i, ai: i + u, aj: j + v, x: a.x + r1x * u, y: a.y + r1y * u });
-    }
-    s.xkey = key; s.xs = xs; return xs;
-  }
   function basket(c, bk, t) { const { x, y, s: b } = bk, W2 = 44 * b, H2 = 34 * b;
     c.save(); c.translate(x, y);
     c.fillStyle = 'rgba(90,60,40,.18)'; ell(c, 2 * b, H2 * .5 + 3 * b, W2 * 1.1, 6 * b); c.fill();
@@ -17446,8 +17431,7 @@ wgAdd('home_yarn', (() => {
       const P = pts(G), pi = Math.floor(s.pi), col = s.col, dk = wkShade(col, -.45), li = wkShade(col, .4);
       c.lineJoin = 'round'; c.lineCap = 'round';
       if (!between) {
-      // IDEA B: colour gradient along the strand (pale at the ball, deeper toward the end) + painted direction chevrons + crossing shadows
-      const xs = yarnCross(G, P);
+      // IDEA B: colour gradient along the strand (pale at the ball, deeper toward the end) + crossing shadows
       c.lineJoin = 'round'; c.lineCap = 'round';
       const hx = (f) => { const n = parseInt(col.slice(1), 16), T = f < 0 ? 0 : 255, a = Math.abs(f); return '#' + [16, 8, 0].map(sf => { const v = (n >> sf) & 255; return Math.round(v + (T - v) * a).toString(16).padStart(2, '0'); }).join(''); }; const c0 = hx(.42), c1 = hx(-.28);
       const mixc = (u) => { u = clamp(u, 0, 1); const A = parseInt(c0.slice(1), 16), B = parseInt(c1.slice(1), 16); const ch = sft => Math.round(((A >> sft) & 255) + (((B >> sft) & 255) - ((A >> sft) & 255)) * u); return '#' + [16, 8, 0].map(sft => ch(sft).toString(16).padStart(2, '0')).join(''); };
@@ -17458,10 +17442,6 @@ wgAdd('home_yarn', (() => {
         const u = (i - pi) / Math.max(1, P.length - 1 - pi);
         c.strokeStyle = wkShade(mixc(u), -.45); c.lineWidth = 12 * k; c.stroke(); c.strokeStyle = mixc(u); c.lineWidth = 8 * k; c.stroke();
         c.strokeStyle = wkShade(mixc(u), .35); c.lineWidth = 1.8 * k; c.beginPath(); c.moveTo(P[i].x - 1.5 * k, P[i].y - 2 * k); for (let j = i - 1; j >= j0; j--) c.lineTo(P[j].x - 1.5 * k, P[j].y - 2 * k); c.stroke(); }
-      // direction chevrons every ~9 points, pointing toward the end of the strand
-      for (let i = pi + 6; i < P.length - 3; i += 9) { const p0 = P[i], p1 = P[Math.min(P.length - 1, i + 2)]; const an = Math.atan2(p1.y - p0.y, p1.x - p0.x);
-        if (xs.some(q => Math.hypot(q.x - p0.x, q.y - p0.y) < 12 * k)) continue;
-        c.save(); c.translate(p0.x, p0.y); c.rotate(an); c.strokeStyle = 'rgba(255,250,240,.85)'; c.lineWidth = 2.2 * k; c.lineCap = 'round'; c.beginPath(); c.moveTo(-3 * k, -3.2 * k); c.lineTo(.6 * k, 0); c.lineTo(-3 * k, 3.2 * k); c.stroke(); c.restore(); }
       // end flag
       { const e = P[P.length - 1], pv = P[Math.max(0, P.length - 4)]; const an = Math.atan2(e.y - pv.y, e.x - pv.x);
         c.save(); c.translate(e.x, e.y); c.rotate(an); c.strokeStyle = '#6a4a36'; c.lineWidth = 2 * k; c.beginPath(); c.moveTo(0, -10 * k); c.lineTo(0, -30 * k); c.stroke();
