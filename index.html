@@ -35439,7 +35439,7 @@ wgAdd('neon_rhythm', (() => {
     cafe: 'neon', short: 'Rhythm', icon: '🎵', title: 'Neon Rhythm Tap', wname: 'Neon Rhythm Tap', sub: 'Tap the lanes as the notes land on the pads', dur: 60, action: '', go: 'Drop the beat!', vars: VARS,
     ticket: 'Neon Rhythm Tap!', done: 'The alley is dancing!',
     help: 'Notes slide down four neon lanes. Tap a lane right when its note reaches the pad at the bottom. Perfect timing makes the DJ cat dance!',
-    help2: 'The set lasts 60 seconds: missed notes and stray taps break your combo but never end the set. Your final score sets the stars — hit every note with no stray taps for a PERFECT 5 stars!',
+    help2: 'The set lasts 60 seconds: missed notes and stray taps break your combo but never end the set. Your final score sets the stars — 70% accuracy earns 3 stars, 45% earns 2, and any hits earn 1. With up to 2 missed notes or stray taps in total, you still get a PERFECT 5 stars!',
     init() {
       s = {
         t: 0, song: -0.4, notes: build(), perfect: 0, good: 0, missed: 0, stray: 0, combo: 0, best: 0,
@@ -35525,7 +35525,7 @@ wgAdd('neon_rhythm', (() => {
       for (const n of s.notes) {
         if (n.glitch >= 0 && !n.swapped && n.t - s.song < LEAD * .5) { n.swapped = true; n.from = n.l; n.l = n.glitch; n.sw = 0; Sfx.tone(900, .03, 'square', .02); }
         if (n.sw != null) n.sw += dt;
-        if (!n.hit && s.song - n.t > .17) { n.hit = -1; s.missed++; s.combo = 0; s.oops = .4; s.judge.push({ l: n.l, txt: 'Miss', col: '#ff9a9a', t: 0, sc: 1 }); missFx(laneX(geo(NM.w, NM.h), n.l), G0padY(), 'Miss!'); }
+        if (!n.hit && s.song - n.t > .22) { n.hit = -1; s.missed++; s.combo = 0; s.oops = .4; s.judge.push({ l: n.l, txt: 'Miss', col: '#ff9a9a', t: 0, sc: 1 }); missFx(laneX(geo(NM.w, NM.h), n.l), G0padY(), 'Miss!'); }
       }
       if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) nmEnd(g.acc(), neonLine()); return; }
       if (s.t >= NEON_RUN || NM.clock <= 0.001) s.fin = .5;
@@ -35535,9 +35535,9 @@ wgAdd('neon_rhythm', (() => {
       const l = clamp(Math.floor((x - G.L) / G.lw), 0, 3);
       s.press[l] = 1;
       let best = null;
-      for (const n of s.notes) { if (n.hit || n.l !== l) continue; const d = Math.abs(n.t - s.song); if (d < .17 && (!best || d < Math.abs(best.t - s.song))) best = n; }
+      for (const n of s.notes) { if (n.hit || n.l !== l) continue; const d = Math.abs(n.t - s.song); if (d < .22 && (!best || d < Math.abs(best.t - s.song))) best = n; }
       if (!best) { s.stray++; playStraySfx(); s.combo = 0; missFx(laneX(G, l), G.padY, 'Stray tap!'); return; }
-      const d = Math.abs(best.t - s.song), perf = d < .085;
+      const d = Math.abs(best.t - s.song), perf = d < .11;
       best.hit = 1; s.combo++; s.best = Math.max(s.best, s.combo);
       if (perf) s.perfect++; else s.good++;
       s.cheer = perf ? .5 : .35;
@@ -35677,14 +35677,14 @@ wgAdd('neon_rhythm', (() => {
     try { Sfx.tone(180, .12, 'square', .03, 120); } catch (_) {}
     nmPop(x, y - 60, '✗ ' + label, '#ffb0a0');
   }
-  /* ---------- 60-second score rating: 1 / 2 / 3 stars, or 5 for a perfect run ---------- */
+  /* ---------- 60-second score rating: 1 / 2 / 3 stars, or 5 for a near-perfect run (up to 2 slips) ---------- */
   function neonStars() {
     const hits = s.perfect + s.good;
-    const clean = s.notes.length > 0 && s.notes.every(n => n.hit === 1);
-    if (clean && s.missed === 0 && s.stray === 0) return 5;
+    const slips = Math.max(s.missed, s.notes.filter(n => n.hit !== 1).length) + s.stray;
+    if (s.notes.length > 0 && hits > 0 && slips <= 2) return 5;
     if (hits === 0) return 0;
     const a = g.acc();
-    return a >= .80 ? 3 : a >= .55 ? 2 : 1;
+    return a >= .70 ? 3 : a >= .45 ? 2 : 1;
   }
   function neonLine() {
     const st = neonStars();
