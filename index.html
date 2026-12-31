@@ -15520,7 +15520,7 @@ wgAdd('home_bath', (() => {
   function adv(G) { const st = curStep(); if (!st || st.p < st.need) return; s.done++; s.lastK = st.k; s.ldT = 1; s.last = null; Sfx.good(); nmPop(catX(G), catY(G) - 140 * G.cs, TOOLS.find(q => q.k === st.k).e + ' ' + ({ spray: 'Blub blub!', shampoo: 'So fluffy!', scrub: 'Spotless!', rinse: 'Ahhh~', bubbles: 'Wheee!' }[st.k] || 'Done!'), '#ffffff'); s.happy = .6; s.wob = (s.wob || 0) + .8; burst(G, catX(G), catY(G) - 60 * G.cs, 10);
     if (st.k === 'scrub') { for (const sp of s.stains) sp.hp = 0; }
     if (st.k === 'rinse') { s.foam = []; s.blobs = []; for (const sp of s.stains) sp.hp = 0; }
-    s.step++; if (s.step >= s.ord.length) { s.served++; s.celeb = CELEB; s.celebT = 0; s.ev = null; s.wet = 0; s.foam = []; s.blobs = []; for (const sp of (s.stains || [])) { sp.hp = 0; sp.fade = 9; } s.happy = CELEB; Sfx.coin ? Sfx.coin() : Sfx.good(); nmBurst(catX(G), catY(G) - 80 * G.cs, ['#ffffff', '#bfe8ff', '#ffd6ea'], 14, true); NM.msg = 'Sparkling clean! Next muddy cat!'; } else NM.msg = 'Next: ' + label(s.ord[s.step]); }
+    s.step++; if (s.step >= s.ord.length) { s.served++; s.celeb = CELEB; s.celebT = 0; s.ev = null; s.wet = 0; s.foam = []; s.blobs = []; s.drops = []; s.bubs = []; s.squeeze = null; s.ptr = null; s.sprayAt = null; s.last = null; s.shiv = 0; s.grr = 0; for (const sp of (s.stains || [])) { sp.hp = 0; sp.fade = 9; } s.happy = CELEB; Sfx.coin ? Sfx.coin() : Sfx.good(); nmBurst(catX(G), catY(G) - 80 * G.cs, ['#ffffff', '#bfe8ff', '#ffd6ea'], 14, true); NM.msg = 'Sparkling clean! Next muddy cat!'; } else NM.msg = 'Next: ' + label(s.ord[s.step]); }
   function label(st) { const T = TOOLS.find(q => q.k === st.k); return T.e + ' ' + T.n + (st.need > 1 && st.k === 'bubbles' ? ' x' + st.need : ''); }
   function mistake(G, x, y) { if (s.mcd > 0) return; s.mcd = .6; s.miss++; wkStrike(x, y); s.grr = .5; s.wob = (s.wob || 0) + 1.3; s.pat = Math.max(.5, s.pat - 1.5); Sfx.bad(); nmPop(x, y - 30, 'Wrong tool! Hiss!', '#ffb0a0'); }
   function handleEventTap(G, x, y) {
@@ -15753,6 +15753,43 @@ wgAdd('home_bath', (() => {
     for (let i = 0; i < NEED_TAPS; i++) { const px = x + (i - 1) * gap, on = i < n; c.fillStyle = on ? '#6fb36a' : '#fffaf2'; c.strokeStyle = on ? '#3f7a3c' : '#8a6a5a'; c.lineWidth = 2;
       circ(c, px, y, r * (on ? 1 + Math.max(0, Math.sin(t * 10)) * .06 : 1)); c.fill(); c.stroke();
       if (on) { c.strokeStyle = '#ffffff'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(px - r * .45, y); c.lineTo(px - r * .1, y + r * .4); c.lineTo(px + r * .5, y - r * .35); c.stroke(); } } }
+  /* Clean-cat ending: replace the renderer's small happy mouth, inside the renderer's own head
+     transform, with one bigger smile. It is centred under the nose and follows the head's
+     position, tilt, breathing, breed size and the tub wobble. */
+  function drawCleanCat(c, x, y, cs, cat, o) {
+    const keys = ['moveTo', 'fill', 'stroke'];
+    const own = keys.map(k => Object.prototype.hasOwnProperty.call(c, k));
+    const orig = {}; for (const k of keys) orig[k] = c[k];
+    const L = catLook(cat || {}), ny = -72 + (L.flat ? 4 : 6);
+    let state = 0;   // 0 = waiting, 1 = hiding the original mouth, 2 = replaced
+    const near = (a, b) => Math.abs(a - b) < .001;
+    function bigSmile() {
+      const g = Math.min(1, (s.celebT || 0) / .25), sc = (.8 + .2 * g) * clamp((L.headR || 27) / 27, .85, 1.12);
+      c.save(); c.translate(0, ny); c.scale(sc, sc); c.lineJoin = 'round'; c.lineCap = 'round';
+      const mouth = () => { c.beginPath(); c.moveTo(-8.8, 4.0);
+        c.quadraticCurveTo(-4.4, 5.3, 0, 4.6); c.quadraticCurveTo(4.4, 5.3, 8.8, 4.0);
+        c.bezierCurveTo(8.4, 11.2, 4.6, 14.0, 0, 14.0); c.bezierCurveTo(-4.6, 14.0, -8.4, 11.2, -8.8, 4.0); c.closePath(); };
+      mouth(); c.fillStyle = '#a8405a'; orig.fill.call(c);
+      c.save(); mouth(); c.clip();
+      c.fillStyle = '#ef9cac'; c.beginPath(); c.ellipse(0, 13.2, 5.2, 3.6, 0, 0, Math.PI * 2); orig.fill.call(c);
+      c.fillStyle = '#fffaf2'; c.beginPath(); c.moveTo(-9, 3.5); c.lineTo(9, 3.5); c.lineTo(9, 5.0); c.quadraticCurveTo(4.4, 6.4, 0, 5.8); c.quadraticCurveTo(-4.4, 6.4, -9, 5.0); c.closePath(); orig.fill.call(c);
+      c.restore();
+      mouth(); c.strokeStyle = '#5a3040'; c.lineWidth = 1.15; orig.stroke.call(c);
+      c.beginPath(); c.moveTo(0, 2); c.lineTo(0, 4.6); orig.stroke.call(c);
+      c.restore();
+    }
+    c.moveTo = function (mx, my) {
+      if (state === 0 && near(mx, -5) && near(my, ny + 3.5) && this.fillStyle === '#b8485f') state = 1;
+      return orig.moveTo.apply(this, arguments);
+    };
+    c.fill = function () { if (state === 1) return; return orig.fill.apply(this, arguments); };
+    c.stroke = function () {
+      if (state === 1) { state = 2; bigSmile(); c.beginPath(); return; }
+      return orig.stroke.apply(this, arguments);
+    };
+    try { return drawCat(c, x, y, cs, cat, Object.assign({}, o, { mood: 'happy', mouthOpen: 0, sweat: 0, hiss: false })); }
+    finally { keys.forEach((k, i) => { if (own[i]) c[k] = orig[k]; else delete c[k]; }); }
+  }
   const g = {
     cafe: 'home', short: 'Bath', icon: '🛁', title: 'Cat Bath Bubbles', wname: 'Cat Bath Bubbles', sub: 'Wash as many muddy cats as you can in 45s!', dur: 45, action: '', go: 'Bath time!', vars: VARS,
     ticket: 'Cat Bath Bubbles!', done: 'Squeaky clean!',
@@ -15817,7 +15854,8 @@ wgAdd('home_bath', (() => {
       const soapy = (s.foam ? s.foam.length : 0) + (s.blobs ? s.blobs.length : 0), hiding = s.ev && s.ev.kind === 'hide', jumping = s.ev && s.ev.kind === 'jump';
       const celeb = s.celeb > 0, mood = celeb ? 'happy' : s.grr > 0 ? 'upset' : s.happy > 0 ? 'happy' : jumping || hiding ? 'nervous' : s.shiv > 0 && st && st.k === 'spray' ? 'nervous' : s.pat < 5 ? 'nervous' : soapy > 4 || s.step >= s.ord.length - 1 ? 'bliss' : 'normal';
       const wq = Math.sin(t * 21) * (s.wob || 0) * .09; c.save(); c.translate(cx, cy); c.scale(1 + wq, 1 - wq); c.translate(-cx, -cy);
-      drawCat(c, cx, cy, cs, s.cat, { t, mood, earsFlat: s.wet > .5 || s.grr > 0 || !!hiding, noShadow: true, tailAmp: s.grr > 0 || jumping ? .95 : .3, tailPuff: s.grr > 0 || jumping ? 1 : 0, breath: Math.sin(t * 2.4) * .03, shakeX: s.shiv > 0 ? Math.sin(t * 60) * 1.8 : 0, sweat: s.pat < 5 || !!jumping ? 1 : 0, mouthOpen: celeb ? 0 : s.happy > 0 ? .5 : s.grr > 0 || jumping ? .8 : 0, blink: celeb ? 0 : mood === 'bliss' ? 1 : 0, hiss: s.grr > 0 });
+      if (celeb) drawCleanCat(c, cx, cy, cs, s.cat, { t, mood, earsFlat: s.wet > .5 || s.grr > 0 || !!hiding, noShadow: true, tailAmp: s.grr > 0 || jumping ? .95 : .3, tailPuff: s.grr > 0 || jumping ? 1 : 0, breath: Math.sin(t * 2.4) * .03, shakeX: s.shiv > 0 ? Math.sin(t * 60) * 1.8 : 0, sweat: s.pat < 5 || !!jumping ? 1 : 0, mouthOpen: celeb ? 0 : s.happy > 0 ? .5 : s.grr > 0 || jumping ? .8 : 0, blink: celeb ? 0 : mood === 'bliss' ? 1 : 0, hiss: s.grr > 0 });
+      else drawCat(c, cx, cy, cs, s.cat, { t, mood, earsFlat: s.wet > .5 || s.grr > 0 || !!hiding, noShadow: true, tailAmp: s.grr > 0 || jumping ? .95 : .3, tailPuff: s.grr > 0 || jumping ? 1 : 0, breath: Math.sin(t * 2.4) * .03, shakeX: s.shiv > 0 ? Math.sin(t * 60) * 1.8 : 0, sweat: s.pat < 5 || !!jumping ? 1 : 0, mouthOpen: celeb ? 0 : s.happy > 0 ? .5 : s.grr > 0 || jumping ? .8 : 0, blink: celeb ? 0 : mood === 'bliss' ? 1 : 0, hiss: s.grr > 0 });
       // dirt stains painted onto the cat's body
       drawStains(c, G, cx, cy);
       // subtle stink/grime lines when still very dirty
@@ -15832,17 +15870,6 @@ wgAdd('home_bath', (() => {
       for (const b of s.blobs) dollop(c, cx + b.dx * cs, cy + b.dy * cs, cs, b.col, b.t || 1);
       for (const f of s.foam) foamPuff(c, cx + f.dx * cs, cy + f.dy * cs, f.r * cs);
       c.restore(); c.restore();
-      if (s.celeb > 0) { // big happy smile on the clean cat
-        const my = cy - 60 * cs, g = Math.min(1, s.celebT / .25);
-        c.save(); c.translate(cx, my); c.scale(cs * (0.6 + .4 * g), cs * (0.6 + .4 * g));
-        c.fillStyle = '#a8405a'; c.strokeStyle = '#5a3040'; c.lineWidth = 1.6;
-        c.beginPath(); c.moveTo(-11, 0); c.quadraticCurveTo(0, 4, 11, 0); c.quadraticCurveTo(9, 15, 0, 15); c.quadraticCurveTo(-9, 15, -11, 0); c.closePath(); c.fill(); c.stroke();
-        c.fillStyle = '#f29ab0'; c.beginPath(); c.ellipse(0, 11, 5.5, 2.8, 0, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#ffffff'; rr(c, -6, 1.2, 12, 3, 1.2); c.fill();
-        c.restore();
-        // rosy cheeks
-        c.fillStyle = 'rgba(232,140,150,.45)'; for (const sd of [-1, 1]) { ell(c, cx + sd * 31 * cs, cy - 66 * cs, 8 * cs, 4.5 * cs); c.fill(); }
-      }
       c.fillStyle = '#ffffff'; c.strokeStyle = '#a9bccb'; c.lineWidth = 3; c.beginPath(); c.moveTo(G.cx - tw / 2, rimY); c.lineTo(G.cx + tw / 2, rimY); c.quadraticCurveTo(G.cx + tw / 2, rimY + G.tubH, G.cx + tw * .32, rimY + G.tubH); c.lineTo(G.cx - tw * .32, rimY + G.tubH); c.quadraticCurveTo(G.cx - tw / 2, rimY + G.tubH, G.cx - tw / 2, rimY); c.closePath(); c.fill(); c.stroke();
       c.fillStyle = '#f2b8c6'; rr(c, G.cx - tw / 2 - 4, rimY - 5, tw + 8, 9, 5); c.fill(); for (let i = 0; i < 6; i++) { const bx = G.cx - tw * .4 + i * tw * .16, by = rimY + 2 + Math.sin(t * 2 + i) * 2; foamPuff(c, bx, by, 8 + (i % 3) * 3); }
       // clear telegraph cue for jump/hide mischief
