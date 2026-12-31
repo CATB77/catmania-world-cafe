@@ -17815,7 +17815,7 @@ NG.home = (() => {
     c.restore();
   }
 
-  /* Cozy curl-up: visual and audio feedback only. Macaron Tower cream cat. */
+  /* Cozy curl-up: visual and audio feedback only. Original varied Sunbeam Nap cats. */
   let purrVoice = null, purrBuffer = null, purrBufferCtx = null, purrTimer = null;
 
   function stopPurr(immediate = false) {
@@ -17903,28 +17903,56 @@ NG.home = (() => {
     }
   }
 
-  function sunBow(c, x, y, k, i) {
-    const col = COLS[i % COLS.length];
-    c.save(); c.translate(x, y); c.scale(k, k);
-    c.fillStyle = col; c.strokeStyle = shade(col, -.35); c.lineWidth = 2.2; c.lineJoin = 'round';
-    c.beginPath(); c.moveTo(0, 0);
-    c.bezierCurveTo(-19, -15, -21, 13, 0, 0);
-    c.bezierCurveTo(19, -15, 21, 13, 0, 0);
-    c.closePath(); c.fill(); c.stroke();
-    c.fillStyle = shade(col, .3); circ(c, 0, 0, 3.6); c.fill(); c.stroke();
-    c.restore();
+  /* Reuse the original renderer's own head, ears, facial markings and headwear. */
+  const SUN_PAINT = new Set(['fill','stroke','fillRect','strokeRect','clearRect','drawImage','fillText','strokeText','putImageData','clip']);
+  function drawSunOriginalHead(c, info, t) {
+    const L = catLook(info), mark = .217;
+    let visible = false;
+    const bound = new Map();
+    const proxy = new Proxy(c, {
+      get(target, prop) {
+        const v = Reflect.get(target, prop, target);
+        if (typeof v !== 'function') return v;
+        if (prop === 'translate') return (x, y) => {
+          if (!visible && x === mark) {
+            visible = true;
+            target.beginPath();
+            target.translate(-mark, 0);
+          }
+          return target.translate(x, y);
+        };
+        if (SUN_PAINT.has(prop)) return (...args) => visible ? v.apply(target, args) : undefined;
+        if (!bound.has(prop)) bound.set(prop, v.bind(target));
+        return bound.get(prop);
+      },
+      set(target, prop, value) { return Reflect.set(target, prop, value, target); }
+    });
+    c.save();
+    try {
+      if (L.stubby) c.translate(0, 13);
+      // The original head is centered at (0,-72) in its own drawing coordinates.
+      drawCat(proxy, 0, 72, 1 / (L.big || 1), info, {
+        t, mood:'sleep', noShadow:true, blink:1, breath:0, loaf:0, headRot:0, headDx:mark
+      });
+    } finally { c.restore(); }
   }
 
-  function drawCurledCat(c, t, i) {
-    const f = '#f4e6d4', f2 = '#fff8ee', st = '#a98179', sh = '#dfc4ac', hi = '#fff3e3';
+  function drawCurledCat(c, t, i, info) {
+    const L = catLook(info);
+    const f = L.body, f2 = L.chest, st = L.stroke;
+    const tailCol = L.points || (L.patches ? L.patchA : f);
+    const pawCol = xcSock(L) || (L.points ? (L.ragdoll ? '#fffaf2' : L.points) : f);
     const br = Math.sin(t * 2.2 + i * 1.4);
     c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
     if (i % 2) c.scale(-1, 1);
-    c.strokeStyle = st; c.lineWidth = 3;
+    const big = L.big || 1;
+    c.scale(big, big);
+    c.strokeStyle = st; c.lineWidth = 2.4;
 
-    // round, arched back and tucked haunches
+    // Rounded, arched back; long-haired and fluffy breeds keep their soft outline.
     c.save(); c.scale(1 + br * .012, 1 + br * .038);
     const body = () => {
+      if (L.fluffy) { fluff(c, 8, -38, 65, 44, 22, .065); return; }
       c.beginPath(); c.moveTo(-48, -10);
       c.bezierCurveTo(-61, -43, -38, -72, -8, -78);
       c.bezierCurveTo(33, -91, 69, -65, 70, -30);
@@ -17933,93 +17961,156 @@ NG.home = (() => {
     };
     body(); c.fillStyle = f; c.fill();
     c.save(); body(); c.clip();
-    c.fillStyle = sh; ell(c, 23, -1, 55, 20); c.fill();
-    c.fillStyle = hi; c.beginPath(); c.moveTo(-22, -65);
-    c.bezierCurveTo(2, -82, 38, -76, 51, -61);
-    c.bezierCurveTo(29, -70, 3, -69, -22, -65); c.fill();
-    // hind leg curled against the side
-    c.fillStyle = '#eedbc6';
-    c.beginPath(); c.moveTo(32, -44);
-    c.bezierCurveTo(59, -55, 69, -24, 51, -12);
-    c.bezierCurveTo(38, -5, 20, -13, 22, -27);
-    c.quadraticCurveTo(23, -39, 32, -44); c.fill();
-    c.strokeStyle = 'rgba(169,129,121,.62)'; c.lineWidth = 2.3;
-    c.beginPath(); c.moveTo(30, -43); c.bezierCurveTo(57, -52, 64, -27, 51, -15); c.stroke();
-    // soft warm back stripes
-    c.strokeStyle = '#ddbea5'; c.lineWidth = 5;
-    for (const [a, b, d, e] of [[8,-82,13,-68],[27,-77,29,-64],[45,-67,42,-56]]) {
-      c.beginPath(); c.moveTo(a,b); c.quadraticCurveTo((a+d)/2+2,(b+e)/2,d,e); c.stroke();
+
+    // Carry the original body's coat pattern onto the curled back.
+    c.save(); c.translate(12, 8); c.scale(1.55, 1.38);
+    const brx = 37;
+    if (L.patches) {
+      c.fillStyle=L.patchA; circ(c,-20,-42,15); c.fill(); circ(c,22,-12,10); c.fill();
+      c.fillStyle=L.patchB; circ(c,19,-45,12); c.fill(); circ(c,5,-20,10); c.fill();
+      c.fillStyle=L.patchA; circ(c,34,-57,15); c.fill();
     }
-    c.restore();
-    body(); c.strokeStyle = st; c.lineWidth = 3; c.stroke();
+    if (L.stripes) {
+      c.strokeStyle=L.dark; c.lineWidth=4;
+      for (let k=0;k<4;k++) {
+        const xx=-12+k*12;
+        c.beginPath(); c.moveTo(xx,-69); c.quadraticCurveTo(xx+3,-56,xx-1,-47+Math.abs(k-1)*2); c.stroke();
+      }
+      for (const sd of [-1,1]) for (let k=0;k<2;k++) {
+        const yy=-30+k*12;
+        c.beginPath(); c.moveTo(sd*(brx+5),yy); c.quadraticCurveTo(sd*(brx-4),yy+1,sd*(brx-12),yy+4); c.stroke();
+      }
+    }
+    if (L.spots) {
+      const ring=mix(L.dark,'#2a1408',.45), core=mix(f,'#b8561a',.45);
+      for (const [sx,sy,rad] of [[-18,-44,7],[2,-51,6],[18,-40,7],[-24,-22,6],[23,-19,6],[-5,-31,5.5],[11,-27,5],[14,-61,5],[33,-43,6],[34,-10,5]]) {
+        if (POLISH) {
+          c.fillStyle=core; ell(c,sx,sy,rad,rad*.78); c.fill();
+          c.strokeStyle=ring; c.lineWidth=2.6;
+          for (const [a0,a1] of [[.2,1.3],[1.8,2.9],[3.4,4.4],[4.9,5.9]]) {
+            c.beginPath(); c.ellipse(sx,sy,rad,rad*.78,0,a0,a1); c.stroke();
+          }
+        } else {
+          c.fillStyle=mix(f,L.dark,.4); ell(c,sx,sy,rad,rad*.78); c.fill();
+          c.strokeStyle=mix(f,'#000000',.2); c.lineWidth=1; c.stroke();
+        }
+      }
+    }
+    if (L.ticked) {
+      for (let k=0;k<100;k++) {
+        const a=k*2.39, rad=4+(k*7)%43;
+        c.fillStyle=k%2?rgba(L.dark,.75):'rgba(255,255,255,.5)';
+        ell(c,Math.cos(a)*rad,-33+Math.sin(a)*rad*.7,1.7,1.1); c.fill();
+      }
+    }
+    if (L.silver) {
+      c.strokeStyle='rgba(255,255,255,.5)'; c.lineWidth=1.2;
+      for (let k=0;k<34;k++) {
+        const a=k*.9, rad=4+(k*7)%43, px=Math.cos(a)*rad, py=-33+Math.sin(a)*rad*.7;
+        c.beginPath(); c.moveTo(px,py); c.lineTo(px+2,py-3); c.stroke();
+      }
+    }
+    if (L.devon) {
+      c.strokeStyle=rgba(L.dark,.65); c.lineWidth=1.6;
+      for (let k=0;k<4;k++) {
+        c.beginPath();
+        for (let xx=-28;xx<=28;xx+=4) {
+          const yy=-48+k*10+Math.sin(xx*.6)*2;
+          xx===-28?c.moveTo(xx,yy):c.lineTo(xx,yy);
+        }
+        c.stroke();
+      }
+    }
+    if (L.points) { c.fillStyle=mix(f,L.points,.3); ell(c,20,-5,28,9); c.fill(); }
+    if (L.marks) drawCatMarks(c,L,'body',brx,0);
     c.restore();
 
-    // front paws tucked beneath the chin
-    c.fillStyle = f2; c.strokeStyle = st; c.lineWidth = 2.5;
-    for (const [px, py, rot] of [[-43,-5,-.1],[-12,-3,.08]]) {
-      c.beginPath(); c.ellipse(px, py, 16, 8, rot, 0, Math.PI*2); c.fill(); c.stroke();
-    }
+    // Light chest fur tucked inside the curl.
+    c.fillStyle=f2; ell(c,-13,-20,22,20); c.fill();
+    if (POLISH) catShade(c,L,8,-39,64,43);
+    else { c.fillStyle='rgba(60,30,40,.10)'; ell(c,23,-1,55,20); c.fill(); }
 
-    // head lowered and tilted into the body
-    c.save(); c.translate(-25, -34 - br * 1.1); c.rotate(-.24); c.scale(.84, .80);
-    c.lineJoin = 'round'; c.lineCap = 'round'; c.strokeStyle = st; c.lineWidth = 3.4; c.fillStyle = f;
-    for (const sd of [-1, 1]) {
-      c.beginPath(); c.moveTo(sd * 38, -14); c.lineTo(sd * 36, -53); c.quadraticCurveTo(sd * 18, -50, sd * 10, -30); c.closePath(); c.fill(); c.stroke();
-      c.fillStyle = '#eeb8b8'; c.beginPath(); c.moveTo(sd * 30, -26); c.lineTo(sd * 30, -44); c.lineTo(sd * 17, -34); c.closePath(); c.fill(); c.fillStyle = f;
+    // Hind leg curled against the side.
+    c.strokeStyle=rgba(st,.48); c.lineWidth=2.3;
+    c.beginPath(); c.moveTo(30,-43); c.bezierCurveTo(57,-52,64,-27,51,-15); c.stroke();
+    if (L.hairless) {
+      c.strokeStyle=mix(f,'#a0605a',.35); c.lineWidth=1.6;
+      for (let k=0;k<3;k++) { c.beginPath(); c.arc(17,-57+k*9,15,.15*Math.PI,.85*Math.PI); c.stroke(); }
     }
-    ell(c, 0, 0, 45, 35); c.fill(); c.stroke();
-    c.fillStyle = hi; c.beginPath(); c.ellipse(-12, -22, 18, 6, -.18, 0, Math.PI*2); c.fill();
-    c.fillStyle = f2; ell(c, 0, 17, 17, 11); c.fill();
-    c.fillStyle = '#f1b9b3'; for (const sd of [-1, 1]) { ell(c, sd * 30, 11, 8, 5); c.fill(); }
-    c.strokeStyle = '#6f5d78'; c.lineWidth = 3.6;
-    for (const sd of [-1, 1]) {
-      c.beginPath(); c.arc(sd * 17, -6, 9, .12 * Math.PI, .88 * Math.PI); c.stroke();
-    }
-    c.fillStyle = '#b67986'; c.beginPath(); c.moveTo(-4, 8); c.lineTo(4, 8); c.lineTo(0, 12); c.closePath(); c.fill();
-    c.strokeStyle = '#8f6970'; c.lineWidth = 2.3;
-    c.beginPath(); c.moveTo(-7, 16); c.quadraticCurveTo(0, 22, 7, 16); c.stroke();
-    c.lineWidth = 2;
-    for (const sd of [-1, 1]) for (let j = 0; j < 2; j++) {
-      c.beginPath(); c.moveTo(sd * 32, 10 + j * 6); c.lineTo(sd * 49, 7 + j * 10); c.stroke();
-    }
-    sunBow(c, 27, -30, .78, i);
+    c.restore();
+    if (POLISH) catFurEdge(c,L,8,-39,L.fluffy?65:61,L.fluffy?44:42);
+    body(); c.strokeStyle=st; c.lineWidth=2.4; c.stroke();
     c.restore();
 
-    // tail wraps around the front of the ball, ending beneath the tucked head
-    const P = [[62,-47],[91,6],[16,7],[-31,-7]];
-    const pts = [], N = 24;
-    for (let k = 0; k <= N; k++) {
-      const u = k / N, q = 1-u;
-      const x = q*q*q*P[0][0] + 3*q*q*u*P[1][0] + 3*q*u*u*P[2][0] + u*u*u*P[3][0];
-      const y = q*q*q*P[0][1] + 3*q*q*u*P[1][1] + 3*q*u*u*P[2][1] + u*u*u*P[3][1];
-      pts.push([x,y]);
+    // Front paws tucked beneath the chin.
+    c.fillStyle=pawCol; c.strokeStyle=st; c.lineWidth=2.2;
+    for (const [px,py,rot] of [[-43,-5,-.1],[-12,-3,.08]]) {
+      c.beginPath(); c.ellipse(px,py,16,8,rot,0,Math.PI*2); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(px-4,py+4); c.lineTo(px-4,py+1);
+      c.moveTo(px+3,py+4); c.lineTo(px+3,py+1); c.stroke();
     }
-    const left = [], right = [];
-    for (let k = 0; k <= N; k++) {
-      const a = pts[Math.max(0,k-1)], b = pts[Math.min(N,k+1)];
-      const dx = b[0]-a[0], dy = b[1]-a[1], len = Math.hypot(dx,dy) || 1;
-      const u = k/N, w = (9.5 - 5.5*u) * (k === N ? .15 : 1);
-      left.push([pts[k][0]-dy/len*w, pts[k][1]+dx/len*w]);
-      right.push([pts[k][0]+dy/len*w, pts[k][1]-dx/len*w]);
+
+    // Original neck accessories, placed beside the tucked head.
+    {
+      const OF=info.outfit, OP=OF?OUTFIT_PART[OF]:null;
+      c.save(); c.translate(-3,-18-br); c.rotate(-.24); c.scale(1.05,1.05);
+      vDrawCatPart(c,info,'neck',L);
+      if (OP==='neck'||OP==='back') {
+        drawOutfitItem(c,OF,'neck',t);
+      }
+      if (L.acc && OP!=='neck' && OP!=='back' && !vHas(info,'neck')) {
+        for (const ac of L.acc) if (THEME_ACC_PART[ac]==='neck'||THEME_ACC_PART[ac]==='back') drawThemeAcc(c,ac,t);
+      }
+      c.restore();
     }
-    const tail = () => {
-      c.beginPath(); c.moveTo(left[0][0],left[0][1]);
-      for (let k=1;k<=N;k++) c.lineTo(left[k][0],left[k][1]);
-      for (let k=N;k>=0;k--) c.lineTo(right[k][0],right[k][1]);
+
+    // Head lowered and tilted into the body.
+    c.save(); c.translate(-25,-34-br*1.1); c.rotate(-.24);
+    c.scale(1.22 / big, 1.22 / big);
+    drawSunOriginalHead(c,info,t);
+    c.restore();
+
+    // Tail wraps around the front of the ball, ending beneath the tucked head.
+    const P=[[62,-47],[91,6],[16,7],[-31,-7]];
+    const pts=[],N=24;
+    for(let k=0;k<=N;k++){
+      const u=k/N,q=1-u;
+      pts.push([
+        q*q*q*P[0][0]+3*q*q*u*P[1][0]+3*q*u*u*P[2][0]+u*u*u*P[3][0],
+        q*q*q*P[0][1]+3*q*q*u*P[1][1]+3*q*u*u*P[2][1]+u*u*u*P[3][1]
+      ]);
+    }
+    const left=[],right=[];
+    for(let k=0;k<=N;k++){
+      const a=pts[Math.max(0,k-1)],b=pts[Math.min(N,k+1)];
+      const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1;
+      const u=k/N;
+      const width=L.stubby?6:L.hairless?5:L.tufts?12:L.fluffy?11:8;
+      const w=width*(1-.5*u)*(k===N?.15:1);
+      left.push([pts[k][0]-dy/len*w,pts[k][1]+dx/len*w]);
+      right.push([pts[k][0]+dy/len*w,pts[k][1]-dx/len*w]);
+    }
+    const tail=()=>{
+      c.beginPath();c.moveTo(left[0][0],left[0][1]);
+      for(let k=1;k<=N;k++)c.lineTo(left[k][0],left[k][1]);
+      for(let k=N;k>=0;k--)c.lineTo(right[k][0],right[k][1]);
       c.quadraticCurveTo(P[0][0]+1,P[0][1]-10,left[0][0],left[0][1]);
       c.closePath();
     };
-    tail(); c.fillStyle = '#efdcc7'; c.fill();
-    c.save(); tail(); c.clip();
-    c.strokeStyle = hi; c.lineWidth = 3.2;
-    c.beginPath(); c.moveTo(P[0][0]-2,P[0][1]); c.bezierCurveTo(87,0,17,0,-31,-10); c.stroke();
-    c.strokeStyle = '#ddbea5'; c.lineWidth = 4;
-    for (const k of [7,12,17]) {
-      c.beginPath(); c.moveTo(left[k][0],left[k][1]); c.lineTo(right[k][0],right[k][1]); c.stroke();
+    tail();c.fillStyle=tailCol;c.fill();
+    c.save();tail();c.clip();
+    c.strokeStyle=rgba(mix(tailCol,'#ffffff',.4),.65);c.lineWidth=2.5;
+    c.beginPath();c.moveTo(P[0][0]-2,P[0][1]);c.bezierCurveTo(87,0,17,0,-31,-10);c.stroke();
+    if(L.stripes||L.spots||L.patches){
+      c.strokeStyle=L.patches?L.patchB:L.dark;c.lineWidth=4.5;
+      for(const k of [6,11,16,21]){
+        c.beginPath();c.moveTo(left[k][0],left[k][1]);c.lineTo(right[k][0],right[k][1]);c.stroke();
+      }
     }
-    c.fillStyle = f2; circ(c,P[3][0],P[3][1],12); c.fill();
+    const tip=L.marks&&L.marks.find(m=>m.k==='tailTip');
+    if(tip){c.fillStyle=tip.col;circ(c,P[3][0],P[3][1],13);c.fill();}
     c.restore();
-    tail(); c.strokeStyle = st; c.lineWidth = 3; c.stroke();
+    tail();c.strokeStyle=st;c.lineWidth=2.4;c.stroke();
     c.restore();
   }
 
@@ -18029,33 +18120,22 @@ NG.home = (() => {
     const x = cat.x + a.shakeX, y = cat.y + a.hopY;
     const fade = clamp((e - .30) / .40, 0, 1);
     if (fade < 1) {
-      c.save();
-      c.globalAlpha *= 1-fade;
-      c.translate(x,y); c.rotate(-e * .12 * (i%2 ? -1 : 1));
-      c.scale(1 + e*.25, 1 - e*.32);
-      const expr = mood === 'upset' ? 'sad' : (warm && !a.stretching) || e > 0 ? 'sleep' : 'happy';
-      nmCat(c, 0, 0, ms, {
-        t: t + i*.7, fur:'#f4e6d4', belly:'#fff8ee', ear:'#eeb8b8', eye:'#6f8fc0',
-        expr, earsFlat: mood === 'upset', flip: !!(i%2), headRot:a.headRot,
-        paw: a.stretching ? .45 : 0,
-        mark(h) {
-          h.fillStyle='rgba(255,255,255,.42)'; ell(h,-13,-23,18,6); h.fill();
-        },
-        head(h) {
-          sunBow(h,27,-30,.78,i);
-          if (mood === 'upset') {
-            h.fillStyle='#f4e6d4'; ell(h,0,17.5,12,6.5); h.fill();
-            h.strokeStyle='#8f6970'; h.lineWidth=2.4; h.beginPath();
-            h.moveTo(-7,20); h.quadraticCurveTo(0,13,7,20); h.stroke();
-          }
-        },
-        body(b) {
-          b.save(); ell(b,0,-40,35,39); b.clip();
-          b.fillStyle='rgba(190,145,115,.16)'; ell(b,25,-20,23,34); b.fill(); b.restore();
-          b.fillStyle='#fff8ee'; ell(b,0,-30,22,27); b.fill();
-        }
-      });
-      c.restore();
+      const original = {
+        t, mood, noShadow: true, blink: warm && !a.stretching ? 1 : 0,
+        breath:a.breath, loaf:a.loaf, headRot:a.headRot, tailAmp:a.tailAmp,
+        tailSpeed:a.tailSpeed, shakeX:a.shakeX, pawUp:a.stretching ? 0.32 : 0
+      };
+      if (q === 0) {
+        // Exactly the original sitting cat.
+        drawCat(c, cat.x, cat.y + a.hopY, sc, cat.cat, original);
+      } else {
+        c.save();
+        c.globalAlpha *= 1-fade;
+        c.translate(cat.x,cat.y+a.hopY); c.rotate(-e * .12 * (i%2 ? -1 : 1));
+        c.scale(1 + e*.25, 1 - e*.32);
+        drawCat(c,0,0,sc,cat.cat,original);
+        c.restore();
+      }
     }
     if (fade > 0) {
       c.save();
@@ -18063,7 +18143,7 @@ NG.home = (() => {
       c.translate(x, y + 3);
       c.rotate((1-e) * .16 * (i%2 ? -1 : 1));
       c.scale(ms * (.77 + .23*e), ms * (1.30 - .30*e));
-      drawCurledCat(c,t,i);
+      drawCurledCat(c,t,i,cat.cat);
       c.restore();
     }
     if (cat.curl > 0 && (cat.purring || q > .65)) {
@@ -18449,7 +18529,7 @@ NG.home = (() => {
         const headRot = warm ? Math.sin(t * 1.2 + i) * 0.06 : Math.sin(t * 3.8 + i) * 0.11;
         const tailAmp = warm ? 0.15 : (chilly ? 0.52 : 0.36);
         const tailSpeed = warm ? 1.3 : (chilly ? 4.2 : 2.6);
-        drawSunCat(c, cat, i, G, t, warm, mood, { sc, hopY, shakeX, headRot, stretching });
+        drawSunCat(c, cat, i, G, t, warm, mood, { sc, hopY, shakeX, headRot, stretching, breath, loaf, tailAmp, tailSpeed });
         if (cat.coldV > 0.03) {
           // crisp chilly-blue shiver ring: radial progress arc fills toward the grace limit
           const k = clamp(cat.shade / grace, 0, 1), a = cat.coldV;
