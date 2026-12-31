@@ -21764,7 +21764,6 @@ wgAdd('beach_sand', (() => {
       // builder cat (and companion cat in portrait), drawn with the Macaron Tower cat renderer
       const cs = G.port ? .95 * k : .86 * k, sad = s.sad > 0;
       if (G.port) {
-        sandCat(c, W * .17, Math.min(H - 12, G.base + 108 * k), cs * .5, t + 1, sad ? 'sad' : 'sleep', 0);
         sandCat(c, W * .5, Math.min(H - 10, G.base + 115 * k), cs * .66, t, sad ? 'sad' : s.cheer > 0 ? 'happy' : 'normal', s.fall ? 1 : 0);
       } else {
         sandCat(c, W * .14, H - 10, cs * .66, t, sad ? 'sad' : s.cheer > 0 ? 'happy' : 'normal', s.fall ? 1 : 0);
