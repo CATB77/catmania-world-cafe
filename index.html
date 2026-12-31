@@ -8526,7 +8526,7 @@ function nmStart(id, opt = {}) {
   const d = vDiff(); NM.clock = g.dur / (d.speed > 1 ? 1 : d.speed < 1 ? .85 : 1) * (d.speed < 1 ? 1.15 : 1);
   NM.help = !V.prefs.tips['nm_' + id]; V.modal = 'nm'; V.tipActive = NM.help; vShowModal('nm'); $('#vTip').classList.add('hidden');
   $('#nmTitle').textContent = g.icon + ' ' + g.title; $('#nmSub').textContent = (NM.v ? NM.v.name + ' · ' : '') + g.sub; $('#nmHelpV').textContent = NM.v ? '★ This round: ' + NM.v.name + ' — ' + NM.v.desc : ''; $('#nmHelpV').classList.toggle('hidden', !NM.v); $('#nmHelpT').textContent = g.icon + ' ' + g.title + '!'; $('#nmHelpP').textContent = g.help; $('#nmHelpQ').textContent = g.help2 || 'A miss gives our cartoon helper a silly dizzy moment — no cat is ever hurt! Accuracy sets the tip. Pause and this card freeze the cafe.';
-  $('#nmGotIt').textContent = g.go || "Let's play!"; $('#nmHelp').classList.toggle('hidden', !NM.help);
+  $('#nmGotIt').textContent = g.go || "Let's play!"; $('#nmHelp').classList.toggle('hidden', !NM.help); if (window.CCOrientation) window.CCOrientation.syncHelp();
   const ac = $('#nmAction'); ac.textContent = g.action || ''; ac.classList.toggle('hidden', !g.action); $('#nmSkip').textContent = 'Finish gently · lower tip';
   nmLayout(); g.init(); nmLayout(); nmUI(); nmRender(); return true;
 }
@@ -14283,6 +14283,71 @@ global.TitleV3 = {
   });
 })();
 
+/* ===== Recommended orientation for mini-games =====
+   P = portrait, L = landscape. Games not listed here show no orientation label. */
+(function () {
+  'use strict';
+  const RECOMMENDED_ORIENTATION = {
+    tokyo_train: 'L',   // Bullet Train Window
+    beach_surf: 'L',    // Surf Cat
+    beach_shell: 'L',   // Turtle Camp Crossing
+    lodge: 'L',         // Cable-Car Icicle Dodge
+    lodge_slalom: 'L',  // Ski Jump Tricks
+    beach_snorkel: 'P', // Snorkel Reef Snap
+    paris: 'P',         // Macaron Tower
+    paris_waiter: 'P',  // Tower Tray Waiter
+    diner_jukebox: 'P', // Jukebox Hits
+    egypt_sphinx: 'P',  // Pyramid Maze
+    forest_river: 'P',  // River Bounce
+    space_rescue: 'P',  // Rocket Rescue
+    space_coaster: 'P', // Gravity-Flip Coaster
+    tokyo_noren: 'P',   // Noren Curtain Peek
+    lodge_cocoa: 'P',   // Cocoa Topping Tower
+    neon_rhythm: 'P'    // Neon Rhythm Tap
+  };
+  const css = [
+'.ccOrient{display:inline-flex;align-items:center;justify-content:center;gap:4px;box-sizing:border-box;max-width:100%;padding:2px 7px;border:1.5px solid;border-radius:999px;font:800 11px/1.25 "Trebuchet MS",sans-serif;letter-spacing:0;text-align:center;vertical-align:middle;flex:none}',
+'.ccOrient.ccOrientP{background:#e8e3f1;border-color:#aaa0bf;color:#514762}',
+'.ccOrient.ccOrientL{background:#e1ebdc;border-color:#96ad90;color:#3d5540}',
+'.ccOrient svg{display:block;flex:none;width:13px;height:13px}',
+'#ccGal .ccgCard.ccgHasOrient{flex-wrap:wrap;align-content:center;row-gap:5px}',
+'#ccGal .ccgCard.ccgHasOrient .ccgTxt{flex:1 1 0}',
+'#ccGal .ccgOrientRow{flex:0 0 100%;display:flex;justify-content:center;min-width:0}',
+'#ccGalSheet .ccgOrientHead{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:0 0 6px}',
+'#ccGalSheet .ccgOrientHead h2{margin:0}',
+'#nmHelp .ccOrientHelp{flex:none;margin:2px 0 3px;max-width:100%}',
+'.ccgPanel .ccOrient,#nmHelp .ccOrient{font-size:12px;padding:3px 10px;gap:5px}',
+'.ccgPanel .ccOrient svg,#nmHelp .ccOrient svg{width:15px;height:15px}',
+'@media(orientation:landscape) and (max-height:560px){#ccGalSheet .ccgOrientHead{margin-bottom:5px}}'
+  ].join('\n');
+  const compactCss = ['@media(max-width:390px) and (orientation:portrait){#nmHelp:has(.ccOrient){justify-content:flex-start;overflow-y:auto;-webkit-overflow-scrolling:touch}#nmHelp:has(.ccOrient)>*{flex-shrink:0}#nmHelp:has(.ccOrient)>h3{margin-top:auto}#nmHelp:has(.ccOrient)>#nmGotIt{margin-bottom:auto}}', '#ccGal .ccgOrientRow{container-type:inline-size}', '@container (max-width:140px){#ccGal .ccOrientL .ccOrientPrefix{display:none}}', '@container (max-width:120px){#ccGal .ccOrientP .ccOrientPrefix{display:none}}', '@media(max-width:390px) and (orientation:portrait){#nmHelp:has(.ccOrient) h3{margin-top:2px;margin-bottom:2px}#nmHelp:has(.ccOrient) p{margin-top:4px;margin-bottom:4px}}'];
+  const style = document.createElement('style'); style.id = 'ccOrientCss'; style.textContent = css + compactCss.join('\n'); document.head.appendChild(style);
+  function get(id) {
+    const o = Object.prototype.hasOwnProperty.call(RECOMMENDED_ORIENTATION, id) ? RECOMMENDED_ORIENTATION[id] : '';
+    return o === 'P' || o === 'L' ? o : '';
+  }
+  function html(id) {
+    const o = get(id); if (!o) return '';
+    const name = o === 'P' ? 'Portrait' : 'Landscape';
+    const phone = o === 'P'
+      ? '<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18h2"/>'
+      : '<rect x="2.5" y="6.5" width="19" height="11" rx="2.5"/><path d="M18 11v2"/>';
+    return '<span class="ccOrient ccOrient' + o + '" data-orient="' + o + '" title="Best in ' + name + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + phone + '</svg><span><span class="ccOrientPrefix">Best in </span>' + name + '</span></span>';
+  }
+  function syncHelp() {
+    const title = document.getElementById('nmHelpT'); if (!title) return;
+    let box = document.getElementById('nmHelpOrient');
+    if (!box) {
+      box = document.createElement('div'); box.id = 'nmHelpOrient'; box.className = 'ccOrientHelp';
+      title.insertAdjacentElement('afterend', box);
+    }
+    const content = typeof NM !== 'undefined' && NM.id ? html(NM.id) : '';
+    if (box._orientContent !== content) { box.innerHTML = content; box._orientContent = content; }
+    box.style.display = content ? '' : 'none';
+  }
+  window.CCOrientation = { map: RECOMMENDED_ORIENTATION, has: id => !!get(id), html, syncHelp };
+})();
+
 /* ===== CAT-Games gallery: every cafe mini-game, opened from the title (preview only) ===== */
 (function () {
   'use strict';
@@ -14331,7 +14396,7 @@ body.ccGalPlay #v-nm{z-index:10070!important}
       const ids = nmLocGames(loc); if (!ids.length) continue; const C = cols(loc), L = (typeof LOC_BY !== 'undefined' && LOC_BY[loc]) || { name: loc };
       html += `<section class="ccgSec" data-loc="${loc}"><div class="ccgCafe"><i style="border-color:${C[0][1]};color:${C[0][1]}">${esc(L.name)}</i><span>${ids.length} games</span></div><div class="ccgGrid">`;
       ids.forEach((id, i) => { const g = NG[id], c = C[i % C.length]; n++;
-        html += `<button class="ccgCard" data-g="${id}" style="--l:${c[0]};--d:${c[1]}"><span class="ccgIco">${g.icon}</span><span class="ccgTxt">${esc(g.title)}<small>${g.vars ? g.vars.length + ' ways to play' : 'Mini-game'}</small><small class="ccgStar" data-s="${id}"></small></span>${NEW.has(id) ? '<b class="ccgNew">NEW</b>' : ''}</button>`; });
+        html += `<button class="ccgCard${CCOrientation.has(id) ? ' ccgHasOrient' : ''}" data-g="${id}" style="--l:${c[0]};--d:${c[1]}"><span class="ccgIco">${g.icon}</span><span class="ccgTxt">${esc(g.title)}<small>${g.vars ? g.vars.length + ' ways to play' : 'Mini-game'}</small><small class="ccgStar" data-s="${id}"></small></span>${CCOrientation.has(id) ? '<span class="ccgOrientRow">' + CCOrientation.html(id) + '</span>' : ''}${NEW.has(id) ? '<b class="ccgNew">NEW</b>' : ''}</button>`; });
       html += '</div></section>';
     }
     el.innerHTML = `<header><button class="ccgBtn" id="ccGalBack" aria-label="Back to title">◀ Back</button><div><h1>🐾 CAT-Games</h1><small>${n} mini-games from every cafe · tap one to play</small></div></header><div id="ccGalBody">${html}</div>`;
@@ -14351,7 +14416,7 @@ body.ccGalPlay #v-nm{z-index:10070!important}
     const g = NG[id]; if (!g) return; try { Sfx.init(); Sfx.ctx && Sfx.ctx.state !== 'running' && Sfx.ctx.resume(); } catch (e) {}
     try { Sfx.tone && Sfx.tone(660, .06, 'triangle', .04); } catch (e) {}
     if (!g.vars) { play(id, null); return; }
-    S.sheet.innerHTML = `<div class="ccgPanel" role="dialog" aria-label="${esc(g.title)}"><h2>${g.icon} ${esc(g.title)}</h2><p>${esc(g.help || g.sub || '')}</p><div class="ccgVars">${g.vars.map((v, i) => `<button class="ccgBtn ccgVar" data-v="${i + 1}">★ ${esc(v.name)}<small>${esc(v.desc || '')}</small></button>`).join('')}</div><div class="ccgRow"><button class="ccgBtn" data-v="0">🎲 Surprise me</button><button class="ccgBtn" data-x="1">✕ Close</button></div></div>`;
+    S.sheet.innerHTML = `<div class="ccgPanel" role="dialog" aria-label="${esc(g.title)}">${CCOrientation.has(id) ? '<div class="ccgOrientHead"><h2>' + g.icon + ' ' + esc(g.title) + '</h2>' + CCOrientation.html(id) + '</div>' : '<h2>' + g.icon + ' ' + esc(g.title) + '</h2>'}<p>${esc(g.help || g.sub || '')}</p><div class="ccgVars">${g.vars.map((v, i) => `<button class="ccgBtn ccgVar" data-v="${i + 1}">★ ${esc(v.name)}<small>${esc(v.desc || '')}</small></button>`).join('')}</div><div class="ccgRow"><button class="ccgBtn" data-v="0">🎲 Surprise me</button><button class="ccgBtn" data-x="1">✕ Close</button></div></div>`;
     S.openAt = performance.now(); S.sheet.classList.remove('hidden'); S.sheet.querySelector('.ccgPanel').scrollTop = 0;
     S.sheet.querySelectorAll('[data-v]').forEach(b => b.addEventListener('click', () => { if (performance.now() - (S.openAt || 0) < 300) return; S.sheet.classList.add('hidden'); play(id, +b.dataset.v || null); }));
     S.sheet.querySelector('[data-x]').addEventListener('click', () => S.sheet.classList.add('hidden'));
