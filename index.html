@@ -17676,7 +17676,7 @@ NG.home = (() => {
     { name: 'Cloudy Curtain', d: 0, desc: 'A swaying curtain AND drifting clouds. Keep 4 nappers in the moving light.', cats: 4, pads: 4, beams: 1, cloud: true, curtain: true, roll: false, grace: 3.2 },
     { name: 'Sunbeam Party', d: 0, desc: 'Five sleepy cats, two beams and a cloud, and the cats roll off (cushion and all)!', cats: 5, pads: 5, beams: 2, cloud: true, curtain: false, roll: true, grace: 3.0 }
   ];
-  const SUN_SLOW = 0.462; /* sun/beam drift speed multiplier: 1.0 -> 0.6 -> 0.462 (another 23% slower) */
+  const SUN_SLOW = 0.6; /* normal sun/beam drift speed multiplier */
   const COLS = ['#e898ae', '#8ab9da', '#eac866', '#b1cf92', '#c49fd8'];
   const OUTFS = ['vc_home_scarf', 'vc_home_bow', 'vc_home_bonnet', 'vc_tokyo_sakura', 'vc_paris_beret'];
   let s = null;
@@ -17693,11 +17693,55 @@ NG.home = (() => {
     return { port, short, W, H, floorY, floorH, winH, winX, winW, winY, br };
   }
 
+  /* Random slowdowns: 6–12 seconds at normal speed, then 3 seconds slowing down and recovering. */
+  let sunSeed = ((Date.now() ^ Math.floor(performance.now() * 1000)) >>> 0) || 1;
+  function sunRandom() {
+    sunSeed = (Math.imul(sunSeed, 1664525) + 1013904223) >>> 0;
+    return sunSeed / 4294967296;
+  }
+  function nextSlowDelay() { return 6 + sunRandom() * 6; }
+  function slowAmount(age) {
+    if (age <= 0 || age >= 3) return 0;
+    const u = clamp(Math.min(age / .5, (3 - age) / .5), 0, 1);
+    return u * u * (3 - 2 * u);
+  }
+  function sunSlowAmount() { return s && s.slowing ? slowAmount(s.slowAge) : 0; }
+
+  function advanceSun(dt) {
+    const before = s.sunT;
+    let remain = dt;
+    while (remain > 1e-9) {
+      if (!s.slowing) {
+        const wait = Math.min(remain, s.slowWait);
+        s.sunT += wait;
+        s.slowWait -= wait;
+        remain -= wait;
+        if (s.slowWait <= 1e-9) {
+          s.slowing = true; s.slowAge = 0; s.slowN++;
+        }
+      } else {
+        // Split at easing boundaries so timing stays exact even across larger frames.
+        const boundary = s.slowAge < .5 - 1e-9 ? .5 : s.slowAge < 2.5 - 1e-9 ? 2.5 : 3;
+        const part = Math.min(remain, boundary - s.slowAge);
+        const a = slowAmount(s.slowAge), m = slowAmount(s.slowAge + part / 2), b = slowAmount(s.slowAge + part);
+        s.sunT += part * (1 - .6 * (a + 4 * m + b) / 6);
+        s.slowAge += part;
+        remain -= part;
+        if (s.slowAge >= 3 - 1e-9) {
+          s.slowing = false; s.slowAge = 0; s.slowWait = nextSlowDelay();
+        }
+      }
+    }
+    return s.sunT - before;
+  }
+
   function beamPos(i, t, G) {
     const v = NM.v || VARS[0];
     const prog = clamp((NM.age || 0) / 40, 0, 1);
     const spdMul = (1 + prog * 0.34 + NM.lvl * 0.2) * SUN_SLOW; /* cozy pace */
-    const tt = t * spdMul;
+    const ahead = s ? t - s.t : 0;
+    const sunTime = s ? s.sunT + ahead * (1 - .6 * sunSlowAmount()) : t;
+    const tt = sunTime * spdMul;
     const midX = G.W * .5, midY = G.floorY + G.floorH * .54;
     const ax = G.W * (G.port ? .24 : .28), ay = G.floorH * .27;
     let x, y, rx = G.br, ry = G.br * .64;
@@ -18186,7 +18230,7 @@ NG.home = (() => {
       const v = NM.v || VARS[0], G = geo(NM.w, NM.h);
       const motes = [];
       for (let i = 0; i < 18; i++) motes.push({ rx: (Math.random() - .5) * 1.5, ry: (Math.random() - .5) * 1.4, sp: .25 + Math.random() * .4, ph: Math.random() * 6.28, r: 1.7 + Math.random() * 1.8 });
-      s = { harmony: false, harmA: 0, harmN: 0, fx: [], t: 0, warm: 0, grumpy: 0, cover: 0, cloudT: 7.2, cloudPos: -0.6, curT: 0, drag: -1, cozy: 0, catTime: 0, harmT: 0, pads: [], cats: [], motes };
+      s = { harmony: false, harmA: 0, harmN: 0, fx: [], t: 0, warm: 0, grumpy: 0, cover: 0, cloudT: 7.2, cloudPos: -0.6, curT: 0, drag: -1, cozy: 0, catTime: 0, harmT: 0, pads: [], cats: [], motes, sunT: 0, slowWait: nextSlowDelay(), slowing: false, slowAge: 0, slowN: 0 };
       for (let i = 0; i < v.pads; i++) {
         const a = (i + .15) / v.pads * Math.PI * 2;
         s.pads.push({
@@ -18280,13 +18324,14 @@ NG.home = (() => {
     tick(dt) {
       const v = NM.v || VARS[0], G = geo(NM.w, NM.h);
       s.t += dt;
+      const sunDt = advanceSun(dt);
       if (v.cloud) {
         s.cloudT -= dt;
         if (s.cover > 0) s.cover = Math.max(0, s.cover - dt * .38);
         if (s.cloudT <= 0) { s.cover = 1; s.cloudT = clamp(6.6 - NM.lvl * 1.1 + Math.random() * 2.2, 4.4, 8.8); NM.msg = 'A cloud drifted across the window!'; }
-        s.cloudPos = (s.cloudPos + dt * 0.22 * SUN_SLOW) % 1.8;
+        s.cloudPos = (s.cloudPos + sunDt * 0.22 * SUN_SLOW) % 1.8;
       }
-      if (v.curtain) s.curT += dt * (0.85 + NM.lvl * 0.25) * SUN_SLOW;
+      if (v.curtain) s.curT += sunDt * (0.85 + NM.lvl * 0.25) * SUN_SLOW;
       if (s.drag >= 0 && NM.ptr) {
         const pad = s.pads[s.drag];
         pad.x = clamp(NM.ptr.x, 42, NM.w - 42);
@@ -18481,6 +18526,12 @@ NG.home = (() => {
         for (const [k, col] of [[1, 'rgba(255,222,126,.34)'], [.74, 'rgba(255,238,166,.44)'], [.46, 'rgba(255,248,214,.54)']]) {
           c.fillStyle = col; ell(c, b.x, b.y, b.rx * k, b.ry * k); c.fill();
         }
+        const slow = sunSlowAmount();
+        if (slow > 0) {
+          // Subtle flat peach-gold tint; painted on the floor beneath the cats.
+          c.fillStyle = 'rgba(244,177,91,' + (.20 * slow * dim).toFixed(3) + ')';
+          ell(c, b.x, b.y, b.rx, b.ry); c.fill();
+        }
         if (s.harmA > 0.02) {
           // warm golden double-ring rim around the sunbeam during Purr Harmony
           c.save(); c.globalAlpha = s.harmA;
@@ -18497,6 +18548,30 @@ NG.home = (() => {
             circ(c, mx, my, mt.r); c.fill();
           }
         }
+      }
+
+      const slowCue = sunSlowAmount();
+      if (slowCue > .01) {
+        // Small painted tag on the window, above the play floor.
+        c.save(); c.globalAlpha *= slowCue;
+        const bw = Math.min(ww - 12, 76), bh = G.short ? 17 : 21;
+        const bx = wx + ww / 2 - bw / 2, by = wy + wh - bh - 8;
+        c.fillStyle = '#fff0d6'; c.strokeStyle = '#c99d6e'; c.lineWidth = 1.5;
+        rr(c, bx, by, bw, bh, bh / 2); c.fill(); c.stroke();
+        const sx = bx + (G.short ? 12 : 14), sy = by + bh / 2;
+        c.fillStyle = '#e5b96f'; c.strokeStyle = '#b98b50'; c.lineWidth = 1.2;
+        circ(c, sx, sy, 4); c.fill(); c.stroke();
+        c.beginPath();
+        for (let k = 0; k < 8; k++) {
+          const a = k * Math.PI / 4;
+          c.moveTo(sx + Math.cos(a) * 5.5, sy + Math.sin(a) * 5.5);
+          c.lineTo(sx + Math.cos(a) * 7, sy + Math.sin(a) * 7);
+        }
+        c.stroke();
+        c.fillStyle = '#8c6545'; c.font = 'bold ' + (G.short ? 10 : 12) + 'px ' + FONT;
+        c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText('slow', bx + bw / 2 + 9, sy + .5);
+        c.restore();
       }
 
       for (const p of s.pads) {
@@ -18610,6 +18685,7 @@ NG.home = (() => {
     },
     state() { return { warm: s.warm, cozy: s.cozy, catTime: s.catTime, harmT: s.harmT, ratio: cozyRatio(), grumpy: s.grumpy, cover: s.cover, n: s.cats.length, drag: s.drag, harmony: s.harmony, harmN: s.harmN, cold: s.cats.filter(c => c.coldV > .3).length, cats: s.cats.map(c => [Math.round(c.x), Math.round(c.y), +c.shade.toFixed(2)]),
       curls: s.cats.map(c => ({ sunT: +(c.sunT || 0).toFixed(2), curl: +(c.curl || 0).toFixed(3), purring: !!c.purring })),
+      sun: { t: s.t, sunT: s.sunT, slowing: s.slowing, age: s.slowAge, wait: s.slowWait, count: s.slowN, speed: 1 - .6 * sunSlowAmount(), curT: s.curT, cloudPos: s.cloudPos },
       purrAudio: !!purrVoice, beams: Array.from({length:(NM.v || VARS[0]).beams},(_,i)=>beamPos(i,s.t,geo(NM.w,NM.h))), pads: s.pads.map(p => [Math.round(p.x), Math.round(p.y)]) }; }
   };
   return g;
