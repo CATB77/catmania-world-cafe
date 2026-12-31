@@ -21417,7 +21417,7 @@ wgAdd('beach_sand', (() => {
     if (s.h[ci] >= s.tg[ci]) {   /* sand on an already-complete tower: it collapses into a painted crumble and its progress resets */
       const oh = s.h[ci];
       for (let j = 0; j < oh; j++) for (let q = 0; q < 3; q++) s.crumb.push({ x: x + nmRand(-G.cw * .3, G.cw * .3), y: G.base - (j + .5) * G.bh, vx: nmRand(-90, 90) * G.k, vy: nmRand(-140, 20), r: nmRand(0, 6), w: nmRand(.14, .26) * G.cw, t: 0 });
-      s.h[ci] = 0; s.rub[ci] = 1; s.miss += 2; s.oops = 1.2; s.shake = .4; Sfx.bad();
+      s.h[ci] = 0; s.rub[ci] = 1; s.miss += 2; s.oops = 1.2; s.sad = 2.2; s.smashes = (s.smashes || 0) + 1; s.shake = .4; Sfx.bad();
       nmBurst(x, y - 10, ['#e8c890', '#d4b070', '#b08a50'], 14);
       NM.msg = 'Too much sand! Tower collapsed. Only fill what the blueprint shows!';
       wkStrike(x, y - 30); return;
@@ -21440,12 +21440,30 @@ wgAdd('beach_sand', (() => {
     const cur = s.h.reduce((a, b) => a + b, 0);
     return s.done + (tot > 0 ? cur / tot : 0);
   }
+  /* Macaron Tower cat (cream fur, blue eyes). mood: 'sad' = disappointed (droopy brows, frown, tear, flat ears) */
+  function sandCat(c, x, y, sc, t, mood, paw) {
+    const sad = mood === 'sad';
+    nmCat(c, x, y, sc, {
+      t, fur: '#f4e6d4', belly: '#fff8ee', ear: '#eeb8b8', eye: '#6f8fc0',
+      expr: sad ? 'sad' : mood === 'sleep' ? 'sleep' : 'happy', earsFlat: sad, paw: paw ? .75 : 0,
+      lookY: sad ? .3 : 0, tailUp: sad ? -.35 : mood === 'happy' ? .25 : 0,
+      head(h) {
+        if (!sad) return;
+        // cover the default smile and paint a downturned frown
+        h.fillStyle = '#f4e6d4'; ell(h, 0, 17.5, 12, 6.5); h.fill();
+        h.strokeStyle = '#8f6970'; h.lineWidth = 2.4; h.lineCap = 'round'; h.beginPath(); h.moveTo(-8, 20); h.quadraticCurveTo(0, 12.5, 8, 20); h.stroke();
+        // wobbling tear
+        const ty = 4 + ((t * 14) % 10); h.fillStyle = '#8fb6d6'; h.strokeStyle = '#5f86a8'; h.lineWidth = 1.2;
+        h.beginPath(); h.moveTo(25, ty - 4); h.quadraticCurveTo(29, ty + 2, 25, ty + 4.5); h.quadraticCurveTo(21, ty + 2, 25, ty - 4); h.closePath(); h.fill(); h.stroke();
+      }
+    });
+  }
   const g = {
     cafe: 'beach', short: 'Sandcastle', icon: '🏰', title: 'Sandcastle Builder', wname: 'Sandcastle Builder', sub: 'Stack as many sandcastles as you can in 45s', dur: 45, action: 'DROP! · Tap', go: 'Build it!', vars: VARS,
     ticket: 'Sandcastle Builder!', done: 'King of the sandcastles!',
     help: 'The sand bucket slides back and forth over the castle. Tap to drop sand into the column underneath to match the blueprint. Build as many castles as you can in 45 seconds!',
     help2: 'Too much sand collapses a tower, and waves or crabs knock sand away — each costs a life! Your stars depend on how many castles you build.',
-    init() { s = { t: 0, bt: 0, done: 0, blocks: 0, miss: 0, washes: 0, shoos: 0, cheer: 0, oops: 0, fall: null, pat: [], waveT: 0, cats: wgCats('beach', 3) }; newCastle(); },
+    init() { s = { sad: 0, smashes: 0, t: 0, bt: 0, done: 0, blocks: 0, miss: 0, washes: 0, shoos: 0, cheer: 0, oops: 0, fall: null, pat: [], waveT: 0, cats: wgCats('beach', 3) }; newCastle(); },
     bg(c, W, H) {
       const G = geo(W, H), seaY = G.port ? H * .19 : H * .28;
       nmGrad(c, 0, 0, W, seaY, [[0, '#96c8e0'], [1, '#d2e8f2']]); c.fillStyle = '#f2dfa8'; circ(c, W * .84, seaY * .4, Math.min(28, seaY * .25)); c.fill();
@@ -21458,28 +21476,35 @@ wgAdd('beach_sand', (() => {
       const bp = G.bp; c.fillStyle = '#4876b8'; c.strokeStyle = '#f4f6fa'; c.lineWidth = 3; rr(c, bp.x, bp.y, bp.w, bp.h, 8); c.fill(); c.stroke(); c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 1; for (let x = bp.x + 10; x < bp.x + bp.w; x += 10) { c.beginPath(); c.moveTo(x, bp.y + 3); c.lineTo(x, bp.y + bp.h - 3); c.stroke(); } for (let y = bp.y + 10; y < bp.y + bp.h; y += 10) { c.beginPath(); c.moveTo(bp.x + 3, y); c.lineTo(bp.x + bp.w - 3, y); c.stroke(); }
     },
     tick(dt) {
-      const v = NM.v, G = geo(NM.w, NM.h); s.t += dt; s.cheer = Math.max(0, s.cheer - dt); s.oops = Math.max(0, s.oops - dt); s.waveT = Math.max(0, s.waveT - dt);
+      const v = NM.v, G = geo(NM.w, NM.h); s.t += dt; s.sad = Math.max(0, (s.sad || 0) - dt); s.cheer = Math.max(0, s.cheer - dt); s.oops = Math.max(0, s.oops - dt); s.waveT = Math.max(0, s.waveT - dt);
       for (const p of s.pat) p.t += dt; s.pat = s.pat.filter(p => p.t < .3); s.shake = Math.max(0, (s.shake || 0) - dt); for (const q of s.crumb) { q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 700 * dt; q.r += q.vx * dt * .05; } s.crumb = s.crumb.filter(q => q.t < .9);
       if (s.complete > 0) { s.complete -= dt; s.tide = Math.max(0, s.tide - dt * .6); if (s.complete <= 0) newCastle(); return; }
       s.bt += dt; if (s.fall) { s.fall.t += dt; if (s.fall.t >= .28) { const ci = s.fall.ci; s.fall = null; land(ci); } }
       s.tide += dt / (v.tide * Math.max(.72, 1 - Math.min(3, s.done) * .08));
-      if (s.tide >= 1) { s.washes++; s.miss++; s.waveT = 1; s.tide = .45; s.h = s.h.map(h => Math.max(0, h - 1)); Sfx.bad(); NM.msg = 'Hurry before the next wave!'; if (wkStrike(G.W / 2, G.base - 40)) return; }
+      if (s.tide >= 1) { if (s.h.some(h => h > 0)) { s.sad = 2.2; s.smashes = (s.smashes || 0) + 1; } s.washes++; s.miss++; s.waveT = 1; s.tide = .45; s.h = s.h.map(h => Math.max(0, h - 1)); Sfx.bad(); NM.msg = 'Hurry before the next wave!'; if (wkStrike(G.W / 2, G.base - 40)) return; }
       if (v.crab && !s.complete) {
         if (!s.crab) { s.crabT -= dt; if (s.crabT <= 0) { const from = Math.random() < .5 ? -1 : 1; s.crab = { x: from < 0 ? -30 : G.W + 30, dir: -from, tgt: Math.floor(Math.random() * v.cols), t: 0, gone: 0 }; } }
         else {
           const cr = s.crab, tx = G.x0 + (cr.tgt + .5) * G.cw;
           if (cr.gone) { cr.x += cr.gone * 260 * dt; if (cr.x < -60 || cr.x > G.W + 60) { s.crab = null; s.crabT = nmRand(3, 5) / Math.max(.3, v.crab || 1); } }
-          else { cr.x += Math.sign(tx - cr.x) * 70 * G.k * dt; if (Math.abs(tx - cr.x) < 3) { cr.t += dt; if (cr.t > 1.4) { if (s.h[cr.tgt] > 0) { s.h[cr.tgt]--; s.miss++; Sfx.bad(); if (wkStrike(tx, G.base - s.h[cr.tgt] * G.bh - 20)) return; } cr.gone = cr.dir; } } }
+          else { cr.x += Math.sign(tx - cr.x) * 70 * G.k * dt; if (Math.abs(tx - cr.x) < 3) { cr.t += dt; if (cr.t > 1.4) { if (s.h[cr.tgt] > 0) { s.h[cr.tgt]--; s.miss++; s.sad = 2.2; s.smashes = (s.smashes || 0) + 1; Sfx.bad(); if (wkStrike(tx, G.base - s.h[cr.tgt] * G.bh - 20)) return; } cr.gone = cr.dir; } } }
         }
       }
     },
     down(x, y) { const G = geo(NM.w, NM.h); if (s.crab && !s.crab.gone && nmDist(x, y, s.crab.x, G.base - 14 * G.k) < 46 * G.k) { s.crab.gone = x < G.W / 2 ? -1 : 1; s.shoos++; Sfx.pop(); nmPop(s.crab.x, G.base - 50 * G.k, 'Shoo!', '#ffe27a'); return; } drop(); },
     act(on) { if (on) drop(); },
     acc() {
-      const tgt = NM.v.target || 3;
-      const p = progress();
-      const shooBonus = Math.min(.06, s.shoos * .015);
-      return clamp((p / tgt) * .96 + shooBonus - (NM.strikes || 0) * .06, 0, 1);
+      /* 45-second scoring: stars reflect how much was built across the full round (partial castle progress counts) */
+      const tgt = NM.v.target || 4, p = progress();
+      const five = tgt, four = tgt * .76, three = tgt * .52, two = tgt * .28;
+      let a;
+      if (p <= 0) return 0;
+      if (p >= five) a = 1;
+      else if (p >= four) a = .80 + .15 * (p - four) / (five - four);
+      else if (p >= three) a = .60 + .19 * (p - three) / (four - three);
+      else if (p >= two) a = .35 + .24 * (p - two) / (three - two);
+      else a = .08 + .26 * p / two;
+      return clamp(a + Math.min(.04, s.shoos * .01), 0, 1);
     },
     hud() { return { right: '🏰 ' + s.done + ' · ▮' + s.h.filter((h, i) => h === s.tg[i]).length + '/' + s.tg.length }; },
     timeUp() { nmEnd(g.acc(), s.done >= 2 ? 'Built ' + s.done + ' sandcastles!' : s.done === 1 ? 'Built 1 sandcastle!' : 'A lovely day of building'); },
@@ -21523,13 +21548,20 @@ wgAdd('beach_sand', (() => {
       const drawBucket = (x, y, full) => { c.save(); c.translate(x, y); c.scale(bs, bs); c.strokeStyle = '#4870a8'; c.lineWidth = 3; c.beginPath(); c.arc(0, -16, 18, Math.PI, 0); c.stroke(); c.fillStyle = '#e0889c'; c.strokeStyle = '#b05c72'; c.lineWidth = 2; c.beginPath(); c.moveTo(-20, -16); c.lineTo(20, -16); c.lineTo(15, 14); c.lineTo(-15, 14); c.closePath(); c.fill(); c.stroke(); if (full) { c.fillStyle = '#e4c48e'; ell(c, 0, -16, 19, 5); c.fill(); } c.fillStyle = '#ffffff'; nmStarP(c, 0, 0, 6, 0); c.fill(); c.restore(); };
       if (!s.fall) drawBucket(b.x, G.track, 1); else { const f = s.fall, x = G.x0 + (f.ci + .5) * G.cw, y0 = G.track, y1 = G.base - s.h[f.ci] * G.bh - G.bh * .5, q = f.t / .28; drawBucket(f.x, G.track, 0); c.fillStyle = '#e0bc80'; c.strokeStyle = '#a8844c'; c.lineWidth = 2; rr(c, lerp(f.x, x, q) - G.cw * .38, lerp(y0, y1, q * q) - G.bh * .5, G.cw * .76, G.bh, 4); c.fill(); c.stroke(); }
       if (!s.fall && s.complete <= 0) { const ci = Math.floor((b.x - G.x0) / G.cw); if (ci >= 0 && ci < n) { c.fillStyle = s.h[ci] < s.tg[ci] ? 'rgba(122,196,122,.24)' : 'rgba(216,84,88,.18)'; c.fillRect(G.x0 + ci * G.cw + 3, G.track + 18 * bs, G.cw - 6, G.base - G.track - 18 * bs); } }
-      // enlarged builder cat (and companion cat in portrait)
-      const cs = G.port ? .95 * k : .86 * k;
+      // builder cat (and companion cat in portrait), drawn with the Macaron Tower cat renderer
+      const cs = G.port ? .95 * k : .86 * k, sad = s.sad > 0;
       if (G.port) {
-        drawCat(c, W * .17, Math.min(H - 12, G.base + 108 * k), cs * .74, s.cats[1], { t: t + 1, mood: s.cheer > 0 ? 'happy' : 'sleepy', tailAmp: .4 });
-        drawCat(c, W * .5, Math.min(H - 10, G.base + 115 * k), cs, s.cats[0], { t, mood: s.cheer > 0 ? 'happy' : s.oops > 0 ? 'nervous' : 'normal', pawUp: s.fall ? 1 : 0, tailAmp: .6 });
+        sandCat(c, W * .17, Math.min(H - 12, G.base + 108 * k), cs * .5, t + 1, sad ? 'sad' : 'sleep', 0);
+        sandCat(c, W * .5, Math.min(H - 10, G.base + 115 * k), cs * .66, t, sad ? 'sad' : s.cheer > 0 ? 'happy' : 'normal', s.fall ? 1 : 0);
       } else {
-        drawCat(c, W * .14, H - 10, cs, s.cats[0], { t, mood: s.cheer > 0 ? 'happy' : s.oops > 0 ? 'nervous' : 'normal', pawUp: s.fall ? 1 : 0, tailAmp: .6 });
+        sandCat(c, W * .14, H - 10, cs * .66, t, sad ? 'sad' : s.cheer > 0 ? 'happy' : 'normal', s.fall ? 1 : 0);
+      }
+      if (sad) {   // little painted sigh cloud by the builder's head
+        const hx = G.port ? W * .5 + 52 * cs : W * .14 + 50 * cs, hy = (G.port ? Math.min(H - 10, G.base + 115 * k) : H - 10) - 128 * cs;
+        const u = Math.min(1, s.sad / .4); c.save(); c.globalAlpha = u * .9; c.fillStyle = '#f4f1ea'; c.strokeStyle = '#9a8a86'; c.lineWidth = 1.6;
+        for (const [dx, dy, r] of [[0, 0, 7], [7, -3, 5.5], [-6, -2, 5], [3, -7, 4.5]]) { circ(c, hx + dx * cs * 1.2, hy + dy * cs * 1.2 - (2.2 - s.sad) * 4, r * cs * 1.2); c.fill(); c.stroke(); }
+        c.fillStyle = '#f4f1ea'; for (const [dx, dy, r] of [[0, 0, 7], [7, -3, 5.5], [-6, -2, 5], [3, -7, 4.5]]) { circ(c, hx + dx * cs * 1.2, hy + dy * cs * 1.2 - (2.2 - s.sad) * 4, r * cs * 1.2 - 1.2); c.fill(); }
+        c.restore();
       }
     },
     plan(win) {
@@ -21541,7 +21573,7 @@ wgAdd('beach_sand', (() => {
       const want = s.h.map((h, i) => h < s.tg[i]); if (ci >= 0 && ci < NM.v.cols && want[ci] && Math.abs(b.x - cx) < G.cw * .3) return { type: 'tap', x: NM.w / 2, y: G.track, after: 20 };
       return F(.05);
     },
-    state() { return { done: s.done, blocks: s.blocks, prog: +progress().toFixed(2), target: NM.v.target, miss: s.miss, washes: s.washes, shoos: s.shoos, h: s.h.join(''), tg: s.tg.join(''), clock: +NM.clock.toFixed(1) }; }
+    state() { return { sad: +(s.sad || 0).toFixed(2), smashes: s.smashes || 0, done: s.done, blocks: s.blocks, prog: +progress().toFixed(2), target: NM.v.target, miss: s.miss, washes: s.washes, shoos: s.shoos, h: s.h.join(''), tg: s.tg.join(''), clock: +NM.clock.toFixed(1) }; }
   };
   return g;
 })());
@@ -22547,7 +22579,31 @@ wgAdd('beach_snorkel', (() => {
     try { Sfx.tone(GOLD[o.kind] ? 1200 : 880, .12, 'sine', .05, 1500); } catch (_) {}
     if (v.req && o.kind === s.want) nextReq();
   }
-  function puffInk(o) { if (!NM.v.ink) return; for (let i = 0; i < 2; i++) { const dir = (NM.w / 2 - o.x) >= 0 ? 1 : -1, side = i ? -dir : dir; s.inks.push({ x: o.x + side * nmRand(34, 52), y: o.y + nmRand(-26, 10), r: nmRand(30, 38), vx: side * nmRand(18, 34), vy: nmRand(-12, 4), a: 1, t: 0, life: nmRand(4.2, 5.4), seed: Math.random() * 6 }); } }
+  function puffInk(o) { if (!NM.v.ink) return; for (let i = 0; i < 2; i++) { const dir = (NM.w / 2 - o.x) >= 0 ? 1 : -1, side = i ? -dir : dir; const r = nmRand(30, 38), puffs = [];
+        /* billowing cloud: a ring of outer puffs around a few core puffs, each with its own drift */
+        const nOut = 8; for (let j = 0; j < nOut; j++) { const a = j / nOut * Math.PI * 2 + nmRand(-.25, .25), d = nmRand(.5, .66); puffs.push({ ox: Math.cos(a) * d, oy: Math.sin(a) * d * .8, r: nmRand(.42, .56), ph: Math.random() * 6.28, dx: Math.cos(a) * nmRand(.1, .2), dy: Math.sin(a) * nmRand(.08, .16) - .04, core: 0 }); }
+        for (let j = 0; j < 4; j++) puffs.push({ ox: nmRand(-.3, .3), oy: nmRand(-.24, .24), r: nmRand(.46, .62), ph: Math.random() * 6.28, dx: nmRand(-.06, .06), dy: nmRand(-.08, -.02), core: 1 });
+        s.inks.push({ x: o.x + side * nmRand(34, 52), y: o.y + nmRand(-26, 10), r, vx: side * nmRand(18, 34), vy: nmRand(-12, 4), a: 1, t: 0, life: nmRand(4.2, 5.4), seed: Math.random() * 6, puffs }); } }
+
+  /* ink cloud: soft billowing puffs of overlapping painted circles, darker cores and lighter edges, drifting apart and thinning as it dissipates (no blur) */
+  function drawInkCloud(c, k, t) {
+    if (!k.puffs) return; const u = clamp(k.t / k.life, 0, 1), grow = 1 + u * .55, spread = 1 + u * .9;
+    const puff = (px, py, pr, col, al) => { if (al <= .01 || pr <= .5) return; c.globalAlpha = al; c.fillStyle = col; circ(c, px, py, pr); c.fill(); };
+    c.save(); c.translate(k.x, k.y);
+    const P = k.puffs.map(p => { const wob = Math.sin(t * 1.6 + p.ph) * .05; return { x: (p.ox * spread + p.dx * u * 1.6 + wob) * k.r, y: (p.oy * spread + p.dy * u * 1.6 - u * .12) * k.r, r: p.r * k.r * grow * (1 - u * .18), core: p.core }; });
+    const A = k.a;
+    // lighter outer edge: a slightly larger pale puff behind every puff
+    for (const p of P) puff(p.x, p.y + p.r * .06, p.r * 1.1, '#8d8299', .55 * A);
+    // mid tone body
+    for (const p of P) puff(p.x, p.y, p.r * .9, '#665a75', .8 * A);
+    // darker cores, strongest in the middle puffs
+    for (const p of P) puff(p.x + p.r * .06, p.y + p.r * .1, p.r * (p.core ? .62 : .46), '#463b52', (p.core ? .85 : .6) * A * (1 - u * .5));
+    // painted highlights on the upper-left of each puff (light catching the billows)
+    for (const p of P) puff(p.x - p.r * .3, p.y - p.r * .34, p.r * .34, '#a89db3', .5 * A * (1 - u * .4));
+    // small wisps breaking off as the cloud dissipates
+    if (u > .45) { const w = (u - .45) / .55; for (let j = 0; j < 5; j++) { const a = j * 1.26 + k.seed; puff(Math.cos(a) * k.r * (1.1 + w * .9), Math.sin(a) * k.r * (.8 + w * .7) - w * k.r * .3, k.r * (.16 - w * .08), '#8d8299', .5 * A * (1 - w)); } }
+    c.restore();
+  }
 
   /* ======================= ART ======================= */
   function ol(c, w) { c.strokeStyle = INK; c.lineWidth = w || 2.2; c.lineJoin = 'round'; c.lineCap = 'round'; }
@@ -23110,9 +23166,7 @@ wgAdd('beach_snorkel', (() => {
       for (const o of order) if (o.kind !== 'shark') drawCreature(c, o, t);
       for (const o of order) kelpCurtain(c, o, t);
       for (const o of order) if (o.kind === 'shark') drawCreature(c, o, t);
-      for (const k2 of s.inks) { c.save(); c.globalAlpha = .82 * k2.a; c.translate(k2.x, k2.y); c.fillStyle = '#4a3d5c'; c.strokeStyle = '#2e2538'; c.lineWidth = 2;
-        c.beginPath(); for (let j = 0; j < 10; j++) { const a = j / 10 * Math.PI * 2, r = k2.r * (.86 + .16 * Math.sin(j * 2.3 + k2.seed + t)); j ? c.lineTo(Math.cos(a) * r, Math.sin(a) * r * .85) : c.moveTo(Math.cos(a) * r, Math.sin(a) * r * .85); } c.closePath(); c.fill(); c.stroke();
-        c.fillStyle = 'rgba(120,100,140,.5)'; ell(c, -k2.r * .3, -k2.r * .3, k2.r * .3, k2.r * .18); c.fill(); c.restore(); }
+      for (const k2 of s.inks) drawInkCloud(c, k2, t);
       const cs = G.port ? .95 * Math.min(G.k, 1.15) : .82;
       snorkelCat(c, s.cx, s.cy + Math.sin(t * 2.4) * 3, cs, s.catDir || 1, t, { shake: s.shake, splat: s.splat, tilt: s.tilt, moving: s.moving, shutter: s.shutter / .25 });
       for (const b of s.bub) { c.save(); c.globalAlpha = clamp(1 - b.t / b.life, 0, 1) * .8; c.strokeStyle = 'rgba(240,248,248,.9)'; c.lineWidth = 1.3; c.fillStyle = 'rgba(220,245,255,.22)'; circ(c, b.x, b.y, b.r); c.fill(); c.stroke(); c.restore(); }
@@ -23583,22 +23637,120 @@ wgAdd('tokyo_ramen', (() => {
   function geo(W, H) {
     const port = W / H < 1.2;
     if (port) { const padH = clamp(H * .3, 150, 250), th = 60, ty = H - padH, sceneB = ty - 8, sw = W, sc = clamp(Math.min(W / 175, (sceneB - 50) / 158), .9, 2.7), counterY = sceneB - 20 * sc;
-      return { port, W, H, th, ty, tx0: 8, tx1: W - 8, hitX: 62, sceneY: 38, sceneB, sw, sc, counterY, bowlX: W / 2, pad: { x: 8, y: ty + th + 8, w: W - 16, h: H - ty - th - 16 } }; }
+      const pad = { x: 8, y: ty + th + 8, w: W - 16, h: H - ty - th - 16 }, ww = clamp(W * .25, 84, 124), gp = 8;
+      const water = { x: pad.x + pad.w - ww, y: pad.y, w: ww, h: pad.h, side: pad.h < 125 ? 1 : 0 }; pad.w -= ww + gp;   // short pads (tablets): heat meter along the top of the water button
+      return { port, W, H, th, ty, tx0: 8, tx1: W - 8, hitX: 62, sceneY: 38, sceneB, sw, sc, counterY, bowlX: W / 2, pad, water, meterVert: 1 }; }
     const sw = Math.round(W * .56), th = clamp(H * .19, 46, 60), ty = 40, sc = clamp(Math.min(sw / 190, (H - 46) / 156), .7, 1.9), counterY = H - 20 * sc;
-    return { port, W, H, th, ty, tx0: sw + 8, tx1: W - 8, hitX: sw + 62, sceneY: 38, sceneB: H, sw, sc, counterY, bowlX: sw / 2, pad: { x: sw + 8, y: ty + th + 8, w: W - sw - 16, h: H - ty - th - 16 } };
+    const pad = { x: sw + 8, y: ty + th + 8, w: W - sw - 16, h: H - ty - th - 16 }, wh = clamp(pad.h * .36, 58, 96), gp = 8;
+    const water = { x: pad.x, y: pad.y + pad.h - wh, w: pad.w, h: wh }; pad.h -= wh + gp;
+    return { port, W, H, th, ty, tx0: sw + 8, tx1: W - 8, hitX: sw + 62, sceneY: 38, sceneB: H, sw, sc, counterY, bowlX: sw / 2, pad, water, meterVert: 0 };
   }
   const PADC = () => { const G = geo(NM.w, NM.h); return { x: G.pad.x + G.pad.w / 2, y: G.pad.y + G.pad.h / 2 }; };
   const inPlay = (G, x, y) => G.port ? y >= G.ty - 10 : x >= G.sw;
   function nx(G, n) { const sp = (G.tx1 - G.hitX - 12) / NM.v.lead; return G.hitX + (n.t - s.t) * sp; }
-  function judge(n, sc, txt, col) { n.done = true; n.score = sc; const G = geo(NM.w, NM.h); if (sc > 0) { s.bounce = .45; s.clack = .22; s.wig = s.combo >= 4 ? .8 : s.wig; s.combo++; s.best = Math.max(s.best, s.combo); s.slurp = .4; s.ring = .3; Sfx.ramenSlurp4b(); nmPop(G.hitX, G.ty - 2 + G.th + 14, txt, col); nmBurst(G.hitX, G.ty + G.th / 2, ['#ffe27a', '#fff4d0', '#f4a8c4'], 4, true); } }
+  function judge(n, sc, txt, col) { n.done = true; n.score = sc; const G = geo(NM.w, NM.h); if (sc > 0) { addHeat(n.type === 'hold' ? HEAT_HOLD : HEAT_BITE); s.bounce = .45; s.clack = .22; s.wig = s.combo >= 4 ? .8 : s.wig; s.combo++; s.best = Math.max(s.best, s.combo); s.slurp = .4; s.ring = .3; Sfx.ramenSlurp4b(); nmPop(G.hitX, G.ty - 2 + G.th + 14, txt, col); nmBurst(G.hitX, G.ty + G.th / 2, ['#ffe27a', '#fff4d0', '#f4a8c4'], 4, true); } }
   function splash(G, big) { s.splashes++; s.combo = 0; s.splashT = .6; Sfx.tone(180, .12, 'triangle', .05, 120); const bx = G.bowlX, by = G.counterY - 46 * G.sc; for (let i = 0; i < (big ? 12 : 6); i++) s.drops.push({ x: bx + nmRand(-30, 30) * G.sc, y: by, vx: nmRand(-180, 180), vy: nmRand(-320, -140), t: 0 }); if (s.splats.length < 14) s.splats.push({ x: bx + nmRand(-120, 120) * G.sc, y: G.counterY + nmRand(6, 26), r: nmRand(5, 10) }); s.face = Math.min(6, s.face + 1); }
+  /* ---------- spicy heat: every slurp adds heat; water cools the cat ---------- */
+  const HEAT_BITE = .075, HEAT_HOLD = .11, HEAT_COOL = .5, BURN_T = 2.2, WATER_CD = .35;
+  const inRect = (R, x, y) => x >= R.x && x <= R.x + R.w && y >= R.y && y <= R.y + R.h;
+  function addHeat(n) { if (s.burn > 0) return; s.heat = Math.min(1, s.heat + (n * (NM.v.heatK || 1))); if (s.heat >= 1) startBurn(); }
+  function startBurn() {
+    const G = geo(NM.w, NM.h); s.burn = BURN_T; s.burns++; s.combo = 0; s.holding = null; s.heatFlash = .6;
+    Sfx.tone(160, .3, 'sawtooth', .04, 90); nmPop(G.bowlX, G.counterY - 150 * G.sc, 'TOO HOT! -points', '#ffb08a');
+    NM.msg = 'Too hot! The cat stops eating. Tap WATER to cool down!';
+  }
+  function drinkWater() {
+    const G = geo(NM.w, NM.h), Wc = G.water, cx = Wc.x + Wc.w / 2, cy = Wc.y + Wc.h / 2;
+    if (s.waterCd > 0) return; s.waterCd = WATER_CD;
+    if (s.heat < .06 && s.burn <= 0) { s.wiggle = .3; NM.msg = 'The cat is cool already. Save the water for when it heats up!'; Sfx.tone(520, .06, 'sine', .03, 420); return; }
+    const wasBurn = s.burn > 0; s.heat = Math.max(0, s.heat - HEAT_COOL); s.burn = 0; s.drink = .8; s.drinks++;
+    Sfx.tone(700, .08, 'sine', .04, 1100); Sfx.tone(900, .1, 'sine', .03, 1300);
+    nmPop(cx, Wc.y - 4, wasBurn ? 'Cooled down!' : 'Ahhh, water!', '#bfe6ff');
+    for (let i = 0; i < 6; i++) s.waterFx.push({ x: G.bowlX + nmRand(-26, 26) * G.sc, y: G.counterY - 70 * G.sc, vx: nmRand(-30, 30), vy: nmRand(-90, -40), t: 0 });
+    NM.msg = 'Glug glug! The cat cools down.';
+  }
+  const mixHex = (a, b, k) => { const pa = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16)), pb = [1, 3, 5].map(i => parseInt(b.slice(i, i + 2), 16)); return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * clamp(k, 0, 1)).toString(16).padStart(2, '0')).join(''); };
+  function drawWaterUI(c, G, t) {
+    const Wc = G.water, hot = s.heat > .7 || s.burn > 0, press = s.waterCd > (WATER_CD - .1) ? 2 : 0;
+    // heat meter
+    const heatCol = s.heat < .5 ? mixHex('#8fb07a', '#e0b050', s.heat * 2) : mixHex('#e0b050', '#c9483a', (s.heat - .5) * 2);
+    c.save();
+    if (G.meterVert && !Wc.side) {
+      const mw = 12, mx = Wc.x + 3, my = Wc.y + 22, mh = Wc.h - 34;
+      nmText(c, '🌶', mx + mw / 2, Wc.y + 11, 13, '#000', 'center');
+      c.fillStyle = '#f6efe4'; c.strokeStyle = '#7a4a32'; c.lineWidth = 2; rr(c, mx, my, mw, mh, 6); c.fill(); c.stroke();
+      const fh = (mh - 4) * s.heat; if (fh > 1) { c.fillStyle = heatCol; rr(c, mx + 2, my + mh - 2 - fh, mw - 4, fh, 4); c.fill(); }
+      c.strokeStyle = 'rgba(120,60,40,.45)'; c.lineWidth = 1; for (const q of [.25, .5, .75]) { c.beginPath(); c.moveTo(mx + 2, my + mh * (1 - q)); c.lineTo(mx + mw - 2, my + mh * (1 - q)); c.stroke(); }
+      var bx0 = mx + mw + 5;
+    } else {
+      const mh = 12, mx = Wc.x + 26, my = Wc.y + 4, mw = Wc.w - 32;
+      nmText(c, '🌶', Wc.x + 13, my + mh / 2, 13, '#000', 'center');
+      c.fillStyle = '#f6efe4'; c.strokeStyle = '#7a4a32'; c.lineWidth = 2; rr(c, mx, my, mw, mh, 6); c.fill(); c.stroke();
+      const fw = (mw - 4) * s.heat; if (fw > 1) { c.fillStyle = heatCol; rr(c, mx + 2, my + 2, fw, mh - 4, 4); c.fill(); }
+      var bx0 = Wc.x, by0 = my + mh + 4;
+    }
+    // water button: a painted glass of water on a blue tile
+    const B = G.meterVert && Wc.side ? { x: Wc.x, y: by0, w: Wc.w, h: Wc.y + Wc.h - by0 } : G.meterVert ? { x: bx0, y: Wc.y, w: Wc.x + Wc.w - bx0, h: Wc.h } : { x: Wc.x, y: by0, w: Wc.w, h: Wc.y + Wc.h - by0 };
+    s.waterBtn = B;
+    c.fillStyle = '#2c4a66'; rr(c, B.x, B.y + 5, B.w, B.h - 5, 16); c.fill();
+    c.fillStyle = hot && Math.sin(t * 9) > 0 ? '#a9d3ea' : '#8fbedb'; c.strokeStyle = hot ? '#c9543e' : '#3f6d8e'; c.lineWidth = hot ? 4 : 3;
+    rr(c, B.x, B.y + press, B.w, B.h - 5, 16); c.fill(); c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.28)'; rr(c, B.x + 6, B.y + 5 + press, B.w - 12, Math.max(4, (B.h - 5) * .18), 8); c.fill();
+    const vert = G.meterVert, gs = clamp(vert ? Math.min(B.w / 70, (B.h - (Wc.side ? 34 : 0)) / 150) : Math.min(B.h / 70, B.w / 190), .4, 1.6);
+    const gx = vert ? B.x + B.w / 2 : B.x + B.w * .28, gy = (vert ? B.y + (Wc.side ? (B.h - 30) * .5 : B.h * .46) : B.y + B.h * .52) + press;
+    // glass
+    c.save(); c.translate(gx, gy); c.scale(gs, gs);
+    c.fillStyle = 'rgba(225,242,250,.75)'; c.strokeStyle = '#3d6078'; c.lineWidth = 2.2;
+    c.beginPath(); c.moveTo(-17, -26); c.lineTo(17, -26); c.lineTo(13, 26); c.lineTo(-13, 26); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#6aa9cf'; c.beginPath(); c.moveTo(-15.6, -12); c.lineTo(15.6, -12); c.lineTo(13, 24); c.lineTo(-13, 24); c.closePath(); c.fill();
+    c.fillStyle = '#8cc3e0'; c.beginPath(); c.moveTo(-15.6, -12); c.quadraticCurveTo(-8, -15 + Math.sin(t * 4) * 1.2, 0, -12); c.quadraticCurveTo(8, -9 - Math.sin(t * 4) * 1.2, 15.6, -12); c.lineTo(15.6, -8); c.lineTo(-15.6, -8); c.closePath(); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.55)'; rr(c, -11, -22, 3.5, 40, 2); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.7)'; for (let i = 0; i < 3; i++) { const k = (t * .6 + i / 3) % 1; circ(c, -4 + i * 5, 20 - k * 28, 1.6 + (i % 2)); c.fill(); }
+    // ice cube
+    c.fillStyle = 'rgba(235,248,255,.9)'; c.strokeStyle = '#7aa6c2'; c.lineWidth = 1.2; c.save(); c.rotate(.25); rr(c, 1, -16, 10, 9, 2); c.fill(); c.stroke(); c.restore();
+    c.restore();
+    const fs = clamp(vert ? B.w / 5.2 : B.h / 3.2, 11, 24);
+    if (vert && Wc.side) { const fs2 = clamp(B.w / 6.5, 10, 16); nmText(c, 'WATER', B.x + B.w / 2, B.y + B.h - 22 + press, fs2, '#1f3d55', 'center'); nmText(c, 'tap to cool', B.x + B.w / 2, B.y + B.h - 10 + press, Math.max(8, fs2 * .7), '#2f5470', 'center'); }
+    else if (vert) { nmText(c, 'WATER', B.x + B.w / 2, B.y + B.h - 30 * Math.min(1.3, gs) - 2 + press, fs, '#1f3d55', 'center'); nmText(c, 'tap to cool', B.x + B.w / 2, B.y + B.h - 14 + press, Math.max(9, fs * .62), '#2f5470', 'center'); }
+    else { nmText(c, 'WATER', B.x + B.w * .62, B.y + B.h * .42 + press, fs, '#1f3d55', 'center'); nmText(c, 'tap to cool', B.x + B.w * .62, B.y + B.h * .72 + press, Math.max(9, fs * .62), '#2f5470', 'center'); }
+    c.restore();
+  }
+  function drawHeatCat(c, bx, baseY, eyeY, mouthY, sc, big, t) {
+    const h = s.heat, burn = s.burn > 0;
+    if (h > .02) {
+      // painted heat tint: cream -> warm red -> deep red, stronger as heat rises
+      const k = Math.min(.62, h * .62 + (burn ? .08 : 0)), col = h < .6 ? mixHex('#e0705a', '#d8452f', h / .6) : mixHex('#d8452f', '#b8261c', (h - .6) / .4);
+      c.save(); c.globalAlpha = k; c.fillStyle = col;
+      ell(c, bx, eyeY + 4 * sc, 31 * sc * big, 22 * sc * big); c.fill();
+      ell(c, bx, baseY - 30 * sc * big, 30 * sc * big, 26 * sc * big); c.fill();
+      for (const sd of [-1, 1]) { c.beginPath(); c.moveTo(bx + sd * 14 * sc * big, eyeY - 22 * sc * big); c.lineTo(bx + sd * 27 * sc * big, eyeY - 44 * sc * big); c.lineTo(bx + sd * 30 * sc * big, eyeY - 18 * sc * big); c.closePath(); c.fill(); }
+      c.restore();
+      // blush cheeks from mid heat
+      if (h > .3) { c.fillStyle = 'rgba(190,50,40,' + Math.min(.55, (h - .3) * .8) + ')'; for (const sd of [-1, 1]) { ell(c, bx + sd * 22 * sc * big, eyeY + 10 * sc, 7 * sc * big, 4 * sc * big); c.fill(); } }
+    }
+    // sweat drops as it warms
+    if (h > .35) { const n = h > .7 ? 3 : 2; for (let i = 0; i < n; i++) wgDrop(c, bx + (i === 0 ? -32 : i === 1 ? 32 : 24) * sc * big, eyeY - 16 * sc + ((t * 40 + i * 15) % 20) * sc * .5, 3 * sc, '#bfe6ff', '#6aa8d8'); }
+    // steam wisps rising from the head from mid heat
+    if (h > .45) { const n = h > .8 ? 4 : 2; for (let i = 0; i < n; i++) { const k = (t * 1.1 + i / n) % 1, sx = bx + (i - (n - 1) / 2) * 13 * sc * big + Math.sin(t * 5 + i) * 3 * sc; c.globalAlpha = (1 - k) * Math.min(1, (h - .45) * 2.2) * .8; c.fillStyle = '#f1ece6'; c.strokeStyle = '#b9aea6'; c.lineWidth = 1.2; circ(c, sx, eyeY - 40 * sc * big - k * 34 * sc, (3 + k * 5) * sc); c.fill(); c.stroke(); } c.globalAlpha = 1; }
+    // almost on fire: painted flame wisps licking up around the head and shoulders
+    if (h > .78 || burn) {
+      const fk = burn ? 1 : (h - .78) / .22;
+      const flame = (x, y, fw, fh, ph, col) => { const sw = Math.sin(t * 11 + ph) * fw * .25, sw2 = Math.sin(t * 15 + ph * 1.7) * fw * .18; c.fillStyle = col; c.beginPath(); c.moveTo(x - fw, y); c.quadraticCurveTo(x - fw * .9, y - fh * .55, x + sw2, y - fh * .8); c.quadraticCurveTo(x + sw * .5, y - fh * 1.05, x + sw, y - fh * (1.25 + .1 * Math.sin(t * 13 + ph))); c.quadraticCurveTo(x + fw * .5 + sw, y - fh * .7, x + fw * .8, y - fh * .45); c.quadraticCurveTo(x + fw, y - fh * .2, x + fw, y); c.quadraticCurveTo(x, y + fh * .12, x - fw, y); c.closePath(); c.fill(); };
+      c.save(); c.globalAlpha = Math.min(1, .35 + fk * .65);
+      const spots = [[-34, -34, .8], [34, -34, .8], [-22, -44, 1], [22, -44, 1], [0, -48, 1.15], [-40, -6, .7], [40, -6, .7]];
+      spots.forEach(([dx, dy, m], i) => { const x = bx + dx * sc * big, y = dy < -20 ? eyeY + (dy + 34) * sc * big : baseY + dy * sc * big; const fh = (16 + 14 * fk) * sc * m * (1 + .12 * Math.sin(t * 12 + i));
+        flame(x, y, 8 * sc * m, fh, i, '#c9532f'); flame(x, y - 1 * sc, 5.4 * sc * m, fh * .72, i + .8, '#e08a3c'); flame(x, y - 2 * sc, 2.8 * sc * m, fh * .42, i + 1.6, '#f2cf7a'); });
+      c.restore();
+    }
+    if (burn && !G.port) { nmText(c, 'HOT! HOT!', bx + 80 * sc * big, eyeY - 28 * sc * big, 15 * Math.min(sc, 1.4), '#ffe0b0', 'center', '#8a2a1a'); }
+  }
   const g = {
     cafe: 'tokyo', short: 'Ramen', icon: '🍜', title: 'Ramen Noodle Slurp', wname: 'Ramen Noodle Slurp', sub: 'Tap in rhythm so the cat slurps without splashing', dur: 45, action: '', go: 'Itadakimasu!', vars: VARS,
     ticket: 'Ramen Noodle Slurp!', done: 'Slurp-tastic!',
     noLives: true, strikes: false,
     help: 'Noodle swirls slide toward the chopsticks ring. Tap anywhere just as each one reaches the ring. Hold long noodles until they end, and never tap the steam puffs!',
-    help2: 'Off-beat taps, missed swirls and steam puffs make the broth splash, reset your combo and cost accuracy (silly, no cat is hurt). There are no lives: keep slurping for the full 45 seconds!',
-    init() { Sfx.ramenSlurpStop(); Sfx.ramenSlurpPrepare(); s = { t: 0, notes: chart(), combo: 0, best: 0, slurp: 0, ring: 0, splashT: 0, splashes: 0, strays: 0, steamHits: 0, drops: [], splats: [], face: 0, holding: null, fin: 0, beatT: 0, steamFx: [], cat: themeCat('kenji') || wgCats('tokyo', 1)[0] }; s.real = s.notes.filter(n => n.type !== 'steam').length; NM.msg = 'Tap when the noodle swirl hits the ring!'; },
+    help2: 'Off-beat taps, missed swirls and steam puffs make the broth splash, reset your combo and cost accuracy (silly, no cat is hurt). There are no lives: keep slurping for the full 45 seconds! Every bowl is spicy: each slurp heats the cat up, turning it red and then almost on fire. Tap the WATER button before the heat meter fills, or the cat stops eating and loses points!',
+    init() { Sfx.ramenSlurpStop(); Sfx.ramenSlurpPrepare(); s = { t: 0, notes: chart(), combo: 0, best: 0, slurp: 0, ring: 0, splashT: 0, splashes: 0, strays: 0, steamHits: 0, drops: [], splats: [], face: 0, holding: null, fin: 0, beatT: 0, steamFx: [], cat: themeCat('kenji') || wgCats('tokyo', 1)[0], heat: 0, burn: 0, burns: 0, drinks: 0, drink: 0, waterCd: 0, waterFx: [], heatFlash: 0, wiggle: 0, waterBtn: null }; s.real = s.notes.filter(n => n.type !== 'steam').length; NM.msg = 'Tap when the noodle swirl hits the ring!'; },
     bg(c, W, H) {
       const G = geo(W, H), FW = W; W = G.sw; c.save(); c.beginPath(); c.rect(0, 0, G.sw, G.sceneB); c.clip();
       nmGrad(c, 0, 0, W, H, [[0, '#7a4a32'], [1, '#5e3826']]); c.strokeStyle = 'rgba(40,20,10,.25)'; c.lineWidth = 2; for (let x = 0; x < W; x += 36) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, G.counterY); c.stroke(); }
@@ -23634,7 +23786,7 @@ wgAdd('tokyo_ramen', (() => {
     },
     tick(dt) {
       Sfx.ramenSlurpPrepare();
-      const v = NM.v, G = geo(NM.w, NM.h); s.t += dt; s.slurp = Math.max(0, s.slurp - dt); s.bounce = Math.max(0, (s.bounce || 0) - dt); s.clack = Math.max(0, (s.clack || 0) - dt); s.fog = Math.max(0, (s.fog || 0) - dt); s.wig = Math.max(0, (s.wig || 0) - dt); s.potT = (s.potT || 0) + dt; s.ring = Math.max(0, s.ring - dt); s.splashT = Math.max(0, s.splashT - dt);
+      const v = NM.v, G = geo(NM.w, NM.h); s.t += dt; s.slurp = Math.max(0, s.slurp - dt); s.bounce = Math.max(0, (s.bounce || 0) - dt); s.clack = Math.max(0, (s.clack || 0) - dt); s.fog = Math.max(0, (s.fog || 0) - dt); s.wig = Math.max(0, (s.wig || 0) - dt); s.potT = (s.potT || 0) + dt; s.burn = Math.max(0, (s.burn || 0) - dt); s.drink = Math.max(0, (s.drink || 0) - dt); s.waterCd = Math.max(0, (s.waterCd || 0) - dt); s.heatFlash = Math.max(0, (s.heatFlash || 0) - dt); s.wiggle = Math.max(0, (s.wiggle || 0) - dt); if (s.burn <= 0) s.heat = Math.max(0, s.heat - dt * .012); for (const q of s.waterFx) { q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 200 * dt; } s.waterFx = s.waterFx.filter(q => q.t < .7); s.ring = Math.max(0, s.ring - dt); s.splashT = Math.max(0, s.splashT - dt);
       const b = 60 / v.bpm; s.beatT += dt; if (s.beatT >= b) { s.beatT -= b; if (s.t > 1.6) Sfx.tone(1180, .018, 'triangle', .018); }
       for (const n of s.notes) { if (n.done) continue;
         if (n.type === 'steam') { if (s.t > n.t + .25) n.done = true; continue; }
@@ -23645,7 +23797,9 @@ wgAdd('tokyo_ramen', (() => {
       // The shared 45-second timer ends every round.
     },
     down(x, y) {
-      const G = geo(NM.w, NM.h); if (s.fin > 0) return; if (!inPlay(G, x, y)) { NM.msg = G.port ? 'Tap the pad below the cat!' : 'Tap the pad on the right!'; return; }
+      const G = geo(NM.w, NM.h); if (s.fin > 0) return;
+      if (inRect(G.water, x, y)) { drinkWater(); return; }
+      if (s.burn > 0 && inPlay(G, x, y)) { NM.msg = 'Too hot to eat! Tap WATER!'; s.wiggle = .3; return; } if (!inPlay(G, x, y)) { NM.msg = G.port ? 'Tap the pad below the cat!' : 'Tap the pad on the right!'; return; }
       const cand = s.notes.filter(n => !n.done && !n.held).map(n => ({ n, d: Math.abs(n.t - s.t) })).filter(o => o.d < .2).sort((a, b) => a.d - b.d);
       const real = cand.find(o => o.n.type !== 'steam'), steam = cand.find(o => o.n.type === 'steam');
       if (steam && (!real || steam.d < real.d)) { steam.n.done = true; s.steamHits++; s.fog = 2.2; splash(G, true); s.steamFx.push({ x: G.hitX, y: G.ty + G.th / 2, t: 0 }); nmPop(G.hitX + 24, G.ty + G.th + 14, 'Just steam!', '#ffb0a0'); NM.msg = 'That was a steam puff. Skip those!'; return; }
@@ -23655,7 +23809,7 @@ wgAdd('tokyo_ramen', (() => {
       judge(n, sc, sc >= 1 ? 'Perfect!' : 'Good!', sc >= 1 ? '#fff7a8' : '#ffffff'); NM.msg = s.combo > 4 ? 'Combo ' + s.combo + '! Slurp slurp!' : 'Nice slurp!';
     },
     up() { const n = s.holding; if (!n) return; s.holding = null; if (n.done) return; const rem = n.t + n.len - s.t; if (rem < .16) judge(n, n.hs || 1, 'Long slurp!', '#fff7a8'); else { n.done = true; n.score = .35; n.held = false; splash(G0(), false); nmPop(geo(NM.w, NM.h).hitX + 20, geo(NM.w, NM.h).ty + geo(NM.w, NM.h).th + 14, 'Let go early!', '#ffb0a0'); } },
-    acc() { const sum = s.notes.filter(n => n.type !== 'steam').reduce((a, n) => a + (n.score || 0), 0); return clamp(sum / Math.max(1, s.real) * .97 + (s.splashes === 0 ? .03 : 0) - s.strays * .015 - s.steamHits * .05, 0, 1); },
+    acc() { const sum = s.notes.filter(n => n.type !== 'steam').reduce((a, n) => a + (n.score || 0), 0); return clamp(sum / Math.max(1, s.real) * .97 + (s.splashes === 0 ? .03 : 0) - s.strays * .015 - s.steamHits * .05 - s.burns * .06, 0, 1); },
     hud() { return { right: '🍜 ×' + s.combo }; },
     timeUp() { nmEnd(g.acc(), s.splashes === 0 ? 'Perfect slurps!' : (s.notes.some(n => n.score > 0) ? 'Slurp-tastic!' : 'The bowl is waiting for another try!')); },
     draw(c, W, H) {
@@ -23676,13 +23830,16 @@ wgAdd('tokyo_ramen', (() => {
       const rk = 1 + s.ring * .5; c.save(); c.translate(G.hitX, my); c.scale(rk, rk); c.strokeStyle = '#e5708f'; c.lineWidth = 4; circ(c, 0, 0, G.th * .4); c.stroke(); c.strokeStyle = '#a7774e'; c.lineWidth = 4; c.beginPath(); c.moveTo(-18, -G.th * .5); c.lineTo(12, G.th * .45); c.moveTo(-6, -G.th * .52); c.lineTo(20, G.th * .4); c.stroke(); c.restore();
       for (const f of s.steamFx) { c.globalAlpha = 1 - f.t; wgCloud(c, f.x, f.y - f.t * 30, .4 + f.t * .4, '#ffffff', '#dfe4ea'); } c.globalAlpha = 1;
       // the cat + bowl
-      const bx = G.bowlX, cy = G.counterY, cat = s.cat, L = catLook(cat), big = L.big || 1, spicy = v.bpm2 >= 130 && s.t > 12, mood = s.splashT > 0 ? 'nervous' : s.slurp > 0 ? 'eat' : s.combo > 6 ? 'happy' : 'normal';
+      const bx = G.bowlX, cy = G.counterY, cat = s.cat, L = catLook(cat), big = L.big || 1, spicy = s.heat > .6 || s.burn > 0, mood = s.burn > 0 ? 'nervous' : s.splashT > 0 ? 'nervous' : s.slurp > 0 ? 'eat' : s.combo > 6 ? 'happy' : 'normal';
       const baseY = cy - 18 * sc, eyeY = baseY - 76 * sc * big, mouthY = baseY - 62 * sc * big;
       /* happy wiggle on a combo: the whole cat sways and bounces */
       const wg = s.wig > 0 ? Math.sin(t * 22) * .07 * (s.wig / .8) : 0, hop = s.wig > 0 ? Math.abs(Math.sin(t * 22)) * 4 * sc : 0;
       c.save(); c.translate(bx, baseY); c.rotate(wg); c.translate(-bx, -baseY - hop);
       drawCat(c, bx, baseY, sc * 1.05, cat, { t, mood, noShadow: true, breath: Math.sin(t * 2.5) * .03, headRot: s.slurp > 0 ? -.05 : Math.sin(t * 1.6) * .03, tailAmp: s.wig > 0 ? 1.2 : .3 });
-      /* spicy: red face, sweat drops and a tongue out */
+      /* spicy heat: tongue out when hot */
+      if (spicy && s.slurp <= 0 && s.drink <= 0) { c.fillStyle = '#e85a7a'; c.strokeStyle = '#9a2e4a'; c.lineWidth = 1.5; ell(c, bx, mouthY + 7 * sc + Math.sin(t * 18) * 1.5 * sc, 5 * sc, 7 * sc); c.fill(); c.stroke(); }
+      drawHeatCat(c, bx, baseY, eyeY, mouthY, sc, big, t);
+      if (s.drink > 0) { const dk = s.drink / .8; c.save(); c.globalAlpha = Math.min(1, dk * 2); c.translate(bx + 34 * sc * big, mouthY + 4 * sc); c.rotate(-.5); c.scale(sc * .8, sc * .8); c.fillStyle = 'rgba(225,242,250,.85)'; c.strokeStyle = '#3d6078'; c.lineWidth = 2; c.beginPath(); c.moveTo(-12, -18); c.lineTo(12, -18); c.lineTo(9, 18); c.lineTo(-9, 18); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#6aa9cf'; c.fillRect(-9.5, -4, 19, 20); c.restore(); }
       if (spicy) { c.fillStyle = 'rgba(230,60,50,.28)'; ell(c, bx, eyeY + 6 * sc, 30 * sc * big, 18 * sc * big); c.fill(); if (s.slurp <= 0) { c.fillStyle = '#e85a7a'; c.strokeStyle = '#9a2e4a'; c.lineWidth = 1.5; ell(c, bx, mouthY + 7 * sc + Math.sin(t * 18) * 1.5 * sc, 5 * sc, 7 * sc); c.fill(); c.stroke(); }
         for (let i = 0; i < 2; i++) wgDrop(c, bx + (i ? 30 : -30) * sc * big, eyeY - 12 * sc + ((t * 40 + i * 15) % 20) * sc * .5, 3 * sc, '#bfe6ff', '#6aa8d8');
         c.fillStyle = 'rgba(255,140,60,.7)'; for (let i = 0; i < 3; i++) { const k = (t * 1.5 + i / 3) % 1; c.globalAlpha = 1 - k; circ(c, bx + (i - 1) * 8 * sc, mouthY - 4 * sc - k * 26 * sc, (3 + k * 4) * sc); c.fill(); } c.globalAlpha = 1; }
@@ -23723,8 +23880,11 @@ wgAdd('tokyo_ramen', (() => {
       c.fillStyle = '#9a2e2a'; rr(c, bx - 24 * sc, bt + 52 * sc, 48 * sc, 8 * sc, 3); c.fill(); c.restore();
       // curling steam ribbons
       c.lineCap = 'round'; for (let i = 0; i < 4; i++) { const sx = bx - 42 * sc + i * 28 * sc, k = (t * .5 + i * .27) % 1; c.globalAlpha = (1 - k) * .75; c.strokeStyle = '#ffffff'; c.lineWidth = (3.5 - k * 2) * Math.max(1, sc * .8); c.beginPath(); for (let j = 0; j <= 10; j++) { const u = j / 10, yy = bt - 8 - (k * 46 + u * 26) * sc, xx = sx + Math.sin(u * 6 + t * 2 + i) * 7 * sc * (0.4 + u); j ? c.lineTo(xx, yy) : c.moveTo(xx, yy); } c.stroke(); } c.globalAlpha = 1;
+      { const ty0 = cy - 50 * sc; for (let i = 0; i < 4; i++) { const px = bx + (-48 + i * 31) * sc + (i % 2) * 4 * sc, py = ty0 + (i % 2 ? 3 : -1) * sc; c.save(); c.translate(px, py); c.rotate(i * 1.1 - .4); c.fillStyle = '#c8402f'; c.strokeStyle = '#7e2418'; c.lineWidth = 1.4; ell(c, 0, 0, 7 * sc, 4.2 * sc); c.fill(); c.stroke(); c.fillStyle = '#f0d9a8'; ell(c, 0, 0, 3.6 * sc, 1.8 * sc); c.fill(); c.stroke(); c.restore(); } }
       for (const sp of s.splats) { c.fillStyle = 'rgba(190,120,60,.6)'; ell(c, sp.x, sp.y, sp.r, sp.r * .5); c.fill(); }
       for (const d of s.drops) wgDrop(c, d.x, d.y, 3.4, '#d9984e', '#a86a2e');
+      for (const q of s.waterFx) { c.globalAlpha = clamp(1 - q.t / .7, 0, 1); wgDrop(c, q.x, q.y, 3 * sc, '#bfe6ff', '#6aa8d8'); } c.globalAlpha = 1;
+      drawWaterUI(c, G, t);
       if (s.slurp > .25) { const pk = 1 + Math.sin(t * 30) * .08; c.save(); c.translate(bx + 72 * sc, mouthY - 10 * sc); c.scale(pk, pk); c.rotate(-.12); nmText(c, 'SLURP!', 0, 0, 16, '#fff7a8', 'center', '#7a3a2a'); c.restore(); }
     },
     plan(win) {
@@ -23738,7 +23898,7 @@ wgAdd('tokyo_ramen', (() => {
       return { type: 'tap', x: PADC().x, y: PADC().y, after: 10 };
     },
     fx(o) { Object.assign(s, o); },
-    state() { return { notes: s.real, hit: s.notes.filter(n => n.score > 0).length, splashes: s.splashes, strays: s.strays, steam: s.steamHits, best: s.best }; }
+    state() { return { heat: +s.heat.toFixed(2), burn: +s.burn.toFixed(2), burns: s.burns, drinks: s.drinks, water: geo(NM.w, NM.h).water, pad: geo(NM.w, NM.h).pad, notes: s.real, hit: s.notes.filter(n => n.score > 0).length, splashes: s.splashes, strays: s.strays, steam: s.steamHits, best: s.best }; }
   };
   function G0() { return geo(NM.w, NM.h); }
   return g;
