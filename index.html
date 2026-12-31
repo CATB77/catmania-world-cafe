@@ -29245,7 +29245,7 @@ wgAdd('forest_acorn', (() => {
         q.t -= dt;
         if (q.t <= 0) {
           q.st = 'warn'; q.t = .95;
-          q.side = v.both && Math.random() < .5 ? 1 : -1;
+          q.side = -1;   // the reddish basket bandit always comes from the left
           q.x = q.side < 0 ? 18 : G.W - 18; q.fy = .78;
           Sfx.tone(700, .05, 'square', .02);
         }
@@ -30442,11 +30442,11 @@ NG.forest = (() => {
 wgAdd('egypt_slide', (() => {
   const N = 6, EXIT_R = 2;
   const VARS = [
-    { name: 'Temple Door', d: 0, desc: 'Slide the stone blocks along their grooves to free the golden scarab through the temple door!', goal: 3, blocks: [5, 7], min: [3, 6], timer: 0, longs: .25 },
-    { name: 'Heavy Stones', d: 0, desc: 'Long heavy stones block the way. Plan a few moves ahead to slide the scarab out!', goal: 3, blocks: [7, 9], min: [5, 9], timer: 0, longs: .5 },
-    { name: 'Sand Timer', d: 0, desc: 'Every puzzle has an hourglass. Free the scarab before the sand runs out, or the stones shuffle!', goal: 3, blocks: [6, 8], min: [4, 7], timer: 20, longs: .3 },
-    { name: 'Heavy Hourglass', d: 0, desc: 'Heavy stones AND a sand timer. Plan quickly!', goal: 3, blocks: [7, 9], min: [5, 9], timer: 26, longs: .5 },
-    { name: 'Quick Doors', d: 0, desc: 'Four small, quick puzzles in a row.', goal: 4, blocks: [5, 6], min: [3, 5], timer: 0, longs: .2 }
+    { name: 'Temple Door', d: 0, desc: 'Slide the stone blocks along their grooves to free the golden scarab through the temple door!', goal: 3, blocks: [5, 7], min: [3, 6], target: 14, timer: 0, longs: .25 },
+    { name: 'Heavy Stones', d: 0, desc: 'Long heavy stones block the way. Plan a few moves ahead to slide the scarab out!', goal: 3, blocks: [7, 9], min: [5, 9], target: 14, timer: 0, longs: .5 },
+    { name: 'Sand Timer', d: 0, desc: 'Every puzzle has an hourglass. Free the scarab before the sand runs out, or the stones shuffle!', goal: 3, blocks: [6, 8], min: [4, 7], target: 14, timer: 20, longs: .3 },
+    { name: 'Heavy Hourglass', d: 0, desc: 'Heavy stones AND a sand timer. Plan quickly!', goal: 3, blocks: [7, 9], min: [5, 9], target: 14, timer: 26, longs: .5 },
+    { name: 'Quick Doors', d: 0, desc: 'Four small, quick puzzles in a row.', goal: 4, blocks: [5, 6], min: [3, 5], target: 14, timer: 0, longs: .2 }
   ];
   let s = null;
   const GLY = ['eye', 'ankh', 'bird', 'reed', 'wave', 'sun'];
@@ -31355,13 +31355,13 @@ wgAdd('egypt_slide', (() => {
     cafe: 'egypt', short: 'Block Slide', icon: '🧱', title: 'Pyramid Block Slide', wname: 'Pyramid Block Slide', sub: 'Slide the stones to free the golden scarab', dur: 45, action: '', go: 'Slide!', vars: VARS,
     ticket: 'Pyramid Block Slide!', done: 'The scarab is free!',
     help: 'Drag stone blocks along their grooves: wide stones slide left and right, tall ones slide up and down. Clear a path so the golden scarab can slide out of the temple door on the right.',
-    help2: 'Fewer moves score better. Free 3 scarabs for 3 stars.',
+    help2: 'Fewer moves score better. New chambers keep opening for the full 45 seconds — free as many scarabs as you can! The round ends only when time runs out or all 3 lives are lost.',
     init() { s = { t: 0, moves: 0, solved: 0, extra: 0, shuffles: 0, cat: wgCats('egypt', 1)[0], cheer: 0, oops: 0, fin: 0, sand: [], dust: [] }; newPuzzle(); NM.msg = 'Free the golden scarab!'; },
     bg(c, W, H) { pbBackground(c, W, H); },
     tick(dt) {
       const v = NM.v, G = geo(NM.w, NM.h); s.t += dt; s.cheer = Math.max(0, s.cheer - dt); s.oops = Math.max(0, s.oops - dt); s.drop = Math.max(0, s.drop - dt * 2.5);
       if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) { nmEnd(g.acc(), 'The temple is open!'); return; } }
-      if (s.exit > 0) { s.exit += dt; if (s.exit > 1.1) { if (s.solved >= v.goal) { s.fin = .4; s.exit = 0; return; } newPuzzle(); NM.msg = 'A new chamber! Free the scarab.'; } return; }
+      if (s.exit > 0) { s.exit += dt; if (s.exit > 1.1) { /* 45-second scoring: keep opening new chambers until time runs out */ newPuzzle(); NM.msg = 'A new chamber! Free the scarab.'; } return; }
       if (v.timer && s.hour > 0) { s.hour -= dt; if (Math.random() < dt * 30) s.sand.push({ t: 0 }); if (s.hour <= 0) { s.shuffles++; s.oops = 1.2; Sfx.bad(); NM.msg = 'The stones shuffled! Try this new chamber.'; if (wkStrike(G.bx + G.B / 2, G.by + G.B / 2)) return; newPuzzle(); } }
       for (const d of s.dust) { d.t += dt; d.y -= 16 * dt; } s.dust = s.dust.filter(d => d.t < .6);
     },
@@ -31375,9 +31375,9 @@ wgAdd('egypt_slide', (() => {
       if (np !== gr.p0) { if (b.hor) b.c = np; else b.r = np; s.moves++; Sfx.tone(180 + Math.random() * 40, .08, 'triangle', .05); const [x, y, w, h] = bRect(G, b); for (let k = 0; k < 4; k++) s.dust.push({ x: x + Math.random() * w, y: y + h, t: 0 }); }
       if (b.gold && b.c === N - 2) { s.solved++; s.extra += Math.max(0, s.moves - s.mv0 - s.min); s.exit = .001; s.cheer = 1.6; Sfx.good(); Sfx.mgWin && s.solved >= NM.v.goal ? 0 : 0; const [x, y] = bRect(G, b); nmBurst(x + G.cell, y + G.cell / 2, ['#f2c04a', '#ffffff', '#4fa3a3'], 14, true); nmPop(G.bx + G.B / 2, G.by - 4 + 20, s.moves - s.mv0 <= s.min ? 'Perfect path!' : 'Scarab free!', '#ffe27a'); NM.msg = 'Freed ' + s.solved + '/' + NM.v.goal + '!'; }
     },
-    acc() { const v = NM.v; return clamp((s.solved / v.goal) * .92 + (s.solved >= v.goal ? .08 : 0) - Math.min(.25, s.extra * .015) - s.shuffles * .08, 0, 1); },
-    hud() { return { right: '🪲 ' + s.solved + '/' + NM.v.goal }; },
-    timeUp() { nmEnd(g.acc(), s.solved >= NM.v.goal ? 'The temple is open!' : 'The scarab waits for next time'); },
+    acc() { const v = NM.v, tg = v.target || v.goal * 2; return clamp((s.solved / tg) * .98 - Math.min(.2, s.extra * .01) - s.shuffles * .05, 0, 1); },
+    hud() { return { right: '🪲 ' + s.solved }; },
+    timeUp() { nmEnd(g.acc(), s.solved ? 'Freed ' + s.solved + (s.solved === 1 ? ' scarab!' : ' scarabs!') : 'The scarab waits for next time'); },
     draw(c, W, H) {
       const v = NM.v, G = geo(W, H), t = s.t, k = s.drop, fx = pbSyncFx(G);
       c.save(); if (k > 0) { c.translate(0, -k * 30); c.globalAlpha = 1 - k * .6; }
@@ -31621,7 +31621,7 @@ wgAdd('egypt_mummy', (() => {
     strikes: true,
     ticket: 'Mummy Wrap!', done: 'The cosiest mummies in Egypt!',
     help: 'Swipe straight across the cat at the arrow to lay a bandage on the front. Then tap SPIN: the turntable turns the cat and the loose end winds all the way round the back. Start at the paws and work up to the ears!',
-    help2: 'Once a bandage is laid, its loose end whips faster — SPIN before the ring on the SPIN button runs out, and spin quickly for a Tight Wrap! When the mummy’s eyes fire green lasers, FREEZE: don’t swipe or spin until they clear. Moving during the curse, a bandage whipping off (later rounds), wrapping over a scarab or spinning the wrong way is a strike — 3 strikes and you’re out. Wrap 3 cats for 3 stars.',
+    help2: 'Once a bandage is laid, its loose end whips faster — SPIN before the ring on the SPIN button runs out, and spin quickly for a Tight Wrap! When the mummy’s eyes fire green lasers, FREEZE: don’t swipe or spin until they clear. Moving during the curse, a bandage whipping off (later rounds), wrapping over a scarab or spinning the wrong way is a strike — 3 strikes and you’re out. New cats keep arriving for the full 45 seconds — wrap as many as you can! The round ends only when time runs out or all 3 lives are lost.',
     init() { s = { t: 0, made: 0, good: 0, perfect: 0, loose: 0, bites: 0, cats: wgCats('egypt', 3), lz: null, spin: null, cheer: 0, oops: 0, fin: 0, trail: [], start: null, flutter: [], lint: [], snapT: 0, sway: NM.v.sway, curse: 0, cT: 0, cNext: 0, clearT: 0, laugh: 0, tight: 0, unravels: 0 }; NM.strikes = 0; NM.strikeAt = -9; newCat(); if (NM.v.dur) NM.clock = NM.v.dur; NM.msg = 'Swipe across at the arrow, paws first!'; },
     bg(c, W, H) {
       /* muted warm Egyptian tomb interior; painted once into the engine's cached background canvas */
@@ -31787,7 +31787,7 @@ wgAdd('egypt_mummy', (() => {
       const v = NM.v, G = geo(NM.w, NM.h); s.t += dt; s.cheer = Math.max(0, s.cheer - dt); s.oops = Math.max(0, s.oops - dt); s.enter = Math.max(0, s.enter - dt * 2.2);
       s.sway = v.sway ? Math.min(1.6, v.sway + s.made * .2 + NM.lvl * .3) : 0;
       if (s.fin > 0) { s.fin -= dt; if (s.fin <= 0) { nmEnd(g.acc(), 'Wrapped up tight!'); return; } }
-      if (s.done > 0) { s.done += dt; if (s.done > 1.4) { s.made++; if (s.made >= v.cats) { s.fin = .3; s.done = 0; return; } newCat(); NM.msg = 'Next cat! Paws first.'; } return; }
+      if (s.done > 0) { s.done += dt; if (s.done > 1.4) { s.made++; /* 45-second scoring: a new cat keeps coming until time runs out */ newCat(); NM.msg = 'Next cat! Paws first.'; } return; }
       s.rot = (s.rot || 0) + (s.spin ? s.spin.dir * dt * 10.5 : 0);
       if (s.spin) { s.spin.t += dt; if (s.spin.t >= SPT) { const sp = s.spin; s.spin = null; if (!sp.idle && s.lz) finishBand(); } }
       for (const f of s.flutter) { f.t += dt; f.y += 70 * dt; f.x += Math.sin(f.t * 6) * 40 * dt; f.r += dt * 3; } s.flutter = s.flutter.filter(f => f.t < 1.4);
@@ -31818,9 +31818,9 @@ wgAdd('egypt_mummy', (() => {
       s.lz = { i: s.band, slope: slope * .6, q, off: clamp((my - by) / G.cs, -6, 6), side, t: 0, ten: NM.v.ten, tenMax: NM.v.ten }; Sfx.rustle && Sfx.rustle(); Sfx.tone(380, .06, 'triangle', .03);
       NM.msg = NM.v.dir ? 'Loose end on the ' + (side < 0 ? 'LEFT: tap ⟲ SPIN' : 'RIGHT: tap SPIN ⟳') : 'Now tap SPIN to wind it round!';
     },
-    acc() { const v = NM.v, tot = v.cats * v.bands, done = s.made * v.bands + (s.done > 0 ? 0 : s.band); return clamp((done / tot) * .85 + (s.made >= v.cats ? .07 : 0) + Math.min(.08, s.perfect / tot * .1) - s.loose * .06 - s.bites * .07 - (NM.strikes || 0) * .04 - s.unravels * .03 + Math.min(.06, s.tight * .01), 0, 1); },
-    hud() { return { right: '🧻 ' + s.made + '/' + NM.v.cats }; },
-    timeUp() { nmEnd(g.acc(), s.made >= NM.v.cats ? 'Wrapped up tight!' : 'Half a mummy is still cute'); },
+    acc() { const v = NM.v, tg = v.target || 5, tot = tg * v.bands, done = s.made * v.bands + (s.done > 0 ? 0 : s.band); return clamp((done / tot) * .92 + Math.min(.08, s.perfect / tot * .2) - s.loose * .04 - s.bites * .05 - s.unravels * .02 + Math.min(.04, s.tight * .008), 0, 1); },
+    hud() { return { right: '🧻 ' + s.made }; },
+    timeUp() { nmEnd(g.acc(), s.made ? 'Wrapped ' + s.made + (s.made === 1 ? ' mummy!' : ' mummies!') : 'Half a mummy is still cute'); },
     draw(c, W, H) {
       const v = NM.v, G = geo(W, H), t = s.t, [cx, cy] = catPos(G), ent = s.enter, ox = ent * W * .7;
       const rattle = s.curse === 1 ? Math.sin(t * 55) * 1.6 * G.cs : 0;
@@ -32448,7 +32448,7 @@ wgAdd('egypt_scarab', (() => {
     cafe: 'egypt', short: 'Scarab Roll', icon: '🪲', title: 'Scarab Roll', wname: 'Scarab Roll', sub: 'Roll the ball through the tomb maze', dur: 45, action: '', go: 'Push!', vars: VARS,
     ticket: 'Scarab Roll!', done: 'Out of the tomb!',
     help: 'Help the scarab roll its ball through the tomb! Swipe, or tap on a side of the ball, to roll it that way. The ball keeps rolling until it bumps a wall, so plan ahead!',
-    help2: 'Roll over the golden hole to finish the maze. Fewer moves means more stars.',
+    help2: 'Roll over the golden hole to clear a tomb, then a new tomb opens. Keep rolling for the full 45 seconds — fewer moves means more stars. The round ends only when time runs out or all 3 lives are lost.',
     init() { s = { fx: [], rollAng: 0, bump: 0, bumpD: 0, sink: 0, t: 0, done: 0, q: 0, falls: 0, ankhs: 0, fin: 0, next: 0, dn: null, cat: wgCats('egypt', 1)[0] }; newMaze(); NM.msg = 'Swipe or tap to roll the ball!'; },
     bg(c, W, H) { srBackground(c, W, H); },
     tick(dt) {
@@ -32460,16 +32460,16 @@ wgAdd('egypt_scarab', (() => {
         const ai = s.M.ankh.indexOf(k); if (ai >= 0) { s.M.ankh.splice(ai, 1); s.ankhs++; Sfx.coin(); const p = cellXY(G, cl); nmPop(p.x, p.y - 20, '☥ +bonus', '#ffe27a'); }
         if (s.M.pit[k]) { s.sink = .35; s.sinkAt = cl.slice(); s.falls++; Sfx.bad(); const p = cellXY(G, cl); s.pos = s.M.start.slice(); s.roll = null; wkStrike(p.x, p.y - 20); break; }
         if (cl[0] === s.M.goal[0] && cl[1] === s.M.goal[1]) { s.roll = null; s.done++; s.q += Math.min(1, s.M.opt / Math.max(1, s.moves)); Sfx.good(); const p = cellXY(G, cl); nmBurst(p.x, p.y, ['#ffd36a', '#ffffff'], 10, true); nmPop(p.x, p.y - 24, 'Tomb ' + s.done + ' cleared!', '#ffe27a');
-          if (s.done >= v.R) { s.fin = 1.2; Sfx.mgWin ? Sfx.mgWin() : Sfx.good(); } else s.next = .9; break; }
+          /* 45-second scoring: new tombs keep coming until time runs out */ s.next = .9; break; }
         if (r.i >= r.cells.length) { s.roll = null; Sfx.tone(120, .05, 'square', .02); if (s.fxOn !== false) { s.bump = .22; s.bumpD = s.dir; const q = cellXY(G, s.pos); srPuff(q.x + DIRS[s.dir][0] * G.cs * .45, q.y + DIRS[s.dir][1] * G.cs * .45, G.cs, 7, DIRS[s.dir]); } } }
       if (s.fxOn !== false && s.roll && s.M) { const rr0 = s.roll; let bp; const a = cellXY(G, rr0.i ? rr0.cells[rr0.i - 1] : rr0.from), b = cellXY(G, rr0.cells[Math.min(rr0.i, rr0.cells.length - 1)]); bp = { x: wkL(a.x, b.x, rr0.f), y: wkL(a.y, b.y, rr0.f) }; if (srRand() < dt * 40) srPuff(bp.x - DIRS[s.dir][0] * G.cs * .3, bp.y - DIRS[s.dir][1] * G.cs * .3 + G.cs * .22, G.cs, 1, [-DIRS[s.dir][0], -DIRS[s.dir][1]]); }
     },
     down(x, y) { s.dn = { x, y }; },
     up(x, y) { const d0 = s.dn; s.dn = null; if (!d0) return; const G = geo(NM.w, NM.h); let dx = x - d0.x, dy = y - d0.y; if (Math.hypot(dx, dy) < 18) { const b = cellXY(G, s.pos); dx = x - b.x; dy = y - b.y; if (Math.max(Math.abs(dx), Math.abs(dy)) < G.cs * .35) return; }
       go(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 0 : 1) : (dy > 0 ? 2 : 3)); },
-    acc() { return clamp(s.q / NM.v.R - s.falls * .05 + s.ankhs * .02, 0, 1); },
-    hud() { return { right: '🪲 ' + s.done + '/' + NM.v.R }; },
-    timeUp() { nmEnd(g.acc(), 'The tomb keeps its secrets'); },
+    acc() { const tg = NM.v.target || 18; return clamp(s.q / tg - s.falls * .03 + Math.min(.06, s.ankhs * .01), 0, 1); },
+    hud() { return { right: '🪲 ' + s.done }; },
+    timeUp() { nmEnd(g.acc(), s.done ? 'Cleared ' + s.done + (s.done === 1 ? ' tomb!' : ' tombs!') : 'The tomb keeps its secrets'); },
     draw(c, W, H) {
       const v = NM.v, G = geo(W, H), M = s.M, cs = G.cs, t = s.t;
       srProps(c, W, H, G, M);
@@ -35460,7 +35460,7 @@ wgAdd('neon_drone', (() => {
   /* ---------- track ---------- */
   function buildTrack() {
     const v = NM.v, D = v.dist;
-    s.roofs = []; s.obs = []; s.cells = []; s.pads = []; s.secs = []; s.skies = [];
+    s.roofs = []; s.obs = []; s.cells = []; s.pads = []; s.secs = []; s.skies = []; s.hearts = [];
     const cols = ['#383254', '#3f3458', '#333858', '#443554'];
     const trims = ['#52d6e8', '#ff6eb8', '#ffd84a', '#9a7cff'];
     let idx = 0, ci = 0;
@@ -35548,6 +35548,14 @@ wgAdd('neon_drone', (() => {
     }
     const last = s.roofs[s.roofs.length - 1];
     if (!last || last.x1 < D + 600) roofAt(D - 260, D + 900, 0);
+    // Extra-life hearts: a few floating hearts spread along the course, at easy flying height.
+    const nH = 4;
+    for (let i = 0; i < nH; i++) {
+      const hx = Math.round(D * (.2 + .62 * i / (nH - 1)) + nmRand(-160, 160));
+      let best = null, bd = 1e9;
+      for (const cl of s.cells) { const d = Math.abs(cl.x - hx); if (d < bd) { bd = d; best = cl; } }
+      s.hearts.push({ x: best ? best.x : hx, y: (best ? best.y : HOVER + 30) + 6, got: 0 });
+    }
   }
 
   function skyAlt(wx, k) {
@@ -36413,6 +36421,21 @@ wgAdd('neon_drone', (() => {
         }
       }
 
+      // extra-life hearts
+      for (const hh of (s.hearts || [])) {
+        if (hh.got) continue;
+        if (Math.abs(hh.x - s.wx) < 36 && Math.abs(hh.y - (s.alt + 22)) < 42) {
+          hh.got = 1;
+          const maxL = typeof maxLives === 'function' ? maxLives(NM.id) : 3;
+          if ((NM.strikes || 0) > 0) {
+            NM.strikes--; NM.lives = Math.min(maxL, maxL - NM.strikes);
+            pop(G.catX + 12, G.roofY - 70, '💖 +1 life!', '#ffb0c0');
+          } else pop(G.catX + 12, G.roofY - 70, '💖 Hearts full!', '#ffd0d8');
+          s.cheerT = .6; Sfx.coin ? Sfx.coin() : Sfx.good();
+          burstWorld(hh.x, hh.y, ['#e84d62', '#ffb0c0', '#ffffff'], 10, 1);
+        }
+      }
+
       if (s.wx >= v.dist) {
         s.fin = .75; Sfx.good();
         pop(G.catX, G.roofY - 68, '🏁 SKYLINE CLEAR!', '#ffe27a');
@@ -36760,6 +36783,16 @@ wgAdd('neon_drone', (() => {
           rr(c, fx - 42 * k, fb - 124 * k, 84 * k, 6 * k, 3 * k); c.fill();
           nmText(c, 'FINISH', fx, fb - 111.5 * k, 12.5 * k, '#ffffff', 'center', INK);
         }
+      }
+
+      // 6b. Extra-life hearts (painted, bobbing, no glow)
+      for (const hh of (s.hearts || [])) {
+        if (hh.got) continue;
+        const hx = X(hh.x), hy = Y(hh.y) + Math.sin(t * 4.5 + hh.x * .03) * 5 * k;
+        if (hx < -30 || hx > W + 30) continue;
+        c.fillStyle = 'rgba(255,236,214,.55)'; circ(c, hx, hy, 17 * k); c.fill();
+        c.strokeStyle = '#b98a6a'; c.lineWidth = 1.4; circ(c, hx, hy, 17 * k); c.stroke();
+        if (typeof wkDrawHeart === 'function') wkDrawHeart(c, hx, hy, 10.5 * k, true);
       }
 
       // 7. Painted Energy Cells (collectibles) with bobbing & shine glints
@@ -37170,7 +37203,7 @@ wgAdd('neon_drone', (() => {
       if (gap && gap.x - s.wx < look * 1.4) return F(.05);
       return F(.1);
     },
-    state() { return { wx: Math.round(s.wx), alt: Math.round(s.alt), vy: Math.round(s.vy), duck: +s.duck.toFixed(2), dist: NM.v.dist, sec: s.sec && s.sec.type, cells: s.cellsGot, score: s.score, strikes: NM.strikes || 0, secs: s.secs.map(q => [q.type, q.x0, q.x1]) }; }
+    state() { return { wx: Math.round(s.wx), alt: Math.round(s.alt), vy: Math.round(s.vy), duck: +s.duck.toFixed(2), dist: NM.v.dist, sec: s.sec && s.sec.type, cells: s.cellsGot, score: s.score, strikes: NM.strikes || 0, hearts: (s.hearts || []).map(h => [Math.round(h.x), Math.round(h.y), h.got]), secs: s.secs.map(q => [q.type, q.x0, q.x1]) }; }
   };
   return g;
 })());
@@ -38903,7 +38936,7 @@ NG.neon = (() => {
       s.dizzy = Math.max(0, s.dizzy - dt); s.pounce = Math.max(0, s.pounce - dt); s.hint = Math.max(0, s.hint - dt);
       if (NM.v.sway) { const amp = 9 + 7 * NM.lvl; for (const tk of s.tr) for (let i = 0; i < tk.pts.length; i++) tk.pts[i][1] = tk.base[i][1] + Math.sin(NM.t * 1.6 + i * .045) * amp * (i < 6 ? i / 6 : 1); }
       if (s.fin > 0 && (s.fin -= dt) <= 0) { nmEnd(g.acc(), 'The cat caught every light!'); return; }
-      if (s.wait > 0 && (s.wait -= dt) <= 0) { s.pi++; s.cur = 0; s.tr = null; build(); NM.msg = 'Next trail! Press the ring and trace to the star.'; }
+      if (s.wait > 0 && (s.wait -= dt) <= 0) { s.pi = (s.pi + 1) % s.specs.length; s.cur = 0; s.tr = null; build(); NM.msg = 'Next trail! Press the ring and trace to the star.'; }
     },
     down(x, y) { const tk = T(); if (s.wait > 0 || s.fin > 0 || s.dizzy > .7 || tk.prog >= tk.total) return; const [px, py] = at(tk.prog); if (nmDist(x, y, px, py) < 54) { s.tdrag = true; s.ptr = [x, y]; NM.msg = 'Keep the dot on the neon line!'; } else if (s.hint <= 0) { s.hint = .8; nmPop(px, py - 24, 'Start here', '#fff'); } },
     move(x, y) {
@@ -38914,11 +38947,11 @@ NG.neon = (() => {
         const q0 = Math.floor(tk.prog / tk.total * 4), q1 = Math.floor(np / tk.total * 4); tk.prog = np; if (q1 > q0 && q1 < 4) { s.pounce = .55; s.tips++; Sfx.coin(); nmPop(x, y - 22, '+tip!', '#ffe27a'); s.mark = q1; }
         if (tk.prog >= tk.total - 6) { tk.prog = tk.total; s.tdrag = false; s.tips++; s.pounce = .8; Sfx.perfectTip(); nmBurst(...at(tk.total), ['#ffd24a', '#ff4fa8', '#35e0ee'], 14, true); nmPop(...at(tk.total), 'Caught it!', '#ffe27a');
           if (s.cur + 1 < s.tr.length) { s.cur++; NM.msg = 'One cat down! Now the pink trail.'; return; }
-          s.paths++; if (s.paths >= s.nr) { s.wait = 0; s.fin = .7; NM.msg = 'The cat caught every light!'; } else { s.wait = .9; NM.msg = 'Caught it! Another trail is coming.'; } } }
+          s.paths++; /* 45-second scoring: trails keep coming until time runs out */ s.wait = .9; NM.msg = 'Caught it! Another trail is coming.'; } }
       else brk(tk.decoy && s.tr[0].decoy && s.tr[0].decoy.some(p => nmDist(x, y, p[0], p[1]) < 30) ? 'Dead end!' : 'Fizzle!');
     },
     up() { s.tdrag = false; s.ptr = null; },
-    acc() { const fr = s.paths >= s.nr ? 1 : (s.paths + s.tr.reduce((a, t) => a + t.prog / t.total, 0) / s.tr.length) / s.nr; return clamp(fr - s.breaks * .06, 0, 1); },
+    acc() { const tg = NM.v.target || 13, part = s.tr ? s.tr.reduce((a, t) => a + t.prog / t.total, 0) / s.tr.length : 0; return clamp((s.paths + part) / tg - s.breaks * .03, 0, 1); },
     hud() { return { right: '🪙 ' + s.tips }; },
     draw(c, W, H) {
       const t = NM.t, cur = T(), v = NM.v;
@@ -40672,8 +40705,14 @@ wgAdd('space_rescue', (() => {
     E(c, -2, -5, 4, 2.2, 'rgba(239,226,204,.5)', null, 1, -.3);
   }
 
+  /* Rocket Rescue: the rocket is drawn clearly bigger than the astronaut cats (visual only; physics unchanged).
+     Scaled about the landing feet (local y = FOOT) so it still stands on the ground. */
+  const ROCKET_BIG = 1.6;
+  function rocketVis(Fsc) { const catH = Math.max(25, 66 * Fsc), rkH = 57 * Fsc * 1.05; return Math.max(ROCKET_BIG, catH * 1.45 / rkH); }
   function drawRocket(c, x, y, sc, ang, t, thrust) {
-    c.save(); c.translate(x, y); c.rotate(ang); c.scale(sc, sc);
+    c.save(); c.translate(x, y); c.rotate(ang);
+    const rb = rocketVis(sc / 1.05); c.translate(0, FOOT * sc); c.scale(rb, rb); c.translate(0, -FOOT * sc);
+    c.scale(sc, sc);
     c.lineJoin = 'round'; c.lineCap = 'round';
     const res = clamp(Math.ceil(sc * artRes * 2), 3, 10);
     if (thrust) {
@@ -45780,7 +45819,7 @@ wgAdd('diner_jukebox', (() => {
     };
     const arms=(b)=>{
       paw(b,-1,lp,cheer&&!wince);
-      if(scratching)rec(b,-4,-34,16,t*4+drop*3,'#6c9390',false,false,0);
+      
       paw(b,1,rp,cheer&&!wince);
     };
 
@@ -46238,13 +46277,7 @@ wgAdd('diner_jukebox', (() => {
         c.fillStyle = '#c2303a'; c.font = 'bold ' + Math.round(R * .62) + 'px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('SCRTCH!', 0, 1);
         c.restore();
       }
-      // backup fever cat
-      if (s.fever) {
-        const pop = clamp((t - s.feverAt) / .35, 0, 1), e = 1 - Math.pow(1 - pop, 3);
-        c.save(); c.globalAlpha = pop;
-        djCat(c, G.fv.x, G.fv.y + (1 - e) * 60, G.fv.S, t + .3, { beat: (beatPh + .5) % 1, cheer: 1, phones: 1, backup: 1, fur: '#b9b3ae', furD: '#948d88', vest: '#8a6a7a' });
-        c.restore();
-      }
+      // backup fever cat removed at the user's request
       // lanes & turntables
       const laneL = G.PT ? 0 : Math.max(G.hitX - G.rr * 1.45, G.laneL || 0);
       c.save(); c.beginPath(); c.rect(laneL, 0, W - laneL + 2, H); c.clip();
@@ -57363,6 +57396,36 @@ NG.lodge_snow = (() => {
   };
   const init0 = g.init;
   g.init = function () { dust = []; return init0.call(g); };
+})();
+
+/* ---------- Hieroglyph Order · 45-second scoring: 3 lives, full 45 s, new scrolls keep coming after the 3rd treat; stars reflect how many scrolls were solved ---------- */
+(function () {
+  if (typeof NG === 'undefined' || !NG.egypt || NG.egypt.__hiero45) return;
+  const g = NG.egypt; g.__hiero45 = true;
+  const TARGET = 26;   // scrolls solved in 45 s for a top score (the auto-player solves ~33)
+  const bank = { treats: 0, err: 0 }; let restarting = false;
+  const init0 = g.init;
+  g.init = function () { bank.treats = 0; bank.err = 0; return init0.apply(this, arguments); };
+  const end0 = nmEnd;
+  nmEnd = function (acc, line) {
+    if (NM.active && NM.id === 'egypt' && NM.phase === 'play' && line === 'Treat unlocked!' && NM.clock > 0 && (NM.strikes || 0) < maxLives('egypt')) {
+      // The shrine opened, but the round continues: bank the progress and deal a fresh set of scrolls.
+      const st = g.state ? g.state() : { treats: 3, err: 0 };
+      bank.treats += st.treats || 0; bank.err += st.err || 0;
+      const keep = { strikes: NM.strikes, lives: NM.lives, clock: NM.clock, strikeAt: NM.strikeAt, age: NM.age, bt: bank.treats, be: bank.err };
+      restarting = true;
+      try { g.init(); } finally { restarting = false; }
+      bank.treats = keep.bt; bank.err = keep.be;
+      NM.strikes = keep.strikes; NM.lives = keep.lives; NM.clock = keep.clock; NM.strikeAt = keep.strikeAt; NM.age = keep.age;
+      NM.msg = 'The shrine opens! Fresh scrolls are coming — keep decoding!';
+      return;
+    }
+    return end0.apply(this, arguments);
+  };
+  g.acc = function () { const st = g.state ? g.state() : { treats: 0, err: 0 }; const tr = bank.treats + (st.treats || 0), er = bank.err + (st.err || 0); return clamp(tr / TARGET - er * .025, 0, 1); };
+  g.hud = function () { const st = g.state ? g.state() : { treats: 0 }; return { right: '🍯 ' + (bank.treats + (st.treats || 0)) }; };
+  g.timeUp = function () { const st = g.state ? g.state() : { treats: 0 }; const tr = bank.treats + (st.treats || 0); nmEnd(g.acc(), tr ? 'Solved ' + tr + (tr === 1 ? ' scroll!' : ' scrolls!') : 'The scrolls stay a mystery'); };
+  g.help2 = 'Each finished scroll unlocks a piece of honey cake. After three cakes the shrine opens and fresh scrolls appear — keep solving for the full 45 seconds! The round ends only when time runs out or all 3 lives are lost.';
 })();
 
 /* ---------- Global rule: 48 non-rhythm mini-games have 3 lives & 45-second timer (Arcade Claw & Macaron Tower: 60 s) ----------
