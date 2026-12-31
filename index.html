@@ -14733,6 +14733,19 @@ const wkL = (a, b, t) => a + (b - a) * t;
   if (typeof Music === 'undefined' || typeof G === 'undefined') return;
   const SONGS = { menu: 'Main Menu', home: 'Home', tokyo: 'Tokyo', beach: 'Surf Coaster Meow', paris: 'Paris', diner: 'Retro', lodge: 'Lofi Lodge',
                   egypt: 'Meow Pop', forest: 'Forest', space: 'Space', neon: 'Neon' };
+  /* Song swap (Christian, Dec 30): each cafe plays its ONE cafe song; each world's mini-games play 1 of that world's 2 mini-game songs,
+     picked at every mini-game start without repeating the world's previous pick. Track ids double as file names: music/<track>.mp3.
+     New "-cafe" songs are separate 128 kbps files next to the original world songs. */
+  const CAFE_TRACK = { home: 'home', tokyo: 'tokyo', beach: 'beach-cafe', paris: 'paris-cafe', diner: 'retro-cafe', lodge: 'lodge',
+                       egypt: 'egypt-cafe', forest: 'forest', space: 'space', neon: 'neon' };
+  const MINI_TRACKS = { home: ['home-cafe', 'home'], tokyo: ['tokyo-cafe', 'tokyo'], beach: ['beach', 'beach-cafe'], paris: ['paris-cafe', 'paris'],
+                        diner: ['retro-cafe', 'diner'], lodge: ['lodge', 'lofi-cafe'], egypt: ['egypt', 'egypt-cafe'], forest: ['forest', 'forest-cafe'],
+                        space: ['space', 'space-cafe'], neon: ['neon', 'neon-cafe'] };
+  /* Rhythm games whose note charts are beat-mapped to one specific recording keep that recording. */
+  const RHYTHM_LOCK = { diner_jukebox: 'diner', neon_rhythm: 'neon' };
+  const TRACK_NAMES = Object.assign({}, SONGS, { beach: 'Surfer Coaster', 'home-cafe': 'Home Cafe', 'tokyo-cafe': 'Tokyo CAFE', 'beach-cafe': 'Beach CAFE',
+    'paris-cafe': 'Paris CAFE', 'retro-cafe': 'Retro CAFE', 'lofi-cafe': 'lofi CAFE', 'egypt-cafe': 'Egypt CAFE', 'forest-cafe': 'Forest CAFE',
+    'space-cafe': 'Space CAFE', 'neon-cafe': 'Neon CAFE' });
   const VOL = 0.5, XF = 0.8;
   const W = window.WorldMusic = { loc: null, src: null, gain: null, bufs: new Map(), loading: null, playing: false, gesture: false,
     ctx: null, errors: [], log: [], url: loc => 'music/' + loc + '.mp3' };
@@ -14756,9 +14769,46 @@ const wkL = (a, b, t) => a + (b - a) * t;
     try { if (typeof MP !== 'undefined' && MP.active && MP.source) return true; } catch (e) {}
     return G.mode === 'minigame';
   }
-  function want() { if (menuUp()) return 'menu';
-    if (catGame()) { try { const g = NM.g || {}, loc = g.cafe || NM.id; if (SONGS[loc]) return loc; } catch (e) {} }
-    const loc = SONGS[G.loc] ? G.loc : 'home'; return loc; }
+  /* mini-game music session: one pick per mini-game start (NM.age is reset to 0 by nmStart and only ever grows afterwards) */
+  const MS = W.miniSession = { on: false, id: null, world: null, track: null, age: 0, starts: 0 };
+  W.lastPick = {}; W.picks = [];
+  W.cafeTracks = CAFE_TRACK; W.miniTracks = MINI_TRACKS; W.rhythmLock = RHYTHM_LOCK;
+  function miniWorld() {
+    try {
+      if (typeof NM === 'undefined' || !NM.active || !NM.id) return null;
+      const g = (typeof NG !== 'undefined' && NG[NM.id]) || NM.g || {};
+      const loc = g.cafe || NM.id;
+      return CAFE_TRACK[loc] ? loc : (CAFE_TRACK[NM.id] ? NM.id : null);
+    } catch (e) { return null; }
+  }
+  function pickMini(world, id) {
+    let track;
+    if (RHYTHM_LOCK[id]) track = RHYTHM_LOCK[id];
+    else {
+      const opts = MINI_TRACKS[world], last = W.lastPick[world];
+      if (last && opts.includes(last)) track = opts[0] === last ? opts[1] : opts[0];
+      else track = opts[Math.random() < 0.5 ? 0 : 1];
+    }
+    W.lastPick[world] = track;
+    W.picks.push({ id, world, track, locked: !!RHYTHM_LOCK[id] }); if (W.picks.length > 400) W.picks.shift();
+    return track;
+  }
+  function miniTrack() {
+    const world = miniWorld();
+    if (!world) { MS.on = false; return null; }
+    const id = NM.id, age = +NM.age || 0;
+    if (!MS.on || MS.id !== id || age + 0.001 < MS.age) {
+      MS.on = true; MS.id = id; MS.world = world; MS.track = pickMini(world, id); MS.starts++;
+    }
+    MS.age = age;
+    return MS.track;
+  }
+  W.miniTrack = miniTrack;
+  function want() {
+    const mt = miniTrack(); if (mt) return mt;
+    if (menuUp()) return 'menu';
+    if (catGame()) { try { const g = NM.g || {}, loc = g.cafe || NM.id; if (CAFE_TRACK[loc]) return CAFE_TRACK[loc]; } catch (e) {} }
+    const loc = SONGS[G.loc] ? G.loc : 'home'; return CAFE_TRACK[loc] || loc; }
   function shouldPlay() {
     const c = W.ctx || (typeof Sfx !== 'undefined' && Sfx.ctx);
     return !!Music.on && !otherAudio() && !document.hidden && !!(c && c.state === 'running');
@@ -14814,6 +14864,8 @@ const wkL = (a, b, t) => a + (b - a) * t;
       if (W.src && W.loc === loc) { W.playing = true; const tgt = G.paused ? VOL * 0.25 : VOL; if (Math.abs(W.gain.gain.value - tgt) > 0.01 && !busy) fadeTo(tgt, 0.4); label(); return; }
       if (busy) return;
       busy = true;
+      /* remember where the outgoing song is, so the cafe song resumes where it left off after a mini-game */
+      if (W.src && W.loc && W.ctx) { try { W.offsets[W.loc] = ((W.ctx.currentTime - (W.srcAt != null ? W.srcAt : W.ctx.currentTime)) + (W.srcOff || 0)); } catch (e) {} }
       load(loc).then(buf => {
         busy = false;
         if (!shouldPlay() || want() !== loc) return;
@@ -14826,7 +14878,7 @@ const wkL = (a, b, t) => a + (b - a) * t;
   };
   function label() {
     const b = document.getElementById('btnTrack'); if (!b) return;
-    const txt = '\u266B ' + (SONGS[want()] || ''); if (b._wm !== txt) { b._wm = txt; b.innerHTML = '&#9835; ' + (SONGS[want()] || ''); b.title = 'Cafe song: ' + (SONGS[want()] || ''); b.dataset.song = want(); }
+    const txt = '\u266B ' + (TRACK_NAMES[want()] || ''); if (b._wm !== txt) { b._wm = txt; b.innerHTML = '&#9835; ' + (TRACK_NAMES[want()] || ''); b.title = 'Song: ' + (TRACK_NAMES[want()] || ''); b.dataset.song = want(); }
   }
   /* keep the procedural cafe music silent; Music.start/stop still drive the cafe-song state through the poller */
   const st0 = Music.start; Music.start = function () { if (this.timer) { clearInterval(this.timer); this.timer = null; } W.sync(); };
