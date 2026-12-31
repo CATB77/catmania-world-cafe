@@ -15425,14 +15425,13 @@ body.mob #picker .pk canvas{height:120px!important}
 
 /* ---------- Home · Cat Bath Bubbles (45s wash rush, dirty stains, hide/jump challenges) ---------- */
 wgAdd('home_bath', (() => {
-  const TOOLS = [{ k: 'spray', e: '🚿', n: 'Spray', col: '#3f8ad0' }, { k: 'shampoo', e: '🧴', n: 'Shampoo', col: '#d05a9a' }, { k: 'scrub', e: '🧽', n: 'Scrub', col: '#d0a03a' }, { k: 'style', e: '💇', n: 'Style', col: '#8a6ad8' }, { k: 'bubbles', e: '🫧', n: 'Bubbles', col: '#4ab0c8' }, { k: 'rinse', e: '💧', n: 'Rinse', col: '#4aa86a' }];
-  const STY = [{ k: 'mohawk', e: '🦔', n: 'Mohawk' }, { k: 'beehive', e: '🐝', n: 'Beehive' }, { k: 'unicorn', e: '🦄', n: 'Unicorn horn' }, { k: 'pigtails', e: '🎀', n: 'Pigtails' }, { k: 'crown', e: '👑', n: 'Crown' }];
+  const TOOLS = [{ k: 'spray', e: '🚿', n: 'Spray', col: '#3f8ad0' }, { k: 'shampoo', e: '🧴', n: 'Shampoo', col: '#d05a9a' }, { k: 'scrub', e: '🧽', n: 'Scrub', col: '#d0a03a' }, { k: 'bubbles', e: '🫧', n: 'Bubbles', col: '#4ab0c8' }, { k: 'rinse', e: '💧', n: 'Rinse', col: '#4aa86a' }];
   const VARS = [
     { name: 'Quick Wash', d: 0, desc: 'Wash as many muddy cats as you can in 45 seconds! Scrub tough stains and catch cats that try to hide or jump out.', target: 6.5, pat: 18, ord: () => ['spray', 'shampoo', 'scrub', 'rinse'] },
-    { name: 'Foam Salon', d: 0, desc: 'Wash dirty customers and sculpt foam hairstyles for 45 seconds! Watch for stubborn grime and jumpy cats.', target: 5.5, pat: 20, ord: () => ['spray', 'shampoo', 'scrub', 'style', 'bubbles'] },
-    { name: 'Bubble Party', d: 0, desc: 'Grimy party cats! Scrub every stain and blow lots of bubbles in 45 seconds.', target: 5.0, pat: 20, bub: 5, ord: () => ['spray', 'bubbles', 'shampoo', 'scrub', 'style', 'bubbles'] },
-    { name: 'Squirmy Cats', d: 0, desc: 'Muddy cats squirm side to side, duck under the foam, and try to leap out! Wash as many as you can in 45s.', target: 5.5, pat: 19, sway: 1, ord: () => nmShuffle([['spray', 'shampoo', 'scrub', 'style'], ['spray', 'shampoo', 'scrub', 'rinse'], ['spray', 'shampoo', 'bubbles', 'scrub', 'style']])[0] },
-    { name: 'Spa Rush', d: 0, desc: 'Impatient, extra-messy cats with fast patience bars! Wash as many as you can in 45 seconds.', target: 5.0, pat: 16, ord: () => ['spray', 'shampoo', 'scrub', 'rinse', 'spray', 'shampoo', 'scrub', 'style'].slice(Math.random() < .5 ? 0 : 4).concat(Math.random() < .5 ? ['bubbles'] : []) }
+    { name: 'Foam Salon', d: 0, desc: 'Wash dirty customers and give them a bubbly foam bath for 45 seconds! Watch for stubborn grime and jumpy cats.', target: 5.5, pat: 20, ord: () => ['spray', 'shampoo', 'scrub', 'rinse', 'bubbles'] },
+    { name: 'Bubble Party', d: 0, desc: 'Grimy party cats! Scrub every stain and blow lots of bubbles in 45 seconds.', target: 5.0, pat: 20, bub: 5, ord: () => ['spray', 'bubbles', 'shampoo', 'scrub', 'rinse', 'bubbles'] },
+    { name: 'Squirmy Cats', d: 0, desc: 'Muddy cats squirm side to side, duck under the foam, and try to leap out! Wash as many as you can in 45s.', target: 5.5, pat: 19, sway: 1, ord: () => nmShuffle([['spray', 'shampoo', 'scrub', 'bubbles'], ['spray', 'shampoo', 'scrub', 'rinse'], ['spray', 'shampoo', 'bubbles', 'scrub', 'rinse']])[0] },
+    { name: 'Spa Rush', d: 0, desc: 'Impatient, extra-messy cats with fast patience bars! Wash as many as you can in 45 seconds.', target: 5.0, pat: 16, ord: () => ['spray', 'shampoo', 'scrub', 'rinse', 'spray', 'shampoo', 'bubbles', 'scrub'].slice(Math.random() < .5 ? 0 : 4).concat(Math.random() < .5 ? ['bubbles'] : []) }
   ];
   const STAIN_THEMES = [
     { col: '#78593d', dk: '#523a25', kind: 'mud', shapes: ['splat', 'paw', 'clump'] },   // garden mud
@@ -15446,8 +15445,8 @@ wgAdd('home_bath', (() => {
   const SPRAY_KINDS = ['dust', 'sand', 'mud', 'dirt'];
   let s = null;
   function geo(W, H) { const G = wkGeo(W, H); let bar, card, sx0, sx1, sy0, sy1;
-    if (G.port) { bar = wkBar(G, 6, 3); card = { x: 10, y: G.top + 2, w: W - 20, h: 54 * Math.min(G.k, 1.3) }; sx0 = 0; sx1 = W; sy0 = card.y + card.h + 6; sy1 = bar.y0 - 6; }
-    else { const bw = W * .24, bx = W - bw - 8, by = G.top, bh = (H - by - 8 - 12) / 3, bww = (bw - 6) / 2; bar = { btns: [0, 1, 2, 3, 4, 5].map(i => ({ x: bx + (i % 2) * (bww + 6), y: by + Math.floor(i / 2) * (bh + 6), w: bww, h: bh })), y0: H }; card = { x: 8, y: G.top, w: W * .21, h: H - G.top - 8 }; sx0 = card.x + card.w + 6; sx1 = bx - 6; sy0 = G.top; sy1 = H - 6; }
+    if (G.port) { bar = wkBar(G, 5, 3); card = { x: 10, y: G.top + 2, w: W - 20, h: 54 * Math.min(G.k, 1.3) }; sx0 = 0; sx1 = W; sy0 = card.y + card.h + 6; sy1 = bar.y0 - 6; }
+    else { const bw = W * .24, bx = W - bw - 8, by = G.top, bh = (H - by - 8 - 12) / 3, bww = (bw - 6) / 2; bar = { btns: [0, 1, 2, 3, 4].map(i => { const row = Math.floor(i / 2), last = i === 4; return { x: last ? bx + (bww + 6) / 2 : bx + (i % 2) * (bww + 6), y: by + row * (bh + 6), w: bww, h: bh }; }), y0: H }; card = { x: 8, y: G.top, w: W * .21, h: H - G.top - 8 }; sx0 = card.x + card.w + 6; sx1 = bx - 6; sy0 = G.top; sy1 = H - 6; }
     const sw = sx1 - sx0, sh = sy1 - sy0, tubH = clamp(sh * .2, 26, 100), rimY = sy1 - tubH - 4, cs = clamp(Math.min((rimY - sy0 - 6) / 128, sw / 175), .42, 2.4), tubW = Math.min(sw * .92, 118 * cs + 80);
     return Object.assign(G, { bar, card, sx0, sx1, sy0, sy1, cx: (sx0 + sx1) / 2, rimY, tubH, tubW, cs }); }
   function catX(G) { let x = G.cx + (NM.v.sway ? Math.sin(s.t * 1.65) * G.tubW * .22 : 0); if (s.trans > 0) x += (s.trans < .5 ? s.trans / .5 : -(1 - (s.trans - .5) / .5)) * G.W * .7; if (s.grr > 0) x += Math.sin(s.t * 50) * 3; if (s.ev && s.ev.ph === 'warn') x += Math.sin(s.t * 36) * 2.4; return x; }
@@ -15508,25 +15507,29 @@ wgAdd('home_bath', (() => {
   }
   function newCat() {
     const v = NM.v;
-    s.ord = v.ord().map(k => ({ k, need: k === 'bubbles' ? (v.bub || 3) : k === 'shampoo' || k === 'style' ? 4 : 1, p: 0 }));
-    s.step = 0; s.sty = STY[Math.floor(Math.random() * STY.length)]; s.pat = v.pat; s.wet = 0; s.blobs = []; s.foam = []; s.hair = 0; s.styled = null;
+    s.ord = v.ord().filter(k => k !== 'style').map(k => ({ k, need: k === 'bubbles' ? (v.bub || 3) : k === 'shampoo' ? 4 : 1, p: 0 }));
+    s.step = 0; s.pat = v.pat; s.wet = 0; s.blobs = []; s.foam = []; s.celeb = 0;
     s.cat = s.cats[s.idx % s.cats.length];
     s.stains = makeStains(s.idx);
     s.ev = null; s.evT = nmRand(3.2, 5.2);
     s.tot = (s.tot || 0) + s.ord.length;
   }
+  const CELEB = 1.5, NEED_TAPS = 3;
   function curStep() { return s.ord && s.ord[s.step]; }
   function onCat(G, x, y) { const cx = catX(G), cy = catY(G); return Math.abs(x - cx) < 54 * G.cs && y > cy - 134 * G.cs && y < G.rimY + 14; }
-  function adv(G) { const st = curStep(); if (!st || st.p < st.need) return; s.done++; s.lastK = st.k; s.ldT = 1; s.last = null; Sfx.good(); nmPop(catX(G), catY(G) - 140 * G.cs, TOOLS.find(q => q.k === st.k).e + ' ' + ({ spray: 'Blub blub!', shampoo: 'So fluffy!', scrub: 'Spotless!', rinse: 'Ahhh~', style: 'Fabulous!', bubbles: 'Wheee!' }[st.k] || 'Done!'), '#ffffff'); s.happy = .6; s.wob = (s.wob || 0) + .8; burst(G, catX(G), catY(G) - 60 * G.cs, 10);
+  function adv(G) { const st = curStep(); if (!st || st.p < st.need) return; s.done++; s.lastK = st.k; s.ldT = 1; s.last = null; Sfx.good(); nmPop(catX(G), catY(G) - 140 * G.cs, TOOLS.find(q => q.k === st.k).e + ' ' + ({ spray: 'Blub blub!', shampoo: 'So fluffy!', scrub: 'Spotless!', rinse: 'Ahhh~', bubbles: 'Wheee!' }[st.k] || 'Done!'), '#ffffff'); s.happy = .6; s.wob = (s.wob || 0) + .8; burst(G, catX(G), catY(G) - 60 * G.cs, 10);
     if (st.k === 'scrub') { for (const sp of s.stains) sp.hp = 0; }
-    if (st.k === 'rinse') { s.foam = []; s.blobs = []; s.styled = null; s.hair = 0; for (const sp of s.stains) sp.hp = 0; }
-    s.step++; if (s.step >= s.ord.length) { s.served++; s.trans = .001; s.ev = null; Sfx.coin ? Sfx.coin() : Sfx.good(); nmBurst(catX(G), catY(G) - 80 * G.cs, ['#ffffff', '#bfe8ff', '#ffd6ea'], 14, true); NM.msg = 'Sparkling clean! Next muddy cat!'; } else NM.msg = 'Next: ' + label(s.ord[s.step]); }
-  function label(st) { const T = TOOLS.find(q => q.k === st.k); return T.e + ' ' + (st.k === 'style' ? s.sty.n : T.n) + (st.need > 1 && st.k === 'bubbles' ? ' x' + st.need : ''); }
+    if (st.k === 'rinse') { s.foam = []; s.blobs = []; for (const sp of s.stains) sp.hp = 0; }
+    s.step++; if (s.step >= s.ord.length) { s.served++; s.celeb = CELEB; s.celebT = 0; s.ev = null; s.wet = 0; s.foam = []; s.blobs = []; for (const sp of (s.stains || [])) { sp.hp = 0; sp.fade = 9; } s.happy = CELEB; Sfx.coin ? Sfx.coin() : Sfx.good(); nmBurst(catX(G), catY(G) - 80 * G.cs, ['#ffffff', '#bfe8ff', '#ffd6ea'], 14, true); NM.msg = 'Sparkling clean! Next muddy cat!'; } else NM.msg = 'Next: ' + label(s.ord[s.step]); }
+  function label(st) { const T = TOOLS.find(q => q.k === st.k); return T.e + ' ' + T.n + (st.need > 1 && st.k === 'bubbles' ? ' x' + st.need : ''); }
   function mistake(G, x, y) { if (s.mcd > 0) return; s.mcd = .6; s.miss++; wkStrike(x, y); s.grr = .5; s.wob = (s.wob || 0) + 1.3; s.pat = Math.max(.5, s.pat - 1.5); Sfx.bad(); nmPop(x, y - 30, 'Wrong tool! Hiss!', '#ffb0a0'); }
   function handleEventTap(G, x, y) {
     if (!s.ev) return false;
     const e = s.ev, cx = catX(G), cy = catY(G);
     if (e.kind === 'jump' && (e.ph === 'warn' || e.ph === 'act') && Math.abs(x - cx) < 68 * G.cs && y > cy - 155 * G.cs && y < G.rimY + 24) {
+      e.taps = (e.taps || 0) + 1; e.tapT = .25;
+      if (e.taps < NEED_TAPS) { s.wob = (s.wob || 0) + .5; Sfx.tone(520 + e.taps * 90, .06, 'triangle', .035, 700 + e.taps * 90);
+        nmPop(cx + (e.taps === 1 ? -62 : 62) * G.cs, cy - 150 * G.cs, (NEED_TAPS - e.taps) + ' more!', '#ffe7a8'); return true; }
       s.ev = null; s.evT = nmRand(5.0, 7.5); s.happy = .45; s.wob = (s.wob || 0) + .7; s.caught = (s.caught || 0) + 1;
       Sfx.tone(620, .07, 'triangle', .04, 860);
       nmPop(cx, cy - 125 * G.cs, 'Caught! Stay in!', '#d6f5d6');
@@ -15534,6 +15537,9 @@ wgAdd('home_bath', (() => {
       return true;
     }
     if (e.kind === 'hide' && e.ph === 'act' && Math.abs(x - cx) < 68 * G.cs && y > G.rimY - 70 * G.cs && y < G.rimY + 34) {
+      e.taps = (e.taps || 0) + 1; e.tapT = .25;
+      if (e.taps < NEED_TAPS) { s.wob = (s.wob || 0) + .4; Sfx.tone(460 + e.taps * 80, .06, 'sine', .03, 640 + e.taps * 80);
+        nmPop(cx + (e.taps === 1 ? -70 : 70) * G.cs, G.rimY - 104 * G.cs, (NEED_TAPS - e.taps) + ' more!', '#ffe7a8'); return true; }
       s.ev = null; s.evT = nmRand(5.0, 7.5); s.happy = .35; s.wob = (s.wob || 0) + .6;
       Sfx.tone(540, .06, 'sine', .035, 760);
       nmPop(cx, G.rimY - 62 * G.cs, 'Peek-a-boo!', '#fff2c2');
@@ -15587,8 +15593,7 @@ wgAdd('home_bath', (() => {
       for (let q = 0; q < (k === 'scrub' ? 2 : 5); q++) s.drops.push({ x: x + nmRand(-14, 14), y: y + nmRand(-4, 4), vx: nmRand(-70, 70), vy: nmRand(-60, 120), t: 0, col: k === 'scrub' ? '#ffffff' : '#7ac8f0' }); if (Math.random() < .2) Sfx.nz ? Sfx.nz(.05, .015) : 0; }
     else if (dist != null) return;
     else if (k === 'shampoo') { st.p++; s.blobs.push({ dx: (x - cx) / G.cs, dy: (y - cy) / G.cs, col: ['#f7a8c8', '#a8e0c8', '#c8b8f8'][st.p % 3], t: 0 }); s.squeeze = { x, y, t: 0, s: G.cs }; s.wob = (s.wob || 0) + .7; for (let q = 0; q < 6; q++) bub(x + nmRand(-16, 16), y + nmRand(-8, 8), nmRand(4, 10) * G.cs); Sfx.tone(300, .08, 'sine', .04, 180); }
-    else if (k === 'style') { st.p++; s.styled = s.sty.k; s.hair = st.p / st.need; Sfx.tone(500 + st.p * 80, .06, 'triangle', .03); }
-    else if (k === 'bubbles') { st.p++; s.bubs.push({ x, y, r: nmRand(10, 18) * G.cs * .6, vy: -nmRand(30, 60), t: 0, w: nmRand(0, 6) }); for (let q = 0; q < 8; q++) bub(x + nmRand(-20, 20), y + nmRand(-14, 14), nmRand(3, 9) * G.cs); Sfx.tone(800 + Math.random() * 300, .06, 'sine', .03, 1200); }
+        else if (k === 'bubbles') { st.p++; s.bubs.push({ x, y, r: nmRand(10, 18) * G.cs * .6, vy: -nmRand(30, 60), t: 0, w: nmRand(0, 6) }); for (let q = 0; q < 8; q++) bub(x + nmRand(-20, 20), y + nmRand(-14, 14), nmRand(3, 9) * G.cs); Sfx.tone(800 + Math.random() * 300, .06, 'sine', .03, 1200); }
     adv(G); }
   /* lots of little soap bubbles: rise with a wobble, then POP into a ring + sparkle ticks */
   function bub(x, y, r) { if (!s.amb) s.amb = []; if (s.amb.length < 90) s.amb.push({ x, y, r, vy: -nmRand(25, 70), t: 0, life: nmRand(1.2, 3.2), w: nmRand(0, 6), pop: 0 }); }
@@ -15730,19 +15735,30 @@ wgAdd('home_bath', (() => {
     if (f < .7) { c.strokeStyle = '#f7a8c8'; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.moveTo(q.x + 4, q.y - 20); c.quadraticCurveTo(q.x + 2, q.y - 10, q.x, q.y - 2); c.stroke(); } }
   function dollop(c, x, y, cs, col, t0) { const g = Math.min(1, t0 / .35); c.save(); c.translate(x, y); c.scale(cs * g, cs * g); c.fillStyle = col; c.strokeStyle = 'rgba(140,60,100,.55)'; c.lineWidth = 1.2; ell(c, 0, 2, 11, 5); c.fill(); c.stroke(); ell(c, 0, -2, 8, 4); c.fill(); c.stroke(); ell(c, 0, -5.5, 5, 3); c.fill(); c.stroke(); c.beginPath(); c.moveTo(-2, -8); c.quadraticCurveTo(1, -12, 3, -9); c.stroke(); c.fillStyle = 'rgba(255,255,255,.7)'; ell(c, -4, 0, 3, 1.4); c.fill(); c.restore(); }
   function foamPuff(c, x, y, r) { wkBlob(c, x, y, r, r * .9, '#ffffff', { stroke: '#c8d8e8', lw: 1.4 }); }
-  function hairdo(c, x, y, cs, k, f) { if (!k || f <= 0) return; c.save(); c.translate(x, y); const n = Math.max(1, Math.ceil(f * 4));
-    if (k === 'mohawk') { for (let i = 0; i < Math.min(5, n + 1); i++) { const a = -.55 + i * .28, px = Math.sin(a) * 22 * cs, py = -Math.cos(a) * 6 * cs; c.fillStyle = '#ffffff'; c.strokeStyle = '#c8d8e8'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(px - 7 * cs, py); c.quadraticCurveTo(px, py - 34 * cs, px + 2 * cs, py - 38 * cs); c.quadraticCurveTo(px + 4 * cs, py - 12 * cs, px + 7 * cs, py); c.closePath(); c.fill(); c.stroke(); } }
-    else if (k === 'beehive') { for (let i = 0; i < n; i++) foamPuff(c, 0, -i * 16 * cs, (20 - i * 3) * cs); }
-    else if (k === 'unicorn') { const h = 18 + n * 9; c.fillStyle = '#ffffff'; c.strokeStyle = '#d8a8e8'; c.lineWidth = 2; c.beginPath(); c.moveTo(-9 * cs, 0); c.lineTo(0, -h * cs); c.lineTo(9 * cs, 0); c.closePath(); c.fill(); c.stroke(); c.strokeStyle = '#f2a8d8'; for (let q = 1; q < 4; q++) { c.beginPath(); c.moveTo(-9 * cs * (1 - q / 4) , -h * cs * q / 4 + 3 * cs); c.lineTo(9 * cs * (1 - q / 4), -h * cs * q / 4 - 3 * cs); c.stroke(); } foamPuff(c, 0, 2 * cs, 12 * cs); }
-    else if (k === 'pigtails') { for (const sd of [-1, 1]) { if (sd > 0 && n < 2) break; for (let i = 0; i < Math.min(2, Math.ceil(n / 2)); i++) foamPuff(c, sd * (30 + i * 10) * cs, (8 + i * 12) * cs, (12 - i * 2) * cs); c.fillStyle = '#e0484e'; circ(c, sd * 24 * cs, 2 * cs, 4 * cs); c.fill(); } }
-    else { for (let i = 0; i < Math.min(5, n + 1); i++) { const px = (-20 + i * 10) * cs; c.fillStyle = '#ffffff'; c.strokeStyle = '#c8d8e8'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(px - 5 * cs, 0); c.lineTo(px, -20 * cs); c.lineTo(px + 5 * cs, 0); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#f2c94c'; circ(c, px, -21 * cs, 3 * cs); c.fill(); } }
+  /* painted 4-point sparkle (no glow filters) */
+  function sparkle(c, x, y, r, rot, a) { c.save(); c.translate(x, y); c.rotate(rot); c.globalAlpha = a;
+    c.fillStyle = '#fff6c8'; c.strokeStyle = '#d9b25a'; c.lineWidth = Math.max(.8, r * .1);
+    c.beginPath(); c.moveTo(0, -r); c.quadraticCurveTo(r * .16, -r * .16, r, 0); c.quadraticCurveTo(r * .16, r * .16, 0, r); c.quadraticCurveTo(-r * .16, r * .16, -r, 0); c.quadraticCurveTo(-r * .16, -r * .16, 0, -r); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(0, -r * .45); c.quadraticCurveTo(r * .08, -r * .08, r * .45, 0); c.quadraticCurveTo(r * .08, r * .08, 0, r * .45); c.quadraticCurveTo(-r * .08, r * .08, -r * .45, 0); c.quadraticCurveTo(-r * .08, -r * .08, 0, -r * .45); c.closePath(); c.fill();
     c.restore(); }
+  function drawSparkles(c, cx, cy, cs, ct) {
+    const P = [[-62, -118, 13], [60, -124, 15], [-74, -62, 10], [74, -58, 11], [-44, -150, 9], [42, -156, 10], [0, -166, 12], [-70, -8, 8], [70, -4, 8], [24, -140, 7], [-22, -146, 7]];
+    const pop = Math.min(1, ct / .3);
+    P.forEach(([dx, dy, r], i) => { const tw = .55 + .45 * Math.sin(ct * 7 + i * 1.7), sc = pop * (.55 + .45 * tw);
+      sparkle(c, cx + dx * cs, cy + dy * cs + Math.sin(ct * 3 + i) * 2 * cs, r * cs * sc, ct * 1.2 + i, .55 + .45 * tw); });
+    // tiny round glints
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + ct * .8, rr = (78 + (i % 3) * 8) * cs; c.globalAlpha = .5 + .5 * Math.abs(Math.sin(ct * 6 + i)); c.fillStyle = '#fffbe6'; circ(c, cx + Math.cos(a) * rr, cy - 80 * cs + Math.sin(a) * rr * .9, (1.6 + (i % 2)) * cs); c.fill(); } c.globalAlpha = 1;
+  }
+  function drawPips(c, x, y, n, cs, t) { const r = clamp(6 * cs, 4.5, 9), gap = r * 2.8;
+    for (let i = 0; i < NEED_TAPS; i++) { const px = x + (i - 1) * gap, on = i < n; c.fillStyle = on ? '#6fb36a' : '#fffaf2'; c.strokeStyle = on ? '#3f7a3c' : '#8a6a5a'; c.lineWidth = 2;
+      circ(c, px, y, r * (on ? 1 + Math.max(0, Math.sin(t * 10)) * .06 : 1)); c.fill(); c.stroke();
+      if (on) { c.strokeStyle = '#ffffff'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(px - r * .45, y); c.lineTo(px - r * .1, y + r * .4); c.lineTo(px + r * .5, y - r * .35); c.stroke(); } } }
   const g = {
     cafe: 'home', short: 'Bath', icon: '🛁', title: 'Cat Bath Bubbles', wname: 'Cat Bath Bubbles', sub: 'Wash as many muddy cats as you can in 45s!', dur: 45, action: '', go: 'Bath time!', vars: VARS,
     ticket: 'Cat Bath Bubbles!', done: 'Squeaky clean!',
-    help: 'Every cat arrives covered in stains soaked into its fur — stubborn darker stains need extra scrubbing! Loose, powdery dust, sand and light mud splashes rinse off with the 🚿 Spray, while sticky jam, grease and soot need the 🧽 Scrub. If Spray comes before Scrub, rinse the loose stains off first! Follow the spa order card: pick the right tool, then drag to spray, scrub and rinse, or tap for shampoo, style and bubbles.',
-    help2: 'Watch out: cats try to hide under the foam or jump out of the tub! Tap the cat when warned to catch or coax it back. Wash as many cats as you can in 45 seconds!',
-    init() { s = { ldT: 0, lastK: null, t: 0, idx: 0, served: 0, done: 0, miss: 0, left: 0, escapes: 0, caught: 0, tool: -1, fin: 0, trans: 0, mcd: 0, grr: 0, happy: 0, drops: [], bubs: [], last: null, cats: wgCats('home', 8), ev: null, evT: 4.0, stains: [] }; newCat(); NM.msg = 'Next: ' + label(s.ord[0]); },
+    help: 'Every cat arrives covered in stains soaked into its fur — stubborn darker stains need extra scrubbing! Loose, powdery dust, sand and light mud splashes rinse off with the 🚿 Spray, while sticky jam, grease and soot need the 🧽 Scrub. If Spray comes before Scrub, rinse the loose stains off first! Follow the spa order card: pick the right tool, then drag to spray, scrub and rinse, or tap for shampoo and bubbles.',
+    help2: 'Watch out: cats try to hide under the foam or jump out of the tub! When a cat tries to jump out or peek down, tap it 3 times to put it back. Wash as many cats as you can in 45 seconds!',
+    init() { s = { celeb: 0, celebT: 0, ldT: 0, lastK: null, t: 0, idx: 0, served: 0, done: 0, miss: 0, left: 0, escapes: 0, caught: 0, tool: -1, fin: 0, trans: 0, mcd: 0, grr: 0, happy: 0, drops: [], bubs: [], last: null, cats: wgCats('home', 8), ev: null, evT: 4.0, stains: [] }; newCat(); NM.msg = 'Next: ' + label(s.ord[0]); },
     bg(c, W, H) { const G = geo(W, H); nmGrad(c, 0, 0, W, H, [[0, '#d9f0ea'], [1, '#c6e5df']]); const ts = G.port ? 34 : 30; c.strokeStyle = 'rgba(120,170,160,.35)'; c.lineWidth = 2; for (let y = 0; y < G.rimY + 10; y += ts) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); } for (let x = 0; x < W; x += ts) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, G.rimY + 10); c.stroke(); }
       nmGrad(c, 0, G.rimY + 10, W, H - G.rimY, [[0, '#f3e3d2'], [1, '#e4cdb6']]); const sx = G.sx1 - 60, sy = G.sy0 + 30; c.fillStyle = '#d6a77e'; rr(c, sx - 44, sy, 88, 8, 3); c.fill(); [['#f7a8b8', 16, -30], ['#a8d8f7', 13, -24], ['#fde49a', 15, -34]].forEach(([col, w, h], i) => { c.fillStyle = col; rr(c, sx - 28 + i * 28 - w / 2, sy + h, w, -h, 5); c.fill(); }); },
     tick(dt) { const v = NM.v, G = geo(NM.w, NM.h); s.t += dt; for (const k of ['mcd', 'grr', 'happy', 'ldT']) s[k] = Math.max(0, s[k] - dt);
@@ -15752,6 +15768,7 @@ wgAdd('home_bath', (() => {
       { const soapy = (s.foam ? s.foam.length : 0) + (s.blobs ? s.blobs.length * 2 : 0); s.ambT = (s.ambT || 0) - dt; if (s.ambT <= 0) { s.ambT = 1 / (3 + Math.min(18, soapy)); bub(G.cx + nmRand(-.42, .42) * G.tubW, G.rimY - 2, nmRand(3, 9) * G.cs * (soapy ? 1 : .7)); } }
       for (const sp of (s.stains || [])) if (sp.hp <= 0) sp.fade = (sp.fade || 0) + dt; if (s.sprayAt) { s.sprayAt.t -= dt; if (s.sprayAt.t <= 0) s.sprayAt = null; }
       s.wob = (s.wob || 0) * Math.exp(-3.5 * dt); s.shiv = Math.max(0, (s.shiv || 0) - dt); if (s.squeeze) { s.squeeze.t += dt; if (s.squeeze.t > .5) s.squeeze = null; } if (s.blobs) for (const b of s.blobs) b.t = (b.t || 0) + dt;
+      if (s.celeb > 0) { s.celeb -= dt; s.celebT += dt; if (s.celeb <= 0) { s.celeb = 0; s.trans = .001; } return; }
       if (s.trans > 0) { s.trans += dt / .72; if (s.trans >= .5 && !s.swapped) { s.swapped = 1; s.idx++; newCat(); s.tool = -1; } if (s.trans >= 1) { s.trans = 0; s.swapped = 0; NM.msg = 'Next: ' + label(s.ord[0]); } return; }
       // hide / jump-out mischief
       if (!s.ev) {
@@ -15763,10 +15780,10 @@ wgAdd('home_bath', (() => {
           nmPop(catX(G), G.rimY - 125 * G.cs, kind === 'jump' ? 'Jumping out! Tap!' : 'Ducking under!', '#ffe7a8');
         }
       } else {
-        const e = s.ev; e.t += dt;
+        const e = s.ev; e.t += dt; if (e.tapT > 0) e.tapT -= dt;
         if (e.t >= e.dur) {
           if (e.ph === 'warn') {
-            e.ph = 'act'; e.t = 0; e.dur = e.kind === 'jump' ? 1.3 : 1.85;
+            e.ph = 'act'; e.t = 0; e.dur = e.kind === 'jump' ? 2.3 : 2.9;
             Sfx.tone(e.kind === 'jump' ? 680 : 240, .1, 'sine', .035, e.kind === 'jump' ? 920 : 180);
             burst(G, catX(G), G.rimY - 10 * G.cs, 8);
           } else {
@@ -15780,10 +15797,10 @@ wgAdd('home_bath', (() => {
         }
       }
       s.pat -= dt; if (s.pat <= 0) { s.left++; s.ev = null; Sfx.bad(); nmPop(catX(G), catY(G) - 140 * G.cs, 'Too slow! Grumpy cat left', '#ffb0a0'); s.trans = .001; } },
-    down(x, y) { if (s.trans > 0) return; const G = geo(NM.w, NM.h);
+    down(x, y) { if (s.trans > 0 || s.celeb > 0) return; const G = geo(NM.w, NM.h);
       if (handleEventTap(G, x, y)) { s.last = null; return; }
       const bi = G.bar.btns.findIndex(b => wkIn(b, x, y, 3)); if (bi >= 0) { s.tool = bi; Sfx.tone(600, .03, 'triangle', .02); s.last = null; return; } s.last = { x, y }; act(G, x, y, null); },
-    move(x, y) { if (!s.last || s.trans > 0) return; const G = geo(NM.w, NM.h), d = Math.hypot(x - s.last.x, y - s.last.y); s.last = { x, y }; s.ptr = { x, y, t: .3 }; act(G, x, y, d); },
+    move(x, y) { if (!s.last || s.trans > 0 || s.celeb > 0) return; const G = geo(NM.w, NM.h), d = Math.hypot(x - s.last.x, y - s.last.y); s.last = { x, y }; s.ptr = { x, y, t: .3 }; act(G, x, y, d); },
     up() { s.last = null; s.ptr = null; },
     acc() {
       const v = NM.v, partial = s.ord && s.ord.length ? (s.step + (curStep() ? curStep().p / Math.max(1, curStep().need) : 0)) / s.ord.length : 0;
@@ -15798,9 +15815,9 @@ wgAdd('home_bath', (() => {
       c.fillStyle = '#e9f3f8'; c.strokeStyle = '#a9bccb'; c.lineWidth = 3; ell(c, G.cx, rimY, tw / 2, 14); c.fill(); c.stroke(); c.fillStyle = '#9fd6ec'; ell(c, G.cx, rimY + 3, tw / 2 - 10, 9); c.fill();
       c.save(); c.beginPath(); c.rect(0, 0, W, rimY + 4); c.clip();
       const soapy = (s.foam ? s.foam.length : 0) + (s.blobs ? s.blobs.length : 0), hiding = s.ev && s.ev.kind === 'hide', jumping = s.ev && s.ev.kind === 'jump';
-      const mood = s.grr > 0 ? 'upset' : s.happy > 0 ? 'happy' : jumping || hiding ? 'nervous' : s.shiv > 0 && st && st.k === 'spray' ? 'nervous' : s.pat < 5 ? 'nervous' : soapy > 4 || s.step >= s.ord.length - 1 ? 'bliss' : 'normal';
+      const celeb = s.celeb > 0, mood = celeb ? 'happy' : s.grr > 0 ? 'upset' : s.happy > 0 ? 'happy' : jumping || hiding ? 'nervous' : s.shiv > 0 && st && st.k === 'spray' ? 'nervous' : s.pat < 5 ? 'nervous' : soapy > 4 || s.step >= s.ord.length - 1 ? 'bliss' : 'normal';
       const wq = Math.sin(t * 21) * (s.wob || 0) * .09; c.save(); c.translate(cx, cy); c.scale(1 + wq, 1 - wq); c.translate(-cx, -cy);
-      drawCat(c, cx, cy, cs, s.cat, { t, mood, earsFlat: s.wet > .5 || s.grr > 0 || !!hiding, noShadow: true, tailAmp: s.grr > 0 || jumping ? .95 : .3, tailPuff: s.grr > 0 || jumping ? 1 : 0, breath: Math.sin(t * 2.4) * .03, shakeX: s.shiv > 0 ? Math.sin(t * 60) * 1.8 : 0, sweat: s.pat < 5 || !!jumping ? 1 : 0, mouthOpen: s.happy > 0 ? .5 : s.grr > 0 || jumping ? .8 : 0, blink: mood === 'bliss' ? 1 : 0, hiss: s.grr > 0 });
+      drawCat(c, cx, cy, cs, s.cat, { t, mood, earsFlat: s.wet > .5 || s.grr > 0 || !!hiding, noShadow: true, tailAmp: s.grr > 0 || jumping ? .95 : .3, tailPuff: s.grr > 0 || jumping ? 1 : 0, breath: Math.sin(t * 2.4) * .03, shakeX: s.shiv > 0 ? Math.sin(t * 60) * 1.8 : 0, sweat: s.pat < 5 || !!jumping ? 1 : 0, mouthOpen: celeb ? 0 : s.happy > 0 ? .5 : s.grr > 0 || jumping ? .8 : 0, blink: celeb ? 0 : mood === 'bliss' ? 1 : 0, hiss: s.grr > 0 });
       // dirt stains painted onto the cat's body
       drawStains(c, G, cx, cy);
       // subtle stink/grime lines when still very dirty
@@ -15814,7 +15831,18 @@ wgAdd('home_bath', (() => {
       if (s.wet > 0) { c.globalAlpha = .26 * s.wet; c.fillStyle = '#4a7aa8'; ell(c, cx, cy - 66 * cs, 40 * cs, 52 * cs); c.fill(); c.globalAlpha = 1; c.fillStyle = '#7ac8f0'; for (let q = 0; q < 5 * s.wet; q++) { ell(c, cx - 30 * cs + q * 15 * cs, cy - 40 * cs + ((t * 40 + q * 17) % 30) * cs, 2.5 * cs, 4 * cs); c.fill(); } }
       for (const b of s.blobs) dollop(c, cx + b.dx * cs, cy + b.dy * cs, cs, b.col, b.t || 1);
       for (const f of s.foam) foamPuff(c, cx + f.dx * cs, cy + f.dy * cs, f.r * cs);
-      hairdo(c, cx, cy - 116 * cs, cs, s.styled, s.hair); c.restore(); c.restore();
+      c.restore(); c.restore();
+      if (s.celeb > 0) { // big happy smile on the clean cat
+        const my = cy - 60 * cs, g = Math.min(1, s.celebT / .25);
+        c.save(); c.translate(cx, my); c.scale(cs * (0.6 + .4 * g), cs * (0.6 + .4 * g));
+        c.fillStyle = '#a8405a'; c.strokeStyle = '#5a3040'; c.lineWidth = 1.6;
+        c.beginPath(); c.moveTo(-11, 0); c.quadraticCurveTo(0, 4, 11, 0); c.quadraticCurveTo(9, 15, 0, 15); c.quadraticCurveTo(-9, 15, -11, 0); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = '#f29ab0'; c.beginPath(); c.ellipse(0, 11, 5.5, 2.8, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#ffffff'; rr(c, -6, 1.2, 12, 3, 1.2); c.fill();
+        c.restore();
+        // rosy cheeks
+        c.fillStyle = 'rgba(232,140,150,.45)'; for (const sd of [-1, 1]) { ell(c, cx + sd * 31 * cs, cy - 66 * cs, 8 * cs, 4.5 * cs); c.fill(); }
+      }
       c.fillStyle = '#ffffff'; c.strokeStyle = '#a9bccb'; c.lineWidth = 3; c.beginPath(); c.moveTo(G.cx - tw / 2, rimY); c.lineTo(G.cx + tw / 2, rimY); c.quadraticCurveTo(G.cx + tw / 2, rimY + G.tubH, G.cx + tw * .32, rimY + G.tubH); c.lineTo(G.cx - tw * .32, rimY + G.tubH); c.quadraticCurveTo(G.cx - tw / 2, rimY + G.tubH, G.cx - tw / 2, rimY); c.closePath(); c.fill(); c.stroke();
       c.fillStyle = '#f2b8c6'; rr(c, G.cx - tw / 2 - 4, rimY - 5, tw + 8, 9, 5); c.fill(); for (let i = 0; i < 6; i++) { const bx = G.cx - tw * .4 + i * tw * .16, by = rimY + 2 + Math.sin(t * 2 + i) * 2; foamPuff(c, bx, by, 8 + (i % 3) * 3); }
       // clear telegraph cue for jump/hide mischief
@@ -15832,29 +15860,32 @@ wgAdd('home_bath', (() => {
           c.translate(cx, by); c.scale(pulse, pulse);
           c.fillStyle = '#d95b4b'; rr(c, -66, -13, 132, 26, 13); c.fill();
           c.strokeStyle = '#ffffff'; c.lineWidth = 2; rr(c, -66, -13, 132, 26, 13); c.stroke();
-          nmText(c, e.ph === 'warn' ? '⬆️ TAP TO HOLD!' : '⬆️ CATCH CAT!', 0, 0, 12, '#ffffff', 'center');
+          nmText(c, e.ph === 'warn' ? '⬆️ HOLD IT! ×3' : '⬆️ CATCH IT! ×3', 0, 0, 12, '#ffffff', 'center');
+          drawPips(c, 0, -29, e.taps || 0, 1.15, t);
         } else if (e.kind === 'hide' && e.ph === 'act') {
           const by = rimY - 36 * cs;
           c.translate(cx, by); c.scale(pulse, pulse);
           c.fillStyle = '#6c7da3'; rr(c, -58, -12, 116, 24, 12); c.fill();
           c.strokeStyle = '#ffffff'; c.lineWidth = 2; rr(c, -58, -12, 116, 24, 12); c.stroke();
-          nmText(c, '🫣 TAP TO COAX!', 0, 0, 11.5, '#ffffff', 'center');
+          nmText(c, '🫣 COAX IT OUT! ×3', 0, 0, 11.5, '#ffffff', 'center');
+          drawPips(c, 0, -28, e.taps || 0, 1.15, t);
         }
         c.restore();
       }
+      if (s.celeb > 0) { drawSparkles(c, cx, cy, cs, s.celebT); const a = Math.min(1, s.celebT / .2); c.save(); c.globalAlpha = a; nmText(c, '✨ All clean! ✨', cx, Math.max(G.sy0 + 40, cy - 150 * cs), clamp(20 * cs, 15, 30), '#ffffff', 'center', '#c99a3a'); c.restore(); }
       for (const d of s.drops) { c.fillStyle = d.col; ell(c, d.x, d.y, 2.5, 4); c.fill(); }
-      for (const b of (s.amb || [])) drawBub(c, b); for (const b of s.bubs) drawBub(c, Object.assign({ pop: 0 }, b)); if (s.squeeze) bottle(c, s.squeeze);
+      if (s.celeb <= 0) { for (const b of (s.amb || [])) drawBub(c, b); for (const b of s.bubs) drawBub(c, Object.assign({ pop: 0 }, b)); } if (s.squeeze) bottle(c, s.squeeze);
       if (s.ptr && s.tool >= 0 && ['spray', 'rinse'].includes(TOOLS[s.tool].k)) showerHead(c, G, s.ptr, t, TOOLS[s.tool].k === 'rinse');
       // patience (green line — drains faster!)
       const pw = Math.min(tw, 160), px = G.cx - pw / 2, py = G.sy0 + 2, pf = clamp(s.pat / v.pat, 0, 1); c.fillStyle = 'rgba(60,40,60,.25)'; rr(c, px, py, pw, 10, 5); c.fill(); c.fillStyle = pf < .25 ? '#e0484e' : pf < .5 ? '#f2a33a' : '#5fb85a'; rr(c, px + 2, py + 2, (pw - 4) * pf, 6, 3); c.fill(); nmText(c, '😾', px - 10, py + 5, 12, '#000', 'center');
       // order card
       const cd = G.card; wkCard(c, cd.x, cd.y, cd.w, cd.h); const n = s.ord.length, fs = clamp(12 * Math.min(G.k, 1.3), 10, 16);
-      if (G.port) { const iw = (cd.w - 16) / n; s.ord.forEach((q, i) => { const x = cd.x + 8 + iw * i + iw / 2, y = cd.y + cd.h * .42, T = TOOLS.find(tt => tt.k === q.k); if (i === s.step) { c.fillStyle = '#ffe9a8'; rr(c, x - iw / 2 + 2, cd.y + 4, iw - 4, cd.h - 8, 8); c.fill(); } nmText(c, q.k === 'style' ? s.sty.e : T.e, x, y, fs * 1.5, '#000', 'center'); nmText(c, i < s.step ? '✔' : q.k === 'style' ? s.sty.n.split(' ')[0] : T.n + (q.need > 1 && q.k === 'bubbles' ? ' x' + q.need : ''), x, cd.y + cd.h * .8, fs * .78, i < s.step ? '#3a9a4a' : '#7a3a4a', 'center'); }); }
-      else { nmText(c, 'Spa order', cd.x + cd.w / 2, cd.y + 12, fs, '#7a3a4a', 'center'); const ih = Math.min(30, (cd.h - 26) / n); s.ord.forEach((q, i) => { const y = cd.y + 26 + ih * i + ih / 2, T = TOOLS.find(tt => tt.k === q.k); if (i === s.step) { c.fillStyle = '#ffe9a8'; rr(c, cd.x + 4, y - ih / 2 + 1, cd.w - 8, ih - 2, 6); c.fill(); } nmText(c, (i < s.step ? '✔ ' : '') + (q.k === 'style' ? s.sty.e + ' ' + s.sty.n.split(' ')[0] : T.e + ' ' + T.n + (q.need > 1 && q.k === 'bubbles' ? ' x' + q.need : '')), cd.x + 8, y, fs * .9, i < s.step ? '#3a9a4a' : '#7a3a4a', 'left'); }); }
+      if (G.port) { const iw = (cd.w - 16) / n; s.ord.forEach((q, i) => { const x = cd.x + 8 + iw * i + iw / 2, y = cd.y + cd.h * .42, T = TOOLS.find(tt => tt.k === q.k); if (i === s.step) { c.fillStyle = '#ffe9a8'; rr(c, x - iw / 2 + 2, cd.y + 4, iw - 4, cd.h - 8, 8); c.fill(); } nmText(c, T.e, x, y, fs * 1.5, '#000', 'center'); nmText(c, i < s.step ? '✔' : T.n + (q.need > 1 && q.k === 'bubbles' ? ' x' + q.need : ''), x, cd.y + cd.h * .8, fs * .78, i < s.step ? '#3a9a4a' : '#7a3a4a', 'center'); }); }
+      else { nmText(c, 'Spa order', cd.x + cd.w / 2, cd.y + 12, fs, '#7a3a4a', 'center'); const ih = Math.min(30, (cd.h - 26) / n); s.ord.forEach((q, i) => { const y = cd.y + 26 + ih * i + ih / 2, T = TOOLS.find(tt => tt.k === q.k); if (i === s.step) { c.fillStyle = '#ffe9a8'; rr(c, cd.x + 4, y - ih / 2 + 1, cd.w - 8, ih - 2, 6); c.fill(); } nmText(c, (i < s.step ? '✔ ' : '') + (T.e + ' ' + T.n + (q.need > 1 && q.k === 'bubbles' ? ' x' + q.need : '')), cd.x + 8, y, fs * .9, i < s.step ? '#3a9a4a' : '#7a3a4a', 'left'); }); }
       if (st && st.need > 1) nmText(c, st.p + '/' + st.need, cx, G.sy0 + 26, 14, '#ffffff', 'center', '#5a4a7a'); else if (st && st.p > 0) { c.fillStyle = 'rgba(255,255,255,.7)'; rr(c, cx - 30, G.sy0 + 18, 60, 8, 4); c.fill(); c.fillStyle = TOOLS.find(q => q.k === st.k).col; rr(c, cx - 30, G.sy0 + 18, 60 * st.p, 8, 4); c.fill(); }
       G.bar.btns.forEach((b, j) => wkBtn(c, b, TOOLS[j].e + ' ' + TOOLS[j].n, TOOLS[j].col, { on: s.tool === j, fs: clamp(Math.min(b.h * .34, b.w / 6.2), 9, 17) }));
     },
-    plan(win) { if (!s || s.trans > 0) return wkF(.08); if (!win) return wkF(60); const G = geo(NM.w, NM.h), cx = catX(G), cy = catY(G), cs = G.cs;
+    plan(win) { if (!s || s.trans > 0 || s.celeb > 0) return wkF(.08); if (!win) return wkF(60); const G = geo(NM.w, NM.h), cx = catX(G), cy = catY(G), cs = G.cs;
       if (s.ev && (s.ev.kind === 'jump' || (s.ev.kind === 'hide' && s.ev.ph === 'act'))) return wkTap(cx, s.ev.kind === 'hide' ? G.rimY - 20 * cs : cy - 70 * cs, 35);
       const st = curStep(); if (!st) return wkF(.08); const ti = TOOLS.findIndex(q => q.k === st.k);
       if (s.tool !== ti) { const b = G.bar.btns[ti]; return wkTap(b.x + b.w / 2, b.y + b.h / 2, 25); }
@@ -15874,10 +15905,10 @@ wgAdd('home_bath', (() => {
         if (loose.length) { const pts = []; for (const sp of loose) { const P = stainScreen(G, sp); pts.push([P.x - 14 * cs, P.y], [P.x + 14 * cs, P.y], [P.x, P.y - 10 * cs], [P.x + 10 * cs, P.y + 8 * cs]); } return { type: 'drag', pts, stepMs: 12 }; }
       }
       if (st.k === 'spray' || st.k === 'scrub' || st.k === 'rinse') { const pts = []; for (let i = 0; i <= 16; i++) pts.push([cx + (i % 2 ? 30 : -30) * cs, cy - (110 - i * 4) * cs]); return { type: 'drag', pts, stepMs: 12 }; }
-      if (st.k === 'style') return wkTap(cx, cy - 100 * cs, 35); if (st.k === 'bubbles') return wkTap(cx + nmRand(-40, 40) * cs, cy - 60 * cs, 35); return wkTap(cx + nmRand(-20, 20) * cs, cy - 70 * cs, 35); },
+      if (st.k === 'bubbles') return wkTap(cx + nmRand(-40, 40) * cs, cy - 60 * cs, 35); return wkTap(cx + nmRand(-20, 20) * cs, cy - 70 * cs, 35); },
     shot(m) { const G = geo(NM.w, NM.h), cx = catX(G), cy = catY(G); s.trans = 0; s.wet = .5; s.blobs = [[-20, -70], [14, -86]].map(([dx, dy], i) => ({ dx, dy, col: ['#f7a8c8', '#a8e0c8'][i % 2], t: 1 })); s.foam = []; for (let i = 0; i < 6; i++) s.foam.push({ dx: nmRand(-32, 32), dy: nmRand(-105, -35), r: nmRand(6, 10) }); s.amb = []; for (let i = 0; i < 35; i++) bub(G.cx + nmRand(-.5, .5) * G.tubW, G.rimY - nmRand(0, 200) * G.cs, nmRand(3, 11) * G.cs); s.amb.forEach(b => b.t = nmRand(0, 1)); s.amb.slice(0, 4).forEach(b => b.pop = .1);
       if (m === 'spray') { s.tool = 0; s.ptr = { x: cx + 30 * G.cs, y: cy - 120 * G.cs, t: .3 }; s.shiv = .4; } else { s.squeeze = { x: cx - 10 * G.cs, y: cy - 90 * G.cs, t: .2, s: G.cs }; s.happy = .5; s.wob = .6; } },
-    state() { return { idx: s.idx, served: s.served, done: s.done, miss: s.miss, left: s.left, step: s.step, stainsLeft: (s.stains || []).filter(sp => sp.hp > 0).length,  ev: s.ev ? s.ev.kind + ':' + s.ev.ph : null, escapes: s.escapes || 0, caught: s.caught || 0, pat: +(s.pat || 0).toFixed(1) }; }
+    state() { return { idx: s.idx, served: s.served, done: s.done, miss: s.miss, left: s.left, step: s.step, stainsLeft: (s.stains || []).filter(sp => sp.hp > 0).length,  ev: s.ev ? s.ev.kind + ':' + s.ev.ph : null, taps: s.ev ? (s.ev.taps || 0) : 0, celeb: s.celeb > 0, tools: TOOLS.map(q => q.k), ord: (s.ord || []).map(q => q.k), escapes: s.escapes || 0, caught: s.caught || 0, pat: +(s.pat || 0).toFixed(1) }; }
   };
   return g;
 })());
@@ -16065,6 +16096,76 @@ wgAdd('home_bird', (() => {
     c.restore();
   }
 
+  /* ---- blind-closing squirrel -------------------------------------------------------
+     A grey squirrel scurries up to the curtain rod and tugs the blinds down. Tap it before the
+     blinds are fully shut to scare it off; once shut, tap the blinds to open them again.
+     Difficulty (variation index + level) shortens the warning and speeds up the closing. */
+  function blDiff() { return clamp((NM.vi || 0) / 4 + (NM.lvl || 0) * .25, 0, 1.3); }
+  function blWarn() { return 2.6 - 1.2 * blDiff(); }      // seconds the squirrel tugs before the blinds are shut
+  function blEvery() { return nmRand(8.5, 11) - 2.5 * blDiff(); }
+  function blSqPos(G) { const b = s.bl, { x, y, w } = G.win; if (!b) return [0, 0];
+    const tx = x + w * .66, ty = y + 46 * G.bs;
+    if (b.ph === 'in') { const k = wgEase(Math.min(1, b.t / .7)); return [x + w + 30 + (tx - x - w - 30) * k, y + 10 + (ty - y - 10) * k - Math.sin(k * Math.PI) * 14]; }
+    if (b.ph === 'pull') return [tx, ty + Math.sin(b.t * 16) * 1.5];
+    const k = b.t / .6; return [tx + k * 150, ty - Math.sin(k * Math.PI) * 26 + k * k * 60]; }
+  function blindsBlock(G) { return s.blc > .04; }
+  function drawBlinds(c, G, t) {
+    const { x, y, w, h } = G.win, k = s.blc; if (k <= .001) return;
+    const x0 = x + 6, x1 = x + w - 6, top = y + 6, full = h - 12, bh = full * k;
+    c.save(); rr(c, x + 6, y + 6, w - 12, h - 12, 6); c.clip();
+    // slats
+    const slat = clamp(h / 22, 9, 17), n = Math.ceil(bh / slat);
+    c.fillStyle = '#e9dcc6'; c.fillRect(x0, top, x1 - x0, bh);
+    for (let i = 0; i < n; i++) { const sy = top + i * slat, sh = Math.min(slat, top + bh - sy); if (sh <= 0) break;
+      c.fillStyle = i % 2 ? '#e3d3b8' : '#ecdfc9'; c.fillRect(x0, sy, x1 - x0, sh);
+      c.fillStyle = 'rgba(255,250,238,.55)'; c.fillRect(x0, sy + 1, x1 - x0, Math.min(2.2, sh * .25));
+      c.fillStyle = 'rgba(140,110,80,.38)'; c.fillRect(x0, sy + sh - 1.6, x1 - x0, 1.6);
+      // painted wood grain
+      c.strokeStyle = 'rgba(170,140,100,.22)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x0 + (i * 37) % 60, sy + sh * .5); c.lineTo(x0 + w * .45 + (i * 23) % 50, sy + sh * .55); c.stroke(); }
+    // vertical ladder tapes
+    c.fillStyle = 'rgba(190,160,125,.55)'; for (const f of [.22, .78]) c.fillRect(x0 + (x1 - x0) * f - 3, top, 6, bh);
+    // bottom rail
+    c.fillStyle = '#c9ad88'; c.strokeStyle = '#8f7050'; c.lineWidth = 2; rr(c, x0 - 2, top + bh - 7, x1 - x0 + 4, 9, 3); c.fill(); c.stroke();
+    c.fillStyle = 'rgba(255,250,235,.5)'; c.fillRect(x0 + 2, top + bh - 5.5, x1 - x0 - 4, 2);
+    // pull cord with tassel
+    const cxd = x0 + (x1 - x0) * .8; c.strokeStyle = '#a88a68'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(cxd, top + bh + 2); c.lineTo(cxd + Math.sin(t * 3) * 2, top + bh + 26); c.stroke();
+    c.fillStyle = '#b8926a'; ell(c, cxd + Math.sin(t * 3) * 2, top + bh + 30, 3.2, 5); c.fill();
+    c.restore();
+    // head rail
+    c.fillStyle = '#b8976f'; c.strokeStyle = '#86684a'; c.lineWidth = 1.8; rr(c, x0 - 3, top - 5, x1 - x0 + 6, 8, 3); c.fill(); c.stroke();
+  }
+  function drawBlindSq(c, G, t) {
+    const b = s.bl; if (!b) return; const [x, y] = blSqPos(G), bs = G.bs * 1.3;
+    c.save(); c.translate(x, y); c.scale(bs * (b.ph === 'leave' ? -1 : 1), bs); c.lineJoin = 'round'; c.strokeStyle = 'rgba(60,50,50,.8)'; c.lineWidth = 2;
+    const fur = '#9a918a', dk = '#756d68', lite = '#d8d0c6', wig = Math.sin(t * 5) * 2 + (b.ph === 'pull' ? Math.sin(t * 18) * 1.5 : 0), stride = b.ph !== 'pull' ? Math.sin(t * 24) * 3 : 0;
+    // bushy tail
+    c.fillStyle = dk; c.beginPath(); c.moveTo(-7, -3); c.bezierCurveTo(-28, -4, -32 + wig, -34, -15 + wig, -40); c.bezierCurveTo(-2 + wig, -44, 0 + wig, -22, -11 + wig, -19); c.bezierCurveTo(-20, -17, -17, -9, -7, -7); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#b3aaa2'; c.beginPath(); c.moveTo(-10, -8); c.bezierCurveTo(-24, -9, -26 + wig, -31, -14 + wig, -35); c.bezierCurveTo(-6 + wig, -37, -5 + wig, -24, -12 + wig, -22); c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(255,250,245,.45)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-20 + wig * .6, -14); c.quadraticCurveTo(-24 + wig, -28, -14 + wig, -34); c.stroke();
+    c.strokeStyle = 'rgba(60,50,50,.8)'; c.lineWidth = 2;
+    // feet
+    c.fillStyle = dk; ell(c, 3 - stride * .6, -2, 5, 3); c.fill(); c.stroke();
+    // body
+    c.fillStyle = fur; ell(c, 0, -12, 10, 11.5); c.fill(); c.stroke(); c.fillStyle = lite; ell(c, 3, -10, 5.5, 7.5); c.fill();
+    c.fillStyle = fur; ell(c, -2 + stride * .7, -4, 5.6, 6); c.fill(); c.stroke();
+    // head + ears
+    c.fillStyle = fur; circ(c, 5, -26, 8); c.fill(); c.stroke();
+    for (const dx of [-1, 9]) { c.beginPath(); c.moveTo(dx - 2, -32); c.lineTo(dx + 1, -39); c.lineTo(dx + 4, -32); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#c9a3a0'; c.beginPath(); c.moveTo(dx - .6, -33); c.lineTo(dx + 1, -37); c.lineTo(dx + 2.8, -33); c.closePath(); c.fill(); c.fillStyle = fur; }
+    c.fillStyle = lite; ell(c, 10, -23, 5.5, 4.2); c.fill();
+    c.fillStyle = '#fff'; circ(c, 7, -28, 3.3); c.fill(); c.fillStyle = '#2a2026'; circ(c, 8, -28, 2.1); c.fill(); c.fillStyle = '#fff'; circ(c, 7.4, -29, .9); c.fill();
+    c.fillStyle = '#3a2a26'; circ(c, 15, -23.5, 1.4); c.fill();
+    // arms: reaching up to tug the cord while pulling, scampering otherwise
+    if (b.ph === 'pull') { c.strokeStyle = '#a88a68'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(12, -40); c.lineTo(12, -12); c.stroke(); c.strokeStyle = 'rgba(60,50,50,.8)'; c.lineWidth = 2;
+      const tug = Math.sin(t * 14) * 2; c.fillStyle = fur; ell(c, 11, -19 + tug, 3.4, 4.2); c.fill(); c.stroke(); ell(c, 13, -14 - tug, 3.4, 3.6); c.fill(); c.stroke(); }
+    else { c.fillStyle = dk; ell(c, 9 + stride * .7, -14 - stride * .3, 4.6, 2.7); c.fill(); c.stroke(); }
+    c.restore();
+    // warning marker above the squirrel while it is tugging
+    if (b.ph === 'pull') { const f = clamp(b.t / blWarn(), 0, 1); nmText(c, '!', x + 2, y - 48 * bs + Math.sin(t * 14) * 2, 20 * bs, '#d9534a', 'center', '#fff');
+      // countdown ring (painted arc, no glow)
+      c.strokeStyle = 'rgba(90,60,50,.35)'; c.lineWidth = 3.5; c.beginPath(); c.arc(x, y - 20 * bs, 30 * bs, 0, Math.PI * 2); c.stroke();
+      c.strokeStyle = f > .66 ? '#c9574a' : '#d9a04a'; c.beginPath(); c.arc(x, y - 20 * bs, 30 * bs, -Math.PI / 2, -Math.PI / 2 + (1 - f) * Math.PI * 2); c.stroke(); }
+  }
+
   // combo / squirrel bookkeeping
   function addSpot(n) { const v = NM.v; s.combo++; s.best = Math.max(s.best, s.combo); let bonus = 0;
     if (s.combo >= 3 && s.combo % 3 === 0) { bonus = 1; s.spotted += 1; }
@@ -16076,11 +16177,11 @@ wgAdd('home_bird', (() => {
     cafe: 'home', short: 'Birds', icon: '🐦', title: 'Window Bird Watch', wname: 'Window Bird Watch', sub: 'Tap the birds that land, not the bees', dur: 45, action: '', go: 'Watch!', vars: VARS,
     ticket: 'Window Bird Watch!', done: 'Happy birdwatching!',
     help: 'Birds land on the branches, feeder and fence outside the window. Tap each one before it flies away so the cat can chirp "ek-ek-ek!" at it. Bees orbit the perched birds, so tap between passes. Never tap the bees: each bee tap is a strike, and 3 strikes means out!',
-    help2: 'A golden bird and the hovering hummingbird are worth +2. Shoo the feeder squirrel (it scares nearby birds) for a bonus. Chain spots for combos: every 3-streak adds +1. Near the end, Flock Rush brings birds faster!',
+    help2: 'A golden bird and the hovering hummingbird are worth +2. Shoo the feeder squirrel (it scares nearby birds) for a bonus. A grey squirrel sneaks up to pull the blinds down: tap it before they shut, or tap the closed blinds to open them again. Chain spots for combos: every 3-streak adds +1. Near the end, Flock Rush brings birds faster!',
     init() {
       const v = NM.v; NM.strikes = 0; NM.strikeAt = -9;
       s = { t: 0, birds: [], bees: [], spotted: 0, beeTaps: 0, wrong: 0, flown: 0, spawnT: .4, beeT: 1.5, cat: wgCats('home', 1)[0], chirp: 0, startle: 0, look: 0, want: BIRDS[Math.floor(Math.random() * 5)].id, wantN: 0, fin: 0, leaves: [],
-        hum: null, humT: nmRand(4, 6), humN: 0, sq: null, sqT: nmRand(7, 10), sqN: 0, combo: 0, best: 0, rush: false, rushT: 0, fluff: [] };
+        hum: null, humT: nmRand(4, 6), humN: 0, bl: null, blT: nmRand(5, 7), blc: 0, blGoal: 0, blN: 0, blStopped: 0, blOpened: 0, sq: null, sqT: nmRand(7, 10), sqN: 0, combo: 0, best: 0, rush: false, rushT: 0, fluff: [] };
       for (let i = 0; i < 12; i++) s.fluff.push({ x: Math.random(), y: Math.random(), sp: nmRand(.02, .05), ph: Math.random() * 6 });
       NM.msg = v.guide ? 'Find the bird in the guide book! Bees and wrong birds are strikes.' : 'Tap the birds when they land. Bees are strikes!';
     },
@@ -16144,6 +16245,14 @@ wgAdd('home_bird', (() => {
       else { const m = s.hum; m.t += dt; if (m.ph === 'in') { const k = Math.min(1, m.t / .55); m.x = (m.side < 0 ? G.win.x - 30 : G.win.x + G.win.w + 30) + (m.hx - (m.side < 0 ? G.win.x - 30 : G.win.x + G.win.w + 30)) * k; m.y = G.win.y + G.win.h * .3 + (m.hy - G.win.y - G.win.h * .3) * k; if (k >= 1) { m.ph = 'hover'; m.t = 0; } }
         else if (m.ph === 'hover') { m.x = m.hx + Math.sin(m.t * 2.2) * 6; if (m.t > m.hover) { m.ph = 'out'; m.t = 0; m.ox = m.x; m.oy = m.y; } }
         else { m.x = m.ox + (m.side < 0 ? 1 : -1) * m.t * 520 * (m.tap ? -1 : 1); m.y = m.oy - m.t * 220; if (m.t > .8) s.hum = null; } }
+      // blind-closing squirrel
+      if (!s.bl) { if (s.blGoal === 0) { s.blT -= dt; if (s.blT <= 0 && s.fin <= 0 && s.t < 38 && NM.clock > 5) { s.bl = { ph: 'in', t: 0 }; s.blN++; } } }
+      else { const b = s.bl; b.t += dt;
+        if (b.ph === 'in' && b.t >= .7) { b.ph = 'pull'; b.t = 0; Sfx.tone(700, .08, 'square', .025, 500); nmPop(G.win.x + G.win.w * .5, G.win.y + G.win.h * .3, 'Squirrel! Tap it!', '#ffe0a8'); }
+        else if (b.ph === 'pull') { s.blc = Math.min(1, b.t / blWarn()); if (s.blc >= 1) { b.ph = 'leave'; b.t = 0; s.blGoal = 1; Sfx.tone(180, .18, 'triangle', .04, 110); NM.msg = 'The squirrel closed the blinds! Tap the blinds to open them.'; } }
+        else if (b.ph === 'leave' && b.t > .6) s.bl = null; }
+      if (s.blGoal === 0 && !(s.bl && s.bl.ph === 'pull')) s.blc = Math.max(0, s.blc - dt * 2.4);
+      else if (s.blGoal === 1) s.blc = Math.min(1, s.blc + dt * 3);
       // squirrel
       if (!s.sq) { s.sqT -= dt; if (s.sqT <= 0 && s.fin <= 0 && s.t < 36) { spawnSq(G); s.sqN++; s.sqT = nmRand(9, 13); } }
       else { const q = s.sq; q.t += dt; if (q.ph === 'climb' && q.t >= 1.1) { q.ph = 'sit'; q.t = 0; }
@@ -16172,6 +16281,14 @@ wgAdd('home_bird', (() => {
     },
     down(x, y) {
       const v = NM.v, G = geo(NM.w, NM.h); if (s.fin > 0) return;
+      { const b = s.bl;
+        if (b && b.ph !== 'leave') { const [qx, qy] = blSqPos(G); if (nmDist(x, y, qx, qy - 18 * G.bs) < 34 * G.bs || nmDist(x, y, qx - 16 * G.bs, qy - 24 * G.bs) < 26 * G.bs) {
+            b.ph = 'leave'; b.t = 0; s.blGoal = 0; s.blStopped = (s.blStopped || 0) + 1; s.blT = blEvery(); s.chirp = .6; Sfx.good();
+            nmPop(qx, qy - 50 * G.bs, 'Stopped the squirrel!', '#d6f5d6'); nmBurst(qx, qy - 14, ['#b3aaa2', '#ffffff', '#ffd95a'], 7, true); return; } }
+        if (s.blGoal === 1 && x > G.win.x && x < G.win.x + G.win.w && y > G.win.y && y < G.win.y + G.win.h) {
+          s.blGoal = 0; s.blOpened = (s.blOpened || 0) + 1; s.blT = blEvery(); Sfx.tone(420, .12, 'triangle', .035, 760);
+          nmPop(G.win.x + G.win.w / 2, G.win.y + G.win.h * .5, 'Blinds open!', '#fff2c2'); return; }
+        if (blindsBlock(G) && x > G.win.x && x < G.win.x + G.win.w && y > G.win.y && y < G.win.y + G.win.h) return; }
       const hb = 30 * G.bs, he = 22 * G.bs;
       const bird = s.birds.filter(b => b.ph !== 'out' && !b.tapped).map(b => ({ b, d: nmDist(x, y, ...birdPos(b)) - 4 })).sort((a, b) => a.d - b.d)[0];
       const bee = s.bees.map(e => ({ e, d: nmDist(x, y, e.x, e.y) })).sort((a, b) => a.d - b.d)[0];
@@ -16218,7 +16335,11 @@ wgAdd('home_bird', (() => {
         c.fillStyle = 'rgba(255,255,255,.8)'; circ(c, fx, fy, 2.2); c.fill(); c.strokeStyle = 'rgba(255,255,255,.6)'; for (let k = 0; k < 6; k++) { c.beginPath(); c.moveTo(fx, fy); c.lineTo(fx + Math.cos(k * 1.047 + f.ph) * 5, fy + Math.sin(k * 1.047 + f.ph) * 5); c.stroke(); } }
       // painted windowpane reflections (diagonal, translucent)
       c.fillStyle = 'rgba(255,255,255,.13)'; for (const [o, wd] of [[.08, .07], [.2, .025], [.55, .05], [.66, .018]]) { c.beginPath(); c.moveTo(x + w * o, y + h); c.lineTo(x + w * (o + .28), y); c.lineTo(x + w * (o + .28 + wd), y); c.lineTo(x + w * (o + wd), y + h); c.closePath(); c.fill(); }
+      drawBlinds(c, G, t);
+      if (s.blGoal === 1 && s.blc > .9) { const bx = x + w / 2, by = y + h * .5, pulse = 1 + Math.sin(t * 6) * .04; c.save(); c.translate(bx, by); c.scale(pulse, pulse);
+        rr(c, -78, -16, 156, 32, 16); c.fillStyle = '#6f8aa8'; c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.stroke(); nmText(c, '👆 TAP TO OPEN!', 0, 0, 14, '#ffffff', 'center'); c.restore(); }
       c.restore();
+      if (s.bl) drawBlindSq(c, G, t);
       // guide book card
       if (v.guide) { const want = BIRDS.find(q => q.id === s.want), cw = 132, chh = 50, gx = x + 14, gy = G.port ? G.sillY + 22 : y + h - chh - 12; rr(c, gx, gy, cw, chh, 10); c.fillStyle = '#fbf3e4'; c.fill(); c.strokeStyle = '#c2a08c'; c.lineWidth = 2.5; c.stroke(); c.fillStyle = '#d9a276'; c.fillRect(gx, gy, 8, chh);
         drawBird(c, { k: BIRDS.indexOf(want), x: gx + 34, y: gy + chh / 2 + 8, ph: 'perch', hop: 0, flip: false, tapped: false, gold: false, wob: 0, stay: 9 }, .9, t); nmText(c, 'Find:', gx + 90, gy + 16, 11, '#9a6a50'); nmText(c, want.name, gx + 90, gy + 33, 13, '#7a4a3a'); }
@@ -16244,6 +16365,9 @@ wgAdd('home_bird', (() => {
     },
     plan(win) {
       const v = NM.v, G = geo(NM.w, NM.h); if (!s || s.fin > 0) return { type: 'wait', ms: 80 };
+      if (win && s.bl && s.bl.ph !== 'leave') { const [qx, qy] = blSqPos(G); return { type: 'tap', x: qx, y: qy - 18 * G.bs }; }
+      if (win && s.blGoal === 1) return { type: 'tap', x: G.win.x + G.win.w / 2, y: G.win.y + G.win.h * .5 };
+      if (s.blc > .5) return { type: 'wait', ms: 60 };
       if (!win) { if (s.t > 7) return { type: 'ff', s: 60 }; const e = s.bees[0]; if (e && e.x < G.win.x + G.win.w - 10) return { type: 'tap', x: e.x, y: e.y }; return { type: 'ff', s: .3 }; }
       const clear = (px, py, r) => s.bees.every(e => nmDist(px, py, e.x, e.y) > r);
       if (s.sq && s.sq.ph === 'sit') { const [qx, qy] = sqPos(G); if (clear(qx, qy - 12 * G.bs, 30 * G.bs)) return { type: 'tap', x: qx, y: qy - 12 * G.bs }; }
@@ -16252,7 +16376,7 @@ wgAdd('home_bird', (() => {
       for (const b of cand) { const [bx, by] = birdPos(b); if (clear(bx, by, 34 * G.bs)) { if (s.sq && s.sq.ph !== 'leave') { const [qx, qy] = sqPos(G); if (nmDist(bx, by, qx, qy - 12 * G.bs) < 30 * G.bs) continue; } return { type: 'tap', x: bx, y: by }; } }
       return { type: 'wait', ms: 40 };
     },
-    state() { return { spotted: s.spotted, goal: NM.v.goal, bees: s.beeTaps, wrong: s.wrong, flown: s.flown, birds: s.birds.length, want: s.want, combo: s.combo, best: s.best, rush: s.rush, hum: s.hum ? s.hum.ph : null, humN: s.humN, humGot: s.humGot || 0, sq: s.sq ? s.sq.ph : null, sqN: s.sqN, sqShoo: s.sqShoo || 0, strikes: NM.strikes || 0, rushT: s.rushT, chirp: s.chirp > 0, clock: NM.clock, phase: NM.phase, ready: s.birds.filter(readyToGo).length }; }
+    state() { return { spotted: s.spotted, goal: NM.v.goal, bees: s.beeTaps, wrong: s.wrong, flown: s.flown, birds: s.birds.length, want: s.want, combo: s.combo, best: s.best, rush: s.rush, hum: s.hum ? s.hum.ph : null, humN: s.humN, humGot: s.humGot || 0, sq: s.sq ? s.sq.ph : null, bl: s.bl ? s.bl.ph : null, blc: +s.blc.toFixed(2), blGoal: s.blGoal, blN: s.blN, blStopped: s.blStopped, blOpened: s.blOpened, vi: NM.vi, sqN: s.sqN, sqShoo: s.sqShoo || 0, strikes: NM.strikes || 0, rushT: s.rushT, chirp: s.chirp > 0, clock: NM.clock, phase: NM.phase, ready: s.birds.filter(readyToGo).length }; }
   };
   return g;
 })());
@@ -16730,13 +16854,43 @@ wgAdd('home_boxfort', (() => {
     c.restore();
   }
 
+  /* Egyptian cat, drawn like the Hieroglyph Order cat: Macaron Tower cat (cream fur, blue eyes)
+     wearing the blue-and-gold pharaoh nemes and a golden usekh collar. Eyes always visible. */
+  function bfEgyptCat(cat) { return !!cat && (cat.breed === 'sphynx' || cat.special === 'cleo' || cat.special === 'anubi' || cat.special === 'ra'); }
+  function drawEgyptCat(c, x, y, cs, o = {}) {
+    const t = o.t || 0, happy = o.mood === 'happy';
+    c.save(); c.translate(x, y); c.scale(cs * .8, cs * .8);
+    nmCat(c, 0, 0, 1, {
+      t, fur: '#f4e6d4', belly: '#fff8ee', ear: '#eeb8b8', eye: '#6f8fc0', stroke: '#8f6f66',
+      expr: happy ? 'happy' : 'happy', paw: o.pawUp ? .85 : 0, tailUp: happy ? .25 : 0,
+      body(b) {
+        // golden usekh collar with blue and turquoise bands
+        b.strokeStyle = '#8a6a1d'; b.lineWidth = 2;
+        for (let i = 0; i < 5; i++) { b.fillStyle = i % 2 ? '#2f6fb0' : '#e7bb3a'; b.beginPath(); b.ellipse(0, -66, 30 - i * 5, 12 - i * 2, 0, 0, Math.PI); b.fill(); b.stroke(); }
+      },
+      head(hc) {
+        hc.strokeStyle = '#8a6a1d'; hc.lineWidth = 2.5;
+        for (const sd of [-1, 1]) { hc.fillStyle = '#2f6fb0'; hc.beginPath(); hc.moveTo(sd * 44, -4); hc.lineTo(sd * 51, 38); hc.lineTo(sd * 36, 33); hc.lineTo(sd * 32, -4); hc.closePath(); hc.fill(); hc.stroke(); hc.fillStyle = '#e7bb3a'; hc.fillRect(sd * 43 - 5, 14, 10, 4); }
+        hc.fillStyle = '#e7bb3a'; hc.beginPath(); hc.moveTo(-45, -8); hc.quadraticCurveTo(-46, -46, 0, -46); hc.quadraticCurveTo(46, -46, 45, -8); hc.lineTo(33, -15); hc.quadraticCurveTo(0, -32, -33, -15); hc.closePath(); hc.fill(); hc.stroke();
+        hc.fillStyle = '#2f6fb0'; for (let i = -2; i <= 2; i++) { hc.beginPath(); hc.moveTo(i * 12 - 3, -43); hc.lineTo(i * 12 + 3, -43); hc.lineTo(i * 11 + 4, -23); hc.lineTo(i * 11 - 4, -23); hc.closePath(); hc.fill(); }
+        hc.fillStyle = '#3aa5b8'; hc.beginPath(); hc.arc(0, -30, 5, 0, Math.PI * 2); hc.fill(); hc.stroke();
+        // whiskers like the Hieroglyph Order upgrade
+        const tw = Math.sin(t * 3) * .07;
+        for (const sd of [-1, 1]) for (let i = 0; i < 3; i++) { const y0 = 9 + i * 4.4, dy = (i - 1) * 8 + tw * 14; for (const [col, lw] of [['#fff8ec', 3.6], ['#5a3e42', 1.7]]) { hc.strokeStyle = col; hc.lineWidth = lw; hc.lineCap = 'round'; hc.beginPath(); hc.moveTo(sd * 16, y0); hc.quadraticCurveTo(sd * 30, y0 + dy * .45 - 1, sd * (i === 1 ? 46 : 42), y0 + dy); hc.stroke(); } }
+      }
+    });
+    c.restore();
+  }
+  function drawBFCat(c, x, y, cs, cat, o) { if (bfEgyptCat(cat)) drawEgyptCat(c, x, y, cs, o); else drawCat(c, x, y, cs, cat, o); }
+
   const g = {
     cafe: 'home', short: 'Box Fort', icon: '📦', title: 'Box Fort Hide & Seek', wname: 'Box Fort', sub: 'Find as many hidden cats as you can in 45s!', dur: 45, action: '', go: 'Ready or not!', vars: VARS,
     ticket: 'Box Fort!', done: 'Found every hider!',
     help: 'Cats keep popping in and out of the cardboard boxes for 45 seconds. Tap a box while the cat shown on the card is peeking out!',
     help2: 'Tapping the wrong cat costs a life (3 lives total), and letting the right cat duck away costs points. Find as many as you can before time runs out!',
-    init() { const v = NM.v; s = { t: 0, cats: wgCats('home', 7), boxes: Array.from({ length: v.n }, (_, i) => ({ slot: i, c: 0, r: 0, cat: -1, up: 0, life: 0, hit: 0, wob: 0 })), spawn: .6, hits: 0, wrong: 0, missed: 0, shufT: 2.6, cheer: 0 };
-      const G = geo(NM.w, NM.h); for (const b of s.boxes) { [b.c, b.r] = slotCR(G, b.slot); } NM.msg = v.tg > 1 ? 'Tap when EITHER cat on the card pops out!' : 'Tap the box when the cat on the card pops out!'; },
+    init() { const v = NM.v; s = { t: 0, cats: wgCats('home', 7), eg: 0, boxes: Array.from({ length: v.n }, (_, i) => ({ slot: i, c: 0, r: 0, cat: -1, up: 0, life: 0, hit: 0, wob: 0 })), spawn: .6, hits: 0, wrong: 0, missed: 0, shufT: 2.6, cheer: 0 };
+      const G = geo(NM.w, NM.h); for (const b of s.boxes) { [b.c, b.r] = slotCR(G, b.slot); }
+      if (!s.cats.some(bfEgyptCat)) { const i = v.tg + Math.floor(Math.random() * (s.cats.length - v.tg)); s.cats[i] = { breed: 'sphynx', color: 'cream', fur: 'none', name: 'Cleo' }; } NM.msg = v.tg > 1 ? 'Tap when EITHER cat on the card pops out!' : 'Tap the box when the cat on the card pops out!'; },
     bg(c, W, H) { nmGrad(c, 0, 0, W, H * .62, [[0, '#efe1cf'], [1, '#e6d1ba']]); c.fillStyle = '#dec4a6'; for (let x = 0; x < W; x += 26) c.fillRect(x, 0, 12, H * .62); nmGrad(c, 0, H * .62, W, H * .38, [[0, '#b88f69'], [1, '#9d7653']]);
       c.strokeStyle = 'rgba(100,68,42,.3)'; c.lineWidth = 2; for (let y = H * .62 + 18; y < H; y += 22) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
       c.fillStyle = '#c4837f'; ell(c, W / 2, H * .84, W * .42, H * .1); c.fill(); c.fillStyle = '#d39b92'; ell(c, W / 2, H * .84, W * .34, H * .07); c.fill();
@@ -16765,13 +16919,13 @@ wgAdd('home_boxfort', (() => {
       // seek card
       const cw = G.port ? Math.min(W - 28, 300) : W * .23, chh = G.port ? 84 * G.k : Math.min(H - G.top - 16, 150), cx = G.port ? W / 2 - cw / 2 : 10, cy = G.port ? G.top + 4 : G.top + 6;
       wkCard(c, cx, cy, cw, chh); nmText(c, v.tg > 1 ? 'Find these two!' : 'Find this cat!', cx + cw / 2, cy + 13 * Math.min(1.2, G.k), 13 * Math.min(1.2, G.k), '#7a4a3a', 'center');
-      for (let i = 0; i < v.tg; i++) { const sc = Math.min(chh - 26, cw / (v.tg + .4) * .9) / 120, px = cx + cw * (i + .5) / v.tg; drawCat(c, px, cy + chh - 6, sc, s.cats[i], { t: t + i, mood: 'happy', tailAmp: .5, noShadow: true }); }
+      for (let i = 0; i < v.tg; i++) { const sc = Math.min(chh - 26, cw / (v.tg + .4) * .9) / 120, px = cx + cw * (i + .5) / v.tg; drawBFCat(c, px, cy + chh - 6, sc, s.cats[i], { t: t + i, mood: 'happy', tailAmp: .5, noShadow: true }); }
       // boxes (back rows first)
       const order = s.boxes.map((b, i) => ({ b, i })).sort((a, b) => a.b.r - b.b.r);
       for (const { b, i } of order) { const p = pos(G, b);
         drawBoxBack(c, p.x, p.top, G.bw, G.bh, b.wob, t);
         if (b.cat >= 0 && b.up > 0) { c.save(); c.beginPath(); c.rect(p.x - G.bw, p.top - catH * 1.4, G.bw * 2, catH * 1.4 + 1); c.clip();
-          drawCat(c, p.x, p.top + catH * (1 - .78 * wgEase(b.up)), G.cs, s.cats[b.cat], { t: t + b.slot, mood: b.hit ? 'happy' : 'normal', pawUp: b.up > .8 ? 1 : 0, tailAmp: .4, noShadow: true, blink: b.hit ? 1 : 0 }); c.restore(); }
+          drawBFCat(c, p.x, p.top + catH * (1 - .78 * wgEase(b.up)), G.cs, s.cats[b.cat], { t: t + b.slot, mood: b.hit ? 'happy' : 'normal', pawUp: b.up > .8 ? 1 : 0, tailAmp: .4, noShadow: true, blink: b.hit ? 1 : 0 }); c.restore(); }
         drawBox(c, p.x, p.top, G.bw, G.bh, b.wob, t, i); }
       if (s.cheer > 0) nmText(c, s.hits + ' found!', G.port ? W / 2 : W * .63, G.ay + 18, 18, '#ffffff', 'center', '#8b633c');
     },
